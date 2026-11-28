@@ -304,23 +304,33 @@ class Startup:
         load = int(self.image['load'], 16)
         container_end = load + len(self.ub.data) + static.HEADER_SIZE
         minimum_sector_end = (container_end + 511) & ~511
+        # The executed loader rounds the payload length, then adds a sector.
+        loader = boot.Blob(self.h.loader, boot.SRAM_BASE, 'original loader')
+        count_sites = ((0xb4065c60, 'add', 'r7, ip, #0x1fc'),
+                       (0xb4065c64, 'add', 'r1, r7, #3'),
+                       (0xb4065c6c, 'lsr', 'r8, r1, #9'),
+                       (0xb4065cb0, 'add', 'r8, r8, #1'))
+        for pc, mnemonic, operands in count_sites:
+            static.at(loader, pc, mnemonic, operands)
+        expected_sector_end = load + (((len(self.ub.data) + 511) >> 9) + 1) * 512
         rows = [row for row in self.h.read_log if row['status'] == 'ok'
-                and load <= int(row['destination'], 16) < minimum_sector_end]
+                and load <= int(row['destination'], 16) < expected_sector_end]
         cursor = load
         for row in rows:
             size = row['sectors'] * 512
             require((int(row['destination'], 16), row['lba'] * 512, row['bytes']) ==
-                    (cursor, boot.UBOOT_DISK + cursor - load, size) and cursor + size <= minimum_sector_end + 512,
+                    (cursor, boot.UBOOT_DISK + cursor - load, size) and cursor + size <= expected_sector_end,
                     'invalid-handoff-state', 'non-contiguous U-Boot sector transfer')
             require(boot.sha(self.read(cursor, size)) == row['source_sha256'] == row['loaded_sha256'],
                     'invalid-handoff-state', 'live sector bytes differ from verified media')
             cursor += size
-        require(cursor >= minimum_sector_end and self.h.reg('pc') == self.ub.base,
+        require(cursor == expected_sector_end and cursor >= minimum_sector_end and self.h.reg('pc') == self.ub.base,
                 'invalid-handoff-state', 'live image extent or entry PC mismatch')
         observed = static.image_identity(self.read(load, 64), self.read(self.ub.base, len(self.ub.data)))
         require(observed == self.image, 'invalid-handoff-state', 'legacy container differs from pinned disk')
         self.loaded = (load, container_end, cursor)
         self.minimum_sector_end = minimum_sector_end
+        self.loader_sector_count_sites = [row[0] for row in count_sites]
         self.storage = rows
         self.prior_spans = [(int(row['destination'], 16), int(row['destination'], 16) + row['bytes'])
                             for row in self.h.read_log if row['status'] == 'ok'
@@ -360,7 +370,7 @@ class Startup:
             except UcError:
                 pass
         self.mem_trace.append((self.instructions, self.h.reg('pc'), operation, address, width, value))
-        if self.active and self.active['label'] in ('copy-control-fdt', 'prepare-relocation'):
+        if self.active and self.active['label'] == 'copy-control-fdt':
             return
         if operation == 'read':
             self.branch_reads.append((address, address + width))
@@ -656,8 +666,15 @@ class Startup:
             peers.append(('fdt-source-beyond-load', sector_end, source + padded, 4))
         validate_regions(peers, self.capacity)
         self.regions = peers
-        self.early_state.update(usable_ram_top=top, monitor_extent=extent, aligned_top=top & ~0xfff,
-                                prediction=p)
+        self.early_state.update(
+            usable_ram_top=top, monitor_extent=extent, aligned_top=top & ~0xfff, prediction=p,
+            alignment_gaps={
+                'usable-top-floor': [top & ~0xfff, top],
+                'above-tlb': [p['tlb'] + TLB_SIZE, top & ~0xfff],
+                'above-monitor': [p['code'] + extent, p['tlb']],
+                'above-irq-cursor': [p['irq_sp'], p['fdt']],
+            },
+        )
 
     def _before_fdt_copy(self):
         gd = words(self._gd(), GD_OFFSETS)
@@ -783,7 +800,10 @@ class Startup:
         padding_start = source + fdt['totalsize']
         fdt['other_padding_reads'] = intersections(padding_start, end, self.branch_reads)
         fdt['copied_padding_sha256'] = boot.sha(copied[fdt['totalsize']:])
-        fdt['beyond_loaded_sectors_bytes'] = (max(0, end - self.loaded[2]) if source < self.loaded[2] else None)
+        fdt['beyond_loaded_sectors_bytes'] = max(0, end - self.loaded[2]) if source < self.loaded[2] else None
+        fdt['beyond_minimum_sector_rounding_bytes'] = (
+            max(0, end - self.minimum_sector_end) if source < self.minimum_sector_end else None)
+
 
     def _coverage(self, label, lo, hi, operation):
         row = next(row for row in self.initializers if row['label'] == label)
@@ -828,6 +848,7 @@ class Startup:
                       predecessor=self.predecessor, method=METHOD, image=self.image, storage=self.storage,
                       inherited_trace=self.loader_trace, loaded_bounds=self.loaded,
                       minimum_sector_end=self.minimum_sector_end,
+                      loader_sector_count_sites=self.loader_sector_count_sites,
                       inherited=self.before, landmarks={k: v for k, v in self.p.items() if k != 'table'},
                       checkpoints=self.checkpoints, terminal=self.terminal, dispatch_result=getattr(self, 'dispatch_result', None),
                       original_gd_zero_fill=self.zero_fill, cpu_transitions=self.cpu_trace,

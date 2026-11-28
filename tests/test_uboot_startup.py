@@ -83,6 +83,9 @@ class FirmwareBacked(unittest.TestCase):
                     run = data['scenarios'][name]
                     self.assertEqual(run['terminal']['outcome'], B)
                     self.assertEqual(run['inherited']['cpu']['pc'], 0x05000040)
+                    payload_sectors = (data['image']['size'] + 511) // 512
+                    self.assertEqual(sum(row['sectors'] for row in run['storage']), payload_sectors + 1)
+                    self.assertEqual(run['loaded_bounds'][2], 0x05000000 + (payload_sectors + 1) * 512)
                     observed = run['callbacks']
                     self.assertEqual(len(observed), 35)
                     self.assertEqual([row['index'] for row in observed], list(range(35)))
@@ -119,6 +122,7 @@ class FirmwareBacked(unittest.TestCase):
         self.assertEqual(first['sha256'], startup.checkpoint_sha256(first))
         self.assertEqual(second['sha256'], startup.checkpoint_sha256(second))
         self.assertEqual(run['arithmetic']['prediction'], NORMAL_LAYOUT)
+        self.assertEqual(run['arithmetic']['alignment_gaps']['above-irq-cursor'], [0x0debff50, 0x0debff68])
         before, after = first['machine']['cpu'], second['machine']['cpu']
         gd, bd = bytes.fromhex(first['replacement_gd']['hex']), bytes.fromhex(first['bd']['hex'])
         self.assertEqual(first['original_gd']['hex'], gd.hex())
