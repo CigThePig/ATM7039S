@@ -49,3 +49,13 @@ The foundation is adequate for finding source-observed resource addresses, locat
 | Automation | Streaming acquisition/catalogues, nested ext4/ELF metadata, A32 references, bounded gzip, binary-evidence links | Full Ghidra workflow and source-history automation |
 
 Counts describe evidence products only: 46 findings, ten contradictions, 20 sources, 76 hashed files and 270 related-chip field observations. No percentage of silicon documentation or complete-subsystem status is implied.
+
+## U-Boot static startup coverage
+
+| Area | Added evidence | Still incomplete |
+|---|---|---|
+| Release identity | Five whole expanded images, four distinct linked payloads, two FDT and relocation-table families | Exact shipped source and linker map |
+| Startup and allocation | Direct A32 edges, both init arrays, GD/BD footprints, reservation operations and standalone arithmetic checks | Continuous app.bin-to-relocation replay, remaining indirect dispatch, physical runtime addresses |
+| Linux preparation | FDT self-reservation and LMB request sites, ARM stack-based LMB hook, handoff dependencies | Full live allocation and collision audit |
+
+[Static U-Boot reconstruction](uboot-static-reconstruction.md) · [Handoff](pr10-research-progress.md)

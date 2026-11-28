@@ -311,7 +311,7 @@ app.bin saves its incoming target at `0xb4060018`, enters masked SVC mode using 
 
 The live trace reaches U-Boot with a verified image, exact AFI, transferred pin-mux word and CPU snapshot. Subsequent consumers are bounded invocations in reconstructed contexts. The runtime startup, relocated globals and full reservation state have not been executed continuously.
 
-A targeted reading of the pinned Koriki payload anchors these static startup facts. They apply to the audited image hash only.
+A targeted reading of the pinned Koriki payload anchors these static startup facts. They apply to the audited image hash only. The [static U-Boot runtime reference](uboot-runtime-reference.md) extends that audit to all five releases and identifies the reservation formulas and structure footprints. The formulas still need validation at the live startup boundary.
 
 | Site | Static behavior | Outstanding compatibility requirement |
 |---|---|---|

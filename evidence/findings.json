@@ -5174,5 +5174,84 @@
       "BOOT-028",
       "MEM-012"
     ]
+  },
+  {
+    "id": "BOOT-030",
+    "subsystem": "boot",
+    "confidence": "strongly-supported",
+    "classification": "reverse-engineering-result",
+    "scope": "release-binary",
+    "claim": "All five pinned images load A32 startup from 0x05000040. The four distinct payload identities share the checked reservation order and constants. The board and global data footprints are 0x50 and 0xa8 bytes. The runtime malloc arena is 0x2040000 bytes below the relocation destination.",
+    "evidence": [
+      {
+        "source": "koriki-v1.0-release",
+        "section": "evidence/firmware/uboot-static-analysis.json, init_f, fields, and reservations"
+      }
+    ],
+    "supporting_evidence": [
+      "koriki-v1.0-release",
+      "anbernic-stock-archive",
+      "uboot"
+    ],
+    "contradictory_evidence": [],
+    "validation": "reproducible-static-analysis",
+    "hardware_validated": false,
+    "limitations": "Absolute runtime placement, initial peripheral responses and stack high-water mark remain open. Structure fields outside observed accesses are incomplete.",
+    "related_findings": [
+      "BOOT-029"
+    ]
+  },
+  {
+    "id": "BOOT-031",
+    "subsystem": "boot",
+    "confidence": "strongly-supported",
+    "classification": "reverse-engineering-result",
+    "scope": "release-binary",
+    "claim": "The A32 relocation loop copies 8 bytes per iteration and applies ELF32 Rel records of type 23. The December payloads copy 4 bytes past their nominal copy end into the linked BSS overlay. That extra word belongs to the source relocation table and is covered by the later relocated BSS zeroing loop.",
+    "evidence": [
+      {
+        "source": "koriki-v1.0-release",
+        "section": "evidence/firmware/uboot-static-analysis.json, bounds and relocations"
+      }
+    ],
+    "supporting_evidence": [
+      "koriki-v1.0-release",
+      "anbernic-stock-archive",
+      "uboot"
+    ],
+    "contradictory_evidence": [],
+    "validation": "reproducible-static-analysis",
+    "hardware_validated": false,
+    "limitations": "The source and destination ranges, return link and fixups are statically reconstructed. The original relocation transition was not executed.",
+    "related_findings": [
+      "BOOT-030"
+    ]
+  },
+  {
+    "id": "BOOT-032",
+    "subsystem": "boot",
+    "confidence": "strongly-supported",
+    "classification": "reverse-engineering-result",
+    "scope": "release-binary",
+    "claim": "Koriki SD2 retains a 0x7000 DTB self-reservation. The shrink helper writes that entry, then the initrd path adds 0x80 to totalsize and requests the larger LMB reservation before editing initrd properties.",
+    "evidence": [
+      {
+        "source": "koriki-v1.0-release",
+        "section": "evidence/firmware/uboot-static-analysis.json, linux and fdt_discrepancy"
+      }
+    ],
+    "supporting_evidence": [
+      "koriki-v1.0-release",
+      "anbernic-stock-archive",
+      "uboot"
+    ],
+    "contradictory_evidence": [],
+    "validation": "reproducible-static-analysis",
+    "hardware_validated": false,
+    "limitations": "The observed DTB self-reservation and the requested LMB interval are different records. Full runtime LMB state, collision analysis and physical consequences are unresolved.",
+    "related_findings": [
+      "BOOT-029",
+      "BOOT-030"
+    ]
   }
 ]

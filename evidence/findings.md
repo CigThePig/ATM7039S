@@ -2051,3 +2051,39 @@ Evidence:
 - [koriki-v1.0-release / evidence/firmware/unified-boot-chain.json, scenarios, stage_graph and obs_001](https://github.com/rg35xx-cfw/Koriki/releases/tag/koriki_rg35xx_v1.0)
 
 Limits: Uses synthetic ROM, PMIC, GPIO, DRAM and CHIPID responses. U-Boot startup, its real relocation and board state, and Hush are modeled boundaries. OBS-001 constrains the kernel-side handoff fields. The kernel was not executed.
+
+## BOOT-030
+
+All five pinned images load A32 startup from 0x05000040. The four distinct payload identities share the checked reservation order and constants. The board and global data footprints are 0x50 and 0xa8 bytes. The runtime malloc arena is 0x2040000 bytes below the relocation destination.
+
+**Confidence:** strongly-supported · **Scope:** release-binary · **Validation:** reproducible-static-analysis
+
+Evidence:
+
+- [koriki-v1.0-release / evidence/firmware/uboot-static-analysis.json, init_f, fields, and reservations](https://github.com/rg35xx-cfw/Koriki/releases/tag/koriki_rg35xx_v1.0)
+
+Limits: Absolute runtime placement, initial peripheral responses and stack high-water mark remain open. Structure fields outside observed accesses are incomplete.
+
+## BOOT-031
+
+The A32 relocation loop copies 8 bytes per iteration and applies ELF32 Rel records of type 23. The December payloads copy 4 bytes past their nominal copy end into the linked BSS overlay. That extra word belongs to the source relocation table and is covered by the later relocated BSS zeroing loop.
+
+**Confidence:** strongly-supported · **Scope:** release-binary · **Validation:** reproducible-static-analysis
+
+Evidence:
+
+- [koriki-v1.0-release / evidence/firmware/uboot-static-analysis.json, bounds and relocations](https://github.com/rg35xx-cfw/Koriki/releases/tag/koriki_rg35xx_v1.0)
+
+Limits: The source and destination ranges, return link and fixups are statically reconstructed. The original relocation transition was not executed.
+
+## BOOT-032
+
+Koriki SD2 retains a 0x7000 DTB self-reservation. The shrink helper writes that entry, then the initrd path adds 0x80 to totalsize and requests the larger LMB reservation before editing initrd properties.
+
+**Confidence:** strongly-supported · **Scope:** release-binary · **Validation:** reproducible-static-analysis
+
+Evidence:
+
+- [koriki-v1.0-release / evidence/firmware/uboot-static-analysis.json, linux and fdt_discrepancy](https://github.com/rg35xx-cfw/Koriki/releases/tag/koriki_rg35xx_v1.0)
+
+Limits: The observed DTB self-reservation and the requested LMB interval are different records. Full runtime LMB state, collision analysis and physical consequences are unresolved.

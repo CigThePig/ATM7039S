@@ -13,7 +13,7 @@
 
 A cold outcome must include valid returns, the actual `0xb4065440` branch and exactly 16 produced AFI bytes. Resume and recovery have their own terminal states. A failed diagnostic can continue when firmware reaches the cold branch.
 
-The Koriki SD2 fixups leave a final FDT size of `0x7080` bytes and a stock FDT reservation of `0x7000` bytes, both at `0x03800000`. An independent loader should reserve the final blob size. The full U-Boot runtime allocation map remains open. The next offline study should derive the relocated code, stack, global data and allocation ranges, then check those intervals against the kernel load and decompression envelope, final DTB and initrd placements. [Initialization contract](bootloader-initialization-contract.md#15-arm-linux-handoff)
+The Koriki SD2 fixups leave a final FDT totalsize of `0x7080` and a DTB self-reservation of `0x7000`, both at `0x03800000`. The shrink helper records the self-reservation. The later initrd branch expands the totalsize by `0x80` and requests that larger interval in LMB. The static startup reference now describes the reservation inputs and formulas. The live placement and collision questions still depend on original startup and full `bootm` state. [U-Boot runtime reference](uboot-runtime-reference.md) · [Initialization contract](bootloader-initialization-contract.md#15-arm-linux-handoff)
 
 ## State envelope
 

@@ -1,0 +1,74 @@
+# RG35XX U-Boot startup and relocation
+
+This reference covers the five hash-pinned original RG35XX images at baseline `9b5c34b3e2526c7729d6a2ee9cabced5e400f3a3`. Addresses below are linked A32 virtual addresses from stock 230309, whose complete U-Boot container is identical to Koriki v1.0. The evidence gives instruction locations for each distinct executable. [Evidence](../evidence/firmware/uboot-static-analysis.json) · [Provenance and comparison](../reports/uboot-static-reconstruction.md)
+
+## Startup and state
+
+| Site or interval | Observed behavior |
+|---|---|
+| Disk `0x300000`, RAM `0x05000000` | 64-byte big-endian legacy image header with independent header and data CRC32. Payload starts at disk `0x300040` and is linked at `0x05000040`. |
+| `0x05000040..0x05000060` | Reset branch followed by seven exception slots. Each exception loads its target from the adjacent vector literal words. |
+| `0x05000300 → 0x05000350 → 0x05000304` | CPU reset path. Preserve HYP mode if selected, otherwise enter SVC, mask IRQ and FIQ, clear SCTLR.V and write VBAR. |
+| `0x05000354` | CP15 TLB, I-cache and branch predictor invalidation and barriers. The SCTLR update clears bits 0 and 2, sets bits 1, 11 and 12, and clears bit 13. Reads MIDR and forms an ARM variant/revision value. |
+| `0x050003b0` | Align SP from `0x050ffff0`, reserve `0xa8`, set r9 and run the early timer path. |
+| `0x050036b4` | Rebuild and zero the complete startup GD frame. Its base is `0x050fff48` for the observed stack literal. Call candidate `board_init_f` at `0x050075d4`. |
+| `0x050075d4 → 0x0503d2e0` | Store flags and clear console availability. Dispatch the pre-relocation array. A nonzero result takes the error path. |
+| `0x050036e8..0x05003708` | Load SP from old GD+0x40 and clear its low three bits. Replace r9 with old GD's board-data pointer minus `0xa8`. Compute LR as `0x0500370c + gd.reloc_off` and branch to the copy routine with the GD destination in r0. |
+| Relocated `0x0500370c` continuation | Update VBAR from GD+0x30, perform instruction-side maintenance, clear the relocated BSS one word at a time, run two startup hooks, and load the adjusted runtime entry from a literal with r0=GD and r1=destination. |
+| `0x050078e0 → 0x0503d2e0` | Candidate `board_init_r`. Calls serial dispatch and runs the runtime init array. Its slots carry relocation records. |
+
+The early table contains 35 entries and a zero word. Its major dependencies are monitor size and control FDT, timer and environment defaults, serial and console, AFI RAM size, usable RAM top, the reservation sequence, board DRAM-bank publication, control FDT copy, and final GD copy. The first low-level timer call precedes the CRT's zero-fill. The runtime table has 28 callable slots and ends in a function that repeatedly calls the command-loop body. The following word is non-pointer data in the inspected payloads. The common dispatcher tests for zero and stops on nonzero callback results. The late command-loop slot supplies the terminal behavior on success. No zero sentinel was found immediately after that table.
+
+The structured call graph reports direct edges, PC-relative vector targets, unresolved indirect calls (including serial callbacks and the init dispatcher), and the separate linked continuation root. Register-indirect dispatch outside those recognized tables remains open. Initialization labels are analyst labels. Source names are candidates unless identified by the binary's own data or unambiguous effects.
+
+## Global data and board data
+
+The initial frame, the second allocation and the GD copy all use `0xa8` bytes. The maximum identified field in the startup frame is the 32-bit TLB size at +0xa4. This establishes the allocation and copy footprint. The internal meaning of gaps is unknown. During the transition the code derives r9 from `gd.bd − 0xa8` even though `gd.new_gd` exists. For the zero-initialized cold path the allocation order makes those addresses coincide. A preexisting GD board pointer takes a conditional allocation bypass. That input needs its own dependency validation.
+
+| GD offset | Startup use |
+|---|---|
+| `0x00`, `0x04`, `0x08` | Board-data pointer, flags, baud rate. Relocated flag bit 0 changes init-dispatch diagnostics. |
+| `0x20`, `0x24`, `0x28` | Console availability and compiled environment address/validity candidates. |
+| `0x2c`, `0x30`, `0x34`, `0x38` | Usable RAM top, relocation cursor/destination, AFI-derived RAM size, monitor extent including BSS. |
+| `0x3c`, `0x40`, `0x44`, `0x48` | Pre-exception-stack cursor, startup SP, relocation delta, new GD pointer. |
+| `0x4c`, `0x50`, `0x54`, `0x58` | Current control FDT, replacement control FDT, its padded byte count, runtime exported jump-table pointer candidate. |
+| `0xa0`, `0xa4` | TLB base and size. |
+
+Board data is allocated and zeroed for `0x50` bytes if the startup pointer is zero. The bank writer stores zero to BD+0x48 and the effective RAM size to BD+0x4c. The LMB architecture hook reads those same fields. The Linux jump uses +0x40 for its legacy machine-number path and +0x44 for the boot-parameter fallback. Names for the uncharacterized fields, framebuffer state and any separate early-arena metadata remain open. The evidence retains widths, load/store sites and simple aliases for the selected routines.
+
+## Reservation math
+
+Let `align_down` floor to the stated alignment and `align_up` ceil to it. The firmware arithmetic uses 32-bit words. The reference helper rejects invalid sizes and underflow to make hypothetical maps safe to consume in tooling. A returned result is a synthetic calculation.
+
+| Order | Koriki site | Instruction-derived operation |
+|---|---|---|
+| RAM | `0x05003f84`, `0x05007578` | Accept AFI RAM bytes from `0xb4060300` through getter `0x050042dc` if at least `0x800000`, else use `0x1f000000`. Usable top is zero plus the effective size; the observed board-top hook reads it back unchanged. |
+| Align / page tables | `0x050072ac`, `0x050072c4` | `top = align_down(top, 0x1000)`. `tlb = align_down(top − 0x4000, 0x10000)`. The TLB length is `0x4000`. |
+| Monitor | `0x05007304` | `dest = align_down(tlb − (bss_end − linked_base), 0x1000)`. Start the lower reservation cursor at `dest`. |
+| Allocator | `0x05007334` | `heap = dest − 0x2040000`. |
+| BD and GD | `0x050074c0`, `0x05007350` | Reserve and zero `0x50` bytes for BD if absent, then reserve `0xa8` for new GD. |
+| Control FDT | `0x0500736c` | If present, subtract `align_up(be32(fdt + 4) + 0x1000, 32)` and save the result as the new FDT pointer. |
+| Stacks | `0x050075b8 → 0x05003a68` | `irq_cursor = align_down(cursor − 16, 16)`. Save it to GD+0x3c. `sp = align_down(irq_cursor − 0x1400, 8) − 16`. |
+| State copies | `0x05007404`, `0x050073d8` | Copy the padded control FDT and publish its pointer. Set `reloc_off = dest − 0x05000040` and copy GD to the new allocation. |
+
+The inspected reserve hooks between these steps are no-ops. This list establishes the checked initializer sequence. Additional runtime allocations, framebuffer use and DMA objects still require tracing individual drivers. The runtime malloc initializer at `0x05007854` passes the same arena start and size to `0x050131f0`, which stores begin/end/break and zeros the interval. In the bounded MMC harness a separate bump allocator supplies malloc/calloc.
+
+For explicit illustrative inputs `top=0x10000000`, `bss_end=0x050ea384`, default `fdt_totalsize=0x3f9c` and no preexisting BD, the reference gives `dest=0x0ff05000`, heap start `0x0dec5000`, BD `0x0dec4fb0`, GD `0x0dec4f08`, control FDT `0x0debff68` and startup SP `0x0debeb40`. These values depend on reaching these instructions with those inputs. The isolated instruction controls use a separate synthetic top below the loaded monitor and exercise arithmetic helpers only.
+
+## Relocation
+
+At `0x05003760`, compute `delta = r0 − 0x05000040`. If zero, the routine returns immediately. Otherwise it copies 8 bytes per iteration until the incremented source pointer reaches or exceeds the copy bound. The Koriki copy span is `[0x05000040, 0x050a0790)`. The December copy span ends at `0x050a05cc`, four bytes shy of the final transfer boundary. The extra word is the first relocation record's location field. Its destination lies in the BSS overlay, which is covered by the later clear loop on the continuing path.
+
+The relocation walk reads pairs `{r_offset, r_info}` up to an exclusive end literal. It tests the low byte of `r_info`. For type 23 (`R_ARM_RELATIVE`) it adds the delta to the patch address and to the copied word there, both modulo 2³². Other types would be skipped by the routine. All records present have type 23 with zero symbol index. For Koriki the table occupies `[0x050a0790, 0x050ad5e0)`. The BSS clear uses relocated border literals for `[0x050a0790, 0x050ea384)`, and an adjusted literal supplies the runtime entry. The table serves as source-side metadata and its linked interval overlays the destination BSS.
+
+At link time the embedded control tree starts exactly where the table ends. Its separate padded pre-relocation copy is how the runtime can keep using it while the destination BSS overlays that coordinate. `fdtcontroladdr` can override the source pointer. The default padded copy reads `0xf80` bytes beyond the sector-rounded loaded container in Koriki and `0xf4c` in the December images. The tool records this as an input-mapping question. Those bytes are beyond the authenticated image and the original RAM contents there need a deliberate model. The copy-loop reference does not claim the transition has run. Source/destination overlap and cache visibility require dedicated validation on the continuous path.
+
+## Linux FDT and LMB
+
+The startup control FDT and the Linux boot FDT are separate objects. For Koriki the Linux sequence first adds input FDT reservations and processes the initrd. `image_setup_linux` passes its `images+0xc4` LMB to a placement helper at `0x05014fcc`. With `fdt_high=0xffffffff`, the in-place branch requests the old input length plus `0x3000` at `0x0501503c` and updates the header.
+
+At `0x050155a4` the fixup helper frees that earlier LMB entry. The shrink call at `0x050155ac → 0x0500bb94` computes `align_up(off_dt_strings + size_dt_strings + 5*16 + (base & 0xfff), 0x1000) − (base & 0xfff)`. It updates the totalsize and writes the self-reservation at `0x0500bc4c`. The later branch at `0x050155cc` adds `0x80` when both relocated initrd bounds are present. It updates totalsize, requests an LMB reservation of the expanded length at `0x050155e8`, and calls the initrd property/reservation helper at `0x050155f8`. The examined code does not use the LMB return at that last reserve call to qualify the final FDT update.
+
+The Koriki SD2 trace's `0x7000` entry in the FDT's own reservation map follows from the shrink helper. The final `0x7080` header follows from the +0x80 path. This establishes the origin of the observed difference. Actual LMB occupancy, success of the larger reservation under the real layout, Linux consumption of the resulting map and physical consequences remain open.
+
+`bootm` initializes an LMB, adds the environment-selected memory interval, calls the architecture reservation at `0x050038fc`, then calls the board hook. The architecture hook reserves from current SP minus `0x1000` to the end of BD's DRAM bank 0. The existing harness passes a synthetic LMB and bounded scratch interval to Linux fixups. It follows the transfer through cleanup to the kernel entry boundary. It supplies neither the live SP nor the full `bootm` reservation history generated by original startup. [PR #9 replay boundaries](boot-chain-emulation.md) · [Execution handoff](../reports/pr10-research-progress.md)
