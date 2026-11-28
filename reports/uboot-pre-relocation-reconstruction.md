@@ -16,6 +16,8 @@ The opt-in harness subclasses the historical execution and loader classes. It va
 | stock-20231014 | `f71fa81758d9` | B | B | B / B |
 | koriki-v1.0 | `e0fdd70d5e6f` | B | B | Shared executable covered by stock 230309 |
 
+Within each release the SD0 and SD2 U-Boot instruction schedules and MMIO traces match. The AFI device byte and inherited clock gate word differ. In these runs gate register `0xb01600a0` carries `0x1a` on SD0 and `0x8a` on SD2. The boot-medium difference is retained in the memory trace and checkpoint lineage. The December family schedules 66,142 instructions through B. The March family schedules 66,238. The December FDT's padded copy is 0x40 bytes shorter, placing the future FDT, stack cursor and SP 0x40 bytes higher. The serial banner distinguishes stock build dates, and stock 221223 has different sector padding from stock 221203 despite its identical embedded tree. Stock 230309 and Koriki match at the U-Boot instruction, MMIO and memory-trace level within each medium. They retain separate expanded-image and predecessor identities.
+
 The 128 MiB single-rank and 512 MiB two-rank cases use the original loader on its existing synthetic geometry models. The separate 64 MiB case stops at the loader storage admission boundary when the first U-Boot chunk would land at `0x05000000`. The harness preserves the original request and never raises the modeled capacity.
 
 ## CPU, timer and serial

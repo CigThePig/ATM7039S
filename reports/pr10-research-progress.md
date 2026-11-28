@@ -24,14 +24,17 @@ The [reproduction section](uboot-pre-relocation-reconstruction.md#checkpoints-an
 
 | Validation | Result |
 |---|---|
-| Local discovery without firmware | 649 discovered, 604 passed, 45 optional input or host-tool skips |
-| New evidence | Independently reproduced byte for byte |
+| Local discovery without firmware | 649 discovered, 605 passed, 44 optional input skips |
+| New startup tests with all five firmware inputs | All 15 passed. The suite checks and regenerates the 41 scenarios, verifies live replay and rejects a changed checkpoint identity, modified transfer bytes and a corrupted dispatcher slot. |
+| New evidence | Independently reproduced byte for byte on `0471fef2da61e6e4606fcafd7b95c8d2f4396bca` |
 | Historical static U-Boot evidence and source pins | Byte-for-byte replay and 27 source-file pins verified |
 | Ordered initialization trace, DRAM selector and capacity trace | Byte-for-byte replay of 16 ordered cases and 240 selector cases |
 | Historical contract sources | Five exact files verified |
+| Historical SD0/SD2 DRAM matrix and unified boot chain | All 520 DRAM runs and 35 unified scenarios reproduced byte for byte |
 | Research and bootloader contract validation | Passed |
 | Generated files, catalogue and HTML | Passed |
 | Separate capture and host-tool tests | Seven passed, including the pinned Koriki shell under QEMU and the ext4 inventory test |
+| GitHub Actions for the implementation revision `0471fef2da61e6e4606fcafd7b95c8d2f4396bca` | Linux offline, Windows operator and browser regression all passed. [Workflow](https://github.com/CigThePig/ATM7039S/actions/runs/46187260432) |
 
 The historical notes below preserve the state of part 1 when it was handed off at `e0f6feda`.
 
