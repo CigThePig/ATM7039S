@@ -2,6 +2,8 @@
 
 The five expanded reference images were rehashed against the acquisition manifest and extracted at disk `0x300000`. Each expanded image was verified independently, including Koriki and stock 230309 which deduplicate at the executable level. The older 1 GiB stock images are the complete pinned distribution members and preserve the truncated-GPT provenance described in the acquisition manifest. Container metadata and both CRC fields are recorded. [Acquisitions](../evidence/firmware/acquisitions.json) · [Static evidence](../evidence/firmware/uboot-static-analysis.json)
 
+The static field `sector_rounded_load_end` records minimum align-up of the container. A subsequent continuous replay observed an extra sector in the real loader request, reducing the unknown portion of the padded FDT copy by 512 bytes for both families. [Live transfer measurement and provenance](uboot-pre-relocation-reconstruction.md#control-fdt-and-the-extra-loaded-sector)
+
 ## Release coverage
 
 | Pinned release | Container SHA-256 prefix | Payload SHA-256 prefix | ELF32 Rel count | Bytes after nominal copy end read by the 8-byte loop | Control FDT SHA-256 prefix |

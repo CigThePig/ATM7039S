@@ -11,6 +11,8 @@
 | U-Boot to boot scripts | Actual `gd+0x34` size, boot-flag environment mutations, MMC registration and card-init status | Scripts and FAT reads use the bounded offline model. |
 | Boot scripts to FDT and Linux entry | Actual DTB and boot image buffers, environment, RAM bank, modeled reservations and board data | `image_setup_linux`, libfdt, `boot_jump_linux` and cleanup execute. The kernel transfer is intercepted at the entry address. |
 
+PR #10 adds an opt-in continuation from the first row of the table. The same machine executes the U-Boot CPU startup, early dispatcher, reservations and relocation-register setup. The new path stops before the relocation branch and keeps the historical bounded consumers available for replay. [Continuous startup evidence and replay](../reports/uboot-pre-relocation-reconstruction.md)
+
 A cold outcome must include valid returns, the actual `0xb4065440` branch and exactly 16 produced AFI bytes. Resume and recovery have their own terminal states. A failed diagnostic can continue when firmware reaches the cold branch.
 
 The Koriki SD2 fixups leave a final FDT totalsize of `0x7080` and a DTB self-reservation of `0x7000`, both at `0x03800000`. The shrink helper records the self-reservation. The later initrd branch expands the totalsize by `0x80` and requests that larger interval in LMB. The static startup reference now describes the reservation inputs and formulas. The live placement and collision questions still depend on original startup and full `bootm` state. [U-Boot runtime reference](uboot-runtime-reference.md) · [Initialization contract](bootloader-initialization-contract.md#15-arm-linux-handoff)

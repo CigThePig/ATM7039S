@@ -1,4 +1,41 @@
-# U-Boot static reconstruction handoff
+# PR #10 research progress
+
+## Continuous pre-relocation execution
+
+Part 2 started at `e0f6fedaf87020f3562ef11a469971404552f321`. The PR #9 merge baseline is `9b5c34b3e2526c7729d6a2ee9cabced5e400f3a3`. This handoff is tracked on [the draft PR head](https://github.com/CigThePig/ATM7039S/pull/10/commits). Use `git rev-parse HEAD` on the checked-out implementation to identify its exact revision. The draft PR checks identify the workflow run for each revision. [PR checks](https://github.com/CigThePig/ATM7039S/pull/10/checks)
+
+| Product | Location |
+|---|---|
+| Live continuation, bounded hardware responses, tracing, memory accounting and replay | [tools/uboot_startup.py](../tools/uboot_startup.py) |
+| Synthetic and real-instruction tests | [tests/test_uboot_startup.py](../tests/test_uboot_startup.py) |
+| Five expanded identities, 41 scenario outcomes and two checkpoint formats | [uboot-startup.json](../evidence/firmware/uboot-startup.json) |
+| Execution, allocation, cross-release measurements, exact commands and resume API | [Pre-relocation reconstruction](uboot-pre-relocation-reconstruction.md) |
+| Integration and catalogue | Runtime reference, boot-chain emulation, bootloader contract, tool guide, coverage matrix and BOOT-033/034 |
+
+The same machine follows original instructions from the SFVD-present `app.bin` handoff through both checkpoints on all ten reference paths. The four distinct payloads also reach both checkpoints at each of 128 and 512 MiB using the modeled earlier loader. Capacity guards, AFI and FDT variations, UART unknown and stall paths, the nonzero init callback and the mismatched-BD control have separate outcomes. In total 26 scenarios reach checkpoint B. The old GD, copied GD, BD, source and copied tree, TLB/heap/monitor/stack reservations and relocation registers are recorded. Original relocation remains the next execution step.
+
+Pinned inputs are the five expanded images in the acquisition manifest, with independent image, header, payload and live-transfer verification. Related-source comparisons use the existing 27 U-Boot source-file pins, five historical contract-file pins and historical source catalogue. The Cortex-A15 emulator's CP15 state and timer/UART responses are modeled. The invalid-AFI UART5 control also supplies a named synthetic `MFP_CTL0` reset word. Reference runs keep all earlier-stage writes and state. The CPU setup's HYP path is statically identified and remains unverified under continuous emulation. [CPU and peripheral coverage](uboot-pre-relocation-reconstruction.md#cpu-timer-and-serial)
+
+The loader's actual transferred span exceeds the previous minimum-rounding calculation by one sector. The unknown-source portions of the December and March-family FDT copies are `0xd4c` and `0xd80` bytes, respectively. The earlier static artifact is preserved. The three deterministic padding patterns change the copied-padding digest without changing the observed header, tree, reservation or scheduled instruction evidence through B. [Correction and provenance](uboot-pre-relocation-reconstruction.md#control-fdt-and-the-extra-loaded-sector)
+
+The [reproduction section](uboot-pre-relocation-reconstruction.md#checkpoints-and-replay) covers both checkpoints, raw trace output, the reference and control suites, exact evidence regeneration and reconstruction of the stopped live machine for the next experiment. The [PR #9 replay commands](pr9-research-progress.md#reproduce-the-closeout) still apply. Continuous U-Boot startup is opt-in and leaves the earlier execution code and committed evidence in place.
+
+### Validation for part 2
+
+| Validation | Result |
+|---|---|
+| Local discovery without firmware | 649 discovered, 604 passed, 45 optional input or host-tool skips |
+| New evidence | Independently reproduced byte for byte |
+| Historical static U-Boot evidence and source pins | Byte-for-byte replay and 27 source-file pins verified |
+| Ordered initialization trace, DRAM selector and capacity trace | Byte-for-byte replay of 16 ordered cases and 240 selector cases |
+| Historical contract sources | Five exact files verified |
+| Research and bootloader contract validation | Passed |
+| Generated files, catalogue and HTML | Passed |
+| Separate capture and host-tool tests | Seven passed, including the pinned Koriki shell under QEMU and the ext4 inventory test |
+
+The historical notes below preserve the state of part 1 when it was handed off at `e0f6feda`.
+
+# Historical static reconstruction handoff
 
 Base revision `9b5c34b3e2526c7729d6a2ee9cabced5e400f3a3` (PR #9 merge). Working branch `uboot-runtime-reconstruction`. Five expanded images match the acquisition manifest. The approved research uses files, source and synthetic software models. Existing observations such as OBS-001 remain useful for the SD2 and kernel-side reference. [Input identities and results](uboot-static-reconstruction.md) · [Machine-readable evidence](../evidence/firmware/uboot-static-analysis.json)
 

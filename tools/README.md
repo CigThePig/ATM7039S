@@ -27,6 +27,7 @@ All tools read ordinary files. They do not open block devices, mount images, exe
 | `render_catalogue.py` | Source/findings JSON | Human-readable evidence indexes |
 | `render_html.py` | Maintained Markdown | Local `site/` HTML; no deployment/publication |
 | `uboot_analysis.py evidence FW` / `check FW` / `sources SRC` | Five pinned RG35XX images or pinned U-Boot source files | [Startup, relocation and memory evidence](../reports/uboot-static-reconstruction.md#reproduction) |
+| `uboot_startup.py --firmware-dir FW run RELEASE SCENARIO` / `suite` / `evidence` / `check` | Expanded pinned images for original CPU startup, early dispatch, GD/BD, reservations and the two live checkpoints | [Reproduction and replay](../reports/uboot-pre-relocation-reconstruction.md#checkpoints-and-replay) |
 
 DTS support deliberately excludes unexpanded includes, macros, overlays and phandle labels in values. Use a real DTC for those. Numbers in flattened cells are decoded with immediate parent `#address-cells`/`#size-cells`. The tool does not translate `ranges`, derive Linux IRQ numbers, infer register semantics, or decide whether a parent node disables a child. Full raw node properties preserve these dependencies for review. FDT string interpretation is conservative; unknown properties remain cells/bytes. Property comparison normalizes bytes rather than assuming their semantic type.
 

@@ -50,12 +50,12 @@ The foundation is adequate for finding source-observed resource addresses, locat
 
 Counts describe evidence products only: 46 findings, ten contradictions, 20 sources, 76 hashed files and 270 related-chip field observations. No percentage of silicon documentation or complete-subsystem status is implied.
 
-## U-Boot static startup coverage
+## U-Boot startup coverage
 
 | Area | Added evidence | Still incomplete |
 |---|---|---|
 | Release identity | Five whole expanded images, four distinct linked payloads, two FDT and relocation-table families | Exact shipped source and linker map |
-| Startup and allocation | Direct A32 edges, both init arrays, GD/BD footprints, reservation operations and standalone arithmetic checks | Continuous app.bin-to-relocation replay, remaining indirect dispatch, physical runtime addresses |
+| Startup and allocation | Direct A32 edges, both init arrays, and same-machine app.bin-to-pre-relocation execution. The 35 early initializers create GD, BD and the measured reservation layout for both modeled SD paths across five releases. | Relocation and runtime dispatch, physical startup state and addresses |
 | Linux preparation | FDT self-reservation and LMB request sites, ARM stack-based LMB hook, handoff dependencies | Full live allocation and collision audit |
 
-[Static U-Boot reconstruction](uboot-static-reconstruction.md) · [Handoff](pr10-research-progress.md)
+[Static U-Boot reconstruction](uboot-static-reconstruction.md) · [Continuous execution](uboot-pre-relocation-reconstruction.md) · [Handoff](pr10-research-progress.md)

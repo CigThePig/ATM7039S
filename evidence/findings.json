@@ -5253,5 +5253,59 @@
       "BOOT-029",
       "BOOT-030"
     ]
+  },
+  {
+    "id": "BOOT-033",
+    "subsystem": "boot",
+    "confidence": "strongly-supported",
+    "classification": "reverse-engineering-result",
+    "scope": "release-binary",
+    "claim": "All five pinned U-Boot images execute original CPU startup and all 35 early initializer calls from the live app.bin transfer on both modeled SD0 and SD2 paths. Actual GD, BD, AFI-derived RAM, reservations and copies lead to a reproducible checkpoint before the relocation branch.",
+    "evidence": [
+      {
+        "source": "koriki-v1.0-release",
+        "section": "evidence/firmware/uboot-startup.json, reference matrix and checkpoints"
+      }
+    ],
+    "supporting_evidence": [
+      "koriki-v1.0-release",
+      "anbernic-stock-archive",
+      "uboot"
+    ],
+    "contradictory_evidence": [],
+    "validation": "reproducible-emulation",
+    "hardware_validated": false,
+    "limitations": "Continuous original firmware execution under Unicorn and synthetic ROM, RAM and peripheral models. Physical CPU state, cache behavior and relocation execution remain unverified.",
+    "related_findings": [
+      "BOOT-029",
+      "BOOT-030"
+    ]
+  },
+  {
+    "id": "BOOT-034",
+    "subsystem": "boot",
+    "confidence": "strongly-supported",
+    "classification": "reverse-engineering-result",
+    "scope": "release-binary",
+    "claim": "The SD0/SD2 loader transfers one sector beyond the minimum legacy-container rounding for all pinned images. The original padded control FDT copy reads 0xd4c bytes beyond that transfer for December and 0xd80 for March-family payloads.",
+    "evidence": [
+      {
+        "source": "koriki-v1.0-release",
+        "section": "evidence/firmware/uboot-startup.json, loaded_bounds, FDT provenance and padding controls"
+      }
+    ],
+    "supporting_evidence": [
+      "koriki-v1.0-release",
+      "anbernic-stock-archive",
+      "uboot"
+    ],
+    "contradictory_evidence": [],
+    "validation": "reproducible-emulation",
+    "hardware_validated": false,
+    "limitations": "Unknown DRAM patterns affect the copied padding hash. The tested tree, allocation and instruction results agree through pre-relocation. Physical RAM contents and later uses remain open.",
+    "related_findings": [
+      "BOOT-030",
+      "BOOT-033"
+    ]
   }
 ]

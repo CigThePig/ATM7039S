@@ -2087,3 +2087,27 @@ Evidence:
 - [koriki-v1.0-release / evidence/firmware/uboot-static-analysis.json, linux and fdt_discrepancy](https://github.com/rg35xx-cfw/Koriki/releases/tag/koriki_rg35xx_v1.0)
 
 Limits: The observed DTB self-reservation and the requested LMB interval are different records. Full runtime LMB state, collision analysis and physical consequences are unresolved.
+
+## BOOT-033
+
+All five pinned U-Boot images execute original CPU startup and all 35 early initializer calls from the live app.bin transfer on both modeled SD0 and SD2 paths. Actual GD, BD, AFI-derived RAM, reservations and copies lead to a reproducible checkpoint before the relocation branch.
+
+**Confidence:** strongly-supported · **Scope:** release-binary · **Validation:** reproducible-emulation
+
+Evidence:
+
+- [koriki-v1.0-release / evidence/firmware/uboot-startup.json, reference matrix and checkpoints](https://github.com/rg35xx-cfw/Koriki/releases/tag/koriki_rg35xx_v1.0)
+
+Limits: Continuous original firmware execution under Unicorn and synthetic ROM, RAM and peripheral models. Physical CPU state, cache behavior and relocation execution remain unverified.
+
+## BOOT-034
+
+The SD0/SD2 loader transfers one sector beyond the minimum legacy-container rounding for all pinned images. The original padded control FDT copy reads 0xd4c bytes beyond that transfer for December and 0xd80 for March-family payloads.
+
+**Confidence:** strongly-supported · **Scope:** release-binary · **Validation:** reproducible-emulation
+
+Evidence:
+
+- [koriki-v1.0-release / evidence/firmware/uboot-startup.json, loaded_bounds, FDT provenance and padding controls](https://github.com/rg35xx-cfw/Koriki/releases/tag/koriki_rg35xx_v1.0)
+
+Limits: Unknown DRAM patterns affect the copied padding hash. The tested tree, allocation and instruction results agree through pre-relocation. Physical RAM contents and later uses remain open.
