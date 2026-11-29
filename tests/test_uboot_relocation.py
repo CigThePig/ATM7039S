@@ -316,7 +316,8 @@ class CommittedEvidence(unittest.TestCase):
                 seen += 1
                 self.assertEqual(run['classification'], 'continuous reference under modeled hardware')
                 self.assertEqual(run['terminal']['outcome'], 'command-loop-entry')
-                self.assertEqual(list(run['checkpoints']), list(self.doc['checkpoints'][i]['name'] for i in range(7)))
+                order = [row['name'] for row in self.doc['checkpoints']]
+                self.assertEqual(sorted(run['checkpoints']), sorted(order))
                 self.assertTrue(run['copy']['copy_matches_reference'] and run['copy']['source_preserved'])
                 self.assertEqual(run['fixups']['mismatch_count'], 0)
                 self.assertEqual(run['fixups']['consumed'], run['fixups']['records'])
@@ -330,7 +331,7 @@ class CommittedEvidence(unittest.TestCase):
                 heap = next(row for row in run['memory'] if row['region'] == 'runtime-heap')
                 self.assertTrue(heap['zero_cleared'])
                 parent = run['inherited_checkpoint']
-                for record in run['checkpoints'].values():
+                for record in (run['checkpoints'][name] for name in order):
                     self.assertEqual(record['parent'], parent)
                     parent = record['sha256']
         self.assertEqual(seen, 10)
@@ -351,6 +352,17 @@ class CommittedEvidence(unittest.TestCase):
                 with self.subTest(release=release, name=name):
                     self.assertNotEqual(run['classification'], 'continuous reference under modeled hardware')
                     self.assertNotEqual(run['terminal']['outcome'], 'command-loop-entry')
+
+    def test_128m_display_framebuffer_leaves_modeled_ram(self):
+        # The display driver sizes memory from DMM 0xb0290028 with a 256 MiB floor.
+        for release, name, run in self.runs(('128m',)):
+            with self.subTest(release=release):
+                self.assertEqual(run['terminal']['outcome'], 'out-of-bounds-access')
+                self.assertEqual(run['terminal']['address'], 0x0fc00000)
+                self.assertIn('relocated-bss-cleared', run['checkpoints'])
+                self.assertEqual(run['unfinished_slot']['label'], 'stdio-devices')
+        for release, name, run in self.runs(('512m',)):
+            self.assertEqual(run['terminal']['outcome'], 'command-loop-entry')
 
     def test_reserved_and_initialized_memory_are_distinguished(self):
         for release, name, run in self.runs(('sd2-reference',)):

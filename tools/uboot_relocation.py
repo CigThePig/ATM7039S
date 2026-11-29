@@ -519,6 +519,10 @@ class Runtime:
         self.pending_dma = []
         self.pending_returns = {}
         self.last_stall_block = None
+        self.heap_ready = False
+        self.heap_post, self.heap_foreign = Coverage(), Coverage()
+        self.heap_foreign_sites = Counter()
+        self.alloc_high = 0
         self.unmapped_calls = 0
         self.recent = []
         self.relocation = dict(iterations=0, copy_reads=Coverage(), copy_writes=Coverage(), writes=[],
@@ -771,6 +775,13 @@ class Runtime:
             if not (self.cur_pc == self.rt(self.r['bss_store'])):
                 self.bss['outside'].append(dict(address=address, size=size, region=name))
         stats = self.region_stats.get(name)
+        if name == 'runtime-heap' and self.heap_ready:
+            # After the arena is cleared, record writes that no observed allocation owns.
+            self.heap_post.add(address, address + size)
+            if address >= self.alloc_high:
+                self.heap_foreign.add(address, address + size)
+                if len(self.heap_foreign_sites) < 64 or self.blocks & 0xfff == 0:
+                    self.heap_foreign_sites[self.linked(self.h.reg('pc'))] += 1
         if stats is not None:
             stats['writes'] += 1
             stats['write'].add(address, address + size)
@@ -906,6 +917,9 @@ class Runtime:
         reads = [read for sd in self.sd.values() if sd.card for read in sd.card.reads]
         row['storage_reads'] = reads[row.pop('storage_start'):]
         self.slots.append(row)
+        if row['label'] == 'init-runtime-heap':
+            self.heap_ready = True
+            self.alloc_high = self.prediction['heap']
         self.active = None
         self.slot_sp_low = None
 
@@ -927,6 +941,8 @@ class Runtime:
                     del self.pending_returns[address]
                 result = self.h.reg('r0')
                 call['result'] = result
+                if self.prediction['heap'] <= result < self.dest:
+                    self.alloc_high = max(self.alloc_high, result + call['size'])
                 call['region'] = self.region(result) if result else None
                 call.pop('sp')
                 self.allocations.append(call)
@@ -1452,6 +1468,16 @@ class Runtime:
                                 calls=len(self.allocations), first=self.allocations[:24],
                                 heap=[self.prediction['heap'], self.dest])
         out['memory'] = self._memory()
+        heap = [self.prediction['heap'], self.dest]
+        foreign = self.heap_foreign.merged()
+        out['heap_ownership'] = dict(
+            arena=heap, allocation_high_water=self.alloc_high,
+            post_initialization_write_spans=self.heap_post.merged()[:32],
+            writes_above_allocation_high_water=foreign[:32],
+            bytes_above_allocation_high_water=sum(b - a for a, b in foreign),
+            store_sites_above_high_water=dict(sorted(self.heap_foreign_sites.items())),
+            note='The high-water mark is the end of the highest observed malloc/calloc result. Writes above it inside '
+                 'the reserved arena are stores that no observed allocation returned to their callers.')
         svc = self.sp_low.get(0x13, self.sp_initial)
         out['stack'] = dict(initial_sp=self.sp_initial, svc_low_water=svc, svc_depth=self.sp_initial - svc,
                             low_water_by_mode={hex(m): v for m, v in sorted(self.sp_low.items())},
