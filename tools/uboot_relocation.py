@@ -1678,18 +1678,15 @@ def replay(directory, release, scenario, checkpoint, expected_sha256):
         require(runtime is not None and checkpoint in runtime.checkpoints, 'invalid-handoff-state',
                 f'replay did not reach {checkpoint}: {result.get("terminal")}')
         record = runtime.checkpoints[checkpoint]
-        record_for_identity = dict(record, scenario=asdict(base))
-        record_for_identity.pop('sha256')
-        identity = startup.checkpoint_sha256(record_for_identity)
-        require(identity == expected_sha256, 'invalid-handoff-state', 'replayed checkpoint identity differs')
-        yield runtime, record
-
-
-def normalize_identity(record, scenario):
-    """Checkpoint identity bound to the declared scenario (through-boundary independent)."""
-    row = dict(record, scenario=asdict(scenario))
-    row.pop('sha256')
-    return startup.checkpoint_sha256(row)
+        # The stopping boundary is part of the replay request, not of the machine state: rebuild the chain of
+        # identities with the declared scenario so each parent matches the full-run record.
+        parent = runtime.b_record['sha256']
+        for name in CHECKPOINTS[:CHECKPOINTS.index(checkpoint) + 1]:
+            row = dict(runtime.checkpoints[name], scenario=asdict(base), parent=parent)
+            row.pop('sha256')
+            parent = startup.checkpoint_sha256(json.loads(static.serial(row)))
+        require(parent == expected_sha256, 'invalid-handoff-state', 'replayed checkpoint identity differs')
+        yield runtime, dict(json.loads(static.serial(row)), sha256=parent)
 
 
 def evidence_bytes(doc):
