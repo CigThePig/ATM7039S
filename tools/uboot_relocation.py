@@ -1593,7 +1593,17 @@ def observe(directory, release, name, detail=False):
 
 def _job(args):
     directory, release, name = args
-    result = observe(directory, release, name)
+    cache = os.getenv('ATM_RELOCATION_CACHE')
+    path = Path(cache) / f'{release}__{name}.json' if cache else None
+    if path is not None and path.exists():
+        # Resume support only: each cached file is one complete, independent execution.
+        return release, name, json.loads(path.read_bytes())
+    result = json.loads(static.serial(observe(directory, release, name)))
+    if path is not None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix('.tmp')
+        tmp.write_bytes(evidence_bytes(result))
+        tmp.replace(path)
     gc.collect()
     return release, name, result
 
