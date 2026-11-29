@@ -1603,7 +1603,8 @@ def build(directory, group='all', jobs=None):
     results = {}
     if jobs and jobs > 1:
         import multiprocessing
-        with multiprocessing.get_context('fork').Pool(jobs) as pool:
+        # One task per worker: each scenario gets a fresh process and Unicorn instance.
+        with multiprocessing.get_context('fork').Pool(jobs, maxtasksperchild=1) as pool:
             for release, name, result in pool.imap_unordered(_job, tasks):
                 results[(release, name)] = result
     else:
