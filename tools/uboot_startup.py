@@ -21,7 +21,7 @@ import unified_boot_chain as chain
 from unified_loader import BoundaryError, Loader
 from unified_uboot import fdt_layout
 
-VERSION = 1
+VERSION = 2
 EVIDENCE = static.ROOT / 'evidence/firmware/uboot-startup.json'
 GD_SIZE, BD_SIZE, HEAP_SIZE, TLB_SIZE = 0xa8, 0x50, 0x2040000, 0x4000
 UART_STATUS = (0xb012600c, 0xb012a00c)
@@ -48,6 +48,8 @@ class Scenario:
     def classification(self):
         if self.injection:
             return 'continuous with a fault-injected or synthetic control'
+        if self.budget != BUDGET:
+            return 'continuous control with a restricted instruction budget'
         if self.loader not in ('sd0-reference', 'sd2-reference') or self.padding != 'inherited':
             return 'continuous with synthetic input variation'
         return 'continuous reference under modeled hardware'
@@ -79,6 +81,16 @@ SCENARIOS = {
     )
 }
 REFERENCES = ('sd0-reference', 'sd2-reference')
+# Versioned corrections to earlier committed evidence. The historical file stays
+# retrievable from git at the named revision and is identified by its digest.
+CORRECTIONS = [dict(
+    id='STARTUP-CLASS-001', format_version_before=1, format_version_after=2, scenario='instruction-budget',
+    field='classification', previous='continuous reference under modeled hardware',
+    corrected='continuous control with a restricted instruction budget',
+    reason='The 16-instruction budget prevents successful execution; classification now accounts for a modified budget.',
+    historical_revision='0471fef2da61e6e4606fcafd7b95c8d2f4396bca', historical_path='evidence/firmware/uboot-startup.json',
+    historical_sha256='a063f4aeb66ea2062fbe1be5fe03e20c08fb0a369a72afd0db719235fab7a4a7',
+    unchanged='All scenario outcomes, traces and checkpoint identities.')]
 CAPACITIES = ('128m', '512m')
 PADDING = ('padding-zero', 'padding-nonzero', 'padding-mixed')
 EXECUTABLE_RELEASES = ('stock-221203', 'stock-221223', 'stock-230309', 'stock-20231014')
@@ -929,6 +941,10 @@ class Startup:
 
 
 class Release(chain.Release):
+    # Later experiments substitute compatible subclasses without changing startup.
+    execution_type = Execution
+    startup_type = Startup
+
     def __enter__(self):
         super().__enter__()
         try:
@@ -945,14 +961,14 @@ class Release(chain.Release):
 
     def execute(self, scenario, *, through=CHECKPOINTS[1], detail=False):
         predecessor = chain.SCENARIO_BY_NAME[scenario.loader]
-        execution = Execution(self.disk, self.loader, self.identity, predecessor, False)
+        execution = self.execution_type(self.disk, self.loader, self.identity, predecessor, False)
         inherited = execution.handoff()
         if inherited is None:
             return None, dict(terminal=execution.graph.terminal, storage=execution.loader.read_log,
                               loader_capacity=execution.loader.flat_limit,
                               predecessor_trace=execution.loader.ordered.summary())
         try:
-            startup = Startup(execution, inherited, scenario, self.image)
+            startup = self.startup_type(execution, inherited, scenario, self.image)
         except BoundaryError as error:
             return None, dict(terminal=dict(outcome=error.outcome, detail=str(error)))
         return startup.run(through=through, detail=detail), None
@@ -965,14 +981,25 @@ class Release(chain.Release):
 
 
 @contextmanager
-def replay_checkpoint(directory, release, scenario, checkpoint, expected_sha256):
-    """Return the live machine reached by deterministic replay of the named checkpoint."""
+def replay_checkpoint(directory, release, scenario, checkpoint, expected_sha256, expected_extended_sha256=None):
+    """Return the live machine reached by deterministic replay of the named checkpoint.
+
+    The historical identity covers CPU registers, CP15 MIDR/SCTLR/VBAR, SRAM, sparse DRAM, MMIO backing and
+    the main model register files. ``expected_extended_sha256`` optionally also binds the versioned extension
+    from ``uboot_relocation.extended_state``: banked registers and SPSRs, more CP15 registers, the
+    previously-written MMIO set, GPIO timing, history and sample state, the PMIC transaction log and loader
+    bookkeeping. Historical identities are unchanged.
+    """
     with Release(directory, release) as firmware:
         startup, failure = firmware.execute(SCENARIOS[scenario], through=checkpoint)
         require(startup is not None and checkpoint in startup.checkpoints, 'invalid-handoff-state',
                 f'replay did not reach {checkpoint}: {failure or (startup and startup.terminal)}')
         record = startup.checkpoints[checkpoint]
         require(record['sha256'] == expected_sha256, 'invalid-handoff-state', 'replayed checkpoint identity differs')
+        if expected_extended_sha256 is not None:
+            from uboot_relocation import extended_state, state_digest
+            require(state_digest(extended_state(startup.h)) == expected_extended_sha256, 'invalid-handoff-state',
+                    'replayed extended checkpoint state differs')
         yield startup.h, record
 
 
@@ -1023,7 +1050,7 @@ def build(directory, group='all'):
                 gc.collect()
             releases[name] = dict(image=release.image, expanded_sha256=release.identity['actual_sha256'],
                                   expanded_size=release.identity['verified_size'], scenarios=rows)
-    return dict(format_version=VERSION, dependencies={name: version(name) for name in ('capstone', 'unicorn')},
+    return dict(format_version=VERSION, corrections=CORRECTIONS, dependencies={name: version(name) for name in ('capstone', 'unicorn')},
                 method=METHOD, memory_site_columns=['pc', 'operation', 'count', 'first', 'last'],
                 memory_access_columns=['step', 'address', 'width', 'value'],
                 inherited_assumptions={

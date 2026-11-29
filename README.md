@@ -50,7 +50,7 @@ A manufacturer-branded **329-page S500 document** was found and catalogued, with
 | Machine-readable register map | [canonical JSON](registers/canonical/hardware.json), [schema](registers/schemas/hardware.schema.json), [generated reference](registers/generated/reference.md), [CSV](registers/generated/registers.csv), [candidate C constants](registers/generated/candidates.h) |
 | Source/evidence database | [sources](evidence/sources.json), [files](evidence/files.json), [findings](evidence/findings.json), [contradictions](evidence/contradictions.json), [artifacts](evidence/artifacts.json) |
 | Family compatibility analysis | [family matrix](comparisons/chip-family.md), [mainline comparison JSON](comparisons/rg35xx-vs-mainline-s500.json), [DT changes](comparisons/gist-vs-batocera-2100.md) |
-| Boot-chain documentation | [boot and dependencies](docs/boot-chain.md) · [U-Boot startup and relocation](docs/uboot-runtime-reference.md) · [Continuous pre-relocation startup](reports/uboot-pre-relocation-reconstruction.md) |
+| Boot-chain documentation | [boot and dependencies](docs/boot-chain.md) · [U-Boot startup and relocation](docs/uboot-runtime-reference.md) · [Continuous pre-relocation startup](reports/uboot-pre-relocation-reconstruction.md) · [Continuous relocation and runtime initialization](reports/uboot-relocation-reconstruction.md) |
 | Linux compatibility report | [driver assessment](reports/linux-compatibility.md), [structured report](reports/linux-compatibility.json) |
 | Reusable tools | [commands, installation and reproduction](tools/README.md) |
 | Coverage/gaps | [coverage](reports/coverage-matrix.md), [gaps](reports/knowledge-gaps.md) |

@@ -49,6 +49,24 @@ class Validation(unittest.TestCase):
         sample['machine']['dram_sha256'] = '1234'
         self.assertNotEqual(startup.checkpoint_sha256(sample), expected)
 
+    def test_budget_restricted_control_is_not_a_reference_and_correction_is_recorded(self):
+        self.assertEqual(startup.SCENARIOS['instruction-budget'].classification,
+                         'continuous control with a restricted instruction budget')
+        self.assertEqual(startup.SCENARIOS['uart-stall'].classification,
+                         'continuous with a fault-injected or synthetic control')
+        import json
+        doc = json.loads(startup.EVIDENCE.read_bytes())
+        correction, = doc['corrections']
+        self.assertEqual((correction['id'], correction['scenario'], correction['format_version_before']),
+                         ('STARTUP-CLASS-001', 'instruction-budget', 1))
+        run = doc['releases']['koriki-v1.0']['scenarios']['instruction-budget']
+        self.assertEqual(run['classification'], correction['corrected'])
+        self.assertEqual(run['terminal']['outcome'], 'instruction-budget')
+        references = [run for data in doc['releases'].values() for name, run in data['scenarios'].items()
+                      if run['classification'] == 'continuous reference under modeled hardware']
+        self.assertEqual(len(references), 10)
+        self.assertTrue(all(run['terminal']['outcome'] == B for run in references))
+
     def test_serialization_and_matrix_are_deterministic(self):
         self.assertEqual(startup.evidence_bytes({'b': 1, 'a': [2]}), b'{"a":[2],"b":1}\n')
         for release in startup.static.RELEASES:

@@ -1,0 +1,101 @@
+[
+  {
+    "folder": "vendor-uboot",
+    "git_blob_sha1": "63bcd7d04192ac29a4ba4ad1f036f4cf60fa9c9f",
+    "license": "GPL-2.0+",
+    "path": "drivers/mmc/owl_mmc.c",
+    "relation": "related-source behavior reference for a declared peripheral model",
+    "repository": "https://github.com/rg35xx-cfw/u-boot_s500",
+    "revision": "0a557e37a5274d40bcd357585d4bcd3b73619371",
+    "scope": "SD host register protocol: CTL.TS start/complete, TM modes, STATE CLNR/CRC7ER/DAT0S, response packing, DMA setup",
+    "sha256": "b1213818870ffac6d28b8fd8e120bdf7d0a1fe067afc75a05adf7624f208bdd6"
+  },
+  {
+    "folder": "vendor-uboot",
+    "git_blob_sha1": "4c06a9c12247bb56f7dc674bd473f367eae02f82",
+    "license": "GPL-2.0+",
+    "path": "arch/arm/include/asm/arch-owl/owl_mmc.h",
+    "relation": "related-source behavior reference for a declared peripheral model",
+    "repository": "https://github.com/rg35xx-cfw/u-boot_s500",
+    "revision": "0a557e37a5274d40bcd357585d4bcd3b73619371",
+    "scope": "SD controller bases, register offsets, control/state bits and stride-mode DMA modes",
+    "sha256": "6ba073dd220c9b881a2199926981092bc5f538bf0a2483f09c17c4cd2e19ed8f"
+  },
+  {
+    "folder": "vendor-uboot",
+    "git_blob_sha1": "93d9248c971b11e18451583fde10c2c94ee51c7b",
+    "license": "GPL-2.0+",
+    "path": "arch/arm/include/asm/arch-owl/owl_dma.h",
+    "relation": "related-source behavior reference for a declared peripheral model",
+    "repository": "https://github.com/rg35xx-cfw/u-boot_s500",
+    "revision": "0a557e37a5274d40bcd357585d4bcd3b73619371",
+    "scope": "DMA channel register offsets and the start/stop/started bit",
+    "sha256": "a26c3652d7ac7dfeed009a3a26bd2d6141cac525aed590b6e4383df38229a3a5"
+  },
+  {
+    "folder": "vendor-uboot",
+    "git_blob_sha1": "7c3701308cfc2b30d62b961958dc2784cb0d5cb1",
+    "license": "GPL-2.0+",
+    "path": "arch/arm/include/asm/arch-owl/actions_reg_atm7059.h",
+    "relation": "related-source behavior reference for a declared peripheral model",
+    "repository": "https://github.com/rg35xx-cfw/u-boot_s500",
+    "revision": "0a557e37a5274d40bcd357585d4bcd3b73619371",
+    "scope": "Register names: SPS_PG_CTL, DE, LCD, CMU and GPIO/MFP offsets used to name reset hypotheses",
+    "sha256": "38c18a93227b3744e98af8c4c66d6596e5ba1bc8d74f7d98e510e7d6c189457b"
+  },
+  {
+    "folder": "vendor-uboot",
+    "git_blob_sha1": "50a6c77f78fe0981e0372b96c5b3094db0a5ec03",
+    "license": "GPL-2.0+",
+    "path": "drivers/i2c/owl_i2c.c",
+    "relation": "related-source behavior reference for a declared peripheral model",
+    "repository": "https://github.com/rg35xx-cfw/u-boot_s500",
+    "revision": "0a557e37a5274d40bcd357585d4bcd3b73619371",
+    "scope": "I2C command bits and FIFOSTAT CECB/RNB consumed by the executed driver",
+    "sha256": "6af1f8acd02083b6d91d6238647a4ac2a747e23f119c58b53d362b40be7822b7"
+  },
+  {
+    "folder": "vendor-uboot",
+    "git_blob_sha1": "f5aabbcad4c5473bab4b7cd97fd1359442f46547",
+    "license": "GPL-2.0+",
+    "path": "drivers/video/owl_dss.c",
+    "relation": "related-source behavior reference for a declared peripheral model",
+    "repository": "https://github.com/rg35xx-cfw/u-boot_s500",
+    "revision": "0a557e37a5274d40bcd357585d4bcd3b73619371",
+    "scope": "SPS_PG_CTL bit 9 PWR_DS and bit 13 DS ACK polling; NoC priority store at 0xb0500108",
+    "sha256": "557cf26360eae18aaac467fa77a3de5cb6a15dc10aadb3ed588398577c165c1e"
+  },
+  {
+    "folder": "vendor-uboot",
+    "git_blob_sha1": "c6a89233ac8c3fd00dc4798f47eda90533022da2",
+    "license": "GPL-2.0+",
+    "path": "arch/arm/include/asm/arch-owl/regs_map_atc2603c.h",
+    "relation": "related-source behavior reference for a declared peripheral model",
+    "repository": "https://github.com/rg35xx-cfw/u-boot_s500",
+    "revision": "0a557e37a5274d40bcd357585d4bcd3b73619371",
+    "scope": "ATC2603C PMIC register names for hypothesis records",
+    "sha256": "055d5247e4e64e1df22bdf66040783e1c1261b94c06a26d31581a7f9f4882804"
+  },
+  {
+    "folder": "vendor-uboot",
+    "git_blob_sha1": "14648e37bdf284ccb683740b5ce3d05df47e3779",
+    "license": "GPL-2.0+",
+    "path": "common/env_mmc.c",
+    "relation": "related-source behavior reference for an observed retained pointer",
+    "repository": "https://github.com/rg35xx-cfw/u-boot_s500",
+    "revision": "0a557e37a5274d40bcd357585d4bcd3b73619371",
+    "scope": "env_init sets gd->env_addr to the linked default_environment before relocation",
+    "sha256": "7db93949d2c8d824fc3bfad533997391df8271b7a57f81b66fbf61880126b9dd"
+  },
+  {
+    "folder": "vendor-uboot",
+    "git_blob_sha1": "af59c72e1fd7d502f4899d99e8a1458cc7354d13",
+    "license": "GPL-2.0+",
+    "path": "common/env_common.c",
+    "relation": "related-source behavior reference for an observed retained pointer",
+    "repository": "https://github.com/rg35xx-cfw/u-boot_s500",
+    "revision": "0a557e37a5274d40bcd357585d4bcd3b73619371",
+    "scope": "env_get_addr dereferences gd->env_addr after relocation while env_valid is set",
+    "sha256": "e7a51cc454e69567de1075792bb8fe2b743159d518397e2812d867e3823b1d1d"
+  }
+]
