@@ -2111,3 +2111,75 @@ Evidence:
 - [koriki-v1.0-release / evidence/firmware/uboot-startup.json, loaded_bounds, FDT provenance and padding controls](https://github.com/rg35xx-cfw/Koriki/releases/tag/koriki_rg35xx_v1.0)
 
 Limits: Unknown DRAM patterns affect the copied padding hash. The tested tree, allocation and instruction results agree through pre-relocation. Physical RAM contents and later uses remain open.
+
+## BOOT-035
+
+All five pinned U-Boot images execute their original relocation routine from the live pre-relocation checkpoint on both modeled SD0 and SD2 paths. The copy, all 6,596 (December) or 6,602 (March family) R_ARM_RELATIVE records, the relocated return, VBAR update and BSS clear match an independent reference model in all ten reference runs.
+
+**Confidence:** strongly-supported · **Scope:** release-binary · **Validation:** reproducible-emulation
+
+Evidence:
+
+- [koriki-v1.0-release / evidence/firmware/uboot-relocation.json, reference matrix, copy, fixups and bss_result](https://github.com/rg35xx-cfw/Koriki/releases/tag/koriki_rg35xx_v1.0)
+
+Limits: Unicorn executes relocated code coherently. Physical cache, TLB and branch-predictor visibility are not established.
+
+## BOOT-036
+
+The December copy loop transfers 0xa0590 bytes for a 0xa058c nominal span. The extra word is the first relocation record's r_offset, lands at the first relocated BSS word and is cleared by the original BSS loop.
+
+**Confidence:** strongly-supported · **Scope:** release-binary · **Validation:** reproducible-emulation
+
+Evidence:
+
+- [koriki-v1.0-release / evidence/firmware/uboot-relocation.json, stock-221203 and stock-221223 copy and bss_result](https://github.com/rg35xx-cfw/Koriki/releases/tag/koriki_rg35xx_v1.0)
+
+Limits: Emulated memory contents only.
+
+## BOOT-037
+
+After relocation, board_init_r runs the 28-slot runtime schedule. Slots 0-26 return zero and slot 27 first enters main_loop on all ten SD0/SD2 references, under declared I2C/PMIC, SD/DMA, power-gate and reset-hypothesis models. The firmware reads both environment copies from the card, rejects them and uses its default environment.
+
+**Confidence:** strongly-supported · **Scope:** release-binary · **Validation:** reproducible-emulation
+
+Evidence:
+
+- [koriki-v1.0-release / evidence/firmware/uboot-relocation.json, runtime_schedule, storage and peripherals](https://github.com/rg35xx-cfw/Koriki/releases/tag/koriki_rg35xx_v1.0)
+
+Limits: PMIC ADC, HDMI hot-plug and other reset values are hypotheses that steer firmware decisions. The display, SD and PMIC electrical behavior is not validated. No command or boot script is executed.
+
+## BOOT-038
+
+gd->env_addr keeps the linked default_environment address 0x0507901f after relocation because CONFIG_SYS_EXTRA_ENV_RELOC is not set. During environment init the relocated env_get_char reads the default environment text from the original image, so that image interval must remain intact until the slot completes.
+
+**Confidence:** strongly-supported · **Scope:** release-binary · **Validation:** reproducible-emulation
+
+Evidence:
+
+- [koriki-v1.0-release / evidence/firmware/uboot-relocation.json, stale_original_image and the runtime-out-of-bounds control](https://github.com/rg35xx-cfw/Koriki/releases/tag/koriki_rg35xx_v1.0)
+
+Limits: Lifetime established through the command-loop boundary only.
+
+## BOOT-039
+
+The display driver sizes memory from DDR controller register 0xb0290028 with a 256 MiB floor and ignores gd->ram_size. At 256 MiB the framebuffer (0x0fc00000) and kinfo (0x0fb00000) lie inside U-Boot's reserved malloc arena. In the synthetic 128 MiB model the framebuffer memset writes beyond RAM.
+
+**Confidence:** strongly-supported · **Scope:** release-binary · **Validation:** reproducible-emulation
+
+Evidence:
+
+- [koriki-v1.0-release / evidence/firmware/uboot-relocation.json, heap_ownership, peripherals and the 128m scenarios](https://github.com/rg35xx-cfw/Koriki/releases/tag/koriki_rg35xx_v1.0)
+
+Limits: 128 and 512 MiB are synthetic emulator configurations, not confirmed RG35XX parts. No observed allocation reached the display interval before main_loop.
+
+## BOOT-040
+
+The runtime SVC stack grows about 257 KiB below the reserved startup SP into memory no startup reservation covers, because the environment-init slot places a 128 KiB read buffer on the stack. The 0x1410-byte exception-stack reservation is not used by it.
+
+**Confidence:** strongly-supported · **Scope:** release-binary · **Validation:** reproducible-emulation
+
+Evidence:
+
+- [koriki-v1.0-release / evidence/firmware/uboot-relocation.json, stack and per-slot stack_low](https://github.com/rg35xx-cfw/Koriki/releases/tag/koriki_rg35xx_v1.0)
+
+Limits: Depth measured at basic-block boundaries through the command-loop boundary under the declared models.
