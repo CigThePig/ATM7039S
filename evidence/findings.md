@@ -2170,7 +2170,7 @@ Evidence:
 
 - [koriki-v1.0-release / evidence/firmware/uboot-relocation.json, heap_ownership, peripherals and the 128m scenarios](https://github.com/rg35xx-cfw/Koriki/releases/tag/koriki_rg35xx_v1.0)
 
-Limits: 128 and 512 MiB are synthetic emulator configurations, not confirmed RG35XX parts. No observed allocation reached the display interval before main_loop.
+Limits: 128 and 512 MiB are synthetic emulator configurations, not confirmed RG35XX parts. This is an overlapping reservation: allocation lifetimes (free, realloc, chunk metadata) are not observed, so no collision with a live allocation is demonstrated. No observed allocation result reached the display interval before main_loop.
 
 ## BOOT-040
 

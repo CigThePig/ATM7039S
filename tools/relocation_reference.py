@@ -18,96 +18,110 @@ The model follows those semantics exactly, including the do-while shape of
 both loops, unsigned comparisons, 32-bit wrapping, the order of reads and
 writes within each iteration and the use of the live (possibly overwritten)
 record table. Separate research guards classify records the original routine
-would accept but that would be unsafe in the modeled memory map.
+would accept but that would be unsafe in the modeled memory map; a guard never
+changes what the original routine is predicted to do.
+
+Memory is a sparse, page-granular model with an explicit known/unknown map
+(``SparseMemory``). Host resources are bounded before allocation: the transfer
+and the record walk are counted in closed form and rejected with
+``NotPredictable`` when they exceed the research bounds below, instead of
+allocating a contiguous host buffer spanning the source and destination.
+Format history: format 1 (revision 7e53319) used a contiguous span with a
+mis-grouped bounds test; format 2 is this module. See
+reports/uboot-relocation-corrective-review.md.
 """
 from dataclasses import dataclass, field
 import hashlib
 import struct
 
-U32 = 1 << 32
+from intervals import U32, IntervalError, check_interval, covers, wrap32, wraps32
+
+FORMAT = 2
 RELATIVE = 23
 STRIDE = 8
+PAGE = 0x1000
+MAX_TRANSFER = 64 << 20        # research bound on the monitor copy (the reference copies are < 1 MiB)
+MAX_RECORDS = 1 << 20          # research bound on the relocation walk
+MAX_PAGES = 1 << 16            # 256 MiB of touched model pages
 
 
 def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
+class NotPredictable(ValueError):
+    """The original routine's behaviour is outside what the reference can model within its bounds."""
+
+    def __init__(self, classification, message):
+        super().__init__(message)
+        self.classification = classification
+
+
 class SparseMemory:
-    """Byte-addressed sparse memory with an explicit unknown-byte policy."""
+    """Byte-addressed 32-bit memory with an explicit known/unknown map.
 
-    def __init__(self):
-        self.pages = {}
-        self.unknown_reads = []
+    Bytes become known when loaded or written with known data. Reads return
+    ``(bytes, all_known)``; an unknown byte reads as zero *and* is reported as
+    unknown, never silently treated as a zero the firmware stored. Addresses
+    are 32-bit: an access whose interval crosses 2**32 raises ``IntervalError``
+    (the caller decides how the original instruction would behave there).
+    """
 
-    def load(self, address, data):
-        for offset in range(0, len(data)):
-            self._page(address + offset)[(address + offset) & 0xfff] = data[offset]
-        return self
+    def __init__(self, max_pages=MAX_PAGES):
+        self.pages, self.known = {}, {}
+        self.max_pages = max_pages
+        self.unknown_reads = 0
 
-    def _page(self, address, create=True):
-        key = (address & (U32 - 1)) >> 12
+    def _check(self, address, size):
+        if size < 0 or address < 0 or wraps32(address, size):
+            raise IntervalError(f'access [{address:#x}, {address + size:#x}) leaves the 32-bit address space')
+
+    def _page(self, key):
         page = self.pages.get(key)
-        if page is None and create:
-            page = self.pages[key] = bytearray(0x1000)
-            page.extend(b'')  # page contents start as zero; reads track that separately
-            self.pages[key] = page
-            self.known = getattr(self, 'known', set())
-        return page
+        if page is None:
+            if len(self.pages) >= self.max_pages:
+                raise NotPredictable('host-resource-bound', 'reference memory page bound exceeded')
+            page = self.pages[key] = bytearray(PAGE)
+            self.known[key] = bytearray(PAGE)
+        return page, self.known[key]
 
-    def write(self, address, data):
-        self.known = getattr(self, 'known', set())
-        for index, byte in enumerate(data):
-            a = (address + index) % U32
-            self._page(a)[a & 0xfff] = byte
-            self.known.add(a)
+    def write(self, address, data, known=True):
+        self._check(address, len(data))
+        mark = (b'\x01' if known else b'\x00')
+        offset = 0
+        while offset < len(data):
+            a = address + offset
+            key, o = a >> 12, a & (PAGE - 1)
+            n = min(PAGE - o, len(data) - offset)
+            page, kmap = self._page(key)
+            page[o:o + n] = data[offset:offset + n]
+            kmap[o:o + n] = mark * n
+            offset += n
 
-    def read(self, address, size):
-        self.known = getattr(self, 'known', set())
-        out = bytearray()
-        for index in range(size):
-            a = (address + index) % U32
-            if a not in self.known:
-                self.unknown_reads.append(a)
-            page = self._page(a, create=False)
-            out.append(page[a & 0xfff] if page is not None else 0)
-        return bytes(out)
-
-    def word(self, address):
-        return struct.unpack('<I', self.read(address, 4))[0]
-
-    def put_word(self, address, value):
-        self.write(address, struct.pack('<I', value % U32))
-
-
-class FastImage:
-    """Contiguous known memory for the reference path; falls back to sparse outside it."""
-
-    def __init__(self, start, data):
-        self.start, self.data = start, bytearray(data)
-        self.extra = SparseMemory()
-
-    def _inside(self, address, size):
-        return self.start <= address and address + size <= self.start + len(self.data)
+    load = write
 
     def read(self, address, size):
-        if self._inside(address, size):
-            o = address - self.start
-            return bytes(self.data[o:o + size])
-        return self.extra.read(address, size)
+        self._check(address, size)
+        out, all_known, offset = bytearray(), True, 0
+        while offset < size:
+            a = address + offset
+            key, o = a >> 12, a & (PAGE - 1)
+            n = min(PAGE - o, size - offset)
+            page = self.pages.get(key)
+            if page is None:
+                out += bytes(n)
+                all_known = False
+            else:
+                out += page[o:o + n]
+                if all_known and self.known[key].count(0, o, o + n):
+                    all_known = False
+            offset += n
+        if not all_known:
+            self.unknown_reads += 1
+        return bytes(out), all_known
 
-    def write(self, address, data):
-        if self._inside(address, len(data)):
-            o = address - self.start
-            self.data[o:o + len(data)] = data
-        else:
-            self.extra.write(address, data)
-
-    def word(self, address):
-        return struct.unpack('<I', self.read(address, 4))[0]
-
-    def put_word(self, address, value):
-        self.write(address, struct.pack('<I', value % U32))
+    def is_known(self, address, size):
+        return self.read(address, size)[1]
 
 
 def parse_records(table):
@@ -117,23 +131,43 @@ def parse_records(table):
             for i, (offset, info) in enumerate(struct.iter_unpack('<II', table))]
 
 
+def loop_count(start, bound, stride):
+    """Iterations of ``do { ...; p += stride } while (p < bound)`` with 32-bit unsigned p, in closed form.
+
+    Raises ``NotPredictable('non-terminating-loop')`` when p would wrap through 2**32 before reaching the
+    bound, which makes the original loop run indefinitely.
+    """
+    check_interval(start, start, what='loop start')
+    check_interval(bound, bound, what='loop bound')
+    first = start + stride
+    if first >= U32:                       # the first increment wraps
+        first -= U32
+        if first >= bound:
+            return 1
+        start, first = first - stride, first
+    if first >= bound:
+        return 1
+    count = 1 + -(-(bound - first) // stride)
+    if start + stride * count >= U32:
+        raise NotPredictable('non-terminating-loop', 'loop pointer wraps through 2**32 before the bound')
+    return count
+
+
 def copy_iterations(base, copy_end):
     """The do-while loop copies once, then repeats while src < copy_end (unsigned)."""
-    count, src = 0, base
-    while True:
-        count += 1
-        src = (src + STRIDE) % U32
-        if not src < copy_end:
-            return count
-        if count > U32 // STRIDE:
-            raise ValueError('copy loop does not terminate')
+    return loop_count(base, copy_end, STRIDE)
 
 
 def bss_stores(start, end):
     """The clear loop tests before each store: while r0 < r1 store word, advance 4."""
     if start % 4:
         raise ValueError('unaligned BSS start')
-    return 0 if start >= end else (end - start + 3) // 4
+    if start >= end:
+        return 0
+    count = -(-(end - start) // 4)
+    if start + 4 * count >= U32:
+        raise NotPredictable('non-terminating-loop', 'BSS pointer wraps through 2**32 before the bound')
+    return count
 
 
 @dataclass
@@ -153,117 +187,139 @@ class Inputs:
     preexisting: bytes | None = None  # destination bytes before the copy if known (else unknown)
 
 
+def validate(p):
+    """Reject inputs that are not 32-bit values or that would need unbounded host work, before allocating."""
+    for name in ('base', 'copy_end', 'rel_start', 'rel_end', 'bss_start', 'bss_end', 'destination', 'continuation'):
+        value = getattr(p, name)
+        if not isinstance(value, int) or not 0 <= value < U32:
+            raise IntervalError(f'{name} {value!r} is not a 32-bit address')
+    if not 0 <= p.capacity <= U32 or not 0 <= p.monitor_extent <= U32:
+        raise IntervalError('capacity or monitor extent outside the 32-bit address space')
+    if wraps32(p.base, len(p.image)):
+        raise IntervalError('linked image crosses the top of the address space')
+    if len(p.image) > MAX_TRANSFER + (MAX_RECORDS * 8):
+        raise NotPredictable('host-resource-bound', 'linked image larger than the research bound')
+
+
 def predict(inputs):
     """Return the expected relocation products using the routine semantics."""
     p = inputs
-    delta = (p.destination - p.base) % U32
-    result = dict(delta=delta, destination=p.destination, linked_base=p.base)
+    validate(p)
+    delta = wrap32(p.destination - p.base)
+    result = dict(format=FORMAT, delta=delta, destination=p.destination, linked_base=p.base)
     if delta == 0:
         result.update(zero_delta=True, iterations=0, transfer=[p.base, p.base], records=[], writes=[],
                       continuation=p.continuation, relocated_sha256=None)
         return result
     iterations = copy_iterations(p.base, p.copy_end)
     transfer = iterations * STRIDE
-    span_end = max(p.base + len(p.image), p.destination + transfer, p.rel_end)
-    span_start = min(p.base, p.destination)
-    memory = bytearray(span_end - span_start)
-    known = bytearray(span_end - span_start)
-
-    def put(address, data):
-        o = address - span_start
-        memory[o:o + len(data)] = data
-        known[o:o + len(data)] = b'\x01' * len(data)
-
-    def get(address, size):
-        o = address - span_start
-        if not 0 <= o and o + size <= len(memory):
-            raise ValueError(f'reference access outside modeled span at {address:#x}')
-        return bytes(memory[o:o + size]), all(known[o:o + size])
-
+    if transfer > MAX_TRANSFER:
+        raise NotPredictable('host-resource-bound', f'transfer of {transfer:#x} bytes exceeds the research bound')
+    if wraps32(p.destination, transfer) or wraps32(p.base, transfer):
+        raise NotPredictable('address-space-wrap', 'monitor copy crosses the top of the 32-bit address space')
+    walk = loop_count(p.rel_start, p.rel_end, STRIDE)
+    if walk > MAX_RECORDS:
+        raise NotPredictable('host-resource-bound', f'relocation walk of {walk} records exceeds the research bound')
+    memory = SparseMemory()
     if p.preexisting is not None:
-        put(p.destination, p.preexisting)
-    put(p.base, p.image)
+        memory.write(p.destination, p.preexisting)
+    memory.load(p.base, p.image)
     src, dst = p.base, p.destination
     unknown_copy = []
     for _ in range(iterations):
-        data, ok = get(src, STRIDE)
+        data, ok = memory.read(src, STRIDE)
         if not ok:
             unknown_copy.append(src)
-        put(dst, data)
+        memory.write(dst, data, known=ok)
         src += STRIDE
         dst += STRIDE
-    copied, _ = get(p.destination, transfer)
+    copied, _ = memory.read(p.destination, transfer)
+    copy_len = p.copy_end - p.base if p.copy_end >= p.base else 0
     result.update(zero_delta=False, iterations=iterations, transfer=[p.base, p.base + transfer],
                   nominal_copy=[p.base, p.copy_end], extra_bytes=transfer - (p.copy_end - p.base),
                   destination_interval=[p.destination, p.destination + transfer],
                   copied_sha256=sha(copied), unknown_copy_reads=unknown_copy,
                   source_overwritten=p.destination < p.base + transfer and p.base < p.destination + transfer)
     # Relocation walk reads the live table, which an overlapping copy may have modified.
-    records, writes = [], []
-    address = p.rel_start
+    records, writes, unpredictable = [], [], []
     monitor = (p.destination, p.destination + p.monitor_extent)
-    copied_interval = (p.destination, p.destination + transfer)
-    while True:
-        raw, _ = get(address, 8)
+    initialized = (p.destination, p.destination + copy_len)
+    address = p.rel_start
+    for index in range(walk):
+        if wraps32(address, 8):
+            raise NotPredictable('address-space-wrap', 'relocation record crosses the top of the address space')
+        raw, record_known = memory.read(address, 8)
         offset, info = struct.unpack('<II', raw)
-        index = (address - p.rel_start) // 8
         row = dict(index=index, record_address=address, r_offset=offset, r_info=info,
                    type=info & 0xff, symbol=info >> 8)
+        if not record_known:
+            row['record_known'] = False
         address += 8
-        if info & 0xff == RELATIVE:
-            target = (offset + delta) % U32
-            row['runtime_patch_address'] = target
-            guards = []
-            if target % 4:
-                guards.append('misaligned-target')
-            if not monitor[0] <= target and target + 4 <= monitor[1]:
-                guards.append('outside-reserved-monitor')
-            elif not copied_interval[0] <= target and target + 4 <= copied_interval[1]:
-                guards.append('outside-copied-image')
-            if target + 4 > p.capacity:
-                guards.append('outside-modeled-ram')
-            if row['symbol']:
-                guards.append('nonzero-symbol-index')
-            row['guards'] = guards
-            if 'outside-modeled-ram' in guards or not (span_start <= target and target + 4 <= span_end):
-                row['classification'] = 'not-predictable-outside-model'
-                records.append(row)
-                if not address < p.rel_end:
-                    break
-                continue
-            old, ok = get(target, 4)
-            before = struct.unpack('<I', old)[0]
-            after = (before + delta) % U32
-            put(target, struct.pack('<I', after))
-            row.update(original_word=before, expected_word=after, known_input=ok,
-                       linked_patch_address=offset,
+        if info & 0xff != RELATIVE:
+            row['classification'] = 'skipped-by-firmware-type'
+            records.append(row)
+            continue
+        target = wrap32(offset + delta)
+        row['runtime_patch_address'] = target
+        guards = []
+        if target % 4:
+            guards.append('misaligned-target')
+        if not covers(*monitor, target, 4):
+            guards.append('outside-reserved-monitor')
+        elif not covers(*initialized, target, 4):
+            guards.append('outside-copied-image')
+        if wraps32(target, 4):
+            guards.append('crosses-32-bit-boundary')
+        if not covers(0, p.capacity, target, 4):
+            guards.append('outside-modeled-ram')
+        if row['symbol']:
+            guards.append('nonzero-symbol-index')
+        row['guards'] = guards
+        row['target_region'] = ('initialized-image' if covers(*initialized, target, 4) else
+                                'runtime-bss' if covers(*monitor, target, 4) else 'outside-monitor')
+        if 'outside-modeled-ram' in guards:
+            # The original ldr/str would access memory the model does not back: no value is manufactured.
+            row['classification'] = 'not-predictable-outside-model'
+            records.append(row)
+            continue
+        old, ok = memory.read(target, 4)
+        before = struct.unpack('<I', old)[0]
+        after = wrap32(before + delta)
+        row.update(linked_patch_address=offset, known_input=ok)
+        if not ok:
+            # The firmware stores (unknown + delta); the byte contents stay unknown.
+            memory.write(target, struct.pack('<I', after), known=False)
+            row.update(original_word=None, expected_word=None, classification='applied-unknown-input')
+            unpredictable.append(target)
+        else:
+            memory.write(target, struct.pack('<I', after))
+            row.update(original_word=before, expected_word=after,
                        classification='applied' if not guards else 'applied-but-guarded')
             writes.append((target, after))
-        else:
-            row['classification'] = 'skipped-by-firmware-type'
         records.append(row)
-        if not address < p.rel_end:
-            break
-    relocated, _ = get(p.destination, transfer)
+    relocated, _ = memory.read(p.destination, transfer)
     duplicates = len(writes) - len({a for a, _ in writes})
-    result.update(records=records, writes=writes, duplicate_targets=duplicates,
+    bss_lo, bss_hi = wrap32(p.bss_start + delta), wrap32(p.bss_end + delta)
+    result.update(records=records, writes=writes, unpredictable_writes=unpredictable, duplicate_targets=duplicates,
                   relocated_sha256=sha(relocated), relocated=relocated,
-                  continuation=(p.continuation + delta) % U32,
-                  bss=dict(runtime=[(p.bss_start + delta) % U32, (p.bss_end + delta) % U32],
-                           stores=bss_stores((p.bss_start + delta) % U32, (p.bss_end + delta) % U32)))
+                  continuation=wrap32(p.continuation + delta),
+                  bss=dict(runtime=[bss_lo, bss_hi], stores=bss_stores(bss_lo, bss_hi)))
     after_bss = bytearray(relocated)
-    lo, hi = result['bss']['runtime']
-    for a in range(lo, min(hi, p.destination + transfer), 1):
-        if p.destination <= a:
-            after_bss[a - p.destination] = 0
+    lo = max(bss_lo, p.destination) - p.destination
+    hi = min(bss_hi, p.destination + transfer) - p.destination
+    if lo < hi:
+        after_bss[lo:hi] = bytes(hi - lo)
     result['post_bss_sha256'] = sha(bytes(after_bss))
     tables = {}
-    patched = {a: v for a, v in writes}
+    patched = {a for a, _ in writes}
     for name, (start, count) in p.tables.items():
         rows = []
         for i in range(count):
             linked = start + 4 * i
-            runtime = (linked + delta) % U32
+            runtime = wrap32(linked + delta)
+            if not (covers(p.destination, p.destination + transfer, runtime, 4) and
+                    covers(p.base, p.base + len(p.image), linked, 4)):
+                raise IntervalError(f'table {name} entry {i} lies outside the copied image')
             word = struct.unpack_from('<I', relocated, runtime - p.destination)[0]
             original = struct.unpack_from('<I', p.image, linked - p.base)[0]
             rows.append(dict(index=i, linked_slot=linked, runtime_slot=runtime, linked_target=original,
@@ -275,10 +331,11 @@ def predict(inputs):
 
 def summary(prediction):
     """Drop bulky members for evidence."""
-    keep = {k: v for k, v in prediction.items() if k not in ('relocated', 'records', 'writes')}
+    keep = {k: v for k, v in prediction.items() if k not in ('relocated', 'records', 'writes', 'unpredictable_writes')}
     records = prediction.get('records', [])
     keep['record_count'] = len(records)
     keep['write_count'] = len(prediction.get('writes', []))
+    keep['unpredictable_write_count'] = len(prediction.get('unpredictable_writes', []))
     keep['classifications'] = {}
     for row in records:
         keep['classifications'][row['classification']] = keep['classifications'].get(row['classification'], 0) + 1

@@ -26,12 +26,16 @@ import json
 import os
 from pathlib import Path
 import struct
+import sys
 
 from unicorn import (Uc, UC_HOOK_BLOCK, UC_HOOK_CODE, UC_HOOK_INTR, UC_HOOK_MEM_READ, UC_HOOK_MEM_WRITE,
                      UC_MEM_FETCH_UNMAPPED, UcError)
 from unicorn import arm_const
 
 import boot_chain as boot
+import experiment_cache as cache
+import intervals as iv
+import runtime_state_inventory as inventory
 import relocation_reference as ref
 import sd2_dram_analysis as sd2
 import uboot_analysis as static
@@ -39,7 +43,7 @@ import uboot_runtime_models as models
 import uboot_startup as startup
 from unified_loader import BoundaryError
 
-VERSION = 1
+VERSION = 2   # format 1: revision 7e53319, evidence SHA-256 4a531df1… (see CHECKPOINT_HISTORY)
 EVIDENCE = static.ROOT / 'evidence/firmware/uboot-relocation.json'
 STARTUP_EVIDENCE = startup.EVIDENCE
 U32 = 1 << 32
@@ -47,7 +51,80 @@ B = startup.CHECKPOINTS[1]
 CHECKPOINTS = ('relocation-entry', 'monitor-copy-complete', 'relocation-fixups-complete',
                'relocated-continuation', 'relocated-bss-cleared', 'board-init-r-entry', 'command-loop-entry')
 LETTERS = dict(zip(CHECKPOINTS, 'CDEFGHI'))
-CHECKPOINT_FORMAT = 1
+TERMINAL_FIELDS = ('outcome', 'pc', 'linked_pc', 'phase', 'blocks')
+HEAP_TERMS = {
+    'reserved_arena': 'the [heap, monitor) interval reserved by board_init_f arithmetic',
+    'initialized_arena': 'the reserved arena after the original mem_malloc_init cleared it (slot init-runtime-heap)',
+    'observed_request': 'a malloc/calloc entry with its arguments; calloc sizes are the 32-bit product',
+    'observed_result': 'the value returned to that call site with the matching stack pointer',
+    'requested_size': 'bytes asked for; chunk headers and alignment padding are not included',
+    'observed_request_high_water': 'end of the highest requested interval returned inside the arena so far',
+    'live_allocation': 'not established by this observer (no free/realloc/metadata tracking)',
+    'allocator_metadata': 'not observed (dlmalloc chunk headers, bins, top chunk)',
+    'independently_placed_data': 'CPU or DMA writes inside the arena by code that did not obtain the interval from '
+                                 'an observed call (e.g. framebuffer and kinfo placement); ownership is unknown',
+    'unknown_ownership': 'every arena byte not inside an observed result interval',
+}
+CHECKPOINT_FORMAT = 2         # format 1: revision 7e53319 (see CHECKPOINT_HISTORY)
+TRACE_FORMAT = 2
+CHECKPOINT_HISTORY = [
+    dict(format=1, revision='7e53319a88f7ea672cf312f66ce7565ae7009d28',
+         evidence_sha256='4a531df1127b33d44fb9f81022af424a93a6789dd019538c338e9fd9d992a437',
+         omitted='pending DMA and allocator returns bound by count only; SD card app/rca/blocklen/size and command '
+                 'history; PMIC known/hypothesis state; memory mappings; observer state; read/write and '
+                 'known/unknown indistinguishable in the MMIO trace; values truncated to 32 bits in the write trace',
+         scenario_identity='full scenario including the stopping boundary; replay rewrote it'),
+    dict(format=2, change='complete identities for pending operations and card state, mapping and observer digests, '
+                          'trace format 2, scenario identity without the stopping boundary, live-state verification '
+                          'at replay, pre-injection checkpoint at the stopping boundary'),
+]
+CONTINUATION_REQUIREMENTS = ('execution-bounds', 'memory-read-bounds', 'memory-write-bounds', 'dma-commit',
+                             'mmio-dispatch', 'exception-trap')
+TRACE_ENCODINGS = {
+    'block_trace': 'per executed block: <II address, size> (unchanged from format 1)',
+    'cpu_write_trace': 'per CPU store observed by the write hook: <IBQ address, width, value (64-bit)>; DMA commits '
+                       'and harness control writes are not CPU stores and are not in this trace',
+    'dma_write_trace': 'per DMA commit: <II destination, length> + SHA-256 of the committed bytes',
+    'mmio_trace': 'per modeled access: <BIIBBQ op (0 read, 1 write), runtime PC, address, width, value known, value> '
+                  '+ first 8 bytes of SHA-256(rule)',
+    'format_1': 'write trace <IIB address, value truncated to 32 bits, width>; MMIO <IIBI pc, address, width, value or 0> '
+                'without the operation or a known flag',
+}
+CORRECTIONS = [
+    dict(id='RELOC-CORR-001', component='relocation_reference', kind='verifier',
+         summary='Bounds test "not 0 <= o and o + size <= n" accepted reads and writes past the modeled span; guard tests '
+                 'flagged only targets below the monitor or copied image; SparseMemory.load did not mark bytes known; '
+                 'contiguous host buffer spanning source and destination; unbounded Python copy-count loop.',
+         effect='No committed format-1 prediction depended on an out-of-span access; control classifications for '
+                'targets above the copied image are corrected. Replaced by a bounded sparse model (reference format 2).'),
+    dict(id='RELOC-CORR-002', component='Runtime.stop', kind='failure-reporting',
+         summary='The unexpected-relocation-write path passed pc= to stop(), which also sets pc: TypeError instead of a '
+                 'terminal record. Reserved terminal fields are now protected and the store PC is store_pc.',
+         effect='No committed run took that path.'),
+    dict(id='RELOC-CORR-003', component='checkpoint identity', kind='checkpoint-format',
+         summary='Pending DMA and allocator returns were bound by count; SD card app/rca/blocklen and history, PMIC '
+                 'hypothesis state, mappings and observer state were unbound; the stopping boundary was part of the '
+                 'scenario identity and replay rewrote it; replay did not verify the yielded live state.',
+         effect='Checkpoint format 2; all runtime checkpoint identities change by declaration.'),
+    dict(id='RELOC-CORR-004', component='experiment cache', kind='reproducibility',
+         summary='Cache entries were keyed by release and scenario name only and check/build could read them.',
+         effect='Content-addressed manifest cache (schema 2); check never reads the cache.'),
+    dict(id='RELOC-CORR-005', component='allocator observer', kind='instrumentation',
+         summary="calloc's internal malloc call was counted as a second allocation; malloc recorded r1 as an argument.",
+         effect='calls counts outer requests only; nested calls are recorded with depth and nested_in.'),
+    dict(id='RELOC-CORR-006', component='traces', kind='trace-format',
+         summary='MMIO trace did not distinguish reads from writes or unknown from zero; write trace truncated values '
+                 'to 32 bits; DMA commits were in no trace.',
+         effect='Trace format 2 (TRACE_ENCODINGS).'),
+    dict(id='RELOC-CORR-007', component='acceptance at G', kind='verification',
+         summary='BSS store count, vector targets, extra-word clearing, relocation-table preservation and pointer tables '
+                 'were recorded but not enforced.',
+         effect='Enforced for reference runs (bss_result.reference_invariants), recorded for controls.'),
+    dict(id='RELOC-CORR-008', component='region accounting', kind='instrumentation',
+         summary='Writes and DMA were attributed to the region containing their start address only; execution was '
+                 'accepted for a block that started inside the relocated text without checking its end.',
+         effect='Accesses are split at region boundaries; block ends are checked.'),
+]
 BUDGET = 40_000_000            # basic blocks executed after checkpoint B
 METHOD = ('same Unicorn machine from block 0 through U-Boot startup; deliberate policy transition at checkpoint B; '
           'original relocation and runtime instructions with declared peripheral models')
@@ -56,12 +133,16 @@ LIMITS = [
     'Unicorn executes relocated code coherently. Physical I-cache, D-cache, TLB and branch-predictor visibility are not '
     'established by these runs.',
     'Peripheral responses are declared models: UART ready, synthetic timer, I2C commands complete immediately, a read-only '
-    'SDHC card backed by the verified image in the boot slot and no card in the other slot, DMA completion at the next '
-    'instruction boundary, SPS power-gate acknowledgement and listed read-modify-write reset hypotheses.',
+    'SDHC card backed by the verified image in the boot slot and no card in the other slot, DMA completion committed at the '
+    'next basic-block boundary, SPS power-gate acknowledgement and listed read-modify-write reset hypotheses.',
     'PMIC registers without an inherited or written value use listed hypotheses. ADC readings of zero make the firmware '
     'report no wall adapter and no battery voltage.',
     'The HYP-mode path remains statically identified and unexecuted.',
     'Execution stops at the first command-loop entry. No boot command, script or Linux payload executes.',
+    'Reset hypotheses are register-global, not restricted to the sites where they were first traced.',
+    'Allocator observation covers malloc/calloc entries and returns only; live heap ownership is not established.',
+    'Unicorn commits a store before a write hook can stop it and partially commits a store that crosses unmapped '
+    'memory; terminal records state committed, partially-committed or not-committed instead of "prevented".',
 ]
 
 # Registers read before any firmware store, whose values only feed a
@@ -106,6 +187,32 @@ PMIC_HYPOTHESES = {
     0x40: ('ATC2603C_PMU_BATVADC', 0, 'battery ADC: zero voltage'),
     0x42: ('ATC2603C_PMU_WALLVADC', 0, 'wall adapter ADC: zero voltage'),
 }
+HYPOTHESIS_SCOPE = ('register-global: value 0 answers any read of this word before the firmware stores to it; '
+                    'consuming sites are observed and listed, not enforced')
+
+
+def hypothesis_provenance(results):
+    """Per-register provenance, with the consuming linked PCs observed across every run in the matrix."""
+    sites = {}
+    for result in results.values():
+        for address, row in ((result.get('peripherals') or {}).get('hypotheses') or {}).items():
+            sites.setdefault(int(address, 16), set()).update(row['consuming_sites'])
+    out = {}
+    for address, (name, rationale) in RESET_HYPOTHESES.items():
+        gic = name.startswith('GIC')
+        out[hex(address)] = dict(
+            name=name, value=0, evidence=rationale, scope=HYPOTHESIS_SCOPE,
+            source='ARM GICv2 architecture reset value' if gic else
+                   'vendor-uboot arch/arm/include/asm/arch-owl/actions_reg_atm7059.h (address and name; value not given)',
+            effect=('initial interrupt-controller state' if gic else 'no-cable HDMI path' if name == 'HDMI_CR' else
+                    'fields the firmware does not set keep 0 through a read-modify-write'),
+            uncertainty='physical reset value not established; SoC integration of the GIC' if gic else
+                        'physical reset value not established',
+            consuming_sites=sorted(sites.get(address, ())), runs_consuming=sum(
+                1 for r in results.values() if hex(address) in ((r.get('peripherals') or {}).get('hypotheses') or {})))
+    return out
+
+
 PMIC_BUS = 0xb0174000          # I2C1, selected by the firmware's own pmu_config.bus_id = 1
 
 
@@ -138,6 +245,8 @@ RELOCATION_CONTROLS = ('relocation-unsupported-type', 'relocation-symbol-index',
                        'relocation-table-bounds', 'relocation-overlap', 'incorrect-delta', 'invalid-destination',
                        'insufficient-memory', 'zero-delta', 'incorrect-continuation',
                        'invalid-bss-boundary', 'bss-nonzero-sensitivity')
+# Controls added by the corrective review (not part of the historical 50-scenario matrix).
+CORRECTIVE_CONTROLS = ('relocation-copy-bound',)
 RUNTIME_CONTROLS = ('incorrect-relocated-pointer', 'runtime-out-of-bounds', 'unknown-peripheral', 'stalled-peripheral',
                     'runtime-initializer-nonzero', 'instruction-budget', 'invalid-startup-checkpoint',
                     'incorrect-predecessor')
@@ -156,6 +265,7 @@ SCENARIOS = {item.name: item for item in (
     _s('instruction-budget', control='instruction-budget', budget=2_000),
     _s('invalid-startup-checkpoint', control='invalid-startup-checkpoint'),
     _s('incorrect-predecessor', control='incorrect-predecessor'),
+    *(_s(name, control=name, through=CHECKPOINTS[4]) for name in CORRECTIVE_CONTROLS),
 )}
 REFERENCES = ('sd0-reference', 'sd2-reference')
 CAPACITIES = ('128m', '512m')
@@ -323,6 +433,11 @@ class Release(startup.Release):
             result.update(terminal=dict(outcome=error.outcome, detail=str(error), stage='policy-transition'),
                           inherited_b=st.checkpoints[B]['sha256'])
             return result, None
+        except Exception as error:  # a harness defect before the first runtime checkpoint
+            result.update(terminal=dict(outcome='harness-internal-error', error_type=type(error).__name__,
+                                        detail=str(error), stage='policy-transition'),
+                          inherited_b=st.checkpoints[B]['sha256'])
+            return result, None
         runtime.run()
         result.update(runtime.evidence(detail))
         return result, runtime
@@ -375,10 +490,35 @@ def banked_registers(h):
     return out
 
 
+def mapping_state(h):
+    """Every Unicorn mapping with its permissions, and the contents of mappings no other digest covers."""
+    rows, other = [], hashlib.sha256()
+    for begin, end, perms in sorted(h.uc.mem_regions()):
+        rows.append([begin, end, perms])
+        covered = (begin < 0x80000000 and end < 0x80000000) or (0xb0000000 <= begin and end < 0xb0400000) or \
+            (boot.SRAM_BASE <= begin and end < boot.SRAM_BASE + boot.SRAM_SIZE)
+        if not covered:
+            other.update(struct.pack('<II', begin, end))
+            other.update(bytes(h.uc.mem_read(begin, end - begin + 1)))
+    return dict(regions=rows, uncovered_contents_sha256=other.hexdigest())
+
+
+def loader_state(h):
+    """Inherited loader fields the runtime MMIO fallback (DDR/GPIO/timer oracles) can still consult."""
+    g = h.gpio
+    return dict(phase=h.phase, stat_prev=getattr(h, '_stat_prev', None), in_memtest=getattr(h, 'in_memtest', None),
+                training=sd2.digest(getattr(h, 'training', None)), rom_failure=getattr(h, 'rom_failure', None),
+                sfvd_missing=getattr(h, 'sfvd_missing', None), insns=getattr(h, 'insns', None),
+                gpio_window=sd2.digest(getattr(g, 'window', None)), gpio_undriven=getattr(g, 'undriven', None))
+
+
+EXTENDED_FORMAT = 2   # format 1 (7e53319) lacked mappings, loader timer/oracle state and complete model state
+
+
 def extended_state(h, models_state=None):
     """Mutable emulator and model state not bound by the startup checkpoint format, as one digestible record."""
     g = h.gpio
-    return dict(
+    return dict(format=EXTENDED_FORMAT, mappings=mapping_state(h), loader_state=loader_state(h),
         cpu=cpu_state(h, banked=True),
         written_mmio=sorted(h.written_mmio), mmio_regs=sd2.word_map(h.regs),
         gpio=dict(regs=sd2.word_map(g.regs), other=sd2.word_map(g.other), now=g.now,
@@ -395,6 +535,13 @@ def extended_state(h, models_state=None):
 
 def state_digest(state):
     return sd2.digest(state)
+
+
+def scenario_identity(scenario):
+    """The scenario as bound into checkpoint identities: the stopping boundary is a request, not state."""
+    row = asdict(scenario)
+    row.pop('through')
+    return row
 
 
 # ------------------------------------------------------------- runtime observer
@@ -510,7 +657,8 @@ class Runtime:
                                     if name in ('_code', '_dram_read', '_dram_write'))
         self.blocks = self.bytes = 0
         self.block_trace = hashlib.sha256()
-        self.write_trace = hashlib.sha256()
+        self.write_trace = hashlib.sha256()      # CPU stores only (trace format 2)
+        self.dma_trace = hashlib.sha256()        # DMA commits (destination, length, content digest)
         self.mmio_trace = hashlib.sha256()
         self.phase = 'branch'
         self.cur_pc = None
@@ -522,13 +670,17 @@ class Runtime:
         self.heap_ready = False
         self.heap_post, self.heap_foreign = Coverage(), Coverage()
         self.heap_foreign_sites = Counter()
+        self.heap_dma = Coverage()
         self.alloc_high = 0
+        self.alloc_sequence = 0
+        self.alloc_entries = 0
         self.unmapped_calls = 0
         self.recent = []
         self.relocation = dict(iterations=0, copy_reads=Coverage(), copy_writes=Coverage(), writes=[],
                                consumed=[], skipped=[], unexpected_writes=[], guards=[])
         self.bss = dict(stores=0, coverage=Coverage(), nonzero=0, outside=[])
         self.cp15_trace, self.cp15_pending = [], None
+        self.sealed = None
         self.slots, self.active = [], None
         self.allocations, self.mmio_rows = [], Counter()
         self.mmio_first = {}
@@ -542,7 +694,7 @@ class Runtime:
         self._regions()
         self.region_stats = {name: dict(write=Coverage(), sites=set(), writes=0, nonzero=0)
                              for name in self.region_names}
-        self.dma = models.OwlDma(lambda a, d: self.pending_dma.append((a, d)))
+        self.dma = models.OwlDma(self._queue_dma)
         # The card sits in the slot the loader actually read from (its boot code), independent of AFI edits.
         disk, slot = self.release.disk, self.h.boot_code
         require(slot in (0, 2), 'unsupported-configuration', f'AFI boot device slot {slot} is not SD0 or SD2')
@@ -569,6 +721,8 @@ class Runtime:
             uc.hook_add(UC_HOOK_MEM_READ, self._source_read, begin=self.st.loaded[0], end=self.st.loaded[2] - 1),
             # Explicit bound: with SCTLR.M set, unbacked reads need not reach the unmapped callback.
             uc.hook_add(UC_HOOK_MEM_READ, self._beyond_read, begin=self.capacity, end=0x7fffffff),
+            # Reads that start inside RAM but end beyond it (the start-address range test above misses them).
+            uc.hook_add(UC_HOOK_MEM_READ, self._edge_read, begin=self.capacity - 8, end=self.capacity - 1),
         ]
         fdt = self.b_record['fdt']['destination_interval']
         self.hooks.append(uc.hook_add(UC_HOOK_MEM_READ, self._fdt_read, begin=fdt[0], end=fdt[1] - 1))
@@ -649,13 +803,53 @@ class Runtime:
             return None
         return self.regions[i][0]
 
+    def pieces(self, address, size):
+        """Split an access into (region, start, length) pieces so a crossing access is attributed to every region."""
+        i = bisect_right(self.region_starts, address) - 1
+        if i >= 0 and address + size <= self.regions[i][2]:
+            return ((self.regions[i][0], address, size),)
+        out, cursor, end = [], address, address + size
+        while cursor < end:
+            i = bisect_right(self.region_starts, cursor) - 1
+            if i < 0 or cursor >= self.regions[i][2]:
+                nxt = self.region_starts[i + 1] if i + 1 < len(self.region_starts) else end
+                out.append((None, cursor, min(nxt, end) - cursor))
+            else:
+                out.append((self.regions[i][0], cursor, min(self.regions[i][2], end) - cursor))
+            cursor += out[-1][2]
+        return tuple(out)
+
     # -------- hooks
     def stop(self, outcome, **detail):
+        """Record the first terminal condition and stop the emulator.
+
+        ``pc`` is the emulator PC when the stop is recorded (inside a memory hook this is the accessing
+        instruction, which may already have committed its store). Callers name other addresses explicitly
+        (``store_pc``, ``address``, ``target``). Reserved fields are never overwritten: a colliding detail key is
+        kept as ``detail_<key>`` and listed in ``reserved_field_conflicts``. Later stops are summarized in
+        ``subsequent_stops`` so the first meaningful failure is preserved.
+        """
+        conflicts = sorted(set(detail) & set(TERMINAL_FIELDS))
+        for key in conflicts:
+            detail['detail_' + key] = detail.pop(key)
+        if conflicts:
+            detail['reserved_field_conflicts'] = conflicts
         if self.terminal is None:
             pc = self.h.reg('pc')
-            self.terminal = dict(outcome=outcome, pc=pc, linked_pc=self.linked(pc), phase=self.phase,
-                                 blocks=self.blocks, **detail)
+            self.terminal = dict(outcome=outcome, pc=pc, linked_pc=self.linked(pc),
+                                 phase=getattr(self, 'phase', 'policy-transition'),
+                                 blocks=getattr(self, 'blocks', 0), **detail)
+        elif self.terminal.get('outcome') != outcome or detail:
+            later = self.terminal.setdefault('subsequent_stops', [])
+            if len(later) < 4:
+                later.append(dict(outcome=outcome, **{k: v for k, v in detail.items() if k != 'detail'}))
         self.h.uc.emu_stop()
+
+    def _access_state(self, address, size):
+        """Whether a store observed in a write hook is committed: Unicorn commits mapped bytes before faulting."""
+        mapped = sum(1 for a in range(address & ~0xfff, address + size, 0x1000) if a in self.h.dram_pages)
+        pages = len(range(address & ~0xfff, address + size, 0x1000))
+        return 'committed' if mapped == pages else 'not-committed' if not mapped else 'partially-committed'
 
     def _block(self, uc, address, size, user):
         if self.terminal:
@@ -665,6 +859,7 @@ class Runtime:
             target, data = self.pending_dma.pop(0)
             self.h._map_flat(target, len(data))
             uc.mem_write(target, data)
+            self.dma_trace.update(struct.pack('<II', target, len(data)) + hashlib.sha256(data).digest())
             self._account_dma(target, data)
         self.blocks += 1
         self.bytes += size
@@ -706,7 +901,11 @@ class Runtime:
         if address == self.hang_loop:
             self.stop('firmware-init-failure-loop', detail='board_init_r reached hang() after a failed initializer')
             return
-        if self.dest <= address < self.dest + (r['text_end'] - r['linked_base']):
+        text_end = self.dest + (r['text_end'] - r['linked_base'])
+        if self.dest <= address < text_end:
+            if address + size > text_end:
+                self.stop('unexpected-execution-target', address=address, block_size=size,
+                          detail='basic block crosses the end of the relocated text')
             return
         if self.st.loaded[0] <= address < self.st.loaded[2]:
             self.stale['executes'][address] += 1
@@ -753,10 +952,12 @@ class Runtime:
 
     def _write(self, uc, access, address, size, value, user):
         if address + size > self.capacity:
-            self.stop('out-of-bounds-access', address=address, width=size, access='write')
+            self.stop('out-of-bounds-access', address=address, width=size, access='write',
+                      access_state=self._access_state(address, size))
             return
-        self.write_trace.update(struct.pack('<IIB', address, h32(value), size))
-        name = self.region(address)
+        self.write_trace.update(struct.pack('<IBQ', address, size, value & 0xffffffffffffffff))
+        pieces = self.pieces(address, size)
+        name = pieces[0][0]
         if self.phase in ('branch', 'relocation'):
             rel = self.relocation
             if self.cur_pc == self.r['copy_store'] and self.copy_dest <= address < self.copy_dest + self.transfer:
@@ -766,31 +967,36 @@ class Runtime:
                 index, target, old, new = rel.pop('pending_store')
                 rel['writes'].append((index, target, old, h32(value)))
             else:
-                rel['unexpected_writes'].append(dict(pc=self.cur_pc, address=address, size=size, region=name))
-                self.stop('unexpected-relocation-write', address=address, pc=self.cur_pc, region=name)
+                rel['unexpected_writes'].append(dict(store_pc=self.cur_pc, address=address, size=size, region=name))
+                self.stop('unexpected-relocation-write', address=address, width=size, store_pc=self.cur_pc,
+                          region=name, access_state=self._access_state(address, size),
+                          detail='observed in the write hook after the store was issued')
             self._account(name, address, size, value, self.cur_pc)
             return
         if self.phase == 'bss':
             # BSS stores were checked at their instruction hook. Any other write is recorded.
             if not (self.cur_pc == self.rt(self.r['bss_store'])):
                 self.bss['outside'].append(dict(address=address, size=size, region=name))
-        stats = self.region_stats.get(name)
-        if name == 'runtime-heap' and self.heap_ready:
-            # After the arena is cleared, record writes that no observed allocation owns.
-            self.heap_post.add(address, address + size)
-            if address >= self.alloc_high:
-                self.heap_foreign.add(address, address + size)
-                if len(self.heap_foreign_sites) < 64 or self.blocks & 0xfff == 0:
-                    self.heap_foreign_sites[self.linked(self.h.reg('pc'))] += 1
-        if stats is not None:
-            stats['writes'] += 1
-            stats['write'].add(address, address + size)
-            if value:
-                stats['nonzero'] += 1
-            if name != 'runtime-heap' or stats['writes'] <= 4096 or not stats['writes'] & 0xffff:
-                stats['sites'].add(self.linked(self.h.reg('pc')))
-        if self.active is not None:
-            self.active['writes'][name] += 1
+        for name, lo, n in pieces:
+            piece = (value >> (8 * (lo - address))) & ((1 << (8 * n)) - 1)
+            stats = self.region_stats.get(name)
+            if name == 'runtime-heap' and self.heap_ready:
+                # After the arena is cleared: CPU stores, and those above the request high-water at store time.
+                self.heap_post.add(lo, lo + n)
+                if lo + n > self.alloc_high:
+                    above = max(lo, self.alloc_high)
+                    self.heap_foreign.add(above, lo + n)
+                    if len(self.heap_foreign_sites) < 64 or self.blocks & 0xfff == 0:
+                        self.heap_foreign_sites[self.linked(self.h.reg('pc'))] += 1
+            if stats is not None:
+                stats['writes'] += 1
+                stats['write'].add(lo, lo + n)
+                if piece:
+                    stats['nonzero'] += 1
+                if name != 'runtime-heap' or stats['writes'] <= 4096 or not stats['writes'] & 0xffff:
+                    stats['sites'].add(self.linked(self.h.reg('pc')))
+            if self.active is not None:
+                self.active['writes'][name] += 1
 
     def _account(self, name, address, size, value, pc):
         stats = self.region_stats.get(name)
@@ -800,11 +1006,22 @@ class Runtime:
             stats['nonzero'] += bool(value)
             stats['sites'].add(self.linked(pc) if pc is not None else None)
 
+    def _queue_dma(self, target, data):
+        """DMA model completion callback: validate the whole destination interval before queueing the commit."""
+        if not iv.covers(0, self.capacity, target, len(data)):
+            self.stop('dma-out-of-bounds', destination=target, length=len(data), access_state='not-committed',
+                      detail='DMA destination interval leaves modeled RAM; the transfer is not written')
+            return
+        self.pending_dma.append((target, data))
+
     def _account_dma(self, target, data):
         name = self.region(target)
-        stats = self.region_stats.get(name)
-        if stats is not None:
-            stats.setdefault('dma', Coverage()).add(target, target + len(data))
+        for piece, lo, n in self.pieces(target, len(data)):
+            stats = self.region_stats.get(piece)
+            if stats is not None:
+                stats.setdefault('dma', Coverage()).add(lo, lo + n)
+            if piece == 'runtime-heap' and self.heap_ready:
+                self.heap_dma.add(lo, lo + n)
         if self.active is not None:
             self.active['dma'].append(dict(destination=target, length=len(data), region=name,
                                            sha256=hashlib.sha256(data).hexdigest()))
@@ -821,6 +1038,10 @@ class Runtime:
         self.stale.setdefault('first_block', self.blocks)
         span = self.stale.setdefault('span', Coverage())
         span.add(address, address + size)
+
+    def _edge_read(self, uc, access, address, size, value, user):
+        if address + size > self.capacity:
+            self._beyond_read(uc, access, address, size, value, user)
 
     def _beyond_read(self, uc, access, address, size, value, user):
         self.stop('out-of-bounds-access', address=address, width=size, access='read',
@@ -913,6 +1134,7 @@ class Runtime:
                    mmio=dict(sorted(row['mmio'].items())),
                    allocations=self.allocations[row['allocations']:][:16],
                    allocation_count=len(self.allocations) - row['allocations'],
+                   allocation_requests=sum(1 for c in self.allocations[row['allocations']:] if not c['depth']),
                    console=self.console[row.pop('console_start'):].decode('latin-1'))
         reads = [read for sd in self.sd.values() if sd.card for read in sd.card.reads]
         row['storage_reads'] = reads[row.pop('storage_start'):]
@@ -924,11 +1146,22 @@ class Runtime:
         self.slot_sp_low = None
 
     def _alloc_entry(self, uc, address, size, user):
+        """Observe one malloc/calloc entry. A call made while another allocator call is outstanding is nested
+        (U-Boot's calloc calls malloc internally); nested calls are recorded but not counted as requests."""
         h = self.h
         kind = 'malloc' if address == self.rt(self.allocator['malloc']) else 'calloc'
-        call = dict(kind=kind, size=h.reg('r0') if kind == 'malloc' else h.reg('r0') * h.reg('r1'),
-                    arguments=[h.reg('r0'), h.reg('r1')], caller=self.linked(h.reg('lr') - 4), sp=h.reg('sp'),
-                    slot=self.active['index'] if self.active else None)
+        r0, r1 = h.reg('r0'), h.reg('r1')
+        requested = r0 if kind == 'malloc' else r0 * r1
+        outstanding = [c for calls in self.pending_returns.values() for c in calls]
+        call = dict(sequence=self.alloc_sequence, kind=kind, size=h32(requested),
+                    arguments=[r0] if kind == 'malloc' else [r0, r1], caller=self.linked(h.reg('lr') - 4),
+                    return_address=h.reg('lr'), sp=h.reg('sp'), slot=self.active['index'] if self.active else None,
+                    depth=len(outstanding), entry_block=self.blocks)
+        if outstanding:
+            call['nested_in'] = max(c['sequence'] for c in outstanding)
+        if requested >= U32:
+            call['size_overflow'] = requested       # the firmware's 32-bit product wraps
+        self.alloc_sequence += 1
         self.pending_returns.setdefault(h.reg('lr'), []).append(call)
 
     def _alloc_return(self, address):
@@ -941,7 +1174,11 @@ class Runtime:
                     del self.pending_returns[address]
                 result = self.h.reg('r0')
                 call['result'] = result
-                if self.prediction['heap'] <= result < self.dest:
+                call['return_block'] = self.blocks
+                heap = (self.prediction['heap'], self.dest)
+                call['result_class'] = 'null' if result == 0 else \
+                    iv.classify_access(heap[0], heap[1], result, max(call['size'], 1))
+                if call['result_class'] == 'inside':
                     self.alloc_high = max(self.alloc_high, result + call['size'])
                 call['region'] = self.region(result) if result else None
                 call.pop('sp')
@@ -954,7 +1191,9 @@ class Runtime:
         key = (self.linked(pc), op, address, size, rule)
         self.mmio_rows[key] += 1
         self.mmio_first.setdefault(key, dict(block=self.blocks, value=value, runtime_pc=pc))
-        self.mmio_trace.update(struct.pack('<IIBI', pc, address, size, h32(value or 0)))
+        # Trace format 2: operation, PC, address, width, known flag, full value and the answering rule.
+        self.mmio_trace.update(struct.pack('<BIIBBQ', op == 'write', pc, address, size, value is not None,
+                                           (value or 0) & 0xffffffffffffffff) + hashlib.sha256(rule.encode()).digest()[:8])
         if self.active is not None:
             self.active['mmio'][f'{op} {address:#x}'] += 1
 
@@ -970,6 +1209,11 @@ class Runtime:
             elif dev is self.sps and injected == 'unknown-peripheral':
                 self._mmio_log('read', address, size, None, 'withheld SPS model')
                 self.stop('unmodeled-mmio-read', address=address, width=size, detail='SPS power-gate model withheld')
+                return
+            elif dev is not None and (size != 4 or address & 3):
+                self._mmio_log('read', address, size, None, 'sub-word access to a word-register model')
+                self.stop('unmodeled-peripheral', address=address, width=size,
+                          detail=f'{type(dev).__name__} models 32-bit register reads only')
                 return
             elif dev is not None:
                 value, rule = dev.read(address), f'{type(dev).__name__} model'
@@ -1032,6 +1276,8 @@ class Runtime:
         except UcError as error:
             if self.terminal is None:
                 self.stop('emulator-fault', detail=str(error))
+        except Exception as error:  # a harness defect inside a callback: record it, never mask a firmware stop
+            self.stop('harness-internal-error', error_type=type(error).__name__, detail=str(error))
         if self.h.failure and self.terminal is None:
             self.stop(self.h.failure[0], detail=self.h.failure[1])
         if self.terminal is None and self.stop_at is None:
@@ -1056,17 +1302,21 @@ class Runtime:
                         'checkpoint-order-error', f'stopped at {self.stop_at}, expected {name}')
                 getattr(self, '_at_' + name.replace('-', '_'))()
                 self.checkpoint(name)
-                self._inject_after(name)
                 if name == self.scenario.through:
+                    # The stopping boundary yields exactly the checkpointed (pre-injection) machine.
                     self.terminal = dict(outcome=name, pc=self.h.reg('pc'), linked_pc=self.linked(self.h.reg('pc')),
                                          phase=self.phase, blocks=self.blocks)
                     break
+                self._inject_after(name)
         except BoundaryError as error:
             self.stop(error.outcome, detail=str(error))
+        except Exception as error:
+            self.stop('harness-internal-error', error_type=type(error).__name__, detail=str(error))
         finally:
             for handle in self.hooks:
                 self.h.uc.hook_del(handle)
             self.hooks = []
+            self._seal()
         return self
 
     # -------- checkpoint handlers
@@ -1261,14 +1511,27 @@ class Runtime:
             vbar=vbar, vbar_is_destination=vbar == self.dest, vector_targets=vectors,
             vector_targets_relocated=all(self.dest <= v < self.dest + self.copy_len for v in vectors),
             vector_linked_targets=[self.linked(v) for v in vectors], cpu=cpu_state(h))
-        if True:
-            require(self.bss_result['zero'] and coverage == [[lo, hi]] and self.bss_result['gd_preserved'] and
-                    self.bss_result['bd_preserved'] and self.bss_result['fdt_preserved'] and
-                    self.bss_result['preceding_initialized_preserved'] and not self.bss['outside'] and
-                    self.bss_result['vbar_is_destination'], 'invalid-bss-initialization',
-                    f'BSS initialization disagrees with the reference: {self.bss_result}')
+        # Invariants for every experiment that reaches G (format 1 enforced exactly these).
+        require(self.bss_result['zero'] and coverage == [[lo, hi]] and self.bss_result['gd_preserved'] and
+                self.bss_result['bd_preserved'] and self.bss_result['fdt_preserved'] and
+                self.bss_result['preceding_initialized_preserved'] and not self.bss['outside'] and
+                self.bss_result['vbar_is_destination'], 'invalid-bss-initialization',
+                f'BSS initialization disagrees with the reference: {self.bss_result}')
         self.phase = 'relocated'
         self.pointers = self._pointer_audit()
+        # Format 2: invariants that format 1 recorded but did not enforce. They are the reference acceptance
+        # policy; fault-injected controls record them without being forced to satisfy them.
+        b = self.bss_result
+        tables = self.pointers['tables']
+        b['reference_invariants'] = invariants = dict(
+            store_count=b['stores'] == b['expected_stores'], zero_valued_stores=b['nonzero_stores'] == 0,
+            vector_targets_relocated=b['vector_targets_relocated'],
+            extra_copied_word_cleared=b['extra_copied_word_cleared'],
+            relocation_table_preserved=b['relocation_table_preserved'],
+            pointer_tables_match=all(t['relocated_and_matching'] == t['entries'] for t in tables.values()))
+        if self.scenario.control is None:
+            require(all(invariants.values()), 'invalid-bss-initialization',
+                    f'reference invariants not satisfied at G: {invariants}')
 
     def _pointer_audit(self):
         """Classify every relocated pointer by destination, and find unrelocated linked-looking words."""
@@ -1373,6 +1636,11 @@ class Runtime:
             literal = static.literal(self.ub, static.decode(self.ub, r['relocate'] + 0x24)[0])['address']
             self.rel_end_live = r['rel_end'] + 8
             self._write_control(literal, struct.pack('<I', r['rel_end'] + 8), 'relocation end literal +8 bytes')
+        elif c == 'relocation-copy-bound':
+            # The literal pool word supplying the copy loop's exclusive bound: the copy then stores beyond the
+            # transfer the reservation describes, which the policy reports as an unexpected relocation write.
+            literal = static.literal(self.ub, static.decode(self.ub, r['relocate'] + 0xc)[0])['address']
+            self._write_control(literal, struct.pack('<I', r['copy_end'] + 0x10), 'copy end literal +0x10 bytes')
         elif c == 'relocation-overlap':
             h.setreg('r0', r['linked_base'] + 0x1000)
             self.injections.append(dict(reason='r0 replaced by linked_base + 0x1000 (overlapping destination)'))
@@ -1408,32 +1676,126 @@ class Runtime:
 
     # -------- checkpoint records
     def models_state(self):
-        return dict(i2c=self.i2c.state(), pmic_known=sorted(self.pmic.known),
-                    pmic_hypotheses=self.pmic.hypothesis_reads, sd={k: v.snapshot() for k, v in self.sd.items()},
-                    dma=self.dma.snapshot(), sps=self.sps.snapshot(), pending_dma=len(self.pending_dma),
-                    pending_allocations=sum(len(v) for v in self.pending_returns.values()),
-                    noc={hex(a): v for a, v in sorted(self.h.regs.items()) if NOC_PAGE <= a < NOC_PAGE + 0x1000})
+        """Peripheral-model and pending-operation state (checkpoint format 2 binds identities, not counts)."""
+        return dict(i2c=self.i2c.state(), pmic=self.pmic.snapshot(), sd={k: v.snapshot() for k, v in self.sd.items()},
+                    dma=self.dma.snapshot(), sps=self.sps.snapshot(),
+                    pending_dma=[dict(order=i, destination=a, length=len(d), sha256=hashlib.sha256(d).hexdigest(),
+                                      source='OwlDma channel 0 (SD FIFO to memory)')
+                                 for i, (a, d) in enumerate(self.pending_dma)],
+                    pending_allocations=[dict(return_address=lr, calls=[dict(c) for c in calls])
+                                         for lr, calls in sorted(self.pending_returns.items())],
+                    noc={hex(a): v for a, v in sorted(self.h.regs.items()) if NOC_PAGE <= a < NOC_PAGE + 0x1000},
+                    boot_slot=self.boot_slot)
+
+    def observer_state(self):
+        """Observer fields that change how a continued observation would interpret execution."""
+        rel = self.relocation
+        return dict(phase=self.phase, armed=sorted(self.armed.values()), stop_at=getattr(self, 'stop_at', None),
+                    active=None if self.active is None else dict(index=self.active['index'], label=self.active['label'],
+                                                                   call_block=self.active['call_block']),
+                    completed_slots=[[row['index'], row['returned']] for row in self.slots],
+                    heap_ready=self.heap_ready, request_high_water=self.alloc_high,
+                    allocations=len(self.allocations), allocation_sequence=self.alloc_sequence,
+                    pending_store=rel.get('pending_store'), relocation_writes=len(rel['writes']),
+                    consumed=len(rel['consumed']), bss_stores=self.bss['stores'],
+                    cp15_pending=None if self.cp15_pending is None else self.cp15_pending['runtime_pc'],
+                    injections=sd2.digest(self.injections), console=sd2.digest(self.console.decode('latin-1')),
+                    last_stall_block=self.last_stall_block, sp_low=sorted(self.sp_low.items()))
+
+    def state_identity(self):
+        """Digests of the complete live state as checkpoint format 2 records it. Observation only: reading
+        state performs temporary CPU mode switches that ``banked_registers`` restores and verifies."""
+        machine = self.st.machine()
+        models_state = self.models_state()
+        extended = extended_state(self.h, models_state)
+        return dict(machine_sha256=sd2.digest(machine), extended_sha256=state_digest(extended),
+                    models_sha256=sd2.digest(models_state), observer_sha256=sd2.digest(self.observer_state()),
+                    mappings_sha256=sd2.digest(extended['mappings'])), machine, extended
+
+    def verify_live_state(self, record):
+        """Raise unless the live machine is the one the checkpoint record describes."""
+        identity, _, _ = self.state_identity()
+        differing = sorted(k for k, v in identity.items() if record.get(k) != v)
+        require(not differing, 'invalid-handoff-state',
+                f'live machine differs from checkpoint {record["checkpoint"]} in {differing}')
+        return identity
+
+    # -------- continuation boundary
+    def _seal(self):
+        """After the stopping boundary, a block hook stops any execution until a complete policy is installed."""
+        if getattr(self, 'sealed', None) is None:
+            self.sealed = dict(attempts=0, handle=self.h.uc.hook_add(UC_HOOK_BLOCK, self._sealed_block))
+
+    def _sealed_block(self, uc, address, size, user):
+        self.sealed['attempts'] += 1
+        self.sealed['last_attempt'] = address
+        uc.emu_stop()
+
+    def continuation_contract(self):
+        """What a caller holds after ``run()`` or ``replay()``, and what it must install before executing."""
+        removed = set(self.removed_hooks)
+        return dict(
+            boundary=(self.terminal or {}).get('outcome'), pc=self.h.reg('pc'),
+            checkpoint=self.checkpoints[max(self.checkpoints, key=CHECKPOINTS.index)]['sha256'] if self.checkpoints else None,
+            hooks_active=dict(
+                inherited_loader=sorted({name for name, _, _ in self.h.inherited_hooks if name not in removed}),
+                seal='block hook that stops before the first block and counts attempts' if self.sealed else None),
+            hooks_removed=dict(startup=sorted(removed),
+                               runtime=['block policy and DMA commit', 'DRAM write accounting and bounds',
+                                        'read bounds beyond RAM', 'relocation routine, checkpoint, BSS, dispatcher and '
+                                        'allocator site hooks', 'NoC page access hooks', 'CPU exception trap']),
+            callbacks_referencing_observer=(['RuntimeLoader._unmapped', 'RuntimeLoader._mmio_read',
+                                             'RuntimeLoader._mmio_write'] if self.h.runtime is self else []),
+            bounds_active=dict(write_bounds=False, read_bounds_beyond_capacity=False,
+                               unmapped_callback='inherited loader handler (maps below flat_limit, refuses above)'),
+            pending_dma=len(self.pending_dma), pending_allocations=sum(map(len, self.pending_returns.values())),
+            models_attached=['OwlI2C', 'Atc260xPmic', 'OwlSdHost x2', 'OwlDma', 'SpsPowerGate', 'NoC register file'],
+            safe_to_inspect=True, safe_to_execute=False, required_policy=list(CONTINUATION_REQUIREMENTS),
+            procedure=['verify the live state against the checkpoint record (verify_live_state)',
+                       'install a policy that provides every required capability',
+                       'commit or explicitly carry any pending DMA before the first block',
+                       'release the seal through release_for_continuation(policy)'])
+
+    def release_for_continuation(self, policy):
+        """Install a continuation policy and remove the seal; refuses an incomplete policy or a modified machine.
+
+        ``policy.provides`` names capabilities; ``policy.install(runtime)`` returns its hook handles.
+        """
+        missing = sorted(set(CONTINUATION_REQUIREMENTS) - set(getattr(policy, 'provides', ())))
+        require(not missing, 'incomplete-continuation-policy', f'continuation policy lacks {missing}')
+        final = self.checkpoints[max(self.checkpoints, key=CHECKPOINTS.index)]
+        self.verify_live_state(final)
+        handles = policy.install(self)
+        if self.sealed is not None:
+            self.h.uc.hook_del(self.sealed.pop('handle'))
+            self.sealed['released'] = True
+        return handles
 
     def checkpoint(self, name):
-        state = self.st.machine()
-        h = self.h
-        extended = extended_state(h, self.models_state())
+        identity, state, extended = self.state_identity()
         gd, bd = self._gd_bd()
         previous = self.checkpoints[CHECKPOINTS[CHECKPOINTS.index(name) - 1]]['sha256'] if name != CHECKPOINTS[0] \
             else self.b_record['sha256']
         record = dict(checkpoint=name, letter=LETTERS[name], format=CHECKPOINT_FORMAT, method=METHOD,
                       firmware=self.st.image['container_sha256'], expanded_image_sha256=self.st.handoff_image,
-                      scenario=asdict(self.scenario), parent=previous, startup_checkpoint=self.b_record['sha256'],
-                      machine_sha256=sd2.digest(state),
+                      scenario=scenario_identity(self.scenario), parent=previous,
+                      startup_checkpoint=self.b_record['sha256'], trace_format=TRACE_FORMAT,
+                      machine_sha256=identity['machine_sha256'],
                       machine_summary=dict(capacity=state['capacity'], dram_page_count=state['dram_page_count'],
                                            dram_sha256=state['dram_sha256'], sram_sha256=state['sram_sha256'],
                                            mmio_backing_sha256=state['mmio_backing_sha256'], afi_hex=state['afi_hex']),
-                      extended_sha256=state_digest(extended), cpu=extended['cpu'],
+                      extended_sha256=identity['extended_sha256'], cpu=extended['cpu'],
                       blocks=self.blocks, executed_bytes=self.bytes, block_trace_sha256=self.block_trace.hexdigest(),
-                      write_trace_sha256=self.write_trace.hexdigest(), mmio_trace_sha256=self.mmio_trace.hexdigest(),
+                      cpu_write_trace_sha256=self.write_trace.hexdigest(), dma_write_trace_sha256=self.dma_trace.hexdigest(),
+                      mmio_trace_sha256=self.mmio_trace.hexdigest(),
                       gd=dict(address=self.prediction['gd'], hex=gd.hex()), bd=dict(address=self.prediction['bd'], hex=bd.hex()),
                       regions_sha256=sd2.digest(self.regions), injections=list(self.injections),
-                      models_sha256=sd2.digest(self.models_state()))
+                      injection_timing='injections listed here were applied before this checkpoint was recorded',
+                      models_sha256=identity['models_sha256'], observer_sha256=identity['observer_sha256'],
+                      mappings_sha256=identity['mappings_sha256'],
+                      pending=dict(dma=[[row['destination'], row['length'], row['sha256']]
+                                        for row in extended['models']['pending_dma']],
+                                   allocations=sum(len(row['calls']) for row in extended['models']['pending_allocations'])))
         record['sha256'] = startup.checkpoint_sha256(record)
         self.checkpoints[name] = record
 
@@ -1443,7 +1805,8 @@ class Runtime:
                    inherited_checkpoint=self.b_record['sha256'], inherited_extended_sha256=self.inherited_extended_sha256,
                    terminal=self.terminal, injections=self.injections, checkpoints=self.checkpoints,
                    blocks=self.blocks, executed_bytes=self.bytes, block_trace_sha256=self.block_trace.hexdigest(),
-                   write_trace_sha256=self.write_trace.hexdigest(), mmio_trace_sha256=self.mmio_trace.hexdigest(),
+                   cpu_write_trace_sha256=self.write_trace.hexdigest(), dma_write_trace_sha256=self.dma_trace.hexdigest(),
+                   mmio_trace_sha256=self.mmio_trace.hexdigest(), trace_format=TRACE_FORMAT,
                    reference=ref.summary(self.reference), console=self.console.decode('latin-1'))
         for key in ('entry', 'copy', 'fixups', 'continuation', 'bss_result', 'pointers', 'board_init_r',
                     'command_loop', 'text_differences'):
@@ -1464,20 +1827,43 @@ class Runtime:
                 active.pop('storage_start', None)
                 out['unfinished_slot'] = active
         out['cp15_transitions'] = self.cp15_trace
-        out['allocator'] = dict(entries={k: [v, self.rt(v)] for k, v in self.allocator.items()},
-                                calls=len(self.allocations), first=self.allocations[:24],
-                                heap=[self.prediction['heap'], self.dest])
+        columns = ['sequence', 'kind', 'size', 'arguments', 'result', 'result_class', 'region', 'caller',
+                   'return_address', 'slot', 'depth', 'nested_in', 'entry_block', 'return_block', 'size_overflow']
+        pending = [dict(c, sp=c['sp']) for calls in self.pending_returns.values() for c in calls]
+        out['allocator'] = dict(
+            entries={k: [v, self.rt(v)] for k, v in self.allocator.items()},
+            calls=sum(1 for c in self.allocations if not c['depth']),
+            nested_calls=sum(1 for c in self.allocations if c['depth']),
+            observed_entries=self.alloc_sequence, columns=columns,
+            rows=[[c.get(k) for k in columns] for c in sorted(self.allocations, key=lambda c: c['sequence'])],
+            pending_returns=sorted(pending, key=lambda c: c['sequence']),
+            heap=[self.prediction['heap'], self.dest],
+            scope='malloc and calloc entries and returns only. free, realloc, memalign, chunk headers, alignment '
+                  'padding, bins and the top chunk are not observed. A call made while another allocator call is '
+                  'outstanding (calloc calls malloc internally) is nested: recorded, not counted in calls.')
         out['memory'] = self._memory()
         heap = [self.prediction['heap'], self.dest]
         foreign = self.heap_foreign.merged()
+        post = self.heap_post.merged()
+        dma = self.heap_dma.merged()
         out['heap_ownership'] = dict(
-            arena=heap, allocation_high_water=self.alloc_high,
-            post_initialization_write_spans=self.heap_post.merged()[:32],
-            writes_above_allocation_high_water=foreign[:32],
-            bytes_above_allocation_high_water=sum(b - a for a, b in foreign),
-            store_sites_above_high_water=dict(sorted(self.heap_foreign_sites.items())),
-            note='The high-water mark is the end of the highest observed malloc/calloc result. Writes above it inside '
-                 'the reserved arena are stores that no observed allocation returned to their callers.')
+            terminology=HEAP_TERMS,
+            reserved_arena=heap,
+            initialized_arena=heap if self.heap_ready else None,
+            observed_request_high_water=self.alloc_high,
+            live_allocation_map=None,
+            live_allocation_status='not established: frees, reallocations and allocator metadata are not observed',
+            cpu_write_spans_after_initialization=dict(count=len(post), bytes=sum(b - a for a, b in post),
+                                                      sha256=sd2.digest(post), spans=post),
+            dma_write_spans_after_initialization=dict(count=len(dma), bytes=sum(b - a for a, b in dma),
+                                                      sha256=sd2.digest(dma), spans=dma),
+            cpu_writes_above_request_high_water_at_store_time=dict(
+                count=len(foreign), bytes=sum(b - a for a, b in foreign), sha256=sd2.digest(foreign), spans=foreign),
+            store_sites_above_high_water_sampled=dict(sorted(self.heap_foreign_sites.items())),
+            note='The request high-water mark is the end of the highest requested interval returned inside the arena '
+                 'by an observed malloc/calloc. Being below it does not make an address part of a live allocation; '
+                 'being above it does not show the allocator cannot reach it. Spans are complete merged CPU-store '
+                 'and DMA intervals inside the arena after mem_malloc_init; store sites are sampled.')
         svc = self.sp_low.get(0x13, self.sp_initial)
         out['stack'] = dict(initial_sp=self.sp_initial, svc_low_water=svc, svc_depth=self.sp_initial - svc,
                             low_water_by_mode={hex(m): v for m, v in sorted(self.sp_low.items())},
@@ -1593,7 +1979,15 @@ def scenario_matrix(release, group):
             names.extend((*RELOCATION_CONTROLS, *RUNTIME_CONTROLS))
         if release == 'stock-221203':
             names.extend(('relocation-duplicate-record', 'bss-nonzero-sensitivity'))
+    if group in ('all', 'corrective') and release == 'koriki-v1.0':
+        names.extend(CORRECTIVE_CONTROLS)
     return names
+
+
+def historical_matrix():
+    """The 50 (release, scenario) pairs of the format-1 evidence, kept distinguishable from added controls."""
+    return [f'{release}/{name}' for release in static.RELEASES for name in scenario_matrix(release, 'all')
+            if name not in CORRECTIVE_CONTROLS]
 
 
 def startup_identities():
@@ -1606,10 +2000,13 @@ def startup_identities():
     return out
 
 
-def observe(directory, release, name, detail=False):
+def observe(directory, release, name, detail=False, identity=None):
     scenario = SCENARIOS[name]
     expected = startup_identities().get((release, scenario.startup))
     with Release(directory, release) as firmware:
+        if identity is not None:
+            identity.update(verified_expanded_sha256=firmware.identity.get('actual_sha256'),
+                            verified_size=firmware.identity.get('verified_size'))
         result, runtime = firmware.observe(scenario, detail=detail, expected_b=expected)
         if runtime is not None:
             runtime.h.runtime = None
@@ -1617,44 +2014,103 @@ def observe(directory, release, name, detail=False):
         return result
 
 
+ACQUISITIONS = static.ROOT / 'evidence/firmware/acquisitions.json'
+
+
+def experiment_manifest(release, name):
+    """Every input that determines one experiment's result (see experiment_cache for the scope)."""
+    scenario = SCENARIOS[name]
+    pinned = next(row for row in json.loads(ACQUISITIONS.read_text(encoding='utf-8'))
+                  if row.get('expanded_filename') == f'{release}.img')
+    return dict(cache_schema=cache.SCHEMA, evidence_format=VERSION, checkpoint_format=CHECKPOINT_FORMAT,
+                trace_format=TRACE_FORMAT, extended_format=EXTENDED_FORMAT, reference_format=ref.FORMAT,
+                release=release, expanded_sha256=pinned['expanded_sha256'], expanded_size=pinned['expanded_size'],
+                scenario=asdict(scenario), startup_scenario=json.loads(static.serial(vars(startup.SCENARIOS[scenario.startup]))),
+                startup_evidence_sha256=cache.file_sha256(STARTUP_EVIDENCE),
+                source_pins={p.name: cache.file_sha256(p) for p in (RUNTIME_SOURCE_PINS, static.ROOT /
+                             'specifications/uboot-static-source-references.json')},
+                hypotheses=sd2.digest(dict(reset={hex(k): v for k, v in RESET_HYPOTHESES.items()},
+                                           pmic={hex(k): v for k, v in PMIC_HYPOTHESES.items()})),
+                dependencies=cache.dependencies(), implementation=_fingerprint())
+
+
+_FINGERPRINT = {}
+
+
+def _fingerprint():
+    # Once per process: a build is one invocation, and workers fork from it.
+    if 'sha256' not in _FINGERPRINT:
+        _FINGERPRINT.update(cache.implementation_fingerprint())
+    return _FINGERPRINT['sha256']
+
+
 def _job(args):
-    directory, release, name = args
-    cache = os.getenv('ATM_RELOCATION_CACHE')
-    path = Path(cache) / f'{release}__{name}.json' if cache else None
-    if path is not None and path.exists():
-        # Resume support only: each cached file is one complete, independent execution.
-        return release, name, json.loads(path.read_bytes())
-    result = json.loads(static.serial(observe(directory, release, name)))
-    if path is not None:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_suffix('.tmp')
-        tmp.write_bytes(evidence_bytes(result))
-        tmp.replace(path)
+    """Run (or admit from the cache) one experiment in this process. Returns the result and cache statistics."""
+    directory, release, name, cache_dir, mode = args
+    store = cache.Cache(cache_dir, mode)
+    manifest = experiment_manifest(release, name) if mode != 'off' else None
+    expected_scenario = json.loads(static.serial(asdict(SCENARIOS[name])))
+    result = store.load(manifest, lambda r: r['scenario'] == expected_scenario) if mode == 'resume' else None
+    if result is None:
+        identity = {}
+        result = json.loads(static.serial(observe(directory, release, name, identity=identity)))
+        store.stats['executed'] += 1
+        if mode != 'off':
+            store.store(manifest, result, provenance=identity)
     gc.collect()
-    return release, name, result
+    return release, name, result, store.report()
 
 
-def build(directory, group='all', jobs=None):
-    tasks = [(str(directory), release, name) for release in static.RELEASES for name in scenario_matrix(release, group)]
-    results = {}
-    if jobs and jobs > 1:
+def parallel_available():
+    import multiprocessing
+    return 'fork' in multiprocessing.get_all_start_methods()
+
+
+def build(directory, group='all', jobs=None, *, cache_dir=None, cache_mode='off', report=None):
+    """Execute the scenario matrix. ``cache_mode`` 'off' (default) never reads or writes the cache; 'write'
+    executes every experiment and stores it; 'resume' admits only entries whose complete manifest matches.
+
+    Parallel execution uses the POSIX 'fork' start method so workers inherit the loaded tool modules; where it
+    is unavailable (Windows) the matrix runs serially with identical results.
+    """
+    tasks = [(str(directory), release, name, cache_dir, cache_mode)
+             for release in static.RELEASES for name in scenario_matrix(release, group)]
+    results, stats, rejections = {}, Counter(), []
+    serial = not (jobs and jobs > 1 and parallel_available())
+
+    def collect(item):
+        release, name, result, rep = item
+        results[(release, name)] = result
+        stats.update(rep['stats'])
+        rejections.extend(rep['rejections'])
+    if not serial:
         import multiprocessing
         # One task per worker: each scenario gets a fresh process and Unicorn instance.
         with multiprocessing.get_context('fork').Pool(jobs, maxtasksperchild=1) as pool:
-            for release, name, result in pool.imap_unordered(_job, tasks):
-                results[(release, name)] = result
+            for item in pool.imap_unordered(_job, tasks):
+                collect(item)
     else:
         for task in tasks:
-            release, name, result = _job(task)
-            results[(release, name)] = result
+            collect(_job(task))
+    failures = [f'{r}/{n}: {v["terminal"].get("detail")}' for (r, n), v in sorted(results.items())
+                if v['terminal']['outcome'] == 'harness-internal-error']
+    if failures:
+        raise RuntimeError('harness defects; evidence not written: ' + '; '.join(failures))
+    if report is not None:
+        report.update(cache_mode=cache_mode, cache_dir=str(cache_dir) if cache_dir else None, jobs=jobs,
+                      serial=serial, experiments=len(tasks), stats=dict(sorted(stats.items())), rejections=rejections)
     releases = {}
     for release in static.RELEASES:
         rows = {name: results[(release, name)] for name in scenario_matrix(release, group)}
         releases[release] = dict(scenarios=rows)
-    return dict(format_version=VERSION, checkpoint_format=CHECKPOINT_FORMAT,
+    return dict(format_version=VERSION, checkpoint_format=CHECKPOINT_FORMAT, trace_format=TRACE_FORMAT,
+                extended_format=EXTENDED_FORMAT, reference_format=ref.FORMAT, format_history=CHECKPOINT_HISTORY,
+                corrections=CORRECTIONS, trace_encodings=TRACE_ENCODINGS,
+                matrix=dict(historical=historical_matrix(), corrective=[f'koriki-v1.0/{n}' for n in CORRECTIVE_CONTROLS]), state_inventory=inventory.summary(),
+                continuation_requirements=list(CONTINUATION_REQUIREMENTS), terminal_fields=list(TERMINAL_FIELDS),
                 dependencies={name: version(name) for name in ('capstone', 'unicorn')},
                 method=METHOD, checkpoints=[dict(name=n, letter=LETTERS[n]) for n in CHECKPOINTS],
-                limits=LIMITS, reset_hypotheses={hex(a): dict(name=n, evidence=e) for a, (n, e) in RESET_HYPOTHESES.items()},
+                limits=LIMITS, reset_hypotheses=hypothesis_provenance(results),
                 pmic_hypotheses={hex(r): dict(name=n, value=v, consumer=c) for r, (n, v, c) in PMIC_HYPOTHESES.items()},
                 scenario_definitions={n: dict(asdict(s), classification=s.classification) for n, s in SCENARIOS.items()},
                 releases=releases)
@@ -1664,9 +2120,13 @@ def build(directory, group='all', jobs=None):
 def replay(directory, release, scenario, checkpoint, expected_sha256):
     """Deterministically rebuild the live machine at a relocation/runtime checkpoint.
 
-    Yields the stopped Runtime (``runtime.h`` is the live loader; models remain
-    attached) and its checkpoint record. The backing image stays open inside
-    the context.
+    Format 2: the scenario identity excludes the stopping boundary, so the replayed identities are the
+    full-run identities without rewriting any field. The record must equal ``expected_sha256`` *and* the live
+    machine, models and observer must still equal the record (``verify_live_state``) when it is yielded.
+
+    Yields the stopped Runtime and its checkpoint record. The runtime is sealed: its observation policy has
+    been removed and a block hook stops execution until ``release_for_continuation`` installs a complete
+    policy (see ``Runtime.continuation_contract``). The backing image stays open inside the context.
     """
     if checkpoint not in CHECKPOINTS:
         raise ValueError('unknown checkpoint')
@@ -1678,15 +2138,11 @@ def replay(directory, release, scenario, checkpoint, expected_sha256):
         require(runtime is not None and checkpoint in runtime.checkpoints, 'invalid-handoff-state',
                 f'replay did not reach {checkpoint}: {result.get("terminal")}')
         record = runtime.checkpoints[checkpoint]
-        # The stopping boundary is part of the replay request, not of the machine state: rebuild the chain of
-        # identities with the declared scenario so each parent matches the full-run record.
-        parent = runtime.b_record['sha256']
-        for name in CHECKPOINTS[:CHECKPOINTS.index(checkpoint) + 1]:
-            row = dict(runtime.checkpoints[name], scenario=asdict(base), parent=parent)
-            row.pop('sha256')
-            parent = startup.checkpoint_sha256(json.loads(static.serial(row)))
-        require(parent == expected_sha256, 'invalid-handoff-state', 'replayed checkpoint identity differs')
-        yield runtime, dict(json.loads(static.serial(row)), sha256=parent)
+        require(record['sha256'] == startup.checkpoint_sha256(record), 'invalid-handoff-state',
+                'replayed checkpoint record does not match its own identity')
+        require(record['sha256'] == expected_sha256, 'invalid-handoff-state', 'replayed checkpoint identity differs')
+        runtime.verify_live_state(record)
+        yield runtime, json.loads(static.serial(record))
 
 
 def evidence_bytes(doc):
@@ -1725,10 +2181,16 @@ def main():
     memory.add_argument('release', choices=static.RELEASES)
     memory.add_argument('--scenario', choices=SCENARIOS, default='sd2-reference')
     suite = cmd.add_parser('suite')
-    suite.add_argument('--group', choices=('all', 'reference', 'controls'), default='all')
+    suite.add_argument('--group', choices=('all', 'reference', 'controls', 'corrective'), default='all')
     generate = cmd.add_parser('evidence')
     generate.add_argument('--output', type=Path, default=EVIDENCE)
-    cmd.add_parser('check')
+    generate.add_argument('--cache', type=Path, default=os.getenv('ATM_RELOCATION_CACHE'),
+                          help='store each executed experiment here (default: ATM_RELOCATION_CACHE)')
+    generate.add_argument('--resume', action='store_true',
+                          help='admit cache entries whose complete input manifest matches (never used by check)')
+    generate.add_argument('--report', type=Path, help='write execution and cache statistics as JSON')
+    check = cmd.add_parser('check', help='execute every experiment afresh (no cache reads) and compare byte for byte')
+    check.add_argument('--report', type=Path, help='write execution and cache statistics as JSON')
     sources = cmd.add_parser('sources', help='verify pinned vendor source files under SRC/<folder>/<path>')
     sources.add_argument('source_dir', type=Path)
     args = parser.parse_args()
@@ -1756,7 +2218,19 @@ def main():
         print(static.serial(inspect_run(args.firmware_dir, args.release, args.scenario, args.command,
                                         getattr(args, 'compare', False))).decode(), end='')
         return
-    data = evidence_bytes(build(args.firmware_dir, getattr(args, 'group', 'all'), args.jobs))
+    report = {}
+    if args.command == 'evidence':
+        mode = ('resume' if args.resume else 'write') if args.cache else 'off'
+        if args.resume and not args.cache:
+            parser.error('--resume needs --cache or ATM_RELOCATION_CACHE')
+        data = evidence_bytes(build(args.firmware_dir, 'all', args.jobs, cache_dir=args.cache, cache_mode=mode,
+                                    report=report))
+    else:
+        # check and suite always execute afresh: an independent verification never reads cached results.
+        data = evidence_bytes(build(args.firmware_dir, getattr(args, 'group', 'all'), args.jobs, report=report))
+    print(json.dumps(report, sort_keys=True), file=sys.stderr)
+    if getattr(args, 'report', None):
+        args.report.write_text(json.dumps(report, indent=1, sort_keys=True) + '\n')
     if args.command == 'evidence':
         args.output.write_bytes(data)
     elif args.command == 'check':

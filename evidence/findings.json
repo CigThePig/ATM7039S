@@ -5435,7 +5435,7 @@
         "section": "evidence/firmware/uboot-relocation.json, heap_ownership, peripherals and the 128m scenarios"
       }
     ],
-    "limitations": "128 and 512 MiB are synthetic emulator configurations, not confirmed RG35XX parts. No observed allocation reached the display interval before main_loop.",
+    "limitations": "128 and 512 MiB are synthetic emulator configurations, not confirmed RG35XX parts. This is an overlapping reservation: allocation lifetimes (free, realloc, chunk metadata) are not observed, so no collision with a live allocation is demonstrated. No observed allocation result reached the display interval before main_loop.",
     "related_findings": [
       "BOOT-037"
     ]

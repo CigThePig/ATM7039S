@@ -9,6 +9,11 @@ import hashlib
 import json
 
 
+def digest(value):
+    """Deterministic content digest for histories that are too large to embed in a checkpoint."""
+    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+
+
 class Unmodeled(Exception):
     def __init__(self, reason, address=None):
         super().__init__(reason)
@@ -17,7 +22,11 @@ class Unmodeled(Exception):
 
 @dataclass(frozen=True)
 class Rule:
-    """A documented single-register response used only at listed linked PCs."""
+    """A documented single-register response with the linked PCs it was traced to.
+
+    Not used by the runtime executor, whose reset hypotheses are register-global (see
+    ``uboot_relocation.RESET_HYPOTHESES``): the consuming sites are observed and recorded, not enforced.
+    """
     address: int
     value: int
     kind: str                     # 'reset-hypothesis', 'synthetic-status', ...
@@ -62,7 +71,8 @@ class OwlI2C:
     def state(self):
         return dict(base=self.base, regs={hex(k): v for k, v in sorted(self.regs.items())}, tx=list(self.tx),
                     rx=list(self.rx), fifostat=self.fifostat, transactions=len(self.transactions),
-                    transactions_sha256=hashlib.sha256(json.dumps(self.transactions).encode()).hexdigest())
+                    transactions_sha256=hashlib.sha256(json.dumps(self.transactions).encode()).hexdigest(),
+                    devices=sorted(self.devices))
 
     def write(self, address, value):
         offset = address - self.base
@@ -153,6 +163,12 @@ class Atc260xPmic:
         self.known = set(pmic.regs) if known is None else set(known)
         self.accesses = []
 
+    def snapshot(self):
+        """State that changes later answers: the register file is the inherited loader PMIC (bound separately)."""
+        return dict(known=sorted(self.known), hypotheses={hex(k): v for k, v in sorted(self.hypotheses.items())},
+                    hypothesis_reads=list(self.hypothesis_reads), survey_default=self.survey_default,
+                    accesses=len(self.accesses), accesses_sha256=digest(self.accesses))
+
     def read(self, header, count):
         if len(header) != 1 or count % 2:
             raise Unmodeled('unsupported PMIC read framing')
@@ -233,6 +249,13 @@ class BackedSdCard:
         self.commands = []
         self.width = 1
 
+    def snapshot(self):
+        """Every field that changes the answer to the next command, plus digest-bound histories."""
+        return dict(state=self.state, app=self.app, rca=self.rca, blocklen=self.blocklen, width=self.width,
+                    size=self.size, backing=getattr(self.disk, 'identity', None) or type(self.disk).__name__,
+                    commands=len(self.commands), commands_sha256=digest(self.commands),
+                    reads=len(self.reads), reads_sha256=digest(self.reads))
+
     def cid(self):
         raw = bytes([0x00, 0x41, 0x54]) + b'ATMEMU' [:5] + bytes([0x10, 0, 0, 0, 1, 0x01, 0x6a])
         return int.from_bytes(raw + bytes([(crc7(raw) << 1) | 1]), 'big')
@@ -257,6 +280,8 @@ class BackedSdCard:
         """Return (response kind, value, data bytes or None)."""
         app, self.app = self.app, False
         self.commands.append([index, arg, app])
+        if app and index not in (41, 6, 51, 13):
+            raise Unmodeled(f'unmodeled SD application command {index}')
         if app:
             if index == 41:
                 if self.state == 'idle':
@@ -339,8 +364,8 @@ class OwlSdHost:
         return dict(slot=self.slot, base=self.base, regs={hex(k): v for k, v in sorted(self.regs.items())},
                     state=self.state_value, transfers=len(self.transfers),
                     transfers_sha256=hashlib.sha256(json.dumps(self.transfers).encode()).hexdigest(),
-                    card=None if self.card is None else dict(state=self.card.state, width=self.card.width,
-                                                              reads=len(self.card.reads)))
+                    hypothesis_reads=list(self.hypothesis_reads), pending_dma=self.pending_dma,
+                    card=None if self.card is None else self.card.snapshot())
 
     def read(self, address):
         offset = address - self.base
@@ -429,7 +454,8 @@ class OwlDma:
 
     def snapshot(self):
         return dict(regs={hex(k): v for k, v in sorted(self.regs.items())}, transfers=len(self.transfers),
-                    transfers_sha256=hashlib.sha256(json.dumps(self.transfers).encode()).hexdigest())
+                    transfers_sha256=hashlib.sha256(json.dumps(self.transfers).encode()).hexdigest(),
+                    hypothesis_reads=list(self.hypothesis_reads))
 
     def read(self, address):
         offset = address - DMA_BASE

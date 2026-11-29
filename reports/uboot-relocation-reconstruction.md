@@ -21,7 +21,7 @@ At B the transition does the following, in order, without executing an instructi
 
 Before the relocated return, the policy allows execution only of the branch and the routine at its linked address. Afterwards it allows only the relocated text `[dest, dest + (0x05089274 − 0x05000040))`. Execution in the original image is a `stale-linked-execution` failure, and any other target is an `unexpected-execution-target` failure. No run executed in the original image after relocation.
 
-Unicorn 2.1.4 did not invoke the unmapped-memory callback for a read of an unbacked address after the firmware set SCTLR.M. An earlier version of the out-of-range control therefore continued silently to the command loop. The explicit `[capacity, 0x80000000)` read hook now stops that access.
+Unicorn 2.1.4 did not invoke the unmapped-memory callback for a read of an unbacked address after the firmware set SCTLR.M. An earlier version of the out-of-range control therefore continued silently to the command loop. The explicit `[capacity, 0x80000000)` read hook now stops that access. The corrective review reproduced this on firmware: with the read bounds disabled, the control reads `0x10000100` and reaches the command loop. A minimal synthetic MMU fixture does reach the unmapped handler, so the trigger is specific to the firmware state and is not isolated. Since format 2 an edge hook also stops reads that start below capacity and end beyond it. [Corrective review](uboot-relocation-corrective-review.md#emulator-behaviour-established-with-synthetic-fixtures)
 
 ## Inputs
 
@@ -121,16 +121,16 @@ Slots 0–26 return zero in every reference run. Slot 27 does not return. The st
 
 ## Heap, allocations and stack
 
-The heap initializer clears `[0x0dec5000, 0x0ff05000)` completely. The memory record shows write coverage `0x2040000` = arena size. Allocations begin in slot 12. Koriki SD2 records 136 `malloc`/`calloc` calls before I, the first being `malloc(32) → 0x0dec5008`. The evidence lists the first 24 with caller, size, slot and result, and the `heap_ownership` record gives the allocation high-water mark. Stores above that mark in the arena are listed with their sites. A full allocator model, fragmentation and LMB reconstruction remain later work.
+The heap initializer clears `[0x0dec5000, 0x0ff05000)` completely. The memory record shows write coverage `0x2040000` = arena size. Allocations begin in slot 12. Koriki SD2 records 126 outer `malloc`/`calloc` requests before I, the first being `malloc(32) → 0x0dec5008`. Format 1 counted 136, because U-Boot's `calloc` calls `malloc` internally and each `calloc` was counted twice. Format 2 records those 10 nested calls separately. The evidence lists every call with caller, size, slot, result, result class and nesting. The `heap_ownership` record gives the observed request high-water mark and the complete merged CPU and DMA write spans inside the arena after initialization. It is not a live-allocation map: frees, reallocations and allocator metadata are not observed. A full allocator model, fragmentation and LMB reconstruction remain later work.
 
 The display driver places structures inside the reserved arena:
 
 - **kinfo:** `ram_size − reserve`, which is `0x0fb00000` at 256 MiB.
 - **Framebuffer:** vendor `owl_dss.c` sizes memory from DDR controller register `0xb0290028` bits 8–10 as `(index + 1) × 256 MiB`, a floor of 256 MiB. It places the framebuffer at `memory − fb_heap_size`, which is `0x0fc00000` at 256 MiB.
 
-Both addresses lie inside the reserved malloc arena `[0x0dec5000, 0x0ff05000)`. The modeled DMM word is the loader's own store (`0x202c`, index 0). This is simultaneous ownership of reserved heap memory by display data, not a lifetime-based reuse.
+Both addresses lie inside the reserved malloc arena `[0x0dec5000, 0x0ff05000)`. The modeled DMM word is the loader's own store (`0x202c`, index 0). This is an overlapping reservation: display data is placed independently inside memory reserved for the allocator. No collision with a live allocation has been demonstrated, because allocation lifetimes are not observed.
 
-The `heap_ownership` record quantifies it. After arena initialization, `0x12c52c` bytes (Koriki SD2) are stored above the highest observed allocation. Of these, `0x12c000` bytes (640 × 480 × 4) come from one site with 307,200 word stores, the framebuffer fill. The rest are a few hundred bytes of small metadata stores near the arena start. The 128 MiB runs show the same framebuffer store at `0x0fc00000` going beyond RAM. The evidence lists only the first 32 post-initialization spans, so the framebuffer span is identified from these totals and the 128 MiB address rather than listed directly.
+The `heap_ownership` record quantifies it. After arena initialization, `0x12c52c` bytes (Koriki SD2) are stored above the request high-water mark at the time of each store. Of these, `0x12c000` bytes (640 × 480 × 4) come from one site with 307,200 word stores, the framebuffer fill, now listed directly as `[0x0fc00000, 0x0fd2c000)`. The kinfo placement appears as one word store at `0x0fb00300`. The rest are a few hundred bytes of small stores near the arena start. The 128 MiB runs show the same framebuffer store at `0x0fc00000` going beyond RAM. Format 2 lists every merged span, which format 1 truncated to 32.
 
 The highest allocation differs by card content. Koriki and stock 20231014 allocate two 10 MiB buffers: `0xa00098` bytes at `0x0dec7690` in slot 18 and `0xa00000` at `0x0e8c7708` in slot 19. Their high-water mark is therefore `0x0f2c9c40`, about 9 MiB below the framebuffer. The December releases and stock 230309 make no such allocation (high-water `0x0dec7687`). No observed allocation reached the display interval before I. A later allocation or `bootm` placement could.
 
@@ -150,7 +150,7 @@ All runtime MMIO accesses are summarized by linked PC, address, width, rule, cou
 | DMA channel 0 `0xb0260100` | FIFO-to-DDR read only; mode, source and geometry must match the SD transfer; data committed at the next block boundary | Vendor `owl_dma.h` |
 | `SPS_PG_CTL` `0xb01b0100` | DS acknowledge bit 13 follows power bit 9 | Vendor `owl_dss.c` |
 | NoC priority `0xb0500108` | Write-only page | Vendor `owl_dss.c` "set noc priority" |
-| 59 registers first read before any store | Declared reset hypothesis 0 at recorded consuming sites | GPIO direction/data, MFP_CTL0/1, PAD_ST0, CMU dividers, LCD/HDMI/DE configuration, GIC enables (GICv2 reset values). The HDMI hot-plug bit then reads clear (no cable). |
+| 59 registers first read before any store | Declared reset hypothesis 0, register-global; the consuming sites are observed and recorded, not enforced | GPIO direction/data, MFP_CTL0/1, PAD_ST0, CMU dividers, LCD/HDMI/DE configuration, GIC enables (GICv2 reset values). The HDMI hot-plug bit then reads clear (no cable). |
 
 Unicorn mapping inside an MMIO callback crashed the process when DMA targeted a page the firmware had not yet touched. DMA data is therefore committed at the next block boundary, before any CPU read of the buffer. The DMA also maps pages, so its writes do not appear in CPU write coverage; they are recorded separately under `dma_coverage`.
 
@@ -223,7 +223,7 @@ No control is counted as a reference run, and none reaches the command-loop boun
 
   `uboot_relocation.extended_state` adds all of these as a versioned extension. Startup identities are unchanged. `replay_checkpoint(..., expected_extended_sha256)` optionally verifies the extension. A test shows that editing the written-MMIO set leaves the historical identity unchanged and changes the extended digest.
 
-Checkpoints C–I (format 1) each bind:
+Checkpoints C–I in format 1 (revision `7e53319`) bound the items below. Format 2 adds complete pending-operation identities, the full SD card, PMIC and DMA model state, mappings, loader oracle state and an observer digest. It removes the stopping boundary from the scenario identity and verifies the live machine at replay. [Format 2](uboot-relocation-corrective-review.md#checkpoint-format-and-replay)
 - the predecessor digest, the startup B identity, firmware and expanded image, scenario and method;
 - the full startup machine digest plus a summary;
 - the extended state digest with the CPU record;
@@ -250,7 +250,7 @@ ATM_FIRMWARE_DIR=FW python -m unittest tests.test_uboot_relocation -v
 ATM_FIRMWARE_DIR=FW ATM_RELOCATION_FULL=1 python -m unittest tests.test_uboot_relocation -v
 ```
 
-A full build executes 50 scenarios. Long runs take about five minutes each and use about 430 MiB. `ATM_RELOCATION_CACHE=DIR` stores each completed scenario so an interrupted build can resume. Each cached file is one full execution, and a fresh directory reproduces independently.
+A full build executes the 50 historical scenarios plus the corrective control `relocation-copy-bound`. Long runs take about five minutes each and use about 430 MiB. `check` always executes afresh and never reads a cache. `evidence --cache DIR` stores content-addressed entries, and `evidence --cache DIR --resume` admits only entries whose complete input manifest (formats, pinned image hash, scenario, startup evidence, source pins, hypotheses, dependencies, implementation fingerprint) matches. Format-1 `RELEASE__SCENARIO.json` files are never read. [Cache identity](uboot-relocation-corrective-review.md#issue-resolution-ledger)
 
 To resume a stopped machine:
 
@@ -259,10 +259,10 @@ import uboot_relocation as reloc
 with reloc.replay(FW, 'koriki-v1.0', 'sd2-reference', 'command-loop-entry', expected_sha256) as (rt, record):
     rt.h          # live loader: rt.h.uc, rt.h.reg(), memory, MMIO and GPIO models
     rt.sd, rt.dma, rt.i2c, rt.pmic, rt.sps   # live runtime peripheral models
-    rt.regions, rt.allocations, rt.slots     # ownership map, allocations, executed schedule
+    rt.regions, rt.allocations, rt.slots     # region map, observed allocator calls, executed schedule
 ```
 
-Take `expected_sha256` from `releases.<release>.scenarios.<scenario>.checkpoints.<name>.sha256` in the evidence. The replay re-executes the verified full chain and rejects a different identity. The runtime hooks are removed after `run()`. A follow-up experiment installs its own policy on `rt.h` and continues from `rt.h.reg('pc')`.
+Take `expected_sha256` from `releases.<release>.scenarios.<scenario>.checkpoints.<name>.sha256` in the evidence. The replay re-executes the verified full chain, rejects a different identity and verifies that the yielded live machine equals the record. The runtime hooks are removed after `run()` and the machine is sealed. A follow-up experiment calls `rt.continuation_contract()` and then `rt.release_for_continuation(policy)` with a policy that provides execution, read and write bounds, DMA commit, MMIO dispatch and an exception trap. It then continues from `rt.h.reg('pc')`.
 
 ## Limits
 
