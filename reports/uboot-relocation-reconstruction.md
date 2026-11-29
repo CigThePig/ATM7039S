@@ -128,7 +128,11 @@ The display driver places structures inside the reserved arena:
 - **kinfo:** `ram_size − reserve`, which is `0x0fb00000` at 256 MiB.
 - **Framebuffer:** vendor `owl_dss.c` sizes memory from DDR controller register `0xb0290028` bits 8–10 as `(index + 1) × 256 MiB`, a floor of 256 MiB. It places the framebuffer at `memory − fb_heap_size`, which is `0x0fc00000` at 256 MiB.
 
-Both addresses lie inside the reserved malloc arena `[0x0dec5000, 0x0ff05000)`. The modeled DMM word is the loader's own store (`0x202c`, index 0). This is simultaneous ownership of reserved heap memory by display data, not a lifetime-based reuse. No observed allocation reached those addresses before I.
+Both addresses lie inside the reserved malloc arena `[0x0dec5000, 0x0ff05000)`. The modeled DMM word is the loader's own store (`0x202c`, index 0). This is simultaneous ownership of reserved heap memory by display data, not a lifetime-based reuse.
+
+The `heap_ownership` record quantifies it. After arena initialization, `0x12c52c` bytes (Koriki SD2) are stored above the highest observed allocation. Of these, `0x12c000` bytes (640 × 480 × 4) come from one site with 307,200 word stores, the framebuffer fill. The rest are a few hundred bytes of small metadata stores near the arena start. The 128 MiB runs show the same framebuffer store at `0x0fc00000` going beyond RAM. The evidence lists only the first 32 post-initialization spans, so the framebuffer span is identified from these totals and the 128 MiB address rather than listed directly.
+
+The highest allocation differs by card content. Koriki and stock 20231014 allocate two 10 MiB buffers: `0xa00098` bytes at `0x0dec7690` in slot 18 and `0xa00000` at `0x0e8c7708` in slot 19. Their high-water mark is therefore `0x0f2c9c40`, about 9 MiB below the framebuffer. The December releases and stock 230309 make no such allocation (high-water `0x0dec7687`). No observed allocation reached the display interval before I. A later allocation or `bootm` placement could.
 
 The SVC stack starts at `0x0debeb40` and reaches `0x0de7e820` (depth `0x40320`, 262,944 bytes) on SD2 and depth `0x4044c` on SD0. The deepest frame belongs to slot 14, whose on-stack 128 KiB environment buffer receives two DMA reads. That memory lies below the reserved SP in RAM that no startup reservation covers. The `0x1410`-byte exception-stack reservation above SP is not used by the SVC stack. Banked IRQ/FIQ SP values are zero at the mode-switch blocks in slot 23.
 
