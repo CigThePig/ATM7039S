@@ -113,7 +113,73 @@ The DRAM clock and bus width, CPU and voltage policy, vendor reservations, splas
 
 ## 9. Validation
 
-See §9a. It is filled from the final `full` report.
+### 9a. Final cumulative `full` campaign
+
+One invocation of `validate_research.py full --campaign DIR --report full.json`, with every input: `ATM_FIRMWARE_DIR` (five verified images), `ATM_SOURCES_DIR` (all pins), `ATM7039S_STOCK_LOADERS` (four loaders) and `ATM_MEMORY_FULL=1`. It ran on revision `05aaaf1e77cb4d5ce4a1980d6c96d496073e2c4c` with a clean tree (`dirty: false`). 4 workers, Python 3.13.18, Unicorn 2.1.4; 3,293 s wall.
+
+| Check | Result |
+|---|---|
+| **Status** | **`passed`**: `executed_checks_passed: true`, `required_checks_complete: true`, `outstanding: []` |
+| Compile check | 100 files, 0 errors |
+| Committed-evidence integrity | All digests match, including the four regenerated or new documents |
+| Tests (`unittest discover`, all inputs) | **872 run, 0 failures, 0 errors, 1 skipped**. The skip is `test_uboot_relocation.FirmwareBacked.test_regenerate_evidence` (`ATM_RELOCATION_FULL`), recorded as *covered* by the 51 fresh relocation experiments of the same implementation |
+| Ledger and generated products | `research.py validate`, `bootloader_contract.py validate` and `research.py generate --check` all returned rc 0 |
+| U-Boot startup (41 scenarios) | Reproduced byte for byte |
+| Relocation campaign | **51 executed afresh, 51 reproduced**, 0 reused, 0 cache reads; reassembled evidence identical (`05a085fc…`) |
+
+Historical obligations, each completed by its tests executing and passing in this invocation:
+
+| Obligation | Status |
+|---|---|
+| `pr9-sd2-dram-520` (520-run SD0/SD2 DRAM comparison) | completed |
+| `pr9-unified-chain-35` (35-scenario unified chain) | completed |
+| `contract-replay-16` (16 contract traces) | completed |
+| `dram-selector-240` (240-case selector matrix) | completed |
+| `ddr-timing` (DDR timing regeneration from the stock loaders) | completed |
+| `dram-complete-loaders` | completed |
+| `uboot-static-evidence` | completed |
+| `source-pins` (27 static, 5 contract, ADFU) | completed |
+| `uboot-startup-41` | completed |
+| `runtime-source-pins` (9; now discharged by a source-gated test) | completed |
+| `part4-memory-campaign` (a second fresh 22-experiment campaign, byte-identical reassembly of all three corrected Part 4 documents) | completed: **independent reproduction of the corrected Part 4 evidence** |
+| `pr10-linux-handoff` (fresh H→I run + I→Linux entry, byte-identical) | completed |
+
+Host BusyBox, qemu-user and shellcheck were installed in this environment, so the tests gated on them ran inside the 872 (no skip other than the covered one). The obligations deferred from Part 4 (one `full` with `ATM_MEMORY_FULL=1`, the host BusyBox and qemu-user tests, and the cumulative `affected --base origin/main`, which escalates to `full`) are therefore discharged.
+
+### 9b. Development validation (before the campaign)
+
+* Focused firmware-free modules after each correction: 119 passed, 7 input-gated skips.
+* `quick`: 669 run, 0 failures, 57 input-gated skips.
+* Development firmware runs on Koriki SD2: H→I lifetimes (row equal to committed, apart from the added bound fields), the corrected `main_loop_run`, and three `uboot_handoff.py` iterations of about 2 min each.
+* The fresh Part 4 evidence campaign (§4) and the handoff evidence generation.
+* GitHub Actions on `05aaaf1` (offline, Windows operator, browser): passed.
+
+### 9c. Evidence integrity
+
+* Historical evidence was not replaced: relocation, startup, static, unified-chain, DRAM and contract evidence are byte-identical and were re-verified fresh.
+* The three Part 4 documents changed only by the corrections in §4, and their previous digests are listed there.
+* The handoff document is new.
+* All firmware identities were verified by every experiment process.
+* Synthetic stress, sensitivity and model-dependent results keep their labels.
+* No firmware, image, memory snapshot or extracted loader is committed.
+
+### 9d. Resource use
+
+| Workload | Executions |
+|---|---|
+| Part 4 evidence campaign | 22 |
+| Handoff evidence | 2 (H→I + I→Linux) |
+| Final `full` | 51 relocation + 41 startup + 22 Part 4 + 2 handoff + firmware-backed tests |
+
+Development runs: about 6 single-scenario runs.
+
+Not done, by design:
+
+* no new scenario matrix;
+* no other release, medium or capacity for the handoff;
+* no driver call-chain reconstruction;
+* no HDMI, PMIC or interrupt emulation;
+* no repeated full campaign.
 
 ## 10. Deferred work
 
@@ -137,4 +203,13 @@ See the [readiness handoff](modern-linux-bringup-readiness.md).
 
 ## 12. Merge readiness
 
-See §9a.
+Every acceptance criterion of the closeout assignment is met:
+
+* the six findings were evaluated and corrected, with regression coverage;
+* the representative continuation reached the Linux entry, with its terminal state recorded;
+* the placement and entry requirements are documented;
+* the contract, the optimization register, the agent guidance and the readiness handoff exist;
+* the single cumulative `full` campaign passed with no outstanding obligation;
+* CI passed.
+
+The PR is ready for review. The final merge is left to the project owner.
