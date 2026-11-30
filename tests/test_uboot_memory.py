@@ -165,6 +165,12 @@ class CommittedLmbEvidence(unittest.TestCase):
             self.assertEqual(base + size, 0x10000000)
 
 
+@unittest.skipUnless(os.environ.get('ATM_SOURCES_DIR'), 'set ATM_SOURCES_DIR to verify the Part 4 source pins')
+class Sources(unittest.TestCase):
+    def test_memory_source_pins(self):
+        self.assertEqual(mem.verify_sources(os.environ['ATM_SOURCES_DIR']), 11)
+
+
 @unittest.skipUnless(FW, 'needs ATM_FIRMWARE_DIR with the five expanded images')
 class FirmwareBacked(unittest.TestCase):
     def test_static_discovery_matches_committed(self):

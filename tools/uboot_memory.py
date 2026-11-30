@@ -1248,6 +1248,19 @@ def evidence_bytes(doc):
     return (json.dumps(doc, sort_keys=True, indent=1, default=str) + '\n').encode()
 
 
+MEMORY_SOURCE_PINS = ROOT / 'specifications/uboot-memory-source-references.json'
+
+
+def verify_sources(directory):
+    """Verify the Part 4 related-source pins (SRC/<folder>/<path>); returns the number verified."""
+    rows = json.loads(MEMORY_SOURCE_PINS.read_text(encoding='utf-8'))
+    for row in rows:
+        data = (Path(directory) / row['folder'] / row['path']).read_bytes()
+        if hashlib.sha256(data).hexdigest() != row['sha256']:
+            raise ValueError(f"pinned source mismatch: {row['folder']}/{row['path']}")
+    return len(rows)
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     p.add_argument('--firmware-dir', type=Path, required=True)
