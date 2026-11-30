@@ -1,5 +1,121 @@
 # PR #10 research progress
 
+## Part 3B: research efficiency, validation architecture and runtime corrections
+
+Starting revision `ab56c35cfb674d0078217f5d6ee259991ffb258e`; PR #9 merge baseline `9b5c34b3e2526c7729d6a2ee9cabced5e400f3a3`. The optimized implementation was first verified at `9ccfb209cced7581dfb96f1474409eb6f08c1db3`. The final implementation is `84164c4`, which fixes a fork-isolation defect in the page backing (item 9), and was verified again. The final revision is the PR head (`git rev-parse HEAD`); commits after `84164c4` change only documentation. Software emulation, public source and synthetic fixtures only; no hardware interaction.
+
+[Performance baseline](research-performance-baseline.md) · [Workflow optimization](research-workflow-optimization.md) · [Continuation corrections](uboot-runtime-continuation-corrections.md) · [Validation workflow](../docs/research-validation-workflow.md) · [Agent instructions](../AGENTS.md)
+
+### Handoff
+
+1. **Revisions.** Start `ab56c35`; first optimized implementation `9ccfb20`; final implementation `84164c4`; final head as above. The relocation evidence is unchanged: SHA-256 `05a085fcc73bf9f27c01a1aaa98d0108dafdaafc009c65a172cf81ba84f3036f`.
+2. **Baseline (this host).** 4 CPUs, 15.7 GiB, Python 3.13.18, Unicorn 2.1.4, Capstone 5.0.6.
+   - December reference 228.9 s; Koriki reference 261.3 s; peak RSS 315–327 MiB.
+   - Relocation to E 5.2 s.
+   - Image verification 0.7–3.0 s; startup to B 0.85 s.
+   - Firmware-free discovery 131 s.
+3. **Ranked bottlenecks.**
+   1. Unicorn `mem_map` region bookkeeping during the heap clear: 140 s of a 459 s profile. Per-page cost grows superlinearly with region count; 8,256 new pages.
+   2. Per-event hook dispatch.
+   3. String-keyed register reads (34.8 M).
+   4. CP15 site hook (32 reads and a new Capstone instance per call).
+   5. Image hashing.
+   6. Startup replay.
+   7. Identity hashing and serialization (under 1 s).
+4. **Validation architecture.** `tools/validate_research.py` with levels `quick`/`targeted`/`smoke`/`affected`/`full`, `--dry-run` plans, machine-readable reports, and automatic workers (CPUs, quota, memory).
+5. **Experiment selection.** By release, family, medium, capacity, scenario, group and `RELEASE/SCENARIO@CHECKPOINT`, with `--through`. Results are compared with committed records (`reproduced`/`prefix-reproduced`/`mismatch`). Longest-first, one process per experiment.
+6. **Firmware inputs.** Full verification is kept in every process (deliberately, see §Rejected). Tests share verified replays.
+7. **Fixtures.** `SharedCheckpoint` serves four tests from one Koriki C replay, verified before and after each use; contamination fails the offending test and forces a fresh replay.
+8. **Cache.** Unchanged (schema 2; `check`/`full` never read it). Campaigns are a separate, resumable store of fresh results bound to the implementation fingerprint and the input manifests.
+9. **Instrumentation optimizations.** Host-backed page coalescing with a canonical mapping identity (`dram_backing.py`); batched SP/CPSR read; direct core-register and CP15 reads; memoized decode.
+   - **Defect found and fixed in my own change:** the host memory was an anonymous `mmap` with the default `MAP_SHARED`, so a forked branch wrote through to its parent. The branching test caught this when the parent failed its live-state check.
+   - Campaign and benchmark workers were unaffected: they fork before any backing exists.
+   - The fix uses `MAP_PRIVATE`. A firmware-free regression test fails without it. The full campaign was re-executed on `84164c4`.
+10. **Benchmarks.** December 228.9 → 53.3 s (4.3×). Koriki 261.3 → 75.1 s inside a 4-worker campaign (≈3.5×). Relocation-only runs unchanged (≈5.2 s).
+11. **Parallel matrix (same 51 experiments, 4 workers, this host).** Baseline `check` at `ab56c35`: 2,713 s (45 min 13 s) wall, 10,597 CPU-s. Part 3B `full`: 453 s at `9ccfb20` and 461 s at `84164c4`, 1,794 CPU-s. That is **6.0× wall and 5.9× CPU on an identical workload**; both runs execute all 51 afresh and reproduce the same bytes.
+12. **Parallel execution.** Fork pool with `maxtasksperchild=1`, longest-first, memory-aware worker count; output order is deterministic.
+13. **Checkpoint reuse.** Process branching (`checkpoint_branch.py`) adopted and validated: two branches from one G replay reproduce H's committed digests, and the parent still verifies. Snapshots rejected (Unicorn context covers CPU registers only).
+14. **Adopted / rejected.** Adopted: changes 1–6 of the optimization report. Rejected or deferred: session-scoped image verification (historical dependency), buffered trace hashing, finer cache fingerprints, any analytical heap model, hook sampling.
+15. **Continuation policy.** `ContinuationPolicy` (configuration) and `ContinuationGuard` (runtime-built enforcement): guard-owned hooks, a behavioural probe of every callback, transactional fail-closed installation, live-state verification before and after, refusal of repeated release, `end_continuation()` reseal, and delegated stops. Duck-typed or placeholder policies are refused.
+16. **Memory bounds.** Reference bounds are unchanged. Guard read bounds cover every unmapped gap up to 2^32, plus edge hooks and write, DMA and fetch bounds (audit table in the corrections report).
+17. **Unicorn anomaly: explained.** The early DRAM probe stage maps page `0x10000000` (beyond the later 256 MiB capacity), so the firmware's read at `0x10000100` reads a mapped zero page, with the MMU on or off. Unicorn reports genuinely unmapped reads with SCTLR.M set. A one-page synthetic reproduction exists. The explicit bound is still required and kept. `RELOC-CORR-009` (documentation; no evidence change).
+18. **Hypotheses.** 60 reset hypotheses are declared (Part 3 said 59, which is the consumed count); `CMU_SD2CLK` is never consumed. Static data flow: only the 32 `GICD_ICENABLERn` feed comparisons directly; `HDMI_CR` acts indirectly through read-back; none forms an address. Four synthetic sensitivity variants on both families:
+    - **HDMI hot-plug present:** display path changes, allocations fall 126→99 / 116→91, a new dependency at `0xb0170020`.
+    - **Wall-adapter voltage present:** charger path, new PMIC register `0x37` dependency.
+    - **Battery voltage present:** warning removed; still reaches `main_loop`.
+    - **GIC enables all-ones:** only MMIO writes change.
+19. **Checkpoint identity.** Unchanged definitions. The optimization state lives on the `Uc` object; the mapping identity uses canonical rows; sensitivity overrides are recorded as injections; every attribute is still classified.
+20. **Evidence compatibility.** All 51 experiments reproduced and the reassembly is byte-identical; no format change.
+21. **Fresh experiments.**
+    - 51 + 51: the full campaigns at `9ccfb20` and `84164c4`, 0 cache reads each.
+    - 51: the baseline `check` at `ab56c35`.
+    - 41 startup scenarios, twice (startup check and startup regeneration test).
+    - 4 + 4 smoke runs.
+    - 8 synthetic sensitivity runs.
+    - Investigation replays: anomaly, I continuation, guarded G→H continuations, and process branches.
+22. **Reused experiments.** None in the final verification. The smoke resume demonstration reused 4 results of an earlier invocation and was reported as such.
+23. **Automated tests.** See the table below.
+24. **Historical regression.**
+    - Executed and passed in the firmware discovery: the 520-run SD0/SD2 DRAM byte-exact regeneration, the 35-scenario unified boot-chain byte-exact reproduction, and the 41-scenario startup regeneration.
+    - `uboot_analysis.py check FW` matches.
+    - Not run (needs `LOADERS`/`SRC`): contract replay (16), selector and capacity check (240), DDR timing regeneration, and source pins.
+25. **Outstanding full-verification obligations (PR #10 closeout).**
+    - Contract replay `--check`, `contract_semantics.py check`, DDR timing regeneration, and the 27 static + 9 runtime + 5 contract source pins. They need `LOADERS` and `SRC`, which were not prepared in this session. Their dependencies are unchanged in Part 3B.
+    - The opt-in `ATM_RELOCATION_FULL=1` test, recorded as covered by the `full` campaign: same code, inputs and assertions. It was not separately executed.
+26. **Development commands.**
+    ```sh
+    python tools/validate_research.py quick
+    python tools/validate_research.py targeted --component continuation-policy --firmware-dir FW
+    python tools/validate_research.py targeted --family december --through relocated-bss-cleared --firmware-dir FW
+    python tools/validate_research.py smoke --firmware-dir FW
+    python tools/validate_research.py affected --base origin/main --dry-run
+    python tools/benchmark_research.py run runtime-december --firmware-dir FW --output after.json
+    ```
+27. **Final-verification commands.**
+    ```sh
+    python tools/validate_research.py full --firmware-dir FW --campaign ~/campaigns/closeout --report full.json   # --resume after interruption
+    ATM_FIRMWARE_DIR=FW ATM_SOURCES_DIR=SRC ATM7039S_STOCK_LOADERS=LOADERS python -m unittest discover -s tests
+    # historical obligations: the commands listed by `validate_research.py full --dry-run`
+    ```
+28. **Runtime continuation for Part 4.**
+    ```python
+    with uboot_relocation.replay(FW, release, scenario, checkpoint, sha256) as (rt, rec):
+        guard = rt.release_for_continuation(continuation_policy.ContinuationPolicy(stop_at=(...,), budget=N))
+        guard.run()
+        ...
+        rt.end_continuation()
+    ```
+    Use `checkpoint_branch.branch(rt, rec, fn)` for several trials from one replay. Research observers go in `ContinuationPolicy.observers`.
+29. **Remaining limitations.**
+    - Physical values of the 60 reset and 5 PMIC hypotheses.
+    - Physical cache and TLB behaviour; the HYP path.
+    - The PMIC error path at `0xb01600d4`.
+    - Hooks added to `h.uc` outside the guard are not detected.
+    - Branching is POSIX-only.
+    - Hook dispatch (~4 µs per block plus store) is the remaining performance floor.
+30. **Part 4 starting conditions.**
+    - The replay to I is now about 55–90 s.
+    - The guard is validated against continuous execution (G→H on both families).
+    - The bounded continuation from I ends in a structured terminal (`continuation-budget` after 20,000 blocks inside `main_loop`, with no bounds violation).
+    - Display ownership of the arena depends on the HDMI hot-plug hypothesis (see 18), so allocator and framebuffer collision work should report results for both values.
+
+### Part 3B validation
+
+| Configuration | Revision | Run | Passed | Failed | Errors | Skipped |
+|---|---|---|---|---|---|---|
+| `validate_research.py quick` (no firmware): 581 tests plus compile, evidence-digest and ledger checks, 31.8 s | `fe9f3d3` | 581 | 532 | 0 | 0 | 49 (input gates) |
+| Firmware-free discovery (local, Python 3.13.18), 135 s | `fe9f3d3` | 784 | 725 | 0 | 0 | 59 (input and host-tool gates) |
+| Discovery with the five images (no `SRC`/`LOADERS`), 15 min 20 s | `fe9f3d3` | 784 | 771 | 0 | 1 (process-branching test: found the `MAP_SHARED` defect) | 12 |
+| Affected modules after the fix, with images (`test_uboot_relocation`, `test_continuation_policy`, `test_research_performance`, `test_research_validation`, `test_experiment_cache`) | `84164c4` | 135 | 134 | 0 | 0 | 1 (opt-in full regeneration; covered by the campaign) |
+| `test_uboot_startup` with images | `84164c4` | 16 | 16 | 0 | 0 | 0 |
+| `validate_research.py full` campaign (51 fresh, byte-identical reassembly, startup check, ledger commands) | `84164c4` | 51 experiments | 51 reproduced | 0 | 0 | — |
+| GitHub Actions (Linux offline, Windows operator, browser) | `5d6a1de` | — | passed | — | — | — |
+
+The 12 image-gated skips: 5 need `LOADERS`, 3 need `SRC`, 2 need host tools (BusyBox, shellcheck), 1 needs qemu-user, and 1 is the opt-in full regeneration. CI on the final head is linked from the [PR checks](https://github.com/CigThePig/ATM7039S/pull/10/checks).
+
+Historical sections below are preserved unchanged.
+
+
 ## Corrective review of part 3
 
 Starting revision `7e53319a88f7ea672cf312f66ce7565ae7009d28` (reviewed head); PR #9 merge baseline `9b5c34b3e2526c7729d6a2ee9cabced5e400f3a3`. Implementation revision `26e3e67`, evidence revision `4afc7dd`; the final revision is the PR head (`git rev-parse HEAD`). Software emulation, public source and synthetic fixtures only; no hardware interaction. [Corrective report](uboot-relocation-corrective-review.md) · [Relocation report](uboot-relocation-reconstruction.md) · [Evidence](../evidence/firmware/uboot-relocation.json)

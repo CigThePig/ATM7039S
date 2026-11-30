@@ -54,7 +54,7 @@ Firmware-backed tests in [`tests/test_uboot_relocation.py`](../tests/test_uboot_
 
 - **Refusals on a live G.** Placeholder policy, missing capability, and a modified live register.
 - **G→H equivalence, both families.** Koriki (March family) and stock-221203 (December family) are replayed to G, released under the guard and stopped at H's PC. The resulting machine digest and the cumulative block, CPU-write, DMA and MMIO trace digests equal the committed H record exactly. Block and byte counts also match. Original instructions under the guard therefore behave as in the continuous reference run.
-- **Bounded continuation from I.** Koriki is replayed to the first `main_loop` entry with the MMU on, then continued under the guard for up to 20,000 blocks. The run must end in a structured guard terminal and never in `harness-internal-error` or `emulator-fault`. The observed terminal is recorded in [§6](#6-results).
+- **Bounded continuation from I.** Koriki is replayed to the first `main_loop` entry with the MMU on, then continued under the guard for up to 20,000 blocks. The run must end in a structured guard terminal and never in `harness-internal-error` or `emulator-fault`. Observed: `continuation-budget` after 20,000 blocks inside `main_loop`, with no bounds violation, unmodeled access or exception.
 - **Process branching.** Two forked branches from one replayed G each reproduce H's digests. A branch that corrupts memory is detected in the child, and the parent still equals G (see [checkpoint reuse](research-workflow-optimization.md#checkpoint-reuse)).
 
 No boot script, command or Linux payload was executed.
@@ -170,7 +170,9 @@ The value is classified by where it flows: a comparison or flag-setting instruct
 
 ## 6. Results
 
-See the [handoff](pr10-research-progress.md#part-3b-research-efficiency-validation-architecture-and-runtime-corrections) for the validation tables.
+- **Equivalence.** The full campaign on the final implementation `84164c4` executed all 51 experiments afresh: all reproduced, and the reassembled relocation evidence is byte-identical.
+- **Tests.** Every firmware-backed relocation test passes, including the two G→H equivalence tests, the I continuation and the process-branching test. That last test exposed a `MAP_SHARED` defect in the new page backing, now fixed and pinned by a firmware-free test.
+- **Details.** See the [handoff](pr10-research-progress.md#part-3b-research-efficiency-validation-architecture-and-runtime-corrections) for the validation tables.
 
 ## 7. Remaining limitations
 

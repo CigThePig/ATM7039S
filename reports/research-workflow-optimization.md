@@ -1,6 +1,6 @@
 # Research workflow optimization (Part 3B)
 
-Baseline revision: `ab56c35cfb674d0078217f5d6ee259991ffb258e` ([baseline measurements](research-performance-baseline.md)). The optimized implementation was committed as `9ccfb209cced7581dfb96f1474409eb6f08c1db3`. Later commits change only a comment in the import closure; the symbol differ reports no changed symbols. All measurements were taken on the host described in the baseline report, are n = 1 unless stated, and are nondeterministic; none of them enters evidence.
+Baseline revision: `ab56c35cfb674d0078217f5d6ee259991ffb258e` ([baseline measurements](research-performance-baseline.md)). The optimized implementation was committed as `9ccfb209cced7581dfb96f1474409eb6f08c1db3`. The final implementation is `84164c4`. It changes the host memory of the page backing from the anonymous-`mmap` default `MAP_SHARED` to `MAP_PRIVATE`, after the process-branching test showed that a forked child wrote through to its parent. The full campaign was re-executed on `84164c4`: 461 s, 51 reproduced, byte-identical. All measurements were taken on the host described in the baseline report, are n = 1 unless stated, and are nondeterministic; none of them enters evidence.
 
 ## Implemented changes and measured effect
 
