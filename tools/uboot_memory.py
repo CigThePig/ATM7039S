@@ -1100,7 +1100,9 @@ def ownership_map(d):
             parent = min(inside, key=lambda r: r['end'] - r['start'])['id'] if inside else None
         rid = f'dma-{k}'
         regions.append(dict(id=rid, start=dst, end=row['end'], kind='dma', owner='mmc-dma', parent=parent,
-                            lifetime=[_slot_point(row['slot'], seq=seq), _slot_point(row['slot'], end=True)],
+                            # The modeled transfer completes before the next allocator operation (immediate model
+                            # timing), so its lifetime ends at the next event of the same slot.
+                            lifetime=[_slot_point(row['slot'], seq=seq), _slot_point(row['slot'], seq=seq + 1)],
                             evidence='model-dependent', purpose='SD FIFO to memory (immediate model completion)'))
         accesses.append(dict(id=rid, start=dst, size=row['length'], owner='mmc-dma', writer_region=rid,
                              when=_slot_point(row['slot'], seq=seq), kind='dma-write', evidence='firmware-execution'))

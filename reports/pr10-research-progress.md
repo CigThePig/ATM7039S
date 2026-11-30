@@ -116,11 +116,31 @@ Starting revision `c20de2c57e19c7a8d95f3d74687f620c77629a2a` (equal to the last 
 | Second fresh Part 4 campaign inside `test_full_campaign_reproduces_all_three_documents` (byte-identical reassembly of all three documents) | `16a0500` | 22 | 22 | 0 | 0 | — |
 | Outstanding Part 3B obligations discharged as a targeted run with all inputs (`test_ddr_timing`, `test_dram_complete`, `test_uboot_analysis`, `test_contract_semantics`, `test_adfu_analysis`, `test_capture_shells`), plus `uboot_relocation.py sources` (9 pins), `uboot_analysis.py sources` (27 pins), Part 4 pins (11) and the 5 contract pins | `16a0500` | 158 | 155 | 0 | 0 | 3 (host BusyBox, qemu-user; shellcheck then installed and its 2 tests passed separately) |
 | GitHub Actions (Linux offline, Windows operator, browser) | `98333d2` | — | passed | — | — | — |
+| Derived reassembly after the DMA-lifetime fix (layout document only; allocator and LMB documents reassembled byte-identical) from the fresh 22-experiment campaign, no re-execution | `ownership_map` change | — | — | — | — | — |
+| Targeted after the fix: Part 4 firmware-free modules + `test_continuation_policy` | final head | 71 | 65 | 0 | 0 | 6 (input gates) |
+| Representative firmware-backed after the fix (`test_uboot_memory`, `test_uboot_allocator` with FW and SRC): static discovery on all five releases, Koriki SD2 H→I lifetimes reproducing its committed row, stock 221203 LMB suite, Part 4 source pins | final head | 28 | 27 | 0 | 0 | 1 (`ATM_MEMORY_FULL` campaign; already completed at `16a0500`, the changed code is derived only) |
+| `quick` after the fix | final head | — | passed | 0 | 0 | — |
+| `full` with all inputs at `6ff873e` | `6ff873e` | **stopped after 15 min during its test phase by decision (see below); no result is claimed** | — | — | — | — |
+
+### Milestone completion versus merge readiness
+
+* **Part 4 development milestone: complete.** Every Part 4 objective has evidence: the allocator, live state, display reachability, temporal ownership and LMB. All new and modified components have passed targeted verification:
+  * `affected --base c20de2c` passed with `outstanding: []`, including 51 fresh relocation experiments, because `intervals.py` is a verifier dependency;
+  * the Part 4 evidence was reproduced by a second fresh campaign, byte for byte;
+  * the derived layout fix was reassembled and re-verified;
+  * the representative firmware-backed regression tests passed.
+* **PR #10 merge readiness: not established.**
+  * The cumulative `full` verification was started at `6ff873e` and deliberately stopped during its test phase. No result is claimed.
+  * Under the revised workflow, redundant historical full verification between milestones is deferred to **Part 7 (PR #10 closeout)**.
+  * Part 4 changed no foundational component that would demand it now. The reference executor, startup, models, inputs, checkpoint identity and relocation evidence are unchanged. The guard change affects only post-checkpoint continuation. The `intervals.overlaps` change is exercised by the 51 fresh relocation experiments of the `affected` run.
+* **Deferred to Part 7 (required before merge):**
+  * one `full` invocation with FW, SRC, LOADERS and `ATM_MEMORY_FULL=1`, which also stands for the cumulative `affected --base origin/main`, since that escalates to `full`;
+  * the host BusyBox and qemu-user tests.
 
 **Obligation reconciliation.**
 * *Discharged in this part, in the targeted run above:* DDR timing regeneration, DRAM-complete loader tests, static/contract/ADFU source pins, runtime source pins, shellcheck.
 * *Recorded as completed earlier:* the 16-case contract replay and the 240-run selector matrix. The older "not run" entries in the Part 3B handoff item 24 are superseded by its *Review fixes* section.
-* *Remaining for PR #10 closeout:*
+* *Deferred to Part 7 (PR #10 closeout):*
   * the host BusyBox and qemu-user tests (neither tool is installable in this environment);
   * a single `full` invocation, which records these obligations as completed within one run;
   * the cumulative `affected --base origin/main`, which escalates to `full` because Parts 1–3B changed foundational components.

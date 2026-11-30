@@ -21607,7 +21607,10 @@
        "slot-12",
        6
       ],
-      "slot-12-end"
+      [
+       "slot-12",
+       7
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -21624,7 +21627,10 @@
        "slot-12",
        6
       ],
-      "slot-12-end"
+      [
+       "slot-12",
+       7
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -21641,7 +21647,10 @@
        "slot-12",
        6
       ],
-      "slot-12-end"
+      [
+       "slot-12",
+       7
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -21658,7 +21667,10 @@
        "slot-12",
        6
       ],
-      "slot-12-end"
+      [
+       "slot-12",
+       7
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -21675,7 +21687,10 @@
        "slot-12",
        6
       ],
-      "slot-12-end"
+      [
+       "slot-12",
+       7
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -21692,7 +21707,10 @@
        "slot-17",
        95
       ],
-      "slot-17-end"
+      [
+       "slot-17",
+       96
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -21709,7 +21727,10 @@
        "slot-17",
        95
       ],
-      "slot-17-end"
+      [
+       "slot-17",
+       96
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -21726,7 +21747,10 @@
        "slot-17",
        95
       ],
-      "slot-17-end"
+      [
+       "slot-17",
+       96
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -21743,7 +21767,10 @@
        "slot-17",
        95
       ],
-      "slot-17-end"
+      [
+       "slot-17",
+       96
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -21760,7 +21787,10 @@
        "slot-17",
        99
       ],
-      "slot-17-end"
+      [
+       "slot-17",
+       100
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "object-86",
@@ -21777,7 +21807,10 @@
        "slot-17",
        104
       ],
-      "slot-17-end"
+      [
+       "slot-17",
+       105
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "relocated-bss",
@@ -21794,7 +21827,10 @@
        "slot-18",
        105
       ],
-      "slot-18-end"
+      [
+       "slot-18",
+       106
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -21811,7 +21847,10 @@
        "slot-18",
        105
       ],
-      "slot-18-end"
+      [
+       "slot-18",
+       106
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -21828,7 +21867,10 @@
        "slot-18",
        113
       ],
-      "slot-18-end"
+      [
+       "slot-18",
+       114
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "object-89",
@@ -21845,7 +21887,10 @@
        "slot-18",
        118
       ],
-      "slot-18-end"
+      [
+       "slot-18",
+       119
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "relocated-bss",
@@ -21862,7 +21907,10 @@
        "slot-18",
        118
       ],
-      "slot-18-end"
+      [
+       "slot-18",
+       119
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "object-90",
@@ -21879,7 +21927,10 @@
        "slot-18",
        118
       ],
-      "slot-18-end"
+      [
+       "slot-18",
+       119
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "object-88",
@@ -21896,7 +21947,10 @@
        "slot-18",
        118
       ],
-      "slot-18-end"
+      [
+       "slot-18",
+       119
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -21913,7 +21967,10 @@
        "slot-18",
        127
       ],
-      "slot-18-end"
+      [
+       "slot-18",
+       128
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "object-94",
@@ -21930,7 +21987,10 @@
        "slot-18",
        132
       ],
-      "slot-18-end"
+      [
+       "slot-18",
+       133
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "relocated-bss",
@@ -22258,12 +22318,11 @@
     "regions": 176,
     "relation_counts": {
      "boundary-contact": 22,
-     "concurrent-overlap": 2,
      "intentional-containment": 159,
      "overlapping-reservation": 11,
      "potential-allocator-reachability": 2,
-     "same-owner-overlap": 11,
-     "temporally-valid-reuse": 159
+     "same-owner-overlap": 9,
+     "temporally-valid-reuse": 163
     },
     "relations": [
      {
@@ -24771,7 +24830,7 @@
        233591808
       ],
       "overlap_bytes": 512,
-      "relation": "same-owner-overlap"
+      "relation": "temporally-valid-reuse"
      },
      {
       "a": "dma-13",
@@ -24811,7 +24870,7 @@
        233591808
       ],
       "overlap_bytes": 512,
-      "relation": "concurrent-overlap"
+      "relation": "temporally-valid-reuse"
      },
      {
       "a": "dma-13",
@@ -25545,7 +25604,7 @@
        244089152
       ],
       "overlap_bytes": 3072,
-      "relation": "concurrent-overlap"
+      "relation": "temporally-valid-reuse"
      },
      {
       "a": "dma-15",
@@ -25837,7 +25896,7 @@
        268222720
       ],
       "overlap_bytes": 4096,
-      "relation": "same-owner-overlap"
+      "relation": "temporally-valid-reuse"
      },
      {
       "a": "monitor-alignment-gap",
@@ -25861,7 +25920,7 @@
       "relation": "boundary-contact"
      }
     ],
-    "sha256": "9f0c6e2b1b119a91953bd95d2c179fa3a91ed5f8ff1a9ab7a7ad797f51c8ff33"
+    "sha256": "a53fb14987c3fbd799928bb8d5dfb75b5c7db881dcca316eb1932352ed1e819b"
    }
   },
   "koriki-v1.0/sd2-reference": {
@@ -28989,7 +29048,10 @@
        "slot-12",
        10
       ],
-      "slot-12-end"
+      [
+       "slot-12",
+       11
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -29006,7 +29068,10 @@
        "slot-12",
        10
       ],
-      "slot-12-end"
+      [
+       "slot-12",
+       11
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -29023,7 +29088,10 @@
        "slot-12",
        10
       ],
-      "slot-12-end"
+      [
+       "slot-12",
+       11
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -29040,7 +29108,10 @@
        "slot-12",
        10
       ],
-      "slot-12-end"
+      [
+       "slot-12",
+       11
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -29057,7 +29128,10 @@
        "slot-12",
        10
       ],
-      "slot-12-end"
+      [
+       "slot-12",
+       11
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -29074,7 +29148,10 @@
        "slot-14",
        10
       ],
-      "slot-14-end"
+      [
+       "slot-14",
+       11
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -29091,7 +29168,10 @@
        "slot-14",
        10
       ],
-      "slot-14-end"
+      [
+       "slot-14",
+       11
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -29108,7 +29188,10 @@
        "slot-18",
        99
       ],
-      "slot-18-end"
+      [
+       "slot-18",
+       100
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -29125,7 +29208,10 @@
        "slot-18",
        99
       ],
-      "slot-18-end"
+      [
+       "slot-18",
+       100
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -29142,7 +29228,10 @@
        "slot-18",
        108
       ],
-      "slot-18-end"
+      [
+       "slot-18",
+       109
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "object-90",
@@ -29159,7 +29248,10 @@
        "slot-18",
        113
       ],
-      "slot-18-end"
+      [
+       "slot-18",
+       114
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "relocated-bss",
@@ -29176,7 +29268,10 @@
        "slot-18",
        113
       ],
-      "slot-18-end"
+      [
+       "slot-18",
+       114
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "object-91",
@@ -29193,7 +29288,10 @@
        "slot-18",
        113
       ],
-      "slot-18-end"
+      [
+       "slot-18",
+       114
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "object-89",
@@ -29210,7 +29308,10 @@
        "slot-18",
        113
       ],
-      "slot-18-end"
+      [
+       "slot-18",
+       114
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -29227,7 +29328,10 @@
        "slot-18",
        122
       ],
-      "slot-18-end"
+      [
+       "slot-18",
+       123
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "object-95",
@@ -29244,7 +29348,10 @@
        "slot-18",
        127
       ],
-      "slot-18-end"
+      [
+       "slot-18",
+       128
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "relocated-bss",
@@ -29516,12 +29623,11 @@
     "regions": 172,
     "relation_counts": {
      "boundary-contact": 22,
-     "concurrent-overlap": 2,
      "intentional-containment": 154,
      "overlapping-reservation": 11,
      "potential-allocator-reachability": 2,
-     "same-owner-overlap": 5,
-     "temporally-valid-reuse": 114
+     "same-owner-overlap": 3,
+     "temporally-valid-reuse": 118
     },
     "relations": [
      {
@@ -31749,7 +31855,7 @@
        233592192
       ],
       "overlap_bytes": 512,
-      "relation": "same-owner-overlap"
+      "relation": "temporally-valid-reuse"
      },
      {
       "a": "dma-14",
@@ -31839,7 +31945,7 @@
        233592192
       ],
       "overlap_bytes": 512,
-      "relation": "concurrent-overlap"
+      "relation": "temporally-valid-reuse"
      },
      {
       "a": "dma-9",
@@ -32283,7 +32389,7 @@
        244089664
       ],
       "overlap_bytes": 3072,
-      "relation": "concurrent-overlap"
+      "relation": "temporally-valid-reuse"
      },
      {
       "a": "dma-11",
@@ -32535,7 +32641,7 @@
        268222720
       ],
       "overlap_bytes": 4096,
-      "relation": "same-owner-overlap"
+      "relation": "temporally-valid-reuse"
      },
      {
       "a": "monitor-alignment-gap",
@@ -32559,7 +32665,7 @@
       "relation": "boundary-contact"
      }
     ],
-    "sha256": "625704f6c05c39eab201e21b94e5fd12c6090b681e46da8c2951a4ea63de76e7"
+    "sha256": "520d78eb59a44ec882618634fe9b26268480c9fb295a01b82f1c3b47807e1784"
    }
   },
   "stock-20231014/sd0-reference": {
@@ -35862,7 +35968,10 @@
        "slot-12",
        6
       ],
-      "slot-12-end"
+      [
+       "slot-12",
+       7
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -35879,7 +35988,10 @@
        "slot-12",
        6
       ],
-      "slot-12-end"
+      [
+       "slot-12",
+       7
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -35896,7 +36008,10 @@
        "slot-12",
        6
       ],
-      "slot-12-end"
+      [
+       "slot-12",
+       7
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -35913,7 +36028,10 @@
        "slot-12",
        6
       ],
-      "slot-12-end"
+      [
+       "slot-12",
+       7
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -35930,7 +36048,10 @@
        "slot-17",
        95
       ],
-      "slot-17-end"
+      [
+       "slot-17",
+       96
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -35947,7 +36068,10 @@
        "slot-17",
        95
       ],
-      "slot-17-end"
+      [
+       "slot-17",
+       96
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -35964,7 +36088,10 @@
        "slot-17",
        99
       ],
-      "slot-17-end"
+      [
+       "slot-17",
+       100
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "object-86",
@@ -35981,7 +36108,10 @@
        "slot-17",
        100
       ],
-      "slot-17-end"
+      [
+       "slot-17",
+       101
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -35998,7 +36128,10 @@
        "slot-17",
        104
       ],
-      "slot-17-end"
+      [
+       "slot-17",
+       105
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "object-87",
@@ -36015,7 +36148,10 @@
        "slot-17",
        108
       ],
-      "slot-17-end"
+      [
+       "slot-17",
+       109
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "relocated-bss",
@@ -36032,7 +36168,10 @@
        "slot-17",
        108
       ],
-      "slot-17-end"
+      [
+       "slot-17",
+       109
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "relocated-bss",
@@ -36049,7 +36188,10 @@
        "slot-17",
        108
       ],
-      "slot-17-end"
+      [
+       "slot-17",
+       109
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "relocated-bss",
@@ -36066,7 +36208,10 @@
        "slot-17",
        108
       ],
-      "slot-17-end"
+      [
+       "slot-17",
+       109
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "relocated-bss",
@@ -36083,7 +36228,10 @@
        "slot-18",
        109
       ],
-      "slot-18-end"
+      [
+       "slot-18",
+       110
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -36100,7 +36248,10 @@
        "slot-18",
        112
       ],
-      "slot-18-end"
+      [
+       "slot-18",
+       113
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "object-89",
@@ -36117,7 +36268,10 @@
        "slot-18",
        113
       ],
-      "slot-18-end"
+      [
+       "slot-18",
+       114
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -36134,7 +36288,10 @@
        "slot-18",
        121
       ],
-      "slot-18-end"
+      [
+       "slot-18",
+       122
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "object-91",
@@ -36151,7 +36308,10 @@
        "slot-18",
        126
       ],
-      "slot-18-end"
+      [
+       "slot-18",
+       127
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "relocated-bss",
@@ -36168,7 +36328,10 @@
        "slot-18",
        126
       ],
-      "slot-18-end"
+      [
+       "slot-18",
+       127
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "object-92",
@@ -36185,7 +36348,10 @@
        "slot-18",
        126
       ],
-      "slot-18-end"
+      [
+       "slot-18",
+       127
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "object-90",
@@ -36202,7 +36368,10 @@
        "slot-18",
        126
       ],
-      "slot-18-end"
+      [
+       "slot-18",
+       127
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -36219,7 +36388,10 @@
        "slot-18",
        135
       ],
-      "slot-18-end"
+      [
+       "slot-18",
+       136
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "object-96",
@@ -36236,7 +36408,10 @@
        "slot-18",
        140
       ],
-      "slot-18-end"
+      [
+       "slot-18",
+       141
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "relocated-bss",
@@ -36253,7 +36428,10 @@
        "slot-18",
        140
       ],
-      "slot-18-end"
+      [
+       "slot-18",
+       141
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "relocated-bss",
@@ -36270,7 +36448,10 @@
        "slot-18",
        140
       ],
-      "slot-18-end"
+      [
+       "slot-18",
+       141
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "relocated-bss",
@@ -36287,7 +36468,10 @@
        "slot-18",
        140
       ],
-      "slot-18-end"
+      [
+       "slot-18",
+       141
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "relocated-bss",
@@ -36699,12 +36883,11 @@
     "regions": 184,
     "relation_counts": {
      "boundary-contact": 22,
-     "concurrent-overlap": 4,
      "intentional-containment": 169,
      "overlapping-reservation": 11,
      "potential-allocator-reachability": 2,
-     "same-owner-overlap": 23,
-     "temporally-valid-reuse": 192
+     "same-owner-overlap": 14,
+     "temporally-valid-reuse": 205
     },
     "relations": [
      {
@@ -36860,7 +37043,7 @@
        233564672
       ],
       "overlap_bytes": 448,
-      "relation": "same-owner-overlap"
+      "relation": "temporally-valid-reuse"
      },
      {
       "a": "dma-13",
@@ -36980,7 +37163,7 @@
        233564736
       ],
       "overlap_bytes": 512,
-      "relation": "same-owner-overlap"
+      "relation": "temporally-valid-reuse"
      },
      {
       "a": "dma-4",
@@ -37010,7 +37193,7 @@
        233564736
       ],
       "overlap_bytes": 512,
-      "relation": "same-owner-overlap"
+      "relation": "temporally-valid-reuse"
      },
      {
       "a": "dma-5",
@@ -39152,7 +39335,7 @@
        233591808
       ],
       "overlap_bytes": 512,
-      "relation": "same-owner-overlap"
+      "relation": "temporally-valid-reuse"
      },
      {
       "a": "dma-16",
@@ -39192,7 +39375,7 @@
        233591808
       ],
       "overlap_bytes": 512,
-      "relation": "concurrent-overlap"
+      "relation": "temporally-valid-reuse"
      },
      {
       "a": "dma-16",
@@ -39792,7 +39975,7 @@
        233616640
       ],
       "overlap_bytes": 16384,
-      "relation": "concurrent-overlap"
+      "relation": "temporally-valid-reuse"
      },
      {
       "a": "object-90",
@@ -39889,7 +40072,7 @@
        233612032
       ],
       "overlap_bytes": 11776,
-      "relation": "same-owner-overlap"
+      "relation": "temporally-valid-reuse"
      },
      {
       "a": "dma-14",
@@ -39939,7 +40122,7 @@
        233603328
       ],
       "overlap_bytes": 3072,
-      "relation": "concurrent-overlap"
+      "relation": "temporally-valid-reuse"
      },
      {
       "a": "object-86",
@@ -40106,7 +40289,7 @@
        244089152
       ],
       "overlap_bytes": 3072,
-      "relation": "concurrent-overlap"
+      "relation": "temporally-valid-reuse"
      },
      {
       "a": "dma-18",
@@ -40498,7 +40681,7 @@
        268219648
       ],
       "overlap_bytes": 1024,
-      "relation": "same-owner-overlap"
+      "relation": "temporally-valid-reuse"
      },
      {
       "a": "dma-17",
@@ -40548,7 +40731,7 @@
        268219648
       ],
       "overlap_bytes": 512,
-      "relation": "same-owner-overlap"
+      "relation": "temporally-valid-reuse"
      },
      {
       "a": "dma-17",
@@ -40558,7 +40741,7 @@
        268219648
       ],
       "overlap_bytes": 512,
-      "relation": "same-owner-overlap"
+      "relation": "temporally-valid-reuse"
      },
      {
       "a": "dma-17",
@@ -40568,7 +40751,7 @@
        268219648
       ],
       "overlap_bytes": 512,
-      "relation": "same-owner-overlap"
+      "relation": "temporally-valid-reuse"
      },
      {
       "a": "dma-22",
@@ -40872,7 +41055,7 @@
       "relation": "boundary-contact"
      }
     ],
-    "sha256": "6bf95eb08d3e806b5b168e85d79d62f5efb37d015be2127ac06c2e01276f2f24"
+    "sha256": "a221bc44acbf80cdd1160eb3f447fe508524caee6bce5ee20e8bd49e9f6f0635"
    }
   },
   "stock-20231014/sd2-reference": {
@@ -44061,7 +44244,10 @@
        "slot-12",
        10
       ],
-      "slot-12-end"
+      [
+       "slot-12",
+       11
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -44078,7 +44264,10 @@
        "slot-12",
        10
       ],
-      "slot-12-end"
+      [
+       "slot-12",
+       11
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -44095,7 +44284,10 @@
        "slot-12",
        10
       ],
-      "slot-12-end"
+      [
+       "slot-12",
+       11
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -44112,7 +44304,10 @@
        "slot-12",
        10
       ],
-      "slot-12-end"
+      [
+       "slot-12",
+       11
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -44129,7 +44324,10 @@
        "slot-14",
        10
       ],
-      "slot-14-end"
+      [
+       "slot-14",
+       11
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -44146,7 +44344,10 @@
        "slot-14",
        10
       ],
-      "slot-14-end"
+      [
+       "slot-14",
+       11
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -44163,7 +44364,10 @@
        "slot-18",
        99
       ],
-      "slot-18-end"
+      [
+       "slot-18",
+       100
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -44180,7 +44384,10 @@
        "slot-18",
        104
       ],
-      "slot-18-end"
+      [
+       "slot-18",
+       105
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "object-89",
@@ -44197,7 +44404,10 @@
        "slot-18",
        105
       ],
-      "slot-18-end"
+      [
+       "slot-18",
+       106
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -44214,7 +44424,10 @@
        "slot-18",
        114
       ],
-      "slot-18-end"
+      [
+       "slot-18",
+       115
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "object-91",
@@ -44231,7 +44444,10 @@
        "slot-18",
        119
       ],
-      "slot-18-end"
+      [
+       "slot-18",
+       120
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "relocated-bss",
@@ -44248,7 +44464,10 @@
        "slot-18",
        119
       ],
-      "slot-18-end"
+      [
+       "slot-18",
+       120
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "object-92",
@@ -44265,7 +44484,10 @@
        "slot-18",
        119
       ],
-      "slot-18-end"
+      [
+       "slot-18",
+       120
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "object-90",
@@ -44282,7 +44504,10 @@
        "slot-18",
        119
       ],
-      "slot-18-end"
+      [
+       "slot-18",
+       120
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -44299,7 +44524,10 @@
        "slot-18",
        128
       ],
-      "slot-18-end"
+      [
+       "slot-18",
+       129
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "object-96",
@@ -44316,7 +44544,10 @@
        "slot-18",
        133
       ],
-      "slot-18-end"
+      [
+       "slot-18",
+       134
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "relocated-bss",
@@ -44333,7 +44564,10 @@
        "slot-18",
        133
       ],
-      "slot-18-end"
+      [
+       "slot-18",
+       134
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "relocated-bss",
@@ -44350,7 +44584,10 @@
        "slot-18",
        133
       ],
-      "slot-18-end"
+      [
+       "slot-18",
+       134
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "relocated-bss",
@@ -44367,7 +44604,10 @@
        "slot-18",
        133
       ],
-      "slot-18-end"
+      [
+       "slot-18",
+       134
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "relocated-bss",
@@ -44681,12 +44921,11 @@
     "regions": 176,
     "relation_counts": {
      "boundary-contact": 22,
-     "concurrent-overlap": 3,
      "intentional-containment": 159,
      "overlapping-reservation": 11,
      "potential-allocator-reachability": 2,
-     "same-owner-overlap": 14,
-     "temporally-valid-reuse": 126
+     "same-owner-overlap": 7,
+     "temporally-valid-reuse": 136
     },
     "relations": [
      {
@@ -44902,7 +45141,7 @@
        233564672
       ],
       "overlap_bytes": 448,
-      "relation": "same-owner-overlap"
+      "relation": "temporally-valid-reuse"
      },
      {
       "a": "dma-6",
@@ -46904,7 +47143,7 @@
        233592192
       ],
       "overlap_bytes": 512,
-      "relation": "same-owner-overlap"
+      "relation": "temporally-valid-reuse"
      },
      {
       "a": "dma-14",
@@ -46994,7 +47233,7 @@
        233592192
       ],
       "overlap_bytes": 512,
-      "relation": "concurrent-overlap"
+      "relation": "temporally-valid-reuse"
      },
      {
       "a": "dma-9",
@@ -47354,7 +47593,7 @@
        233617088
       ],
       "overlap_bytes": 16320,
-      "relation": "concurrent-overlap"
+      "relation": "temporally-valid-reuse"
      },
      {
       "a": "dma-7",
@@ -47364,7 +47603,7 @@
        233612544
       ],
       "overlap_bytes": 11776,
-      "relation": "same-owner-overlap"
+      "relation": "temporally-valid-reuse"
      },
      {
       "a": "object-89",
@@ -47568,7 +47807,7 @@
        244089664
       ],
       "overlap_bytes": 3072,
-      "relation": "concurrent-overlap"
+      "relation": "temporally-valid-reuse"
      },
      {
       "a": "dma-11",
@@ -47880,7 +48119,7 @@
        268219648
       ],
       "overlap_bytes": 1024,
-      "relation": "same-owner-overlap"
+      "relation": "temporally-valid-reuse"
      },
      {
       "a": "dma-10",
@@ -47890,7 +48129,7 @@
        268219648
       ],
       "overlap_bytes": 512,
-      "relation": "same-owner-overlap"
+      "relation": "temporally-valid-reuse"
      },
      {
       "a": "dma-10",
@@ -47900,7 +48139,7 @@
        268219648
       ],
       "overlap_bytes": 512,
-      "relation": "same-owner-overlap"
+      "relation": "temporally-valid-reuse"
      },
      {
       "a": "dma-10",
@@ -47910,7 +48149,7 @@
        268219648
       ],
       "overlap_bytes": 512,
-      "relation": "same-owner-overlap"
+      "relation": "temporally-valid-reuse"
      },
      {
       "a": "dma-15",
@@ -47994,7 +48233,7 @@
       "relation": "boundary-contact"
      }
     ],
-    "sha256": "05982a1189cf4be10845ca659f7654138824036a890aae59d73a1fcb5f39799f"
+    "sha256": "547023ba2ffe93b38a277125fcfa888658eef05312740a9e73cf5ee35a4ee26b"
    }
   },
   "stock-221203/sd0-reference": {
@@ -50773,7 +51012,10 @@
        "slot-12",
        6
       ],
-      "slot-12-end"
+      [
+       "slot-12",
+       7
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -50790,7 +51032,10 @@
        "slot-12",
        6
       ],
-      "slot-12-end"
+      [
+       "slot-12",
+       7
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -50807,7 +51052,10 @@
        "slot-12",
        6
       ],
-      "slot-12-end"
+      [
+       "slot-12",
+       7
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -50824,7 +51072,10 @@
        "slot-12",
        6
       ],
-      "slot-12-end"
+      [
+       "slot-12",
+       7
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -50841,7 +51092,10 @@
        "slot-17",
        95
       ],
-      "slot-17-end"
+      [
+       "slot-17",
+       96
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -50858,7 +51112,10 @@
        "slot-17",
        95
       ],
-      "slot-17-end"
+      [
+       "slot-17",
+       96
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -50875,7 +51132,10 @@
        "slot-17",
        95
       ],
-      "slot-17-end"
+      [
+       "slot-17",
+       96
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -50892,7 +51152,10 @@
        "slot-18",
        95
       ],
-      "slot-18-end"
+      [
+       "slot-18",
+       96
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -50909,7 +51172,10 @@
        "slot-18",
        95
       ],
-      "slot-18-end"
+      [
+       "slot-18",
+       96
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -56257,7 +56523,10 @@
        "slot-12",
        10
       ],
-      "slot-12-end"
+      [
+       "slot-12",
+       11
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -56274,7 +56543,10 @@
        "slot-12",
        10
       ],
-      "slot-12-end"
+      [
+       "slot-12",
+       11
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -56291,7 +56563,10 @@
        "slot-12",
        10
       ],
-      "slot-12-end"
+      [
+       "slot-12",
+       11
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -56308,7 +56583,10 @@
        "slot-12",
        10
       ],
-      "slot-12-end"
+      [
+       "slot-12",
+       11
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -56325,7 +56603,10 @@
        "slot-14",
        10
       ],
-      "slot-14-end"
+      [
+       "slot-14",
+       11
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -56342,7 +56623,10 @@
        "slot-14",
        10
       ],
-      "slot-14-end"
+      [
+       "slot-14",
+       11
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -56359,7 +56643,10 @@
        "slot-18",
        99
       ],
-      "slot-18-end"
+      [
+       "slot-18",
+       100
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -56376,7 +56663,10 @@
        "slot-18",
        99
       ],
-      "slot-18-end"
+      [
+       "slot-18",
+       100
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -61596,7 +61886,10 @@
        "slot-12",
        6
       ],
-      "slot-12-end"
+      [
+       "slot-12",
+       7
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -61613,7 +61906,10 @@
        "slot-12",
        6
       ],
-      "slot-12-end"
+      [
+       "slot-12",
+       7
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -61630,7 +61926,10 @@
        "slot-12",
        6
       ],
-      "slot-12-end"
+      [
+       "slot-12",
+       7
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -61647,7 +61946,10 @@
        "slot-12",
        6
       ],
-      "slot-12-end"
+      [
+       "slot-12",
+       7
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -61664,7 +61966,10 @@
        "slot-17",
        95
       ],
-      "slot-17-end"
+      [
+       "slot-17",
+       96
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -61681,7 +61986,10 @@
        "slot-17",
        95
       ],
-      "slot-17-end"
+      [
+       "slot-17",
+       96
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -61698,7 +62006,10 @@
        "slot-17",
        95
       ],
-      "slot-17-end"
+      [
+       "slot-17",
+       96
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -61715,7 +62026,10 @@
        "slot-18",
        95
       ],
-      "slot-18-end"
+      [
+       "slot-18",
+       96
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -61732,7 +62046,10 @@
        "slot-18",
        95
       ],
-      "slot-18-end"
+      [
+       "slot-18",
+       96
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -67080,7 +67397,10 @@
        "slot-12",
        10
       ],
-      "slot-12-end"
+      [
+       "slot-12",
+       11
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -67097,7 +67417,10 @@
        "slot-12",
        10
       ],
-      "slot-12-end"
+      [
+       "slot-12",
+       11
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -67114,7 +67437,10 @@
        "slot-12",
        10
       ],
-      "slot-12-end"
+      [
+       "slot-12",
+       11
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -67131,7 +67457,10 @@
        "slot-12",
        10
       ],
-      "slot-12-end"
+      [
+       "slot-12",
+       11
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -67148,7 +67477,10 @@
        "slot-14",
        10
       ],
-      "slot-14-end"
+      [
+       "slot-14",
+       11
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -67165,7 +67497,10 @@
        "slot-14",
        10
       ],
-      "slot-14-end"
+      [
+       "slot-14",
+       11
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -67182,7 +67517,10 @@
        "slot-18",
        99
       ],
-      "slot-18-end"
+      [
+       "slot-18",
+       100
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -67199,7 +67537,10 @@
        "slot-18",
        99
       ],
-      "slot-18-end"
+      [
+       "slot-18",
+       100
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -72419,7 +72760,10 @@
        "slot-12",
        6
       ],
-      "slot-12-end"
+      [
+       "slot-12",
+       7
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -72436,7 +72780,10 @@
        "slot-12",
        6
       ],
-      "slot-12-end"
+      [
+       "slot-12",
+       7
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -72453,7 +72800,10 @@
        "slot-12",
        6
       ],
-      "slot-12-end"
+      [
+       "slot-12",
+       7
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -72470,7 +72820,10 @@
        "slot-12",
        6
       ],
-      "slot-12-end"
+      [
+       "slot-12",
+       7
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -72487,7 +72840,10 @@
        "slot-17",
        95
       ],
-      "slot-17-end"
+      [
+       "slot-17",
+       96
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -72504,7 +72860,10 @@
        "slot-17",
        95
       ],
-      "slot-17-end"
+      [
+       "slot-17",
+       96
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -72521,7 +72880,10 @@
        "slot-17",
        95
       ],
-      "slot-17-end"
+      [
+       "slot-17",
+       96
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -72538,7 +72900,10 @@
        "slot-18",
        95
       ],
-      "slot-18-end"
+      [
+       "slot-18",
+       96
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -72555,7 +72920,10 @@
        "slot-18",
        95
       ],
-      "slot-18-end"
+      [
+       "slot-18",
+       96
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -77903,7 +78271,10 @@
        "slot-12",
        10
       ],
-      "slot-12-end"
+      [
+       "slot-12",
+       11
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -77920,7 +78291,10 @@
        "slot-12",
        10
       ],
-      "slot-12-end"
+      [
+       "slot-12",
+       11
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -77937,7 +78311,10 @@
        "slot-12",
        10
       ],
-      "slot-12-end"
+      [
+       "slot-12",
+       11
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -77954,7 +78331,10 @@
        "slot-12",
        10
       ],
-      "slot-12-end"
+      [
+       "slot-12",
+       11
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -77971,7 +78351,10 @@
        "slot-14",
        10
       ],
-      "slot-14-end"
+      [
+       "slot-14",
+       11
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -77988,7 +78371,10 @@
        "slot-14",
        10
       ],
-      "slot-14-end"
+      [
+       "slot-14",
+       11
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -78005,7 +78391,10 @@
        "slot-18",
        99
       ],
-      "slot-18-end"
+      [
+       "slot-18",
+       100
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",
@@ -78022,7 +78411,10 @@
        "slot-18",
        99
       ],
-      "slot-18-end"
+      [
+       "slot-18",
+       100
+      ]
      ],
      "owner": "mmc-dma",
      "parent": "svc-stack-observed",

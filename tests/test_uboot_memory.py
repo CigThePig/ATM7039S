@@ -113,8 +113,12 @@ class CommittedLayoutEvidence(unittest.TestCase):
             self.assertEqual(again, row['verification'], key)
             self.assertEqual(row['verification']['findings'], [], key)
             self.assertTrue(set(row['verification']['access_counts']) <= {'owned'}, key)
-            self.assertNotIn('concurrent-overlap', {r['relation'] for r in row['verification']['relations']
-                                                    if not r['a'].startswith('dma') and not r['b'].startswith('dma')})
+            self.assertNotIn('concurrent-overlap', {r['relation'] for r in row['verification']['relations']}, key)
+            self.assertEqual({r['relation'] for r in row['verification']['relations']
+                              if r['relation'] == 'potential-allocator-reachability'} and
+                             sorted(r['b'] for r in row['verification']['relations']
+                                    if r['relation'] == 'potential-allocator-reachability'),
+                             ['framebuffer-active', 'kinfo-structure'], key)
 
     def test_display_placement(self):
         doc = load(mem.LAYOUT_EVIDENCE)

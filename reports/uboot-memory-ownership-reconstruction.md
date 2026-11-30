@@ -162,7 +162,7 @@ Observed accesses come with it. `boot_memory_validation.verify` is independent o
 
 * **Regions.** 153–184 per reference: static U-Boot regions, every heap object with its lifetime, free chunks, top and above-break space, display carve-outs and structures, the SVC stack, and every DMA destination.
 * **Findings.** None (no malformed region, no parent escape). Every observed access is `owned`.
-* **Relations.** Heap objects show `temporally-valid-reuse`. Arena versus display gives `overlapping-reservation`. Above-break space versus kinfo and the active framebuffer gives `potential-allocator-reachability`. The framebuffer carve-out versus the monitor, BSS and page table gives `overlapping-reservation`. The only `concurrent-overlap` rows are repeated DMA reads into the same buffer.
+* **Relations.** Heap objects show `temporally-valid-reuse`. Arena versus display gives `overlapping-reservation`. Above-break space versus kinfo and the active framebuffer gives `potential-allocator-reachability`. The framebuffer carve-out versus the monitor, BSS and page table gives `overlapping-reservation`. No `concurrent-overlap` remains. A DMA transfer's lifetime ends at the next allocator event, because model completion is immediate. A first version ended it at the slot's end, which made 2–4 transfers per March-family reference appear concurrent with later reuse of their buffer. Fixing this was a derived-document change, reassembled from the same campaign results.
 
 **Stack.**
 
