@@ -155,6 +155,71 @@ class Accesses(unittest.TestCase):
         self.assertFalse(bmv.live_at(self.regions[4], 'slot-6'))       # end is exclusive
         self.assertFalse(bmv.live_at(self.regions[3], 'slot-18'))
 
+    def test_containment_alone_is_not_requester_authorization(self):
+        """A1 negative controls: a transfer that lands inside another component's live buffer satisfies containment
+        and liveness, so containment-only attribution must never be reported as ownership."""
+        regions = self.regions + [R('env-buf', 0x4000, 0x4200, kind='allocation', owner='env', parent='heap'),
+                                  R('dma-0', 0x4000, 0x4200, kind='dma', owner='mmc-dma', parent='env-buf')]
+        rows = bmv.verify(regions, CAP, [
+            # misdirected: the driver's own buffer is obj, but the destination is env's live buffer
+            self.access(0x4000, 0x200, 'env', writer='env-buf', authorization_basis='containment-only'),
+            # the same transfer with the requester established independently (the driver): a conflict
+            self.access(0x4000, 0x200, 'driver', writer='obj', authorization_basis='writer'),
+            # requester established and it is the buffer's owner: owned
+            self.access(0x4000, 0x200, 'env', writer='env-buf'),
+            # containment-only but outside any live buffer: still not authorized
+            self.access(0x5000, 0x10, 'env', writer='env-buf', authorization_basis='containment-only'),
+        ])['accesses']
+        self.assertEqual([r['class'] for r in rows], ['contained-requester-unresolved', 'conflicting',
+                                                       'owned', 'unauthorized'])
+        self.assertEqual(rows[0]['authorization_basis'], 'containment-only')
+        rows = bmv.verify(regions, CAP, [self.access(0x4000, 0x200, 'driver', authorization_basis='writer')])['accesses']
+        self.assertEqual(rows[0]['class'], 'conflicting')              # requester known, buffer belongs to env
+        with self.assertRaises(bmv.OwnershipError):
+            bmv.verify(regions, CAP, [self.access(0x4000, 4, 'env', authorization_basis='guess')])
+
+    def test_writer_owner_consistency_and_delegation(self):
+        regions = self.regions + [R('shared', 0x6000, 0x6100, kind='allocation', owner='env', parent='heap',
+                                    delegates=('driver',))]
+        rows = bmv.verify(regions, CAP, [
+            self.access(0x2000, 4, 'env', writer='obj'),               # claims obj (driver's) for env
+            self.access(0x6000, 4, 'driver', writer='shared'),         # declared delegate of env's buffer
+            self.access(0x6000, 4, 'driver'),                          # delegation also authorizes without writer
+            self.access(0x6000, 4, 'display', writer='shared'),        # not a delegate
+        ])['accesses']
+        self.assertEqual([r['class'] for r in rows], ['writer-owner-mismatch', 'owned', 'owned',
+                                                       'writer-owner-mismatch'])
+        self.assertEqual((rows[0]['writer_owner'], rows[0]['declared_owner']), ('driver', 'env'))
+
+
+class DeclarationConsistency(unittest.TestCase):
+    """A4: parent/child lifetimes, parent kinds and cross-references are checked; unknown ends stay unknown."""
+
+    def test_lifetime_nesting(self):
+        rep = bmv.verify([
+            R('p', 0x100, 0x200, life=('slot-5', 'slot-9')),
+            R('early', 0x100, 0x110, parent='p', life=('slot-4', 'slot-6')),
+            R('late', 0x110, 0x120, parent='p', life=('slot-6', 'slot-10')),
+            R('open', 0x120, 0x130, parent='p', life=('slot-6', None)),
+            R('ok', 0x130, 0x140, parent='p', life=('slot-5', 'slot-9')),
+            R('q', 0x300, 0x400, life=('slot-5', None)),
+            R('under-open', 0x300, 0x310, parent='q', life=('slot-6', 'slot-20')),
+        ], CAP)
+        found = sorted((f['kind'], f['region']) for f in rep['findings'])
+        self.assertEqual(found, [('child-outlives-parent', 'late'), ('child-starts-before-parent', 'early')])
+        self.assertEqual([(u['kind'], u['region']) for u in rep['lifetime_uncertainties']],
+                         [('child-end-unknown-under-known-parent-end', 'open')])
+
+    def test_contradictory_declarations(self):
+        rep = bmv.verify([
+            R('d', 0x100, 0x200, kind='dma', owner='mmc'),
+            R('c', 0x100, 0x110, parent='d'),
+            R('g', 0x300, 0x400, kind='reservation', protects=('nothing',)),
+            R('s', 0x500, 0x600, delegates='driver'),
+        ], CAP)
+        self.assertEqual(sorted(f['kind'] for f in rep['findings']),
+                         ['malformed-delegation', 'operation-as-parent', 'unknown-protected-region'])
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -15,6 +15,15 @@
      "spans_sha256": "501e51a06f448a7a0b76c69acea51b58f94b3f2cfae09e1ae57e016d50646aea",
      "stores": 8455203
     },
+    "bounds": {
+     "by_slot": "complete",
+     "detail_limit": 512,
+     "detail_omitted": 0,
+     "shown_spans": 24,
+     "spans_omitted": {
+      "user-live": 94
+     }
+    },
     "by_slot": [],
     "detail": [],
     "user-live": {
@@ -3126,6 +3135,7 @@
    "guard": {
     "dma_commits": 0,
     "policy": "part4-allocator-lifetimes",
+    "violation_count": 0,
     "violations": []
    },
    "hypothesis_uses": null,
@@ -5404,7 +5414,8 @@
       "reads": 3322,
       "slot": 14
      }
-    ]
+    ],
+    "sites_omitted": 0
    },
    "prediction": {
     "bd": 485248944,
@@ -5788,6 +5799,7 @@
      ]
     ],
     "written_bytes": 1737,
+    "written_omitted": 0,
     "written_span": [
      484959988,
      485223232
@@ -5929,6 +5941,15 @@
      ],
      "spans_sha256": "3ca5c66a43a49e7dd62a5286320d03541a342be0811367f214bd021ad3f923b6",
      "stores": 8454956
+    },
+    "bounds": {
+     "by_slot": "complete",
+     "detail_limit": 512,
+     "detail_omitted": 0,
+     "shown_spans": 24,
+     "spans_omitted": {
+      "user-live": 118
+     }
     },
     "by_slot": [],
     "detail": [],
@@ -8436,6 +8457,7 @@
    "guard": {
     "dma_commits": 8,
     "policy": "part4-allocator-lifetimes",
+    "violation_count": 0,
     "violations": []
    },
    "hypothesis_uses": null,
@@ -10409,7 +10431,8 @@
       "reads": 3322,
       "slot": 14
      }
-    ]
+    ],
+    "sites_omitted": 0
    },
    "prediction": {
     "bd": 99372976,
@@ -10557,6 +10580,7 @@
      ]
     ],
     "written_bytes": 2662,
+    "written_omitted": 0,
     "written_span": [
      99084384,
      99347328
@@ -10685,6 +10709,15 @@
      ],
      "spans_sha256": "c4be4dc5f157f311ecba37daf93bb4ab6ce210d35f8e9bc3a9602d20121be780",
      "stores": 8455226
+    },
+    "bounds": {
+     "by_slot": "complete",
+     "detail_limit": 512,
+     "detail_omitted": 0,
+     "shown_spans": 24,
+     "spans_omitted": {
+      "user-live": 119
+     }
     },
     "by_slot": [
      [
@@ -14260,6 +14293,7 @@
    "guard": {
     "dma_commits": 8,
     "policy": "part4-allocator-lifetimes",
+    "violation_count": 0,
     "violations": []
    },
    "hypothesis_uses": null,
@@ -16747,7 +16781,8 @@
       "reads": 3322,
       "slot": 14
      }
-    ]
+    ],
+    "sites_omitted": 0
    },
    "prediction": {
     "bd": 502026160,
@@ -17151,6 +17186,7 @@
      ]
     ],
     "written_bytes": 2663,
+    "written_omitted": 0,
     "written_span": [
      501737568,
      502000512
@@ -17287,6 +17323,15 @@
      ],
      "spans_sha256": "c4be4dc5f157f311ecba37daf93bb4ab6ce210d35f8e9bc3a9602d20121be780",
      "stores": 8455226
+    },
+    "bounds": {
+     "by_slot": "complete",
+     "detail_limit": 512,
+     "detail_omitted": 0,
+     "shown_spans": 24,
+     "spans_omitted": {
+      "user-live": 119
+     }
     },
     "by_slot": [
      [
@@ -20862,6 +20907,7 @@
    "guard": {
     "dma_commits": 8,
     "policy": "part4-allocator-lifetimes",
+    "violation_count": 0,
     "violations": []
    },
    "hypothesis_uses": null,
@@ -23349,7 +23395,8 @@
       "reads": 3322,
       "slot": 14
      }
-    ]
+    ],
+    "sites_omitted": 0
    },
    "prediction": {
     "bd": 502026160,
@@ -23753,6 +23800,7 @@
      ]
     ],
     "written_bytes": 2663,
+    "written_omitted": 0,
     "written_span": [
      501737504,
      502000448
@@ -23923,10 +23971,12 @@
    "accesses": [
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-0",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 8,
      "start": 233563584,
      "when": [
@@ -23937,10 +23987,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-1",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 64,
      "start": 233564288,
      "when": [
@@ -23951,10 +24003,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-2",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 64,
      "start": 233564288,
      "when": [
@@ -23965,10 +24019,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-3",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 512,
      "start": 233562752,
      "when": [
@@ -23979,10 +24035,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-4",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 512,
      "start": 233562752,
      "when": [
@@ -23993,10 +24051,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-5",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 512,
      "start": 233564160,
      "when": [
@@ -24007,10 +24067,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-6",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 512,
      "start": 233564224,
      "when": [
@@ -24021,10 +24083,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-7",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 512,
      "start": 233564160,
      "when": [
@@ -24035,10 +24099,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-8",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 512,
      "start": 233564224,
      "when": [
@@ -24049,10 +24115,12 @@
     },
     {
      "authorization": "inside an allocator object live at the commit clock",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-9",
      "kind": "dma-write",
      "owner": "heap-object-86",
+     "requester": "unresolved",
      "size": 512,
      "start": 233591296,
      "when": [
@@ -24063,10 +24131,12 @@
     },
     {
      "authorization": "inside the relocated BSS (a static driver buffer; the buffer identity itself is not established)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-10",
      "kind": "dma-write",
      "owner": "u-boot",
+     "requester": "unresolved",
      "size": 4096,
      "start": 268218624,
      "when": [
@@ -24077,10 +24147,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-11",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 512,
      "start": 233564160,
      "when": [
@@ -24091,10 +24163,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-12",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 512,
      "start": 233564224,
      "when": [
@@ -24105,10 +24179,12 @@
     },
     {
      "authorization": "inside an allocator object live at the commit clock",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-13",
      "kind": "dma-write",
      "owner": "heap-object-89",
+     "requester": "unresolved",
      "size": 512,
      "start": 233591296,
      "when": [
@@ -24119,10 +24195,12 @@
     },
     {
      "authorization": "inside the relocated BSS (a static driver buffer; the buffer identity itself is not established)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-14",
      "kind": "dma-write",
      "owner": "u-boot",
+     "requester": "unresolved",
      "size": 4096,
      "start": 268218624,
      "when": [
@@ -24133,10 +24211,12 @@
     },
     {
      "authorization": "inside an allocator object live at the commit clock",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-15",
      "kind": "dma-write",
      "owner": "heap-object-90",
+     "requester": "unresolved",
      "size": 3072,
      "start": 244086080,
      "when": [
@@ -24147,10 +24227,12 @@
     },
     {
      "authorization": "inside an allocator object live at the commit clock",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-16",
      "kind": "dma-write",
      "owner": "heap-object-88",
+     "requester": "unresolved",
      "size": 147456,
      "start": 233600256,
      "when": [
@@ -24161,10 +24243,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-17",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 512,
      "start": 233561664,
      "when": [
@@ -24175,10 +24259,12 @@
     },
     {
      "authorization": "inside an allocator object live at the commit clock",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-18",
      "kind": "dma-write",
      "owner": "heap-object-94",
+     "requester": "unresolved",
      "size": 512,
      "start": 233591296,
      "when": [
@@ -24189,10 +24275,12 @@
     },
     {
      "authorization": "inside the relocated BSS (a static driver buffer; the buffer identity itself is not established)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-19",
      "kind": "dma-write",
      "owner": "u-boot",
+     "requester": "unresolved",
      "size": 4096,
      "start": 268218624,
      "when": [
@@ -24351,7 +24439,7 @@
      ],
      "owner": "exception-stacks",
      "parent": "dram",
-     "purpose": "0x1400-byte abort/IRQ reservation; banked IRQ/FIQ SP are 0 at I",
+     "purpose": "0x1410-byte IRQ/FIQ exception-stack reservation; at I the banked IRQ SP is 0x0debff4c and the FIQ SP is 0x0debef4c (interrupt_init)",
      "start": 233564992
     },
     {
@@ -27655,11 +27743,13 @@
    ],
    "verification": {
     "access_counts": {
-     "owned": 22
+     "contained-requester-unresolved": 20,
+     "owned": 2
     },
     "accesses": [
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-0",
       "interval": [
@@ -27673,7 +27763,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-1",
       "interval": [
@@ -27687,7 +27778,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-2",
       "interval": [
@@ -27701,7 +27793,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-3",
       "interval": [
@@ -27715,7 +27808,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-4",
       "interval": [
@@ -27729,7 +27823,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-5",
       "interval": [
@@ -27743,7 +27838,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-6",
       "interval": [
@@ -27757,7 +27853,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-7",
       "interval": [
@@ -27771,7 +27868,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-8",
       "interval": [
@@ -27785,7 +27883,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-9",
       "interval": [
@@ -27799,7 +27898,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-10",
       "interval": [
@@ -27813,7 +27913,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-11",
       "interval": [
@@ -27827,7 +27928,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-12",
       "interval": [
@@ -27841,7 +27943,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-13",
       "interval": [
@@ -27855,7 +27958,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-14",
       "interval": [
@@ -27869,7 +27973,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-15",
       "interval": [
@@ -27883,7 +27988,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-16",
       "interval": [
@@ -27897,7 +28003,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-17",
       "interval": [
@@ -27911,7 +28018,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-18",
       "interval": [
@@ -27925,7 +28033,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-19",
       "interval": [
@@ -27942,6 +28051,7 @@
       "also_claimed_by": [
        "runtime-heap"
       ],
+      "authorization_basis": "writer",
       "class": "owned",
       "evidence": "firmware-execution",
       "id": "display-store-0",
@@ -27956,6 +28066,7 @@
       "also_claimed_by": [
        "runtime-heap"
       ],
+      "authorization_basis": "writer",
       "class": "owned",
       "evidence": "firmware-execution",
       "id": "display-store-1",
@@ -27969,7 +28080,8 @@
     ],
     "capacity": 268435456,
     "findings": [],
-    "format": 1,
+    "format": 2,
+    "lifetime_uncertainties": [],
     "regions": 176,
     "relation_counts": {
      "boundary-contact": 22,
@@ -31575,17 +31687,19 @@
       "relation": "boundary-contact"
      }
     ],
-    "sha256": "02a128f14cf461ec393b7db37f3dec39f3f8144d973b6e805fd6914cbc152c9d"
+    "sha256": "d65207ebda09d476fcc5be99342b6f8e205e434734e4f5533ed603986760f879"
    }
   },
   "koriki-v1.0/sd2-reference": {
    "accesses": [
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-0",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 8,
      "start": 233563584,
      "when": [
@@ -31596,10 +31710,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-1",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 64,
      "start": 233564288,
      "when": [
@@ -31610,10 +31726,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-2",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 64,
      "start": 233564288,
      "when": [
@@ -31624,10 +31742,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-3",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 512,
      "start": 233562752,
      "when": [
@@ -31638,10 +31758,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-4",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 512,
      "start": 233562752,
      "when": [
@@ -31652,10 +31774,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-5",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 131072,
      "start": 233302656,
      "when": [
@@ -31666,10 +31790,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-6",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 131072,
      "start": 233433792,
      "when": [
@@ -31680,10 +31806,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-7",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 512,
      "start": 233564160,
      "when": [
@@ -31694,10 +31822,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-8",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 512,
      "start": 233564224,
      "when": [
@@ -31708,10 +31838,12 @@
     },
     {
      "authorization": "inside an allocator object live at the commit clock",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-9",
      "kind": "dma-write",
      "owner": "heap-object-90",
+     "requester": "unresolved",
      "size": 512,
      "start": 233591680,
      "when": [
@@ -31722,10 +31854,12 @@
     },
     {
      "authorization": "inside the relocated BSS (a static driver buffer; the buffer identity itself is not established)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-10",
      "kind": "dma-write",
      "owner": "u-boot",
+     "requester": "unresolved",
      "size": 4096,
      "start": 268218624,
      "when": [
@@ -31736,10 +31870,12 @@
     },
     {
      "authorization": "inside an allocator object live at the commit clock",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-11",
      "kind": "dma-write",
      "owner": "heap-object-91",
+     "requester": "unresolved",
      "size": 3072,
      "start": 244086592,
      "when": [
@@ -31750,10 +31886,12 @@
     },
     {
      "authorization": "inside an allocator object live at the commit clock",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-12",
      "kind": "dma-write",
      "owner": "heap-object-89",
+     "requester": "unresolved",
      "size": 147456,
      "start": 233600768,
      "when": [
@@ -31764,10 +31902,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-13",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 512,
      "start": 233561664,
      "when": [
@@ -31778,10 +31918,12 @@
     },
     {
      "authorization": "inside an allocator object live at the commit clock",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-14",
      "kind": "dma-write",
      "owner": "heap-object-95",
+     "requester": "unresolved",
      "size": 512,
      "start": 233591680,
      "when": [
@@ -31792,10 +31934,12 @@
     },
     {
      "authorization": "inside the relocated BSS (a static driver buffer; the buffer identity itself is not established)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-15",
      "kind": "dma-write",
      "owner": "u-boot",
+     "requester": "unresolved",
      "size": 4096,
      "start": 268218624,
      "when": [
@@ -31954,7 +32098,7 @@
      ],
      "owner": "exception-stacks",
      "parent": "dram",
-     "purpose": "0x1400-byte abort/IRQ reservation; banked IRQ/FIQ SP are 0 at I",
+     "purpose": "0x1410-byte IRQ/FIQ exception-stack reservation; at I the banked IRQ SP is 0x0debff4c and the FIQ SP is 0x0debef4c (interrupt_init)",
      "start": 233564992
     },
     {
@@ -35174,11 +35318,13 @@
    ],
    "verification": {
     "access_counts": {
-     "owned": 18
+     "contained-requester-unresolved": 16,
+     "owned": 2
     },
     "accesses": [
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-0",
       "interval": [
@@ -35192,7 +35338,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-1",
       "interval": [
@@ -35206,7 +35353,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-2",
       "interval": [
@@ -35220,7 +35368,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-3",
       "interval": [
@@ -35234,7 +35383,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-4",
       "interval": [
@@ -35248,7 +35398,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-5",
       "interval": [
@@ -35262,7 +35413,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-6",
       "interval": [
@@ -35276,7 +35428,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-7",
       "interval": [
@@ -35290,7 +35443,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-8",
       "interval": [
@@ -35304,7 +35458,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-9",
       "interval": [
@@ -35318,7 +35473,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-10",
       "interval": [
@@ -35332,7 +35488,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-11",
       "interval": [
@@ -35346,7 +35503,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-12",
       "interval": [
@@ -35360,7 +35518,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-13",
       "interval": [
@@ -35374,7 +35533,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-14",
       "interval": [
@@ -35388,7 +35548,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-15",
       "interval": [
@@ -35405,6 +35566,7 @@
       "also_claimed_by": [
        "runtime-heap"
       ],
+      "authorization_basis": "writer",
       "class": "owned",
       "evidence": "firmware-execution",
       "id": "display-store-0",
@@ -35419,6 +35581,7 @@
       "also_claimed_by": [
        "runtime-heap"
       ],
+      "authorization_basis": "writer",
       "class": "owned",
       "evidence": "firmware-execution",
       "id": "display-store-1",
@@ -35432,7 +35595,8 @@
     ],
     "capacity": 268435456,
     "findings": [],
-    "format": 1,
+    "format": 2,
+    "lifetime_uncertainties": [],
     "regions": 172,
     "relation_counts": {
      "boundary-contact": 22,
@@ -38478,17 +38642,19 @@
       "relation": "boundary-contact"
      }
     ],
-    "sha256": "1dc6758065c8263ac2b1d09c17fdc6c1d93f4ef885b7751c858d17ac571e8c18"
+    "sha256": "247c715f1a8346279596e50d42b0ed87da67d9e763e48cf1d4d7de3ca7ce082a"
    }
   },
   "stock-20231014/sd0-reference": {
    "accesses": [
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-0",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 8,
      "start": 233563584,
      "when": [
@@ -38499,10 +38665,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-1",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 64,
      "start": 233564288,
      "when": [
@@ -38513,10 +38681,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-2",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 64,
      "start": 233564288,
      "when": [
@@ -38527,10 +38697,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-3",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 512,
      "start": 233562752,
      "when": [
@@ -38541,10 +38713,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-4",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 512,
      "start": 233564224,
      "when": [
@@ -38555,10 +38729,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-5",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 512,
      "start": 233564224,
      "when": [
@@ -38569,10 +38745,12 @@
     },
     {
      "authorization": "inside an allocator object live at the commit clock",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-6",
      "kind": "dma-write",
      "owner": "heap-object-86",
+     "requester": "unresolved",
      "size": 16384,
      "start": 233600256,
      "when": [
@@ -38583,10 +38761,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-7",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 512,
      "start": 233564224,
      "when": [
@@ -38597,10 +38777,12 @@
     },
     {
      "authorization": "inside an allocator object live at the commit clock",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-8",
      "kind": "dma-write",
      "owner": "heap-object-87",
+     "requester": "unresolved",
      "size": 512,
      "start": 233591296,
      "when": [
@@ -38611,10 +38793,12 @@
     },
     {
      "authorization": "inside the relocated BSS (a static driver buffer; the buffer identity itself is not established)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-9",
      "kind": "dma-write",
      "owner": "u-boot",
+     "requester": "unresolved",
      "size": 1024,
      "start": 268218624,
      "when": [
@@ -38625,10 +38809,12 @@
     },
     {
      "authorization": "inside the relocated BSS (a static driver buffer; the buffer identity itself is not established)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-10",
      "kind": "dma-write",
      "owner": "u-boot",
+     "requester": "unresolved",
      "size": 1024,
      "start": 268219136,
      "when": [
@@ -38639,10 +38825,12 @@
     },
     {
      "authorization": "inside the relocated BSS (a static driver buffer; the buffer identity itself is not established)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-11",
      "kind": "dma-write",
      "owner": "u-boot",
+     "requester": "unresolved",
      "size": 1024,
      "start": 268219136,
      "when": [
@@ -38653,10 +38841,12 @@
     },
     {
      "authorization": "inside the relocated BSS (a static driver buffer; the buffer identity itself is not established)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-12",
      "kind": "dma-write",
      "owner": "u-boot",
+     "requester": "unresolved",
      "size": 1024,
      "start": 268219136,
      "when": [
@@ -38667,10 +38857,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-13",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 512,
      "start": 233564160,
      "when": [
@@ -38681,10 +38873,12 @@
     },
     {
      "authorization": "inside an allocator object live at the commit clock",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-14",
      "kind": "dma-write",
      "owner": "heap-object-89",
+     "requester": "unresolved",
      "size": 16384,
      "start": 233600256,
      "when": [
@@ -38695,10 +38889,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-15",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 512,
      "start": 233564224,
      "when": [
@@ -38709,10 +38905,12 @@
     },
     {
      "authorization": "inside an allocator object live at the commit clock",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-16",
      "kind": "dma-write",
      "owner": "heap-object-91",
+     "requester": "unresolved",
      "size": 512,
      "start": 233591296,
      "when": [
@@ -38723,10 +38921,12 @@
     },
     {
      "authorization": "inside the relocated BSS (a static driver buffer; the buffer identity itself is not established)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-17",
      "kind": "dma-write",
      "owner": "u-boot",
+     "requester": "unresolved",
      "size": 1024,
      "start": 268218624,
      "when": [
@@ -38737,10 +38937,12 @@
     },
     {
      "authorization": "inside an allocator object live at the commit clock",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-18",
      "kind": "dma-write",
      "owner": "heap-object-92",
+     "requester": "unresolved",
      "size": 3072,
      "start": 244086080,
      "when": [
@@ -38751,10 +38953,12 @@
     },
     {
      "authorization": "inside an allocator object live at the commit clock",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-19",
      "kind": "dma-write",
      "owner": "heap-object-90",
+     "requester": "unresolved",
      "size": 11776,
      "start": 233600256,
      "when": [
@@ -38765,10 +38969,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-20",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 512,
      "start": 233561664,
      "when": [
@@ -38779,10 +38985,12 @@
     },
     {
      "authorization": "inside an allocator object live at the commit clock",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-21",
      "kind": "dma-write",
      "owner": "heap-object-96",
+     "requester": "unresolved",
      "size": 512,
      "start": 233591296,
      "when": [
@@ -38793,10 +39001,12 @@
     },
     {
      "authorization": "inside the relocated BSS (a static driver buffer; the buffer identity itself is not established)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-22",
      "kind": "dma-write",
      "owner": "u-boot",
+     "requester": "unresolved",
      "size": 1024,
      "start": 268218624,
      "when": [
@@ -38807,10 +39017,12 @@
     },
     {
      "authorization": "inside the relocated BSS (a static driver buffer; the buffer identity itself is not established)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-23",
      "kind": "dma-write",
      "owner": "u-boot",
+     "requester": "unresolved",
      "size": 1024,
      "start": 268219136,
      "when": [
@@ -38821,10 +39033,12 @@
     },
     {
      "authorization": "inside the relocated BSS (a static driver buffer; the buffer identity itself is not established)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-24",
      "kind": "dma-write",
      "owner": "u-boot",
+     "requester": "unresolved",
      "size": 1024,
      "start": 268219136,
      "when": [
@@ -38835,10 +39049,12 @@
     },
     {
      "authorization": "inside the relocated BSS (a static driver buffer; the buffer identity itself is not established)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-25",
      "kind": "dma-write",
      "owner": "u-boot",
+     "requester": "unresolved",
      "size": 1024,
      "start": 268219136,
      "when": [
@@ -38997,7 +39213,7 @@
      ],
      "owner": "exception-stacks",
      "parent": "dram",
-     "purpose": "0x1400-byte abort/IRQ reservation; banked IRQ/FIQ SP are 0 at I",
+     "purpose": "0x1410-byte IRQ/FIQ exception-stack reservation; at I the banked IRQ SP is 0x0debff4c and the FIQ SP is 0x0debef4c (interrupt_init)",
      "start": 233564992
     },
     {
@@ -42473,11 +42689,13 @@
    ],
    "verification": {
     "access_counts": {
-     "owned": 28
+     "contained-requester-unresolved": 26,
+     "owned": 2
     },
     "accesses": [
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-0",
       "interval": [
@@ -42491,7 +42709,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-1",
       "interval": [
@@ -42505,7 +42724,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-2",
       "interval": [
@@ -42519,7 +42739,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-3",
       "interval": [
@@ -42533,7 +42754,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-4",
       "interval": [
@@ -42547,7 +42769,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-5",
       "interval": [
@@ -42561,7 +42784,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-6",
       "interval": [
@@ -42575,7 +42799,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-7",
       "interval": [
@@ -42589,7 +42814,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-8",
       "interval": [
@@ -42603,7 +42829,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-9",
       "interval": [
@@ -42617,7 +42844,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-10",
       "interval": [
@@ -42631,7 +42859,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-11",
       "interval": [
@@ -42645,7 +42874,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-12",
       "interval": [
@@ -42659,7 +42889,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-13",
       "interval": [
@@ -42673,7 +42904,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-14",
       "interval": [
@@ -42687,7 +42919,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-15",
       "interval": [
@@ -42701,7 +42934,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-16",
       "interval": [
@@ -42715,7 +42949,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-17",
       "interval": [
@@ -42729,7 +42964,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-18",
       "interval": [
@@ -42743,7 +42979,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-19",
       "interval": [
@@ -42757,7 +42994,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-20",
       "interval": [
@@ -42771,7 +43009,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-21",
       "interval": [
@@ -42785,7 +43024,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-22",
       "interval": [
@@ -42799,7 +43039,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-23",
       "interval": [
@@ -42813,7 +43054,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-24",
       "interval": [
@@ -42827,7 +43069,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-25",
       "interval": [
@@ -42844,6 +43087,7 @@
       "also_claimed_by": [
        "runtime-heap"
       ],
+      "authorization_basis": "writer",
       "class": "owned",
       "evidence": "firmware-execution",
       "id": "display-store-0",
@@ -42858,6 +43102,7 @@
       "also_claimed_by": [
        "runtime-heap"
       ],
+      "authorization_basis": "writer",
       "class": "owned",
       "evidence": "firmware-execution",
       "id": "display-store-1",
@@ -42871,7 +43116,8 @@
     ],
     "capacity": 268435456,
     "findings": [],
-    "format": 1,
+    "format": 2,
+    "lifetime_uncertainties": [],
     "regions": 184,
     "relation_counts": {
      "boundary-contact": 22,
@@ -47047,17 +47293,19 @@
       "relation": "boundary-contact"
      }
     ],
-    "sha256": "d53101bc721eeb31a00c4349eebb8a0d487282b6c12ed5475851cfd7a5942705"
+    "sha256": "8d6ad9981b01a915f04f5b1bdb4bee2ad73c4998e745df820f6e92d351d85d79"
    }
   },
   "stock-20231014/sd2-reference": {
    "accesses": [
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-0",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 8,
      "start": 233563584,
      "when": [
@@ -47068,10 +47316,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-1",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 64,
      "start": 233564288,
      "when": [
@@ -47082,10 +47332,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-2",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 64,
      "start": 233564288,
      "when": [
@@ -47096,10 +47348,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-3",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 512,
      "start": 233562752,
      "when": [
@@ -47110,10 +47364,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-4",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 131072,
      "start": 233302656,
      "when": [
@@ -47124,10 +47380,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-5",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 131072,
      "start": 233433792,
      "when": [
@@ -47138,10 +47396,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-6",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 512,
      "start": 233564160,
      "when": [
@@ -47152,10 +47412,12 @@
     },
     {
      "authorization": "inside an allocator object live at the commit clock",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-7",
      "kind": "dma-write",
      "owner": "heap-object-89",
+     "requester": "unresolved",
      "size": 16384,
      "start": 233600704,
      "when": [
@@ -47166,10 +47428,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-8",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 512,
      "start": 233564224,
      "when": [
@@ -47180,10 +47444,12 @@
     },
     {
      "authorization": "inside an allocator object live at the commit clock",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-9",
      "kind": "dma-write",
      "owner": "heap-object-91",
+     "requester": "unresolved",
      "size": 512,
      "start": 233591680,
      "when": [
@@ -47194,10 +47460,12 @@
     },
     {
      "authorization": "inside the relocated BSS (a static driver buffer; the buffer identity itself is not established)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-10",
      "kind": "dma-write",
      "owner": "u-boot",
+     "requester": "unresolved",
      "size": 1024,
      "start": 268218624,
      "when": [
@@ -47208,10 +47476,12 @@
     },
     {
      "authorization": "inside an allocator object live at the commit clock",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-11",
      "kind": "dma-write",
      "owner": "heap-object-92",
+     "requester": "unresolved",
      "size": 3072,
      "start": 244086592,
      "when": [
@@ -47222,10 +47492,12 @@
     },
     {
      "authorization": "inside an allocator object live at the commit clock",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-12",
      "kind": "dma-write",
      "owner": "heap-object-90",
+     "requester": "unresolved",
      "size": 11776,
      "start": 233600768,
      "when": [
@@ -47236,10 +47508,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-13",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 512,
      "start": 233561664,
      "when": [
@@ -47250,10 +47524,12 @@
     },
     {
      "authorization": "inside an allocator object live at the commit clock",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-14",
      "kind": "dma-write",
      "owner": "heap-object-96",
+     "requester": "unresolved",
      "size": 512,
      "start": 233591680,
      "when": [
@@ -47264,10 +47540,12 @@
     },
     {
      "authorization": "inside the relocated BSS (a static driver buffer; the buffer identity itself is not established)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-15",
      "kind": "dma-write",
      "owner": "u-boot",
+     "requester": "unresolved",
      "size": 1024,
      "start": 268218624,
      "when": [
@@ -47278,10 +47556,12 @@
     },
     {
      "authorization": "inside the relocated BSS (a static driver buffer; the buffer identity itself is not established)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-16",
      "kind": "dma-write",
      "owner": "u-boot",
+     "requester": "unresolved",
      "size": 1024,
      "start": 268219136,
      "when": [
@@ -47292,10 +47572,12 @@
     },
     {
      "authorization": "inside the relocated BSS (a static driver buffer; the buffer identity itself is not established)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-17",
      "kind": "dma-write",
      "owner": "u-boot",
+     "requester": "unresolved",
      "size": 1024,
      "start": 268219136,
      "when": [
@@ -47306,10 +47588,12 @@
     },
     {
      "authorization": "inside the relocated BSS (a static driver buffer; the buffer identity itself is not established)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-18",
      "kind": "dma-write",
      "owner": "u-boot",
+     "requester": "unresolved",
      "size": 1024,
      "start": 268219136,
      "when": [
@@ -47468,7 +47752,7 @@
      ],
      "owner": "exception-stacks",
      "parent": "dram",
-     "purpose": "0x1400-byte abort/IRQ reservation; banked IRQ/FIQ SP are 0 at I",
+     "purpose": "0x1410-byte IRQ/FIQ exception-stack reservation; at I the banked IRQ SP is 0x0debff4c and the FIQ SP is 0x0debef4c (interrupt_init)",
      "start": 233564992
     },
     {
@@ -50774,11 +51058,13 @@
    ],
    "verification": {
     "access_counts": {
-     "owned": 21
+     "contained-requester-unresolved": 19,
+     "owned": 2
     },
     "accesses": [
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-0",
       "interval": [
@@ -50792,7 +51078,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-1",
       "interval": [
@@ -50806,7 +51093,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-2",
       "interval": [
@@ -50820,7 +51108,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-3",
       "interval": [
@@ -50834,7 +51123,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-4",
       "interval": [
@@ -50848,7 +51138,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-5",
       "interval": [
@@ -50862,7 +51153,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-6",
       "interval": [
@@ -50876,7 +51168,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-7",
       "interval": [
@@ -50890,7 +51183,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-8",
       "interval": [
@@ -50904,7 +51198,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-9",
       "interval": [
@@ -50918,7 +51213,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-10",
       "interval": [
@@ -50932,7 +51228,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-11",
       "interval": [
@@ -50946,7 +51243,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-12",
       "interval": [
@@ -50960,7 +51258,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-13",
       "interval": [
@@ -50974,7 +51273,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-14",
       "interval": [
@@ -50988,7 +51288,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-15",
       "interval": [
@@ -51002,7 +51303,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-16",
       "interval": [
@@ -51016,7 +51318,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-17",
       "interval": [
@@ -51030,7 +51333,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-18",
       "interval": [
@@ -51047,6 +51351,7 @@
       "also_claimed_by": [
        "runtime-heap"
       ],
+      "authorization_basis": "writer",
       "class": "owned",
       "evidence": "firmware-execution",
       "id": "display-store-0",
@@ -51061,6 +51366,7 @@
       "also_claimed_by": [
        "runtime-heap"
       ],
+      "authorization_basis": "writer",
       "class": "owned",
       "evidence": "firmware-execution",
       "id": "display-store-1",
@@ -51074,7 +51380,8 @@
     ],
     "capacity": 268435456,
     "findings": [],
-    "format": 1,
+    "format": 2,
+    "lifetime_uncertainties": [],
     "regions": 176,
     "relation_counts": {
      "boundary-contact": 22,
@@ -54390,17 +54697,19 @@
       "relation": "boundary-contact"
      }
     ],
-    "sha256": "088ad5181d62e8658b22f41ed328675d0909c06d550e65f4cb02cdca29b58226"
+    "sha256": "f62239edc9038cadfc6d3cfb9d78e610f60f23c0ce462d7f8edf0c727f6f134f"
    }
   },
   "stock-221203/sd0-reference": {
    "accesses": [
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-0",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 8,
      "start": 233563648,
      "when": [
@@ -54411,10 +54720,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-1",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 64,
      "start": 233564352,
      "when": [
@@ -54425,10 +54736,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-2",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 64,
      "start": 233564352,
      "when": [
@@ -54439,10 +54752,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-3",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 512,
      "start": 233562816,
      "when": [
@@ -54453,10 +54768,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-4",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 512,
      "start": 233564288,
      "when": [
@@ -54467,10 +54784,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-5",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 512,
      "start": 233564288,
      "when": [
@@ -54481,10 +54800,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-6",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 512,
      "start": 233564288,
      "when": [
@@ -54495,10 +54816,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-7",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 512,
      "start": 233564224,
      "when": [
@@ -54509,10 +54832,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-8",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 512,
      "start": 233564224,
      "when": [
@@ -54661,7 +54986,7 @@
      ],
      "owner": "exception-stacks",
      "parent": "dram",
-     "purpose": "0x1400-byte abort/IRQ reservation; banked IRQ/FIQ SP are 0 at I",
+     "purpose": "0x1410-byte IRQ/FIQ exception-stack reservation; at I the banked IRQ SP is 0x0debff8c and the FIQ SP is 0x0debef8c (interrupt_init)",
      "start": 233565056
     },
     {
@@ -57473,11 +57798,13 @@
    ],
    "verification": {
     "access_counts": {
-     "owned": 10
+     "contained-requester-unresolved": 9,
+     "owned": 1
     },
     "accesses": [
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-0",
       "interval": [
@@ -57491,7 +57818,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-1",
       "interval": [
@@ -57505,7 +57833,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-2",
       "interval": [
@@ -57519,7 +57848,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-3",
       "interval": [
@@ -57533,7 +57863,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-4",
       "interval": [
@@ -57547,7 +57878,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-5",
       "interval": [
@@ -57561,7 +57893,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-6",
       "interval": [
@@ -57575,7 +57908,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-7",
       "interval": [
@@ -57589,7 +57923,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-8",
       "interval": [
@@ -57606,6 +57941,7 @@
       "also_claimed_by": [
        "runtime-heap"
       ],
+      "authorization_basis": "writer",
       "class": "owned",
       "evidence": "firmware-execution",
       "id": "display-store-0",
@@ -57619,7 +57955,8 @@
     ],
     "capacity": 268435456,
     "findings": [],
-    "format": 1,
+    "format": 2,
+    "lifetime_uncertainties": [],
     "regions": 153,
     "relation_counts": {
      "boundary-contact": 21,
@@ -59988,17 +60325,19 @@
       "relation": "boundary-contact"
      }
     ],
-    "sha256": "3e3f26a6c2450d995a40d3ca7de5415d575b8fd289272377f5158ee07186e759"
+    "sha256": "2ff982b95f8942cb81e9501582ee183c408fc586b3f77667d50c03b0e07ff5b3"
    }
   },
   "stock-221203/sd2-reference": {
    "accesses": [
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-0",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 8,
      "start": 233563648,
      "when": [
@@ -60009,10 +60348,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-1",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 64,
      "start": 233564352,
      "when": [
@@ -60023,10 +60364,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-2",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 64,
      "start": 233564352,
      "when": [
@@ -60037,10 +60380,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-3",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 512,
      "start": 233562816,
      "when": [
@@ -60051,10 +60396,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-4",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 131072,
      "start": 233302720,
      "when": [
@@ -60065,10 +60412,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-5",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 131072,
      "start": 233433856,
      "when": [
@@ -60079,10 +60428,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-6",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 512,
      "start": 233564224,
      "when": [
@@ -60093,10 +60444,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-7",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 512,
      "start": 233564224,
      "when": [
@@ -60245,7 +60598,7 @@
      ],
      "owner": "exception-stacks",
      "parent": "dram",
-     "purpose": "0x1400-byte abort/IRQ reservation; banked IRQ/FIQ SP are 0 at I",
+     "purpose": "0x1410-byte IRQ/FIQ exception-stack reservation; at I the banked IRQ SP is 0x0debff8c and the FIQ SP is 0x0debef8c (interrupt_init)",
      "start": 233565056
     },
     {
@@ -63096,11 +63449,13 @@
    ],
    "verification": {
     "access_counts": {
-     "owned": 9
+     "contained-requester-unresolved": 8,
+     "owned": 1
     },
     "accesses": [
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-0",
       "interval": [
@@ -63114,7 +63469,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-1",
       "interval": [
@@ -63128,7 +63484,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-2",
       "interval": [
@@ -63142,7 +63499,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-3",
       "interval": [
@@ -63156,7 +63514,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-4",
       "interval": [
@@ -63170,7 +63529,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-5",
       "interval": [
@@ -63184,7 +63544,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-6",
       "interval": [
@@ -63198,7 +63559,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-7",
       "interval": [
@@ -63215,6 +63577,7 @@
       "also_claimed_by": [
        "runtime-heap"
       ],
+      "authorization_basis": "writer",
       "class": "owned",
       "evidence": "firmware-execution",
       "id": "display-store-0",
@@ -63228,7 +63591,8 @@
     ],
     "capacity": 268435456,
     "findings": [],
-    "format": 1,
+    "format": 2,
+    "lifetime_uncertainties": [],
     "regions": 155,
     "relation_counts": {
      "boundary-contact": 21,
@@ -65527,17 +65891,19 @@
       "relation": "boundary-contact"
      }
     ],
-    "sha256": "39192d8bddb83e554c103e7f2df51452e863bb28e1d7bf5c34aa7ce2930970d0"
+    "sha256": "f1c90ddc32021450b32395147d5903683a30f81916e9144f52a36adbcdd2283a"
    }
   },
   "stock-221223/sd0-reference": {
    "accesses": [
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-0",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 8,
      "start": 233563648,
      "when": [
@@ -65548,10 +65914,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-1",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 64,
      "start": 233564352,
      "when": [
@@ -65562,10 +65930,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-2",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 64,
      "start": 233564352,
      "when": [
@@ -65576,10 +65946,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-3",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 512,
      "start": 233562816,
      "when": [
@@ -65590,10 +65962,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-4",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 512,
      "start": 233564288,
      "when": [
@@ -65604,10 +65978,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-5",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 512,
      "start": 233564288,
      "when": [
@@ -65618,10 +65994,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-6",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 512,
      "start": 233564288,
      "when": [
@@ -65632,10 +66010,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-7",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 512,
      "start": 233564224,
      "when": [
@@ -65646,10 +66026,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-8",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 512,
      "start": 233564224,
      "when": [
@@ -65798,7 +66180,7 @@
      ],
      "owner": "exception-stacks",
      "parent": "dram",
-     "purpose": "0x1400-byte abort/IRQ reservation; banked IRQ/FIQ SP are 0 at I",
+     "purpose": "0x1410-byte IRQ/FIQ exception-stack reservation; at I the banked IRQ SP is 0x0debff8c and the FIQ SP is 0x0debef8c (interrupt_init)",
      "start": 233565056
     },
     {
@@ -68610,11 +68992,13 @@
    ],
    "verification": {
     "access_counts": {
-     "owned": 10
+     "contained-requester-unresolved": 9,
+     "owned": 1
     },
     "accesses": [
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-0",
       "interval": [
@@ -68628,7 +69012,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-1",
       "interval": [
@@ -68642,7 +69027,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-2",
       "interval": [
@@ -68656,7 +69042,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-3",
       "interval": [
@@ -68670,7 +69057,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-4",
       "interval": [
@@ -68684,7 +69072,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-5",
       "interval": [
@@ -68698,7 +69087,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-6",
       "interval": [
@@ -68712,7 +69102,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-7",
       "interval": [
@@ -68726,7 +69117,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-8",
       "interval": [
@@ -68743,6 +69135,7 @@
       "also_claimed_by": [
        "runtime-heap"
       ],
+      "authorization_basis": "writer",
       "class": "owned",
       "evidence": "firmware-execution",
       "id": "display-store-0",
@@ -68756,7 +69149,8 @@
     ],
     "capacity": 268435456,
     "findings": [],
-    "format": 1,
+    "format": 2,
+    "lifetime_uncertainties": [],
     "regions": 153,
     "relation_counts": {
      "boundary-contact": 21,
@@ -71125,17 +71519,19 @@
       "relation": "boundary-contact"
      }
     ],
-    "sha256": "3e3f26a6c2450d995a40d3ca7de5415d575b8fd289272377f5158ee07186e759"
+    "sha256": "2ff982b95f8942cb81e9501582ee183c408fc586b3f77667d50c03b0e07ff5b3"
    }
   },
   "stock-221223/sd2-reference": {
    "accesses": [
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-0",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 8,
      "start": 233563648,
      "when": [
@@ -71146,10 +71542,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-1",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 64,
      "start": 233564352,
      "when": [
@@ -71160,10 +71558,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-2",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 64,
      "start": 233564352,
      "when": [
@@ -71174,10 +71574,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-3",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 512,
      "start": 233562816,
      "when": [
@@ -71188,10 +71590,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-4",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 131072,
      "start": 233302720,
      "when": [
@@ -71202,10 +71606,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-5",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 131072,
      "start": 233433856,
      "when": [
@@ -71216,10 +71622,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-6",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 512,
      "start": 233564224,
      "when": [
@@ -71230,10 +71638,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-7",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 512,
      "start": 233564224,
      "when": [
@@ -71382,7 +71792,7 @@
      ],
      "owner": "exception-stacks",
      "parent": "dram",
-     "purpose": "0x1400-byte abort/IRQ reservation; banked IRQ/FIQ SP are 0 at I",
+     "purpose": "0x1410-byte IRQ/FIQ exception-stack reservation; at I the banked IRQ SP is 0x0debff8c and the FIQ SP is 0x0debef8c (interrupt_init)",
      "start": 233565056
     },
     {
@@ -74233,11 +74643,13 @@
    ],
    "verification": {
     "access_counts": {
-     "owned": 9
+     "contained-requester-unresolved": 8,
+     "owned": 1
     },
     "accesses": [
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-0",
       "interval": [
@@ -74251,7 +74663,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-1",
       "interval": [
@@ -74265,7 +74678,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-2",
       "interval": [
@@ -74279,7 +74693,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-3",
       "interval": [
@@ -74293,7 +74708,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-4",
       "interval": [
@@ -74307,7 +74723,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-5",
       "interval": [
@@ -74321,7 +74738,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-6",
       "interval": [
@@ -74335,7 +74753,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-7",
       "interval": [
@@ -74352,6 +74771,7 @@
       "also_claimed_by": [
        "runtime-heap"
       ],
+      "authorization_basis": "writer",
       "class": "owned",
       "evidence": "firmware-execution",
       "id": "display-store-0",
@@ -74365,7 +74785,8 @@
     ],
     "capacity": 268435456,
     "findings": [],
-    "format": 1,
+    "format": 2,
+    "lifetime_uncertainties": [],
     "regions": 155,
     "relation_counts": {
      "boundary-contact": 21,
@@ -76664,17 +77085,19 @@
       "relation": "boundary-contact"
      }
     ],
-    "sha256": "39192d8bddb83e554c103e7f2df51452e863bb28e1d7bf5c34aa7ce2930970d0"
+    "sha256": "f1c90ddc32021450b32395147d5903683a30f81916e9144f52a36adbcdd2283a"
    }
   },
   "stock-230309/sd0-reference": {
    "accesses": [
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-0",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 8,
      "start": 233563584,
      "when": [
@@ -76685,10 +77108,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-1",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 64,
      "start": 233564288,
      "when": [
@@ -76699,10 +77124,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-2",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 64,
      "start": 233564288,
      "when": [
@@ -76713,10 +77140,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-3",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 512,
      "start": 233562752,
      "when": [
@@ -76727,10 +77156,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-4",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 512,
      "start": 233564224,
      "when": [
@@ -76741,10 +77172,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-5",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 512,
      "start": 233564224,
      "when": [
@@ -76755,10 +77188,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-6",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 512,
      "start": 233564224,
      "when": [
@@ -76769,10 +77204,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-7",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 512,
      "start": 233564160,
      "when": [
@@ -76783,10 +77220,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-8",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 512,
      "start": 233564160,
      "when": [
@@ -76935,7 +77374,7 @@
      ],
      "owner": "exception-stacks",
      "parent": "dram",
-     "purpose": "0x1400-byte abort/IRQ reservation; banked IRQ/FIQ SP are 0 at I",
+     "purpose": "0x1410-byte IRQ/FIQ exception-stack reservation; at I the banked IRQ SP is 0x0debff4c and the FIQ SP is 0x0debef4c (interrupt_init)",
      "start": 233564992
     },
     {
@@ -79747,11 +80186,13 @@
    ],
    "verification": {
     "access_counts": {
-     "owned": 10
+     "contained-requester-unresolved": 9,
+     "owned": 1
     },
     "accesses": [
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-0",
       "interval": [
@@ -79765,7 +80206,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-1",
       "interval": [
@@ -79779,7 +80221,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-2",
       "interval": [
@@ -79793,7 +80236,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-3",
       "interval": [
@@ -79807,7 +80251,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-4",
       "interval": [
@@ -79821,7 +80266,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-5",
       "interval": [
@@ -79835,7 +80281,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-6",
       "interval": [
@@ -79849,7 +80296,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-7",
       "interval": [
@@ -79863,7 +80311,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-8",
       "interval": [
@@ -79880,6 +80329,7 @@
       "also_claimed_by": [
        "runtime-heap"
       ],
+      "authorization_basis": "writer",
       "class": "owned",
       "evidence": "firmware-execution",
       "id": "display-store-0",
@@ -79893,7 +80343,8 @@
     ],
     "capacity": 268435456,
     "findings": [],
-    "format": 1,
+    "format": 2,
+    "lifetime_uncertainties": [],
     "regions": 153,
     "relation_counts": {
      "boundary-contact": 21,
@@ -82262,17 +82713,19 @@
       "relation": "boundary-contact"
      }
     ],
-    "sha256": "169f55cdae9c7691976d9e046ed982af785ab74b941a8597f28c106db779d346"
+    "sha256": "94840f7ced2397a140c220dc0810f3343fe7bcf8d8b7c7fd58f45e9f0ccaf2a3"
    }
   },
   "stock-230309/sd2-reference": {
    "accesses": [
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-0",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 8,
      "start": 233563584,
      "when": [
@@ -82283,10 +82736,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-1",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 64,
      "start": 233564288,
      "when": [
@@ -82297,10 +82752,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-2",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 64,
      "start": 233564288,
      "when": [
@@ -82311,10 +82768,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-3",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 512,
      "start": 233562752,
      "when": [
@@ -82325,10 +82784,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-4",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 131072,
      "start": 233302656,
      "when": [
@@ -82339,10 +82800,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-5",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 131072,
      "start": 233433792,
      "when": [
@@ -82353,10 +82816,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-6",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 512,
      "start": 233564160,
      "when": [
@@ -82367,10 +82832,12 @@
     },
     {
      "authorization": "inside the live SVC stack (at or above SP)",
+     "authorization_basis": "containment-only",
      "evidence": "firmware-execution",
      "id": "dma-7",
      "kind": "dma-write",
      "owner": "svc-stack",
+     "requester": "unresolved",
      "size": 512,
      "start": 233564160,
      "when": [
@@ -82519,7 +82986,7 @@
      ],
      "owner": "exception-stacks",
      "parent": "dram",
-     "purpose": "0x1400-byte abort/IRQ reservation; banked IRQ/FIQ SP are 0 at I",
+     "purpose": "0x1410-byte IRQ/FIQ exception-stack reservation; at I the banked IRQ SP is 0x0debff4c and the FIQ SP is 0x0debef4c (interrupt_init)",
      "start": 233564992
     },
     {
@@ -85370,11 +85837,13 @@
    ],
    "verification": {
     "access_counts": {
-     "owned": 9
+     "contained-requester-unresolved": 8,
+     "owned": 1
     },
     "accesses": [
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-0",
       "interval": [
@@ -85388,7 +85857,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-1",
       "interval": [
@@ -85402,7 +85872,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-2",
       "interval": [
@@ -85416,7 +85887,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-3",
       "interval": [
@@ -85430,7 +85902,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-4",
       "interval": [
@@ -85444,7 +85917,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-5",
       "interval": [
@@ -85458,7 +85932,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-6",
       "interval": [
@@ -85472,7 +85947,8 @@
       ]
      },
      {
-      "class": "owned",
+      "authorization_basis": "containment-only",
+      "class": "contained-requester-unresolved",
       "evidence": "firmware-execution",
       "id": "dma-7",
       "interval": [
@@ -85489,6 +85965,7 @@
       "also_claimed_by": [
        "runtime-heap"
       ],
+      "authorization_basis": "writer",
       "class": "owned",
       "evidence": "firmware-execution",
       "id": "display-store-0",
@@ -85502,7 +85979,8 @@
     ],
     "capacity": 268435456,
     "findings": [],
-    "format": 1,
+    "format": 2,
+    "lifetime_uncertainties": [],
     "regions": 155,
     "relation_counts": {
      "boundary-contact": 21,
@@ -87801,7 +88279,7 @@
       "relation": "boundary-contact"
      }
     ],
-    "sha256": "fd42fafbe1a4a2f3327e1d65e0bf50480a5cf89f9709adf2a875247209ade3b0"
+    "sha256": "91d24fe2858ce79229ec9e82172abec8899c1c17bdee7742ceb49a6893e9c20f"
    }
   }
  },
@@ -87820,6 +88298,15 @@
      ],
      "spans_sha256": "be315db7d914ada20aa1ffebe8919d4b05b307b44854f161c4d04eb72284ca06",
      "stores": 8455075
+    },
+    "bounds": {
+     "by_slot": "complete",
+     "detail_limit": 512,
+     "detail_omitted": 0,
+     "shown_spans": 24,
+     "spans_omitted": {
+      "user-live": 123
+     }
     },
     "by_slot": [
      [
@@ -91066,6 +91553,7 @@
    "guard": {
     "dma_commits": 16,
     "policy": "part4-allocator-lifetimes",
+    "violation_count": 0,
     "violations": []
    },
    "hypothesis_uses": {
@@ -93208,7 +93696,8 @@
       "reads": 3322,
       "slot": 14
      }
-    ]
+    ],
+    "sites_omitted": 0
    },
    "prediction": {
     "bd": 233590704,
@@ -93370,6 +93859,7 @@
      ]
     ],
     "written_bytes": 3100,
+    "written_omitted": 13,
     "written_span": [
      233302048,
      233564992
@@ -93501,6 +93991,15 @@
      ],
      "spans_sha256": "be315db7d914ada20aa1ffebe8919d4b05b307b44854f161c4d04eb72284ca06",
      "stores": 8454956
+    },
+    "bounds": {
+     "by_slot": "complete",
+     "detail_limit": 512,
+     "detail_omitted": 0,
+     "shown_spans": 24,
+     "spans_omitted": {
+      "user-live": 118
+     }
     },
     "by_slot": [],
     "detail": [],
@@ -95987,6 +96486,7 @@
    "guard": {
     "dma_commits": 8,
     "policy": "part4-allocator-lifetimes",
+    "violation_count": 0,
     "violations": []
    },
    "hypothesis_uses": {
@@ -97964,7 +98464,8 @@
       "reads": 3322,
       "slot": 14
      }
-    ]
+    ],
+    "sites_omitted": 0
    },
    "prediction": {
     "bd": 233590704,
@@ -98122,6 +98623,7 @@
      ]
     ],
     "written_bytes": 2658,
+    "written_omitted": 0,
     "written_span": [
      233302112,
      233565056

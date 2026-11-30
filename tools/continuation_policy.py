@@ -559,6 +559,7 @@ class ContinuationGuard:
     def summary(self):
         return dict(policy=self.policy.name, state=self.state, terminal=self.terminal, blocks=self.blocks,
                     executed_bytes=self.bytes, dma_commits=self.dma_commits, violations=self.violations[:8],
+                    violation_count=len(self.violations),     # complete count; the list is an excerpt
                     hooks=sorted({c for c, _ in self.handles}), read_bounds=self.policy.read_bounds,
                     investigation=self.policy.investigation, start_pc=self.start_pc,
                     resumed_boundaries=len(getattr(self, 'boundaries', [])), maintenance_stops=self.maintenance_stops)

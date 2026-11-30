@@ -1238,3 +1238,13 @@ class FirmwareBacked(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+@unittest.skipUnless(os.environ.get('ATM_SOURCES_DIR'), 'set ATM_SOURCES_DIR to verify the runtime-model source pins')
+class RuntimeSourcePins(unittest.TestCase):
+    """Discharges the runtime-source-pins obligation inside a validation run (same check as
+    ``uboot_relocation.py sources SRC``)."""
+
+    def test_runtime_source_pins(self):
+        import uboot_relocation
+        self.assertEqual(uboot_relocation.verify_runtime_sources(os.environ["ATM_SOURCES_DIR"]), 9)

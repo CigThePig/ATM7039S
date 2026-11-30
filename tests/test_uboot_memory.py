@@ -73,9 +73,10 @@ class CommittedAllocatorEvidence(unittest.TestCase):
 
     def test_arena_writes_have_no_unexpected_classes(self):
         for key, row in self.doc['references'].items():
-            classes = set(row['arena_writes']) - {'detail', 'by_slot'}
+            classes = set(row['arena_writes']) - set(alloc.SUMMARY_KEYS)
             self.assertTrue(classes <= {'allocator', 'user-live', 'unallocated'}, (key, classes))
             self.assertEqual(row['arena_writes']['detail'], [], key)
+            self.assertEqual(row['arena_writes']['bounds']['detail_omitted'], 0, key)
 
     def test_stress_predictions_hold(self):
         for key, suite in self.doc['stress'].items():
@@ -114,28 +115,77 @@ class CampaignRecords(unittest.TestCase):
             r, s = mem.STRESS_RUNS[0]
             self.assertEqual(mem.campaign_jobs('FW', out, 'all', stage=2), [])        # no lifetimes yet
             ident = mem.job_identity('lifetimes', r, s, None)
+            job = mem._job('lifetimes', r, s, None)
             path = out / f'lifetimes--{r}--{s}.json'
             row = dict(display=dict(calls=[], bulk=[]))
 
-            def write(**doc):
-                mem._write_atomic(path, json.dumps(dict(dict(campaign_format=mem.CAMPAIGN_FORMAT, identity=ident,
-                                                             result=row), **doc)))
+            def write(result=row, **doc):
+                base = dict(campaign_format=mem.CAMPAIGN_FORMAT, identity=ident, job=job, result=result,
+                            result_sha256=mem.result_digest(result))
+                mem._write_atomic(path, json.dumps(dict(base, **doc)))
+
+            def reason():
+                return mem.load_record(path, ident, job)[1]
             write()
-            self.assertEqual(mem.load_result(path, ident), row)
+            self.assertEqual(mem.load_result(path, ident, job), row)
             self.assertFalse(Path(str(path) + '.tmp').exists())
             self.assertIsNone(mem.load_result(path, '0' * 64))                           # other implementation
-            write(campaign_format=1)
-            self.assertIsNone(mem.load_result(path, ident))                              # older record format
+            write(campaign_format=2)
+            self.assertEqual(reason(), 'other-format')                                   # older record format
             write(result=dict(error='RuntimeError: x'))
-            self.assertIsNone(mem.load_result(path, ident))                              # failure record
+            self.assertEqual(reason(), 'failure-record')
             path.write_text('{"truncated": ')
-            self.assertIsNone(mem.load_result(path, ident))
+            self.assertEqual(reason(), 'malformed-json')
+            path.write_bytes(b'\xff\xfe')
+            self.assertEqual(reason(), 'malformed-json')
+            mem._write_atomic(path, json.dumps(dict(campaign_format=mem.CAMPAIGN_FORMAT, identity=ident, result=row)))
+            self.assertEqual(reason(), 'incomplete-record')                              # no job, no digest
+            write(result=[1, 2])
+            self.assertEqual(reason(), 'malformed-result')
+            write(job=mem._job('lifetimes', r, 'sd0-reference', None))
+            self.assertEqual(reason(), 'job-mismatch')
+            write(result_sha256='0' * 64)
+            self.assertEqual(reason(), 'result-digest-mismatch')                        # corrupted record
+            write()
+            doc = json.loads(path.read_text())
+            doc['result']['display']['calls'].append('edited')                           # edited after writing
+            path.write_text(json.dumps(doc))
+            self.assertEqual(reason(), 'result-digest-mismatch')
             write()
             stage2 = mem.campaign_jobs('FW', out, 'all', stage=2)
             self.assertEqual(sorted(j[0] for j in stage2 if j[2] == r), ['main-loop', 'stress'])
+            dep = dict(identity=ident, result_sha256=mem.result_digest(row))
             for j in stage2:
                 self.assertEqual(j[7], row)                                             # dependency passed on
-                self.assertEqual(j[6], mem.job_identity(j[0], j[2], j[3], None, ident))  # bound to stage 1
+                self.assertEqual(j[6], mem.job_identity(j[0], j[2], j[3], None, dep))  # bound to the result digest
+
+    def test_dependents_are_invalidated_by_a_changed_dependency(self):
+        """A3: a stage-2 record stays bound to the stage-1 result it consumed. Re-executing or modifying stage 1 with
+        a different (still validly recorded) result changes the stage-2 identities, so the old stage-2 records are
+        refused instead of being mixed with the new dependency."""
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            r, s = mem.STRESS_RUNS[0]
+            ident = mem.job_identity('lifetimes', r, s, None)
+            path = out / f'lifetimes--{r}--{s}.json'
+
+            def stage1(result):
+                mem._write_atomic(path, json.dumps(dict(
+                    campaign_format=mem.CAMPAIGN_FORMAT, identity=ident, job=mem._job('lifetimes', r, s, None),
+                    result=result, result_sha256=mem.result_digest(result))))
+            stage1(dict(display=dict(calls=[], bulk=[]), version=1))
+            before = {j[0]: j for j in mem.campaign_jobs('FW', out, 'all', stage=2) if j[2] == r}
+            for kind, j in before.items():                                              # a completed dependent
+                res = dict(kind=kind)
+                mem._write_atomic(j[5], json.dumps(dict(campaign_format=mem.CAMPAIGN_FORMAT, identity=j[6],
+                                                        job=mem._job(kind, r, s, None), result=res,
+                                                        result_sha256=mem.result_digest(res))))
+                self.assertIsNotNone(mem.load_result(j[5], j[6], mem._job(kind, r, s, None)))
+            stage1(dict(display=dict(calls=[], bulk=[]), version=2))                      # re-executed, different
+            after = {j[0]: j for j in mem.campaign_jobs('FW', out, 'all', stage=2) if j[2] == r}
+            for kind, j in after.items():
+                self.assertNotEqual(j[6], before[kind][6])
+                self.assertEqual(mem.load_record(j[5], j[6], mem._job(kind, r, s, None))[1], 'other-identity')
 
 
 class CommittedLayoutEvidence(unittest.TestCase):
@@ -145,11 +195,20 @@ class CommittedLayoutEvidence(unittest.TestCase):
             again = bmv.verify(row['regions'], row['verification']['capacity'], row['accesses'])
             self.assertEqual(again, row['verification'], key)
             self.assertEqual(row['verification']['findings'], [], key)
-            self.assertTrue(set(row['verification']['access_counts']) <= {'owned'}, key)
-            for access in row['accesses']:
+            self.assertEqual(row['verification']['format'], bmv.FORMAT, key)
+            # A1: CPU display stores are owned; DMA is contained in a live buffer but its requester is unresolved.
+            self.assertTrue(set(row['verification']['access_counts']) <= {'owned', 'contained-requester-unresolved'},
+                            key)
+            for access, result in zip(row['accesses'], row['verification']['accesses']):
                 if access['kind'] == 'dma-write':           # the transfer is never its own authority
                     self.assertFalse(str(access['writer_region']).startswith('dma-'), key)
                     self.assertNotIn('disagrees', access['authorization'], key)
+                    self.assertEqual(access['authorization_basis'], 'containment-only', key)
+                    self.assertEqual(result['class'], 'contained-requester-unresolved', key)
+                else:
+                    self.assertEqual(result['class'], 'owned', key)
+            banked = [r for r in row['regions'] if r['id'] == 'exception-stack-reservation'][0]
+            self.assertNotIn('are 0 at I', banked['purpose'], key)                  # A6
             self.assertNotIn('concurrent-overlap', {r['relation'] for r in row['verification']['relations']}, key)
             self.assertEqual({r['relation'] for r in row['verification']['relations']
                               if r['relation'] == 'potential-allocator-reachability'} and
@@ -201,12 +260,24 @@ class CommittedLmbEvidence(unittest.TestCase):
             self.assertTrue(seeded['reconciled_at_I'], key)
             heap = run['heap_at_boundary']
             self.assertEqual((heap['findings'], heap['reconciliation']), ([], []), key)
-            classes = set(run['arena_writes']) - {'detail', 'by_slot'}
+            classes = set(run['arena_writes']) - set(alloc.SUMMARY_KEYS)
             self.assertTrue(classes <= {'allocator', 'user-live', 'unallocated'}, (key, classes))
             self.assertEqual(run['arena_writes']['detail'], [], key)
             for row in run['dma']:                      # classified at commit time, never from the transfer itself
-                self.assertIn(row['destination_class'].split(' ')[0], (
-                    'live-heap-object', 'svc-stack-at-or-above-sp', 'relocated-bss', 'outside-u-boot-structures'), key)
+                self.assertTrue(row['destination_class'] in ('live-heap-object', 'svc-stack-at-or-above-sp',
+                                                             'relocated-bss') or
+                                row['destination_class'].startswith('expected-payload:'), (key, row))
+            check = run['access_check']                 # A2: nothing accepted by default
+            self.assertEqual(check['unexpected'], [], key)
+            self.assertEqual((check['guard_violations'], check['guard_violation_count']), ([], 0), key)
+            self.assertEqual(run['lmb_call_rows_omitted'], 0, key)
+            self.assertNotIn('unexplained', run['writes_below_arena'], key)
+        loads = {l['file']: l for l in doc['main_loop']['koriki-v1.0/sd2-reference']['access_check']['declared_loads']}
+        for name in ('uEnv.txt', 'uImage', 'ramdisk.img', 'kernel.dtb'):
+            self.assertEqual(loads[name]['coverage'], 'complete', name)
+        for name in ('uImage', 'ramdisk.img', 'kernel.dtb'):
+            self.assertTrue(loads[name]['content_matches_file'], name)
+        self.assertEqual(loads['boot.scr']['coverage'], 'absent-on-card')
 
     def test_runtime_lmb_boundary(self):
         doc = load(mem.LMB_EVIDENCE)
@@ -219,6 +290,80 @@ class CommittedLmbEvidence(unittest.TestCase):
             self.assertEqual(base, st['arch_sp'] - 0x1000)
             self.assertEqual(base + size, 0x10000000)
 
+
+class CommandLoopAccessCheck(unittest.TestCase):
+    """A2: nothing in the command-loop continuation is accepted by default (firmware-free negative controls)."""
+
+    LOADS = [dict(file='uImage', address=0x7fc0, size=0x100, sha256=None, present=True),
+             dict(file='boot.scr', address=0x4400000, size=None, sha256=None, present=False)]
+    DISPLAY = dict(fb=0xfc00000, fb_len=0x1000, kinfo=0xfb00000, kinfo_extent=mem.KINFO_EXTENT)
+
+    def check(self, dma=(), outside=None, arena=None, loads=None, guard=None, memory=None):
+        mem_bytes = memory or (lambda lo, hi: bytes(hi - lo))
+        return mem.check_command_loop_accesses(mem_bytes, loads or self.LOADS, list(dma), outside or {},
+                                               arena or {}, self.DISPLAY, guard or {})
+
+    @staticmethod
+    def dma(lo, hi, cls, order=0):
+        return dict(order=order, destination=lo, end=hi, destination_class=cls)
+
+    def test_complete_payload_from_dma_and_cpu_tail(self):
+        out = self.check(dma=[self.dma(0x7fc0, 0x8000, 'expected-payload:uImage')],
+                         outside={'payload:uImage': dict(spans=[[0x8000, 0x80c0]])})
+        self.assertEqual(out['unexpected'], [])
+        row = out['declared_loads'][0]
+        self.assertEqual(row['coverage'], 'complete')
+        self.assertEqual(out['declared_loads'][1]['coverage'], 'absent-on-card')
+
+    def test_negative_controls(self):
+        kinds = lambda out: sorted(u['kind'] for u in out['unexpected'])
+        # a transfer outside every declared extent and every live buffer
+        self.assertEqual(kinds(self.check(dma=[self.dma(0x0ff10000, 0x0ff10200, 'unexpected-dma')])),
+                         ['dma'])
+        self.assertEqual(kinds(self.check(dma=[self.dma(0x0dec6000, 0x0dec6200, 'inside-arena-not-a-live-object')])),
+                         ['dma'])
+        # a payload write that stops short of the declared extent
+        out = self.check(dma=[self.dma(0x7fc0, 0x8000, 'expected-payload:uImage')])
+        self.assertEqual(kinds(out), ['incomplete-payload-load'])
+        self.assertEqual(out['unexpected'][0]['missing'], [[0x8000, 0x80c0]])
+        # complete extent but wrong bytes
+        loads = [dict(self.LOADS[0], sha256='0' * 64)]
+        self.assertEqual(kinds(self.check(dma=[self.dma(0x7fc0, 0x80c0, 'expected-payload:uImage')], loads=loads)),
+                         ['payload-content-mismatch'])
+        # CPU stores below the arena that are neither stack, U-Boot structure nor payload
+        self.assertEqual(kinds(self.check(outside={'unexplained': dict(spans=[[0x100, 0x104]], sites={})})),
+                         ['cpu-store-below-arena'])
+        # a store above the break outside the display placement, and a non-ordinary arena class
+        arena = {'unallocated': dict(spans=[[0xfe00000, 0xfe00004]]), 'freed': dict(spans=[[0xdec6000, 0xdec6004]]),
+                 'by_slot': [['unallocated', None, [[0xfe00000, 0xfe00004]]], ['unallocated', None, [[0xfc00000,
+                                                                                                    0xfc00004]]]],
+                 'bounds': dict(detail_omitted=0)}
+        self.assertEqual(kinds(self.check(arena=arena)), ['arena-store', 'store-above-break-outside-display'])
+        # a write for a file the card does not have
+        self.assertEqual(kinds(self.check(outside={'payload:boot.scr': dict(spans=[[0x4400000, 0x4400004]])})),
+                         ['write-for-absent-file'])
+        # guard violations and bounded detail are explicit
+        self.assertEqual(kinds(self.check(guard=dict(violations=[dict(kind='x')]))), ['guard-violation'])
+        self.assertEqual(kinds(self.check(arena=dict(bounds=dict(detail_omitted=3)))), ['bounded-observation'])
+
+    def test_outside_arena_store_classification(self):
+        rt = type('Rt', (), {})()
+        rt.prediction = dict(sp=0x0debeb40)
+        rt.regions = [('replacement-gd', 0x0dec4f08, 0x0dec5000), ('relocated-bss', 0x0ffa5750, 0x0ffef344)]
+        w = mem.OutsideArenaWrites(rt, self.LOADS)
+        self.assertEqual(w.classify(0x0debe000, 0x0debe004, 0x0debe010), 'svc-stack')    # push below SP
+        self.assertEqual(w.classify(0x0de00000, 0x0de00004, 0x0debe010), 'unexplained')  # far below the SP
+        self.assertEqual(w.classify(0x0dec4f10, 0x0dec4f14, 0x0debe010), 'u-boot:replacement-gd')
+        self.assertEqual(w.classify(0x7fc0, 0x7fc4, 0x0debe010), 'payload:uImage')
+        self.assertEqual(w.classify(0x80bc, 0x80c4, 0x0debe010), 'unexplained')          # crosses the extent end
+        self.assertEqual(w.classify(0x4400000, 0x4400004, 0x0debe010), 'unexplained')    # absent file: no extent
+
+    def test_expected_loads_come_from_the_unified_model(self):
+        loads = {l['file']: l for l in mem.expected_loads('koriki-v1.0', 'sd2-reference')}
+        self.assertEqual((loads['uImage']['address'], loads['uImage']['size']), (0x7fc0, 5541472))
+        self.assertEqual((loads['ramdisk.img']['address'], loads['ramdisk.img']['size']), (0x1ffffc0, 3818481))
+        self.assertEqual((loads['kernel.dtb']['address'], loads['kernel.dtb']['size']), (0x3800000, 28111))
+        self.assertFalse(loads['boot.scr']['present'])
 
 @unittest.skipUnless(os.environ.get('ATM_SOURCES_DIR'), 'set ATM_SOURCES_DIR to verify the Part 4 source pins')
 class Sources(unittest.TestCase):

@@ -682,6 +682,9 @@ def reconcile(state, lifetimes, *, internal_chunks=()):
 
 
 # ----------------------------------------------------------------------------------------------- write ownership
+SUMMARY_KEYS = ('detail', 'by_slot', 'bounds')     # ArenaWrites.summary() keys that are not store classes
+
+
 class ArenaWrites:
     """Classify every CPU store inside the arena against the allocator's own state at store time.
 
@@ -697,6 +700,8 @@ class ArenaWrites:
     keep their coverage."""
 
     DETAILED = None     # every class except allocator, user-live and unallocated is recorded store by store
+    DETAIL_LIMIT = 512  # store-by-store rows kept; further rows are counted in bounds.detail_omitted, never dropped
+    SHOWN_SPANS = 24    # human-readable span excerpt per class; coverage itself is complete (by_slot, spans_sha256)
     ORDINARY = ('allocator', 'user-live', 'unallocated')
 
     def __init__(self, observer, brk_address, read_brk=None):
@@ -710,6 +715,7 @@ class ArenaWrites:
         self.last_freed = None
         self._seq = None
         self.slot_spans = {}      # (class, runtime slot) -> spans, for classes other than allocator and user-live
+        self.detail_omitted = 0
 
     def _brk(self):
         if self.read_brk is not None:
@@ -746,7 +752,7 @@ class ArenaWrites:
         if a >= brk:
             return 'unallocated', U32
         limit = min(nxt, brk)
-        for start, end, oid in reversed(self.obs.lifetimes.freed_ranges[-256:]):
+        for start, end, oid in reversed(self.obs.lifetimes.freed_ranges):      # complete history (no lookback bound)
             if start <= a < end:
                 self.last_freed = oid
                 return 'freed', min(end, limit)
@@ -782,7 +788,9 @@ class ArenaWrites:
         self.add_span(self.spans.setdefault(kind, []), address, address + size)
         if kind not in ('allocator', 'user-live'):
             self.add_span(self.slot_spans.setdefault((kind, self.obs.slot), []), address, address + size)
-        if kind not in self.ORDINARY and len(self.detail) < 512:
+        if kind not in self.ORDINARY and len(self.detail) >= self.DETAIL_LIMIT:
+            self.detail_omitted += 1
+        elif kind not in self.ORDINARY:
             row = dict(kind=kind, address=address, width=size, linked_pc=self.obs.rt.linked(self.obs.h.reg('pc')),
                        slot=self.obs.slot, after_event=self.obs.sequence - 1, clock=self.obs.clock)
             if 'freed' in kind and self.last_freed is not None:
@@ -808,13 +816,22 @@ class ArenaWrites:
         return out
 
     def summary(self):
+        """Per-class totals with a bounded human-readable excerpt (``spans``), the complete per-slot coverage that
+        the ownership checks consume (``by_slot``, never truncated) and ``bounds``, which states every bounded
+        observation explicitly (A5: nothing that a verifier consumes is cut silently)."""
         out = {}
+        bounds = dict(detail_limit=self.DETAIL_LIMIT, detail_omitted=self.detail_omitted,
+                      shown_spans=self.SHOWN_SPANS, spans_omitted={}, by_slot='complete')
         for kind, spans in sorted(self.spans.items()):
             merged = self.merged(spans)
             out[kind] = dict(stores=self.counts[kind], bytes=sum(b - a for a, b in merged), span_count=len(merged),
                              spans_sha256=hashlib.sha256(repr(merged).encode()).hexdigest(),
-                             spans=merged[:24], sites=dict(sorted(self.sites.get(kind, Counter()).most_common(12))))
+                             spans=merged[:self.SHOWN_SPANS],
+                             sites=dict(sorted(self.sites.get(kind, Counter()).most_common(12))))
+            if len(merged) > self.SHOWN_SPANS:
+                bounds['spans_omitted'][kind] = len(merged) - self.SHOWN_SPANS
         out['detail'] = self.detail
-        out['by_slot'] = [[kind, slot, self.merged(spans)[:64]] for (kind, slot), spans in
+        out['by_slot'] = [[kind, slot, self.merged(spans)] for (kind, slot), spans in
                           sorted(self.slot_spans.items(), key=lambda kv: (kv[0][0], -1 if kv[0][1] is None else kv[0][1]))]
+        out['bounds'] = bounds
         return out

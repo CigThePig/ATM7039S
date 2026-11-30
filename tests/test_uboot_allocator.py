@@ -252,6 +252,34 @@ class ArenaWriteClassification(unittest.TestCase):
         self.assertEqual(w.summary()['detail'][-1]['kind'], 'crossing:user-live+header-live')
 
 
+    def test_verification_input_is_never_truncated(self):
+        """A5 negative control: more spans than every display bound. The consumed coverage (``by_slot``) stays
+        complete, the excerpt is bounded explicitly, and stores beyond the detail limit are counted, not lost."""
+        w = self.w
+        n = max(alloc.ArenaWrites.SHOWN_SPANS, 64) + 40                  # beyond the former 24 and 64 limits
+        for k in range(n):
+            w.on_write(None, 0, HEAP + 0x2000 + 0x10 * k, 4, 0, None)    # separated unallocated stores, one slot
+        for k in range(alloc.ArenaWrites.DETAIL_LIMIT + 7):
+            w.on_write(None, 0, HEAP + 0x40, 4, 0, None)                 # 'freed': recorded store by store
+        out = w.summary()
+        self.assertEqual(out['unallocated']['span_count'], n)
+        self.assertEqual(len(out['unallocated']['spans']), alloc.ArenaWrites.SHOWN_SPANS)
+        self.assertEqual(out['bounds']['spans_omitted']['unallocated'], n - alloc.ArenaWrites.SHOWN_SPANS)
+        slot = [spans for kind, slot, spans in out['by_slot'] if kind == 'unallocated']
+        self.assertEqual(len(slot), 1)
+        self.assertEqual(len(slot[0]), n)                                # complete for the ownership map
+        self.assertEqual(len(out['detail']), alloc.ArenaWrites.DETAIL_LIMIT)
+        self.assertEqual(out['bounds']['detail_omitted'], 7)
+
+    def test_old_freed_ranges_are_still_recognised(self):
+        """The freed-range lookup has no lookback bound (format 1 searched only the last 256)."""
+        life = alloc.Lifetimes()
+        for k in range(300):
+            life.allocate(HEAP + 8 + 0x20 * k, 0x10, dict(sequence=2 * k, operation='malloc'), 2 * k)
+            life.release(HEAP + 8 + 0x20 * k, dict(sequence=2 * k + 1, operation='free'), 2 * k + 1)
+        w = alloc.ArenaWrites(_Obs(life), None, read_brk=lambda: HEAP + 0x10000)
+        self.assertEqual(w.classify(HEAP + 8, 4), 'freed')                # the oldest of 300 freed ranges
+
 class VersionedLifetimes(unittest.TestCase):
     def test_in_place_resize_keeps_every_extent(self):
         life = alloc.Lifetimes()

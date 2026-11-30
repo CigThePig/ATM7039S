@@ -88,7 +88,8 @@ class StackObserver:
         merged = _merge(self.coverage)
         return dict(initial_sp=self.top, window=list(self.window), deepest_sp=self.deepest[0],
                     deepest_sp_linked_pc=self.deepest[1], deepest_sp_slot=self.deepest[2],
-                    stores=self.store_count, written=merged[:16], written_span=[merged[0][0], merged[-1][1]] if merged else None,
+                    stores=self.store_count, written=merged[:16], written_omitted=max(0, len(merged) - 16),
+                    written_span=[merged[0][0], merged[-1][1]] if merged else None,
                     written_bytes=sum(b - a for a, b in merged),
                     lowest_store_per_slot={str(k): dict(address=v[0], linked_pc=v[1]) for k, v in sorted(
                         self.low_pc.items(), key=lambda kv: (kv[0] is None, kv[0] or 0))})
@@ -120,7 +121,8 @@ class ImageReads:
                         self.slots.items(), key=lambda kv: (kv[0] is None, kv[0] or 0))},
                     sites=[dict(linked_pc=pc, slot=slot, reads=n) for (pc, slot), n in sorted(
                         self.sites.items(), key=lambda kv: (-kv[1], kv[0][0]))[:16]],
-                    read_intervals=_merge(self.coverage)[:32], last_reader=self.last)
+                    sites_omitted=max(0, len(self.sites) - 16),
+                    read_intervals=_merge(self.coverage), last_reader=self.last)     # complete: consumed by ownership_map
 
 
 class DmaLog:
@@ -352,7 +354,8 @@ def lifetime_run(directory, release, scenario, *, checkpoint_from=H, sensitivity
             end_identity=identity, hypothesis_uses={hex(k): sorted(v) for k, v in rt.hypothesis_uses.items()
                                                     if k in overrides} if overrides else None,
             terminal={k: v for k, v in terminal.items() if k != 'subsequent_stops'},
-            guard=dict(policy=summary['policy'], dma_commits=summary['dma_commits'], violations=summary['violations']),
+            guard=dict(policy=summary['policy'], dma_commits=summary['dma_commits'], violations=summary['violations'],
+                       violation_count=summary.get('violation_count')),
             layout=layout_rows(rt, disc, g), globals_at_I=values,
             operations=obs.summary(), events=[event_row(e) for e in obs.events],
             objects=[object_row(o) for o in obs.lifetimes.objects],
@@ -702,7 +705,12 @@ def _overrides(values):
 IMPLEMENTATION_FILES = ('tools/uboot_memory.py', 'tools/uboot_allocator.py', 'tools/uboot_lmb.py',
                         'tools/boot_memory_validation.py', 'tools/continuation_policy.py', 'tools/checkpoint_branch.py',
                         'tools/dram_backing.py', 'tools/intervals.py')
-CAMPAIGN_FORMAT = 2       # format 1 (98333d2..3945601): bare result files, existence-only resume, unstaged jobs
+CAMPAIGN_FORMAT = 3
+# format 1 (98333d2..3945601): bare result files, existence-only resume, unstaged jobs.
+# format 2 (8386dc1): identity-bound records; stage-2 identities bound to the stage-1 *identity* only.
+# format 3 (PR #10 closeout): every record carries the SHA-256 of its canonical result, verified on load, and stage-2
+# identities bind the digest of the stage-1 result actually consumed, so a modified, re-executed or corrupted
+# dependency invalidates its dependents instead of being silently mixed with them.
 
 
 def implementation_identity():
@@ -713,7 +721,7 @@ def implementation_identity():
     h = hashlib.sha256(f'part4-campaign-{CAMPAIGN_FORMAT}'.encode())
     for name in IMPLEMENTATION_FILES:
         h.update(name.encode() + hashlib.sha256((ROOT / name).read_bytes()).digest())
-    for path in (reloc.EVIDENCE, reloc.STARTUP_EVIDENCE, reloc.static.EVIDENCE, reloc.ACQUISITIONS):
+    for path in (reloc.EVIDENCE, reloc.STARTUP_EVIDENCE, reloc.static.EVIDENCE, reloc.ACQUISITIONS, UNIFIED_EVIDENCE):
         h.update(hashlib.sha256(path.read_bytes()).digest())
     h.update(reloc._fingerprint().encode() + version('unicorn').encode() + version('capstone').encode())
     return h.hexdigest()
@@ -725,20 +733,45 @@ def job_identity(kind, release, scenario, extra, dependency=None):
     return hashlib.sha256(json.dumps(key, sort_keys=True, default=str).encode()).hexdigest()
 
 
-def load_result(path, identity):
-    """The stored result if it is bound to ``identity`` and is not a failure record; otherwise None."""
+def result_digest(result):
+    """SHA-256 of the canonical JSON of a result (the same serialisation the record is written with)."""
+    return hashlib.sha256(json.dumps(result, sort_keys=True, default=str).encode()).hexdigest()
+
+
+RECORD_KEYS = {'campaign_format', 'identity', 'job', 'result', 'result_sha256'}
+
+
+def load_record(path, identity, job=None):
+    """``(result, reason)``: the stored result if the record is complete, bound to ``identity``, describes ``job``
+    (kind, release, scenario, extra) when given, is not a failure record and its result matches its own digest.
+    Otherwise ``(None, reason)``; a rejected record is never used and its job is executed again."""
     path = Path(path)
     if not path.exists():
-        return None
+        return None, 'missing'
     try:
         doc = json.loads(path.read_text())
-    except ValueError:
-        return None
-    if doc.get('campaign_format') != CAMPAIGN_FORMAT or doc.get('identity') != identity:
-        return None
-    if 'error' in doc.get('result', {}):
-        return None
-    return doc['result']
+    except (ValueError, UnicodeDecodeError):
+        return None, 'malformed-json'
+    if not isinstance(doc, dict) or set(doc) != RECORD_KEYS:
+        return None, 'incomplete-record'
+    if doc['campaign_format'] != CAMPAIGN_FORMAT:
+        return None, 'other-format'
+    if doc['identity'] != identity:
+        return None, 'other-identity'
+    if job is not None and doc['job'] != job:
+        return None, 'job-mismatch'
+    if not isinstance(doc['result'], dict):
+        return None, 'malformed-result'
+    if 'error' in doc['result']:
+        return None, 'failure-record'
+    if doc['result_sha256'] != result_digest(doc['result']):
+        return None, 'result-digest-mismatch'
+    return doc['result'], 'accepted'
+
+
+def load_result(path, identity, job=None):
+    """The stored result if ``load_record`` accepts it; otherwise None."""
+    return load_record(path, identity, job)[0]
 
 
 def _write_atomic(path, text):
@@ -746,6 +779,10 @@ def _write_atomic(path, text):
     tmp = Path(str(path) + '.tmp')
     tmp.write_text(text)
     os.replace(tmp, path)
+
+
+def _job(kind, release, scenario, extra):
+    return dict(kind=kind, release=release, scenario=scenario, extra=extra)
 
 
 def _batch_job(job):
@@ -763,9 +800,9 @@ def _batch_job(job):
         import traceback
         row = dict(release=release, scenario=scenario, error=f'{type(error).__name__}: {error}',
                    traceback=traceback.format_exc()[-3000:])
-    doc = dict(campaign_format=CAMPAIGN_FORMAT, identity=identity, job=dict(kind=kind, release=release,
-                                                                            scenario=scenario, extra=extra),
-               result=row)
+    row = json.loads(json.dumps(row, default=str))         # the canonical form that is stored and digested
+    doc = dict(campaign_format=CAMPAIGN_FORMAT, identity=identity, job=_job(kind, release, scenario, extra),
+               result=row, result_sha256=result_digest(row))
     _write_atomic(out, json.dumps(doc, sort_keys=True, indent=1, default=str))
     return out
 
@@ -774,14 +811,14 @@ def batch(jobs, workers):
     """Run jobs one process each (fork pool, one task per child). A job whose output is already bound to its
     identity and is not a failure is reused (reported); anything else is executed again and overwritten."""
     import multiprocessing
-    todo = [j for j in jobs if load_result(j[5], j[6]) is None]
+    todo = [j for j in jobs if load_result(j[5], j[6], _job(j[0], *j[2:5])) is None]
     reused = len(jobs) - len(todo)
     if workers <= 1 or len(todo) <= 1:
         [_batch_job(j) for j in todo]
     else:
         with multiprocessing.get_context('fork').Pool(workers, maxtasksperchild=1) as pool:
             pool.map(_batch_job, todo, chunksize=1)
-    failed = [j[5].name for j in todo if load_result(j[5], j[6]) is None]
+    failed = [j[5].name for j in todo if load_result(j[5], j[6], _job(j[0], *j[2:5])) is None]
     return dict(executed=len(todo), reused=reused, failed=failed)
 
 
@@ -933,6 +970,7 @@ class CallLog:
         self.rt, self.functions, self.limit = rt, functions, limit
         self.rows = []
         self.counts = Counter()
+        self.omitted = 0          # entries beyond ``limit`` (counted; ``counts`` stays complete)
 
     def hooks(self):
         from unicorn import UC_HOOK_CODE
@@ -942,9 +980,177 @@ class CallLog:
         h = self.rt.h
         name = self.functions[address]
         self.counts[name] += 1
-        if len(self.rows) < self.limit:
+        if len(self.rows) >= self.limit:
+            self.omitted += 1
+        else:
             self.rows.append(dict(function=name, args=[h.reg(f'r{i}') for i in range(4)], sp=h.reg('sp'),
                                   caller=self.rt.linked(h.reg('lr') - 4), block=None))
+
+
+UNIFIED_EVIDENCE = ROOT / 'evidence/firmware/unified-boot-chain.json'
+STACK_MARGIN = 0x200          # a store at most this far below the SP at store time belongs to the frame being pushed
+UBOOT_BELOW_ARENA = ('board-data', 'replacement-gd', 'copied-control-fdt', 'irq-cursor-gap',
+                     'exception-stack-reservation')
+
+
+def expected_loads(release, scenario):
+    """The file loads the boot configuration requests, from the committed PR #9 unified boot chain (an independent
+    model of the environment and the FAT files: addresses from the executed command list, sizes and digests from the
+    card's files). This is the declaration command-loop writes are checked against; it is never derived from the
+    observed writes themselves."""
+    doc = json.loads(UNIFIED_EVIDENCE.read_text())
+    row = doc['scenarios'][release][scenario]
+    state = row['stages']['boot-files']['state']
+    files = {f['filename'].lower(): f for f in state['images']}
+    ranges = {r['name']: r for r in state['intervals']['ranges']}
+    out = []
+    for c in row['environment']['commands']:
+        args = c['arguments']
+        if args[0] != 'fatload':
+            continue
+        address, name = int(args[3], 16), args[4]
+        f = files.get(name.lower())
+        buf = ranges.get(f'active environment/script buffer for {name}')
+        if f is not None:
+            out.append(dict(file=name, address=address, size=f['size'], sha256=f['sha256'], present=True))
+        elif buf is not None:
+            out.append(dict(file=name, address=address, size=buf['end'] - buf['start'], sha256=None, present=True))
+        else:
+            out.append(dict(file=name, address=address, size=None, sha256=None, present=False))
+    return out
+
+
+class OutsideArenaWrites:
+    """CPU stores in modeled DRAM below the heap arena (A2). Each store is classified when it happens: ``svc-stack``
+    (at or above SP - STACK_MARGIN and below the initial SP), ``u-boot:<region>`` (GD, BD, control FDT copy,
+    exception stacks), ``payload:<file>`` (inside a declared ``expected_loads`` extent) or ``unexplained``. Coverage
+    is merged per class and kept complete."""
+
+    def __init__(self, rt, loads):
+        self.rt = rt
+        self.sp_top = rt.prediction['sp']
+        self.loads = [(l['address'], l['address'] + l['size'], l['file']) for l in loads if l['present']]
+        self.uboot = [(lo, hi, name) for name, lo, hi in rt.regions if name in UBOOT_BELOW_ARENA]
+        self.spans = {}
+        self.counts = Counter()
+        self.sites = {}
+
+    def classify(self, lo, hi, sp):
+        if sp - STACK_MARGIN <= lo and hi <= self.sp_top:
+            return 'svc-stack'
+        for a, b, name in self.uboot:
+            if a <= lo and hi <= b:
+                return f'u-boot:{name}'
+        for a, b, name in self.loads:
+            if a <= lo and hi <= b:
+                return f'payload:{name}'
+        return 'unexplained'
+
+    def on_write(self, uc, access, address, size, value, user):
+        kind = self.classify(address, address + size, self.rt.h.reg('sp'))
+        self.counts[kind] += 1
+        alloc.ArenaWrites.add_span(self.spans.setdefault(kind, []), address, address + size)
+        if kind == 'unexplained':
+            sites = self.sites.setdefault(kind, Counter())
+            sites[self.rt.linked(self.rt.h.reg('pc'))] += 1
+
+    def summary(self):
+        return {k: dict(stores=self.counts[k], spans=_merge(v), bytes=sum(b - a for a, b in _merge(v)),
+                        **({'sites': dict(self.sites[k].most_common(16))} if k in self.sites else {}))
+                for k, v in sorted(self.spans.items())}
+
+
+def check_command_loop_accesses(rt_memory, loads, dma_rows, outside, arena_summary, display, guard):
+    """A2: every command-loop access is accounted for, nothing is accepted by default.
+
+    * Each declared load must be covered completely by DMA and CPU payload writes, and the bytes at the boundary
+      must equal the file (unless the load is declared ``mutable``: edited in place later); a declared ``window``
+      admits writes without requiring any (``rt_memory(lo, hi)`` reads the live machine). A declared load that is never written is
+      ``not-loaded`` (reported, not an error by itself; a run whose console shows the load succeeded must cover it).
+    * DMA destinations outside every live buffer must lie inside a declared load extent (``expected-payload``).
+    * CPU stores below the arena must be stack, U-Boot structure or payload; arena stores must be ordinary, and
+      stores above the break must lie inside the executed display placement.
+    * Guard violations are listed. Anything else is in ``unexpected``."""
+    unexpected = []
+    payload_cover = {}
+    for row in dma_rows:
+        cls = row['destination_class']
+        if cls.startswith('expected-payload:'):
+            payload_cover.setdefault(cls.split(':', 1)[1], []).append([row['destination'], row['end']])
+        elif cls not in ('live-heap-object', 'svc-stack-at-or-above-sp', 'relocated-bss'):
+            unexpected.append(dict(kind='dma', order=row['order'], destination_class=cls,
+                                   interval=[row['destination'], row['end']]))
+    for kind, info in outside.items():
+        if kind.startswith('payload:'):
+            payload_cover.setdefault(kind.split(':', 1)[1], []).extend(info['spans'])
+        elif kind == 'unexplained':
+            unexpected.append(dict(kind='cpu-store-below-arena', spans=info['spans'], sites=info.get('sites')))
+    for kind in set(arena_summary) - set(alloc.SUMMARY_KEYS):
+        if kind not in alloc.ArenaWrites.ORDINARY:
+            unexpected.append(dict(kind='arena-store', store_class=kind, spans=arena_summary[kind]['spans']))
+    for kind, slot, spans in arena_summary.get('by_slot', []):
+        if kind != 'unallocated':
+            continue
+        for lo, hi in spans:
+            inside = display is not None and (
+                display['fb'] <= lo and hi <= display['fb'] + display['fb_len'] or
+                display['kinfo'] <= lo and hi <= display['kinfo'] + display['kinfo_extent'])
+            if not inside:
+                unexpected.append(dict(kind='store-above-break-outside-display', slot=slot, interval=[lo, hi]))
+    if arena_summary.get('bounds', {}).get('detail_omitted'):
+        unexpected.append(dict(kind='bounded-observation', detail_omitted=arena_summary['bounds']['detail_omitted']))
+    for v in guard.get('violations', []):
+        unexpected.append(dict(kind='guard-violation', violation=v))
+    rows = []
+    for l in loads:
+        row = dict(l)
+        if not l['present']:
+            row['coverage'] = 'absent-on-card'
+            written = payload_cover.get(l['file'])
+            if written:
+                unexpected.append(dict(kind='write-for-absent-file', file=l['file']))
+            rows.append(row)
+            continue
+        lo, hi = l['address'], l['address'] + l['size']
+        merged = _merge(payload_cover.get(l['file'], []))
+        if l.get('window'):
+            # A declared write window (e.g. in-place FDT growth): writes inside it are expected, none are required.
+            row['coverage'] = 'window'
+            row['written'] = merged
+            rows.append(row)
+            continue
+        missing = []
+        cursor = lo
+        for a, b in merged:
+            if a > cursor:
+                missing.append([cursor, a])
+            cursor = max(cursor, b)
+        if cursor < hi:
+            missing.append([cursor, hi])
+        row['written'] = merged
+        if not merged:
+            row['coverage'] = 'not-loaded'
+        elif missing:
+            row['coverage'] = 'partial'
+            row['missing'] = missing
+            unexpected.append(dict(kind='incomplete-payload-load', file=l['file'], missing=missing))
+        else:
+            row['coverage'] = 'complete'
+            digest = hashlib.sha256(rt_memory(lo, hi)).hexdigest()
+            row['content_sha256_at_boundary'] = digest
+            if l['sha256'] is not None and l.get('mutable'):
+                # Declared as edited in place after loading (the DTB under the FDT fixups): the bytes are recorded,
+                # equality with the file is reported but is not required.
+                row['content_matches_file'] = digest == l['sha256']
+            elif l['sha256'] is not None:
+                row['content_matches_file'] = digest == l['sha256']
+                if digest != l['sha256']:
+                    unexpected.append(dict(kind='payload-content-mismatch', file=l['file']))
+        rows.append(row)
+    return dict(declared_loads=rows, unexpected=unexpected,
+                guard_violations=list(guard.get('violations', [])),
+                declaration=('evidence/firmware/unified-boot-chain.json boot-files and environment (PR #9 model); '
+                             'stores inside the relocated image and BSS are not classified here (DMA into them is)'))
 
 
 def main_loop_run(directory, release, scenario, lifetimes=None, budget=40_000_000):
@@ -983,12 +1189,15 @@ def main_loop_run(directory, release, scenario, lifetimes=None, budget=40_000_00
         named[rt.rt(landmarks['arch_lmb_reserve'])] = 'arch_lmb_reserve'
         calls = CallLog(rt, named)
         dma = DmaLog(rt, obs)
+        loads = expected_loads(release, scenario)
+        outside = OutsideArenaWrites(rt, loads)
         console_start = len(rt.console)
         reads_start = sum(len(sd.card.reads) for sd in rt.sd.values() if sd.card)
         boundary = rt.rt(landmarks['arch_lmb_reserve_call'] + 0xc)
         policy = cpolicy.ContinuationPolicy(stop_at=(boundary,), budget=budget,
                                             observers=tuple(obs.hooks()) + tuple(calls.hooks()) +
-                                            ((UC_HOOK_MEM_WRITE, writes.on_write, arena[0], arena[1] - 1),),
+                                            ((UC_HOOK_MEM_WRITE, writes.on_write, arena[0], arena[1] - 1),
+                                             (UC_HOOK_MEM_WRITE, outside.on_write, 0, arena[0] - 1)),
                                             dma_observers=(dma,), name='part4-main-loop')
         guard = rt.release_for_continuation(policy)
         terminal = guard.run()
@@ -1015,18 +1224,42 @@ def main_loop_run(directory, release, scenario, lifetimes=None, budget=40_000_00
                         reconciliation=alloc.reconcile(hstate, obs.lifetimes) if seeded else None,
                         live_objects=len(obs.lifetimes.live))
         sp_top = rt.prediction['sp']
+        declared = [(l['address'], l['address'] + l['size'], l['file']) for l in loads if l['present']]
+
+        def payload(lo, hi):
+            return next((name for a, b, name in declared if a <= lo and hi <= b), None)
         for row in dma.rows:
             lo, hi = row['destination'], row['end']
+            # A2: there is no default acceptance. A destination outside every live U-Boot buffer is accepted only
+            # inside a declared load extent; anything else is 'unexpected-dma' and fails the access check.
             row['destination_class'] = ('live-heap-object' if row['destination_object'] is not None else
                                         'svc-stack-at-or-above-sp' if row['sp'] <= lo and hi <= sp_top else
                                         'relocated-bss' if rt.dest + rt.copy_len <= lo and hi <= rt.dest + rt.extent else
                                         'inside-arena-not-a-live-object' if arena[0] <= lo < arena[1] else
-                                        'outside-u-boot-structures (payload load address; ownership is Part 5)')
+                                        f'expected-payload:{payload(lo, hi)}' if payload(lo, hi) else
+                                        'unexpected-dma')
+        arena_summary = writes.summary()
+        outside_summary = outside.summary()
+        display = None
+        if lifetimes is not None:
+            display = display_summary(lifetimes)
+        access_check = check_command_loop_accesses(lambda lo, hi: bytes(rt.h.uc.mem_read(lo, hi - lo)), loads,
+                                                   dma.rows, outside_summary, arena_summary, display, {})
+        call_log_omitted = calls.omitted
         summary = rt.end_continuation()
+        access_check['guard_violations'] = list(summary.get('violations', []))
+        access_check['guard_violation_count'] = summary.get('violation_count', len(summary.get('violations', [])))
+        if access_check['guard_violation_count'] > len(access_check['guard_violations']):
+            access_check['unexpected'].append(dict(kind='bounded-observation',
+                                                   guard_violations_omitted=access_check['guard_violation_count'] -
+                                                   len(access_check['guard_violations'])))
+        if summary.get('violations'):
+            access_check['unexpected'] += [dict(kind='guard-violation', violation=v) for v in summary['violations']]
         return dict(release=release, scenario=scenario, classification='reference-continuation',
                     start_checkpoint=dict(name=I, sha256=rec['sha256']), seeded_history=seeded,
                     terminal=dict(terminal), guard=summary, lmb_state=state, heap_at_boundary=heap,
-                    arena_writes=writes.summary(),
+                    arena_writes=arena_summary, writes_below_arena=outside_summary, access_check=access_check,
+                    lmb_call_rows_omitted=call_log_omitted,
                     console=rt.console[console_start:].decode('latin-1')[-4000:],
                     storage_reads=reads[:96], storage_read_count=len(reads),
                     allocator=obs.summary(), live_objects_at_end=len(obs.lifetimes.live),
@@ -1085,13 +1318,15 @@ def campaign_jobs(directory, outdir, which='all', stage=1, strict=True):
         return jobs
     for r, s in STRESS_RUNS:
         lt_identity = job_identity('lifetimes', r, s, None)
-        lt = load_result(outdir / f'lifetimes--{r}--{s}.json', lt_identity)
+        lt = load_result(outdir / f'lifetimes--{r}--{s}.json', lt_identity, _job('lifetimes', r, s, None))
         if lt is None and strict:
             continue
+        # Bound to the stage-1 identity *and* the digest of the result consumed (format 3).
+        dep = dict(identity=lt_identity, result_sha256=None if lt is None else result_digest(lt))
         if which in ('stress', 'all'):
-            jobs.append(job('stress', r, s, None, f'stress--{r}--{s}.json', lt, lt_identity))
+            jobs.append(job('stress', r, s, None, f'stress--{r}--{s}.json', lt, dep))
         if which in ('main-loop', 'all'):
-            jobs.append(job('main-loop', r, s, None, f'main-loop--{r}--{s}.json', lt, lt_identity))
+            jobs.append(job('main-loop', r, s, None, f'main-loop--{r}--{s}.json', lt, dep))
     return jobs
 
 
@@ -1123,7 +1358,8 @@ STATIC_REGIONS = {
     'copied-control-fdt': ('occupancy', 'u-boot', ['startup-B', None], 'firmware-execution', 'padded control FDT copy'),
     'irq-cursor-gap': ('reservation', 'exception-stacks', ['startup-B', None], 'firmware-execution', 'IRQ cursor slack'),
     'exception-stack-reservation': ('reservation', 'exception-stacks', ['startup-B', None], 'firmware-execution',
-                                    '0x1400-byte abort/IRQ reservation; banked IRQ/FIQ SP are 0 at I'),
+                                    'IRQ/FIQ exception-stack reservation below the copied control FDT (banked '
+                                    'SPs at I are appended from banked_at_end)'),
 }
 
 
@@ -1148,6 +1384,11 @@ def ownership_map(d):
             continue
         kind, owner, life, ev, purpose = STATIC_REGIONS[base]
         names[base] = (lo, hi)
+        if base == 'exception-stack-reservation' and d.get('banked_at_end'):
+            # A6: interrupt_init sets the banked stacks before I; describe the observed values, never a constant.
+            b = d['banked_at_end']
+            purpose = (f"{hi - lo:#x}-byte IRQ/FIQ exception-stack reservation; at I the banked IRQ SP is "
+                       f"{b['irq']['sp']:#010x} and the FIQ SP is {b['fiq']['sp']:#010x} (interrupt_init)")
         regions.append(dict(id=name, start=lo, end=hi, kind=kind, owner=owner, lifetime=list(life), evidence=ev,
                             purpose=purpose, parent='dram'))
     heap = names['runtime-heap']
@@ -1217,8 +1458,11 @@ def ownership_map(d):
                                 f"(linked {stk['deepest_sp_linked_pc']:#x})"))
     # DMA. The transfer is an operation, never an owner: its destination must lie entirely inside a buffer whose
     # existence and liveness are established independently of the transfer (an allocator object live at the commit
-    # clock, the SVC stack at or above the SP at commit, or the relocated BSS for a static driver buffer). The access is
-    # attributed to that buffer's owner; with no such buffer it has no writer and the verifier reports it.
+    # clock, the SVC stack at or above the SP at commit, or the relocated BSS for a static driver buffer). That
+    # establishes spatial containment and temporal liveness only. The requesting driver call is not identified, so
+    # the access carries authorization_basis 'containment-only' and the verifier reports it as
+    # 'contained-requester-unresolved', never as 'owned' (A1): a misdirected transfer that landed inside another
+    # component's live buffer would pass containment and liveness as well. With no such buffer it has no writer.
     # A DMA row's ``clock`` is the next clock value: the commit happened after every event below it and before
     # the event that takes it, i.e. at clock - 1/2.
     def live_extent(lo, hi, clock):
@@ -1256,7 +1500,8 @@ def ownership_map(d):
                             evidence='model-dependent', purpose='SD FIFO to memory (operation; immediate completion)',
                             authorization=basis))
         accesses.append(dict(id=rid, start=lo, size=hi - lo, owner=owner, writer_region=writer, when=point,
-                             kind='dma-write', evidence='firmware-execution', authorization=basis))
+                             kind='dma-write', evidence='firmware-execution', authorization=basis,
+                             authorization_basis='containment-only', requester='unresolved'))
     # Display stores above the break: attributed only when the whole span lies inside the executed placement.
     k = 0
     for kind, slot, spans in d['arena_writes'].get('by_slot', []):
@@ -1357,7 +1602,8 @@ def build_evidence(campaign, directory):
 
     def load(name):
         # Only results bound to the current implementation and inputs, never failure records.
-        return load_result(campaign / name, jobs[name][6]) if name in jobs else None
+        j = jobs.get(name)
+        return load_result(campaign / name, j[6], _job(j[0], *j[2:5])) if j else None
     refs = {f'{r}/{s}': load(f'lifetimes--{r}--{s}.json') for r, s in REFERENCES}
     capacity = {f'{r}/{s}': load(f'lifetimes--{r}--{s}.json') for r, s in CAPACITY_RUNS}
     sens = {f'{r}/{s}/{v}': load(f'sensitivity--{r}--{s}--{v}.json') for r, s, v in SENSITIVITY_RUNS}
@@ -1443,6 +1689,7 @@ def main(argv=None):
     s.add_argument('release')
     s.add_argument('scenario')
     s.add_argument('--budget', type=int, default=40_000_000)
+    s.add_argument('--lifetimes', type=Path, help='H->I lifetimes JSON of the same scenario (seeds the object history)')
     s.add_argument('--output', type=Path)
     s = sub.add_parser('lmb')
     s.add_argument('release')
@@ -1459,7 +1706,8 @@ def main(argv=None):
         write_evidence(build_evidence(a.campaign, a.firmware_dir))
         return
     if a.command == 'main-loop':
-        out = main_loop_run(a.firmware_dir, a.release, a.scenario, a.budget)
+        lt = json.loads(a.lifetimes.read_text()) if a.lifetimes else None
+        out = main_loop_run(a.firmware_dir, a.release, a.scenario, lifetimes=lt, budget=a.budget)
         text = json.dumps(out, sort_keys=True, indent=1, default=str)
         (a.output.write_text(text) if a.output else print(text))
         return

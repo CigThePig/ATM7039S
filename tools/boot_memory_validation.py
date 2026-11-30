@@ -30,13 +30,29 @@ Access classes (``classify_access``): ``owned`` (inside a live region of the sam
 ``out-of-bounds`` (beyond RAM), ``crosses-boundary`` (partly inside), ``unowned`` (no live region),
 ``prevented`` (marked as stopped by a guard before commit) and ``attempted-committed`` (stopped, first store
 committed by the emulator).
+
+Format 2 (PR #10 closeout review) separates three properties that format 1 merged into ``owned``:
+
+* spatial containment: the access lies inside a region;
+* temporal liveness: that region is live when the access happens;
+* requester authorization: the party that caused the access is established independently and is that region's
+  owner, or a declared delegate of it.
+
+An access whose writer was inferred only from containment (``authorization_basis`` = ``containment-only``, e.g. a
+DMA transfer whose requesting driver call was not identified) is ``contained-requester-unresolved`` instead of
+``owned``: a misdirected transfer that happens to land inside another component's live buffer would satisfy
+containment and liveness too. Format 2 also checks declaration consistency: a parent's lifetime must cover its
+child's (an unknown child end under a known parent end is recorded as a lifetime uncertainty, not invented), an
+operation region (``dma``) is never a parent, ``protects`` and ``delegates`` must name existing regions and owners,
+and an access whose ``owner`` differs from its writer region's owner is ``writer-owner-mismatch`` unless the writer
+region lists that owner in ``delegates``.
 """
 import hashlib
 import json
 
 import intervals as iv
 
-FORMAT = 1
+FORMAT = 2       # 1: 98333d2..8386dc1 (containment was reported as ownership; no lifetime-nesting checks)
 EVIDENCE = ('physical-capture', 'firmware-execution', 'static-binary', 'source-correspondence', 'analytical',
             'synthetic-sensitivity', 'synthetic-stress', 'model-dependent', 'hypothesis')
 TIMELINE = ['load', 'startup-B', 'relocation-C', 'copy-D', 'fixups-E', 'continuation-F', 'bss-G', 'board-init-r-H'] + \
@@ -146,14 +162,25 @@ def verify(regions, capacity, accesses=()):
         if ok is not None:
             valid.append(ok)
     by_id = {r['id']: r for r in valid}
+    uncertainties = []
     for r in valid:
+        for target in r.get('protects', ()):
+            if target not in by_id:
+                findings.append(dict(kind='unknown-protected-region', region=r['id'], protects=target))
+        delegates = r.get('delegates', ())
+        if isinstance(delegates, str) or not all(isinstance(o, str) and o for o in delegates):
+            findings.append(dict(kind='malformed-delegation', region=r['id'], delegates=delegates))
         if r.get('parent') is not None:
             p = by_id.get(r['parent'])
             if p is None:
                 findings.append(dict(kind='missing-parent', region=r['id'], parent=r['parent']))
-            elif not (p['start'] <= r['start'] and r['end'] <= p['end']):
+                continue
+            if not (p['start'] <= r['start'] and r['end'] <= p['end']):
                 findings.append(dict(kind='escapes-parent', region=r['id'], parent=p['id'],
                                      interval=[r['start'], r['end']], parent_interval=[p['start'], p['end']]))
+            if p['kind'] in OPERATIONS:
+                findings.append(dict(kind='operation-as-parent', region=r['id'], parent=p['id']))
+            findings += _lifetime_nesting(r, p, uncertainties)
     rows = sorted(valid, key=lambda r: (r['start'], -r['end'], r['id']))
     relations = []
     for i, a in enumerate(rows):                     # sweep: only regions starting before a ends can overlap it
@@ -176,10 +203,31 @@ def verify(regions, capacity, accesses=()):
     for r in access_rows:
         acounts[r['class']] = acounts.get(r['class'], 0) + 1
     report = dict(format=FORMAT, capacity=capacity, regions=len(valid), findings=findings,
-                  relation_counts=dict(sorted(counts.items())), relations=relations,
+                  lifetime_uncertainties=uncertainties, relation_counts=dict(sorted(counts.items())), relations=relations,
                   access_counts=dict(sorted(acounts.items())), accesses=access_rows)
     report['sha256'] = hashlib.sha256(json.dumps(report, sort_keys=True).encode()).hexdigest()
     return report
+
+
+def _lifetime_nesting(child, parent, uncertainties):
+    """A child cannot begin before its parent or end after it. Unknown ends stay unknown: a known parent end over an
+    unknown child end is an uncertainty (recorded), never a finding and never an invented boundary."""
+    cl, pl = child.get('lifetime') or [None, None], parent.get('lifetime') or [None, None]
+    cs, ce, ps, pe = point(cl[0]), point(cl[1]), point(pl[0]), point(pl[1])
+    out = []
+    if cs is not None and ps is not None and cs < ps:
+        out.append(dict(kind='child-starts-before-parent', region=child['id'], parent=parent['id'],
+                        lifetime=cl, parent_lifetime=pl))
+    if cs is None and ps is not None:
+        uncertainties.append(dict(kind='child-start-unknown', region=child['id'], parent=parent['id']))
+    if pe is not None:
+        if ce is None:
+            uncertainties.append(dict(kind='child-end-unknown-under-known-parent-end', region=child['id'],
+                                      parent=parent['id'], parent_end=pl[1]))
+        elif ce > pe:
+            out.append(dict(kind='child-outlives-parent', region=child['id'], parent=parent['id'],
+                            lifetime=cl, parent_lifetime=pl))
+    return out
 
 
 def live_at(region, when):
@@ -191,6 +239,10 @@ def live_at(region, when):
 
 CLAIMS = ('reservation', 'unallocated', 'free')     # claims on memory that hold no data of their own
 OPERATIONS = ('dma',)                                # transfers: never owners, never authorize an access
+# How the access's writer/owner was established: ``writer`` (the requesting party is known independently, e.g. the
+# CPU store's own code region or a guarded display store) or ``containment-only`` (inferred from the live buffer that
+# happens to contain the destination; the requester is not established).
+AUTHORIZATION_BASES = ('writer', 'containment-only')
 
 
 def _uncovered(start, end, spans):
@@ -216,9 +268,12 @@ def classify_access(x, regions, by_id, capacity):
     e.g. the heap arena around an object) do not authorize anything. Classes, in precedence order:
 
     ``invalid-interval``, ``out-of-bounds`` / ``crosses-boundary`` (capacity; ``-prevented`` if not committed),
-    ``unknown-writer`` (names a region that does not exist), ``writer-not-live``, ``conflicting`` (a live data
-    region of another owner overlaps; ``attempted-*`` when a guard stopped it), ``owned`` (fully authorized; other
-    owners' claims are listed in ``also_claimed_by``), ``partially-authorized`` (some bytes are outside every
+    ``unknown-writer`` (names a region that does not exist), ``writer-owner-mismatch`` (the declared
+owner is neither the writer region's owner nor one of its ``delegates``), ``writer-not-live``, ``conflicting`` (a live data
+    region of another owner overlaps; ``attempted-*`` when a guard stopped it), ``owned`` (fully authorized with an
+    independently established writer; other owners' claims are listed in ``also_claimed_by``),
+    ``contained-requester-unresolved`` (fully inside live regions of the inferred owner, but the basis is
+    ``containment-only``: the requester is not established), ``partially-authorized`` (some bytes are outside every
     authorizing region; listed in ``unauthorized``), ``unauthorized`` (no byte authorized, inside another owner's
     claim) and ``unowned`` (no byte authorized and no live region at all)."""
     start, size = x['start'], x['size']
@@ -235,8 +290,18 @@ def classify_access(x, regions, by_id, capacity):
             row['class'] += '-prevented'
         return row
     writer = x.get('writer_region')
+    basis = x.get('authorization_basis', 'writer')
+    if basis not in AUTHORIZATION_BASES:
+        raise OwnershipError(f"{x['id']}: authorization_basis {basis!r}")
+    row['authorization_basis'] = basis
     if writer is not None and writer not in by_id:
         row['class'] = 'unknown-writer'
+        return row
+    if writer is not None and by_id[writer].get('owner') != x.get('owner') and \
+            x.get('owner') not in by_id[writer].get('delegates', ()):
+        row['class'] = 'writer-owner-mismatch'
+        row['writer_owner'] = by_id[writer].get('owner')
+        row['declared_owner'] = x.get('owner')
         return row
     if writer is not None and not live_at(by_id[writer], x['when']):
         row['class'] = 'writer-not-live'
@@ -244,7 +309,8 @@ def classify_access(x, regions, by_id, capacity):
         return row
     live = [r for r in regions if r['kind'] not in ('ram', 'not-ram') + OPERATIONS and live_at(r, x['when']) and
             iv.overlaps(r['start'], r['end'], start, end)]
-    authorizing = [r for r in live if r['id'] == writer or (r.get('owner') == x.get('owner'))]
+    authorizing = [r for r in live if r['id'] == writer or (r.get('owner') == x.get('owner')) or
+                   x.get('owner') in r.get('delegates', ())]
     auth_ids = {r['id'] for r in authorizing}
     containers = set(ancestors(by_id[writer], by_id)) if writer is not None else set()
     conflicts, claims = [], []
@@ -267,7 +333,8 @@ def classify_access(x, regions, by_id, capacity):
         elif state == 'attempted-committed':
             row['class'] = 'attempted-committed'
     elif not uncovered:
-        row['class'] = 'owned'
+        # Containment and liveness are established; ownership only if the requester was established independently.
+        row['class'] = 'owned' if basis == 'writer' else 'contained-requester-unresolved'
         if claims:
             row['also_claimed_by'] = sorted(r['id'] for r in claims)
     elif uncovered != [[start, end]]:

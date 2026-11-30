@@ -4718,6 +4718,85 @@
  },
  "main_loop": {
   "koriki-v1.0/sd2-reference": {
+   "access_check": {
+    "declaration": "evidence/firmware/unified-boot-chain.json boot-files and environment (PR #9 model); stores inside the relocated image and BSS are not classified here (DMA into them is)",
+    "declared_loads": [
+     {
+      "address": 71303168,
+      "content_sha256_at_boundary": "1dd2ae2422c8d611a5e3fe3960fc5a37f050152f49bf5ec5160dc989a1297d4a",
+      "coverage": "complete",
+      "file": "uEnv.txt",
+      "present": true,
+      "sha256": null,
+      "size": 121,
+      "written": [
+       [
+        71303168,
+        71303289
+       ]
+      ]
+     },
+     {
+      "address": 71303168,
+      "coverage": "absent-on-card",
+      "file": "boot.scr",
+      "present": false,
+      "sha256": null,
+      "size": null
+     },
+     {
+      "address": 32704,
+      "content_matches_file": true,
+      "content_sha256_at_boundary": "1b792401ae06904c85441a07f7e3b7fe32e80aef2a85211ef529fefee461f174",
+      "coverage": "complete",
+      "file": "uImage",
+      "present": true,
+      "sha256": "1b792401ae06904c85441a07f7e3b7fe32e80aef2a85211ef529fefee461f174",
+      "size": 5541472,
+      "written": [
+       [
+        32704,
+        5574176
+       ]
+      ]
+     },
+     {
+      "address": 33554368,
+      "content_matches_file": true,
+      "content_sha256_at_boundary": "a64bfd03833d7b748dc4ef8121c3c8245c244993c3fccb97880cfa889ff788a9",
+      "coverage": "complete",
+      "file": "ramdisk.img",
+      "present": true,
+      "sha256": "a64bfd03833d7b748dc4ef8121c3c8245c244993c3fccb97880cfa889ff788a9",
+      "size": 3818481,
+      "written": [
+       [
+        33554368,
+        37372849
+       ]
+      ]
+     },
+     {
+      "address": 58720256,
+      "content_matches_file": true,
+      "content_sha256_at_boundary": "ad4b8b4dd98fbb95bde8854ff0bd9c2e870c3c0c21f27be0122c741f36686f0f",
+      "coverage": "complete",
+      "file": "kernel.dtb",
+      "present": true,
+      "sha256": "ad4b8b4dd98fbb95bde8854ff0bd9c2e870c3c0c21f27be0122c741f36686f0f",
+      "size": 28111,
+      "written": [
+       [
+        58720256,
+        58748367
+       ]
+      ]
+     }
+    ],
+    "guard_violation_count": 0,
+    "guard_violations": [],
+    "unexpected": []
+   },
    "allocator": {
     "events": 1519,
     "live_objects": 300,
@@ -4842,6 +4921,16 @@
      ],
      "spans_sha256": "3bb5b535aed34153739f6dfb6c6fde068a2141df5d0022f76290e05580a25030",
      "stores": 4617
+    },
+    "bounds": {
+     "by_slot": "complete",
+     "detail_limit": 512,
+     "detail_omitted": 0,
+     "shown_spans": 24,
+     "spans_omitted": {
+      "allocator": 162,
+      "user-live": 182
+     }
     },
     "by_slot": [],
     "detail": [],
@@ -5227,7 +5316,7 @@
      "after_event": 1343,
      "clock": 2688,
      "destination": 32704,
-     "destination_class": "outside-u-boot-structures (payload load address; ownership is Part 5)",
+     "destination_class": "expected-payload:uImage",
      "destination_object": null,
      "end": 5574080,
      "length": 5541376,
@@ -5355,7 +5444,7 @@
      "after_event": 1481,
      "clock": 2964,
      "destination": 33554368,
-     "destination_class": "outside-u-boot-structures (payload load address; ownership is Part 5)",
+     "destination_class": "expected-payload:ramdisk.img",
      "destination_object": null,
      "end": 37372352,
      "length": 3817984,
@@ -5467,7 +5556,7 @@
      "after_event": 1619,
      "clock": 3240,
      "destination": 58720256,
-     "destination_class": "outside-u-boot-structures (payload load address; ownership is Part 5)",
+     "destination_class": "expected-payload:kernel.dtb",
      "destination_object": null,
      "end": 58747904,
      "length": 27648,
@@ -39258,6 +39347,7 @@
      "outcome": "continuation-boundary",
      "pc": 267440036
     },
+    "violation_count": 0,
     "violations": []
    },
    "heap_at_boundary": {
@@ -39355,6 +39445,7 @@
     }
    },
    "live_objects_at_end": 300,
+   "lmb_call_rows_omitted": 0,
    "lmb_calls": [
     {
      "args": [
@@ -39661,9 +39752,218 @@
     "linked_pc": 83918820,
     "outcome": "continuation-boundary",
     "pc": 267440036
+   },
+   "writes_below_arena": {
+    "payload:kernel.dtb": {
+     "bytes": 463,
+     "spans": [
+      [
+       58747904,
+       58748367
+      ]
+     ],
+     "stores": 118
+    },
+    "payload:ramdisk.img": {
+     "bytes": 497,
+     "spans": [
+      [
+       37372352,
+       37372849
+      ]
+     ],
+     "stores": 125
+    },
+    "payload:uEnv.txt": {
+     "bytes": 121,
+     "spans": [
+      [
+       71303168,
+       71303289
+      ]
+     ],
+     "stores": 31
+    },
+    "payload:uImage": {
+     "bytes": 96,
+     "spans": [
+      [
+       5574080,
+       5574176
+      ]
+     ],
+     "stores": 24
+    },
+    "svc-stack": {
+     "bytes": 3909,
+     "spans": [
+      [
+       233559608,
+       233559696
+      ],
+      [
+       233559700,
+       233559726
+      ],
+      [
+       233559728,
+       233559736
+      ],
+      [
+       233559752,
+       233559888
+      ],
+      [
+       233559892,
+       233559918
+      ],
+      [
+       233559920,
+       233559928
+      ],
+      [
+       233559944,
+       233559992
+      ],
+      [
+       233560184,
+       233560667
+      ],
+      [
+       233560684,
+       233560710
+      ],
+      [
+       233560712,
+       233560726
+      ],
+      [
+       233560728,
+       233560757
+      ],
+      [
+       233560776,
+       233560859
+      ],
+      [
+       233560904,
+       233560916
+      ],
+      [
+       233561096,
+       233561105
+      ],
+      [
+       233561940,
+       233562016
+      ],
+      [
+       233562020,
+       233562021
+      ],
+      [
+       233562088,
+       233562744
+      ],
+      [
+       233562748,
+       233564112
+      ],
+      [
+       233564116,
+       233564120
+      ],
+      [
+       233564124,
+       233564392
+      ],
+      [
+       233564396,
+       233564400
+      ],
+      [
+       233564404,
+       233564672
+      ],
+      [
+       233564676,
+       233564680
+      ],
+      [
+       233564684,
+       233564952
+      ]
+     ],
+     "stores": 95216
+    },
+    "u-boot:replacement-gd": {
+     "bytes": 12,
+     "spans": [
+      [
+       233590540,
+       233590544
+      ],
+      [
+       233590680,
+       233590688
+      ]
+     ],
+     "stores": 23
+    }
    }
   },
   "stock-221203/sd2-reference": {
+   "access_check": {
+    "declaration": "evidence/firmware/unified-boot-chain.json boot-files and environment (PR #9 model); stores inside the relocated image and BSS are not classified here (DMA into them is)",
+    "declared_loads": [
+     {
+      "address": 71303168,
+      "coverage": "absent-on-card",
+      "file": "uEnv.txt",
+      "present": false,
+      "sha256": null,
+      "size": null
+     },
+     {
+      "address": 71303168,
+      "coverage": "absent-on-card",
+      "file": "boot.scr",
+      "present": false,
+      "sha256": null,
+      "size": null
+     },
+     {
+      "address": 32704,
+      "coverage": "not-loaded",
+      "file": "uImage",
+      "present": true,
+      "sha256": "9b38769538ec1338a5e56a43ea1186e162af31cebac357bf790c15bacf1349a8",
+      "size": 5594968,
+      "written": []
+     },
+     {
+      "address": 33554368,
+      "coverage": "not-loaded",
+      "file": "ramdisk.img",
+      "present": true,
+      "sha256": "6779a03eb1bcc552cb4eaa09db5b64e7da42a071dec30e7da96f8fe6063057f0",
+      "size": 669248,
+      "written": []
+     },
+     {
+      "address": 58720256,
+      "coverage": "not-loaded",
+      "file": "kernel.dtb",
+      "present": true,
+      "sha256": "2c558f01665b0fd34381d0819d696260a4fd9b5ca24299237c54e150e136878f",
+      "size": 32009,
+      "written": []
+     }
+    ],
+    "guard_violation_count": 0,
+    "guard_violations": [],
+    "unexpected": []
+   },
    "allocator": {
     "events": 1259,
     "live_objects": 287,
@@ -39786,6 +40086,16 @@
      ],
      "spans_sha256": "ed311d2f9bb385aa7c959722a3e00210a4d8d8934538b01af2c0e8cdefbc4008",
      "stores": 3350
+    },
+    "bounds": {
+     "by_slot": "complete",
+     "detail_limit": 512,
+     "detail_omitted": 0,
+     "shown_spans": 24,
+     "spans_omitted": {
+      "allocator": 167,
+      "user-live": 189
+     }
     },
     "by_slot": [],
     "detail": [],
@@ -68161,6 +68471,7 @@
      "outcome": "continuation-boundary",
      "pc": 267439996
     },
+    "violation_count": 0,
     "violations": []
    },
    "heap_at_boundary": {
@@ -68258,6 +68569,7 @@
     }
    },
    "live_objects_at_end": 287,
+   "lmb_call_rows_omitted": 0,
    "lmb_calls": [
     {
      "args": [
@@ -68449,6 +68761,120 @@
     "linked_pc": 83918780,
     "outcome": "continuation-boundary",
     "pc": 267439996
+   },
+   "writes_below_arena": {
+    "svc-stack": {
+     "bytes": 2984,
+     "spans": [
+      [
+       233561464,
+       233561480
+      ],
+      [
+       233561484,
+       233561500
+      ],
+      [
+       233561552,
+       233561600
+      ],
+      [
+       233561608,
+       233561612
+      ],
+      [
+       233561616,
+       233561620
+      ],
+      [
+       233561640,
+       233561712
+      ],
+      [
+       233561716,
+       233561795
+      ],
+      [
+       233561796,
+       233561904
+      ],
+      [
+       233561908,
+       233561987
+      ],
+      [
+       233561988,
+       233562051
+      ],
+      [
+       233562116,
+       233562240
+      ],
+      [
+       233562244,
+       233562616
+      ],
+      [
+       233562620,
+       233562651
+      ],
+      [
+       233562896,
+       233562992
+      ],
+      [
+       233562996,
+       233563000
+      ],
+      [
+       233563088,
+       233563184
+      ],
+      [
+       233563188,
+       233563192
+      ],
+      [
+       233563224,
+       233564176
+      ],
+      [
+       233564180,
+       233564184
+      ],
+      [
+       233564188,
+       233564456
+      ],
+      [
+       233564460,
+       233564464
+      ],
+      [
+       233564468,
+       233564736
+      ],
+      [
+       233564740,
+       233564744
+      ],
+      [
+       233564748,
+       233565016
+      ]
+     ],
+     "stores": 74026
+    },
+    "u-boot:replacement-gd": {
+     "bytes": 8,
+     "spans": [
+      [
+       233590680,
+       233590688
+      ]
+     ],
+     "stores": 2
+    }
    }
   }
  },

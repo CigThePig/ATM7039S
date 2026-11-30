@@ -53,6 +53,15 @@
      "spans_sha256": "be315db7d914ada20aa1ffebe8919d4b05b307b44854f161c4d04eb72284ca06",
      "stores": 11079883
     },
+    "bounds": {
+     "by_slot": "complete",
+     "detail_limit": 512,
+     "detail_omitted": 0,
+     "shown_spans": 24,
+     "spans_omitted": {
+      "user-live": 118
+     }
+    },
     "by_slot": [
      [
       "unallocated",
@@ -4674,6 +4683,7 @@
    "guard": {
     "dma_commits": 20,
     "policy": "part4-allocator-lifetimes",
+    "violation_count": 0,
     "violations": []
    },
    "hypothesis_uses": null,
@@ -7346,7 +7356,8 @@
       "reads": 3322,
       "slot": 14
      }
-    ]
+    ],
+    "sites_omitted": 0
    },
    "prediction": {
     "bd": 233590704,
@@ -7788,6 +7799,7 @@
      ]
     ],
     "written_bytes": 3276,
+    "written_omitted": 18,
     "written_span": [
      233301748,
      233564992
@@ -7924,6 +7936,15 @@
      ],
      "spans_sha256": "be315db7d914ada20aa1ffebe8919d4b05b307b44854f161c4d04eb72284ca06",
      "stores": 11078819
+    },
+    "bounds": {
+     "by_slot": "complete",
+     "detail_limit": 512,
+     "detail_omitted": 0,
+     "shown_spans": 24,
+     "spans_omitted": {
+      "user-live": 134
+     }
     },
     "by_slot": [
      [
@@ -12380,6 +12401,7 @@
    "guard": {
     "dma_commits": 16,
     "policy": "part4-allocator-lifetimes",
+    "violation_count": 0,
     "violations": []
    },
    "hypothesis_uses": null,
@@ -15075,7 +15097,8 @@
       "reads": 3322,
       "slot": 14
      }
-    ]
+    ],
+    "sites_omitted": 0
    },
    "prediction": {
     "bd": 233590704,
@@ -15517,6 +15540,7 @@
      ]
     ],
     "written_bytes": 3104,
+    "written_omitted": 12,
     "written_span": [
      233302048,
      233564992
@@ -15648,6 +15672,15 @@
      ],
      "spans_sha256": "be315db7d914ada20aa1ffebe8919d4b05b307b44854f161c4d04eb72284ca06",
      "stores": 11083993
+    },
+    "bounds": {
+     "by_slot": "complete",
+     "detail_limit": 512,
+     "detail_omitted": 0,
+     "shown_spans": 24,
+     "spans_omitted": {
+      "user-live": 118
+     }
     },
     "by_slot": [
      [
@@ -20530,6 +20563,7 @@
    "guard": {
     "dma_commits": 26,
     "policy": "part4-allocator-lifetimes",
+    "violation_count": 0,
     "violations": []
    },
    "hypothesis_uses": null,
@@ -23242,7 +23276,8 @@
       "reads": 3322,
       "slot": 14
      }
-    ]
+    ],
+    "sites_omitted": 0
    },
    "prediction": {
     "bd": 233590704,
@@ -23666,6 +23701,7 @@
      ]
     ],
     "written_bytes": 3350,
+    "written_omitted": 18,
     "written_span": [
      233301748,
      233564992
@@ -23802,6 +23838,15 @@
      ],
      "spans_sha256": "be315db7d914ada20aa1ffebe8919d4b05b307b44854f161c4d04eb72284ca06",
      "stores": 11083954
+    },
+    "bounds": {
+     "by_slot": "complete",
+     "detail_limit": 512,
+     "detail_omitted": 0,
+     "shown_spans": 24,
+     "spans_omitted": {
+      "user-live": 134
+     }
     },
     "by_slot": [
      [
@@ -28430,6 +28475,7 @@
    "guard": {
     "dma_commits": 19,
     "policy": "part4-allocator-lifetimes",
+    "violation_count": 0,
     "violations": []
    },
    "hypothesis_uses": null,
@@ -31145,7 +31191,8 @@
       "reads": 3322,
       "slot": 14
      }
-    ]
+    ],
+    "sites_omitted": 0
    },
    "prediction": {
     "bd": 233590704,
@@ -31569,6 +31616,7 @@
      ]
     ],
     "written_bytes": 3109,
+    "written_omitted": 11,
     "written_span": [
      233302048,
      233564992
@@ -31700,6 +31748,15 @@
      ],
      "spans_sha256": "be315db7d914ada20aa1ffebe8919d4b05b307b44854f161c4d04eb72284ca06",
      "stores": 8455237
+    },
+    "bounds": {
+     "by_slot": "complete",
+     "detail_limit": 512,
+     "detail_omitted": 0,
+     "shown_spans": 24,
+     "spans_omitted": {
+      "user-live": 107
+     }
     },
     "by_slot": [
      [
@@ -35205,6 +35262,7 @@
    "guard": {
     "dma_commits": 9,
     "policy": "part4-allocator-lifetimes",
+    "violation_count": 0,
     "violations": []
    },
    "hypothesis_uses": null,
@@ -37629,7 +37687,8 @@
       "reads": 3322,
       "slot": 14
      }
-    ]
+    ],
+    "sites_omitted": 0
    },
    "prediction": {
     "bd": 233590704,
@@ -38041,6 +38100,7 @@
      ]
     ],
     "written_bytes": 2791,
+    "written_omitted": 4,
     "written_span": [
      233301812,
      233565056
@@ -38177,6 +38237,15 @@
      ],
      "spans_sha256": "be315db7d914ada20aa1ffebe8919d4b05b307b44854f161c4d04eb72284ca06",
      "stores": 8455226
+    },
+    "bounds": {
+     "by_slot": "complete",
+     "detail_limit": 512,
+     "detail_omitted": 0,
+     "shown_spans": 24,
+     "spans_omitted": {
+      "user-live": 119
+     }
     },
     "by_slot": [
      [
@@ -41752,6 +41821,7 @@
    "guard": {
     "dma_commits": 8,
     "policy": "part4-allocator-lifetimes",
+    "violation_count": 0,
     "violations": []
    },
    "hypothesis_uses": null,
@@ -44239,7 +44309,8 @@
       "reads": 3322,
       "slot": 14
      }
-    ]
+    ],
+    "sites_omitted": 0
    },
    "prediction": {
     "bd": 233590704,
@@ -44643,6 +44714,7 @@
      ]
     ],
     "written_bytes": 2662,
+    "written_omitted": 0,
     "written_span": [
      233302112,
      233565056
@@ -44779,6 +44851,15 @@
      ],
      "spans_sha256": "be315db7d914ada20aa1ffebe8919d4b05b307b44854f161c4d04eb72284ca06",
      "stores": 8455237
+    },
+    "bounds": {
+     "by_slot": "complete",
+     "detail_limit": 512,
+     "detail_omitted": 0,
+     "shown_spans": 24,
+     "spans_omitted": {
+      "user-live": 107
+     }
     },
     "by_slot": [
      [
@@ -48284,6 +48365,7 @@
    "guard": {
     "dma_commits": 9,
     "policy": "part4-allocator-lifetimes",
+    "violation_count": 0,
     "violations": []
    },
    "hypothesis_uses": null,
@@ -50708,7 +50790,8 @@
       "reads": 3322,
       "slot": 14
      }
-    ]
+    ],
+    "sites_omitted": 0
    },
    "prediction": {
     "bd": 233590704,
@@ -51120,6 +51203,7 @@
      ]
     ],
     "written_bytes": 2791,
+    "written_omitted": 4,
     "written_span": [
      233301812,
      233565056
@@ -51256,6 +51340,15 @@
      ],
      "spans_sha256": "be315db7d914ada20aa1ffebe8919d4b05b307b44854f161c4d04eb72284ca06",
      "stores": 8455226
+    },
+    "bounds": {
+     "by_slot": "complete",
+     "detail_limit": 512,
+     "detail_omitted": 0,
+     "shown_spans": 24,
+     "spans_omitted": {
+      "user-live": 119
+     }
     },
     "by_slot": [
      [
@@ -54831,6 +54924,7 @@
    "guard": {
     "dma_commits": 8,
     "policy": "part4-allocator-lifetimes",
+    "violation_count": 0,
     "violations": []
    },
    "hypothesis_uses": null,
@@ -57318,7 +57412,8 @@
       "reads": 3322,
       "slot": 14
      }
-    ]
+    ],
+    "sites_omitted": 0
    },
    "prediction": {
     "bd": 233590704,
@@ -57722,6 +57817,7 @@
      ]
     ],
     "written_bytes": 2662,
+    "written_omitted": 0,
     "written_span": [
      233302112,
      233565056
@@ -57858,6 +57954,15 @@
      ],
      "spans_sha256": "be315db7d914ada20aa1ffebe8919d4b05b307b44854f161c4d04eb72284ca06",
      "stores": 8455237
+    },
+    "bounds": {
+     "by_slot": "complete",
+     "detail_limit": 512,
+     "detail_omitted": 0,
+     "shown_spans": 24,
+     "spans_omitted": {
+      "user-live": 107
+     }
     },
     "by_slot": [
      [
@@ -61363,6 +61468,7 @@
    "guard": {
     "dma_commits": 9,
     "policy": "part4-allocator-lifetimes",
+    "violation_count": 0,
     "violations": []
    },
    "hypothesis_uses": null,
@@ -63787,7 +63893,8 @@
       "reads": 3322,
       "slot": 14
      }
-    ]
+    ],
+    "sites_omitted": 0
    },
    "prediction": {
     "bd": 233590704,
@@ -64199,6 +64306,7 @@
      ]
     ],
     "written_bytes": 2791,
+    "written_omitted": 4,
     "written_span": [
      233301748,
      233564992
@@ -64335,6 +64443,15 @@
      ],
      "spans_sha256": "be315db7d914ada20aa1ffebe8919d4b05b307b44854f161c4d04eb72284ca06",
      "stores": 8455226
+    },
+    "bounds": {
+     "by_slot": "complete",
+     "detail_limit": 512,
+     "detail_omitted": 0,
+     "shown_spans": 24,
+     "spans_omitted": {
+      "user-live": 119
+     }
     },
     "by_slot": [
      [
@@ -67910,6 +68027,7 @@
    "guard": {
     "dma_commits": 8,
     "policy": "part4-allocator-lifetimes",
+    "violation_count": 0,
     "violations": []
    },
    "hypothesis_uses": null,
@@ -70397,7 +70515,8 @@
       "reads": 3322,
       "slot": 14
      }
-    ]
+    ],
+    "sites_omitted": 0
    },
    "prediction": {
     "bd": 233590704,
@@ -70801,6 +70920,7 @@
      ]
     ],
     "written_bytes": 2662,
+    "written_omitted": 0,
     "written_span": [
      233302048,
      233564992
@@ -73453,6 +73573,7 @@
        "outcome": "continuation-boundary",
        "pc": 267426476
       },
+      "violation_count": 0,
       "violations": []
      },
      "guard_prohibited": [],
@@ -73563,6 +73684,7 @@
        "outcome": "continuation-boundary",
        "pc": 267426476
       },
+      "violation_count": 0,
       "violations": []
      },
      "guard_prohibited": [],
@@ -73717,6 +73839,7 @@
        "outcome": "continuation-boundary",
        "pc": 267426476
       },
+      "violation_count": 0,
       "violations": []
      },
      "guard_prohibited": [],
@@ -73851,6 +73974,7 @@
        "outcome": "continuation-boundary",
        "pc": 267426476
       },
+      "violation_count": 0,
       "violations": []
      },
      "guard_prohibited": [],
@@ -73947,6 +74071,7 @@
        "outcome": "continuation-boundary",
        "pc": 267426476
       },
+      "violation_count": 0,
       "violations": []
      },
      "guard_prohibited": [],
@@ -74046,6 +74171,7 @@
        "pc": 267685084,
        "width": 4
       },
+      "violation_count": 0,
       "violations": []
      },
      "guard_prohibited": [],
@@ -74160,6 +74286,7 @@
        "outcome": "continuation-boundary",
        "pc": 267426476
       },
+      "violation_count": 0,
       "violations": []
      },
      "guard_prohibited": [],
@@ -74259,6 +74386,7 @@
        "outcome": "continuation-boundary",
        "pc": 267426476
       },
+      "violation_count": 0,
       "violations": []
      },
      "guard_prohibited": [],
@@ -74421,6 +74549,7 @@
        "outcome": "continuation-boundary",
        "pc": 267426476
       },
+      "violation_count": 0,
       "violations": []
      },
      "guard_prohibited": [],
@@ -74575,6 +74704,7 @@
        "outcome": "continuation-boundary",
        "pc": 267426476
       },
+      "violation_count": 0,
       "violations": []
      },
      "guard_prohibited": [],
@@ -74668,6 +74798,7 @@
        "outcome": "continuation-boundary",
        "pc": 267426476
       },
+      "violation_count": 0,
       "violations": []
      },
      "guard_prohibited": [],
@@ -74783,6 +74914,7 @@
        "outcome": "continuation-boundary",
        "pc": 267426476
       },
+      "violation_count": 0,
       "violations": []
      },
      "guard_prohibited": [],
@@ -74912,6 +75044,7 @@
        "outcome": "continuation-boundary",
        "pc": 267426476
       },
+      "violation_count": 0,
       "violations": []
      },
      "guard_prohibited": [],
@@ -75055,6 +75188,7 @@
        "outcome": "continuation-boundary",
        "pc": 267426476
       },
+      "violation_count": 0,
       "violations": []
      },
      "guard_prohibited": [],
@@ -75178,6 +75312,7 @@
        "outcome": "continuation-boundary",
        "pc": 267426476
       },
+      "violation_count": 0,
       "violations": []
      },
      "guard_prohibited": [],
@@ -75329,6 +75464,7 @@
        "outcome": "continuation-boundary",
        "pc": 267426476
       },
+      "violation_count": 0,
       "violations": []
      },
      "guard_prohibited": [],
@@ -75457,6 +75593,7 @@
        "outcome": "continuation-boundary",
        "pc": 267426476
       },
+      "violation_count": 0,
       "violations": []
      },
      "guard_prohibited": [],
@@ -75609,6 +75746,7 @@
        "pc": 267685084,
        "width": 4
       },
+      "violation_count": 0,
       "violations": []
      },
      "guard_prohibited": [
@@ -75738,6 +75876,7 @@
        "outcome": "continuation-boundary",
        "pc": 267426436
       },
+      "violation_count": 0,
       "violations": []
      },
      "guard_prohibited": [],
@@ -75848,6 +75987,7 @@
        "outcome": "continuation-boundary",
        "pc": 267426436
       },
+      "violation_count": 0,
       "violations": []
      },
      "guard_prohibited": [],
@@ -76002,6 +76142,7 @@
        "outcome": "continuation-boundary",
        "pc": 267426436
       },
+      "violation_count": 0,
       "violations": []
      },
      "guard_prohibited": [],
@@ -76136,6 +76277,7 @@
        "outcome": "continuation-boundary",
        "pc": 267426436
       },
+      "violation_count": 0,
       "violations": []
      },
      "guard_prohibited": [],
@@ -76232,6 +76374,7 @@
        "outcome": "continuation-boundary",
        "pc": 267426436
       },
+      "violation_count": 0,
       "violations": []
      },
      "guard_prohibited": [],
@@ -76331,6 +76474,7 @@
        "pc": 267684760,
        "width": 4
       },
+      "violation_count": 0,
       "violations": []
      },
      "guard_prohibited": [],
@@ -76445,6 +76589,7 @@
        "outcome": "continuation-boundary",
        "pc": 267426436
       },
+      "violation_count": 0,
       "violations": []
      },
      "guard_prohibited": [],
@@ -76544,6 +76689,7 @@
        "outcome": "continuation-boundary",
        "pc": 267426436
       },
+      "violation_count": 0,
       "violations": []
      },
      "guard_prohibited": [],
@@ -76706,6 +76852,7 @@
        "outcome": "continuation-boundary",
        "pc": 267426436
       },
+      "violation_count": 0,
       "violations": []
      },
      "guard_prohibited": [],
@@ -76860,6 +77007,7 @@
        "outcome": "continuation-boundary",
        "pc": 267426436
       },
+      "violation_count": 0,
       "violations": []
      },
      "guard_prohibited": [],
@@ -76953,6 +77101,7 @@
        "outcome": "continuation-boundary",
        "pc": 267426436
       },
+      "violation_count": 0,
       "violations": []
      },
      "guard_prohibited": [],
@@ -77068,6 +77217,7 @@
        "outcome": "continuation-boundary",
        "pc": 267426436
       },
+      "violation_count": 0,
       "violations": []
      },
      "guard_prohibited": [],
@@ -77197,6 +77347,7 @@
        "outcome": "continuation-boundary",
        "pc": 267426436
       },
+      "violation_count": 0,
       "violations": []
      },
      "guard_prohibited": [],
@@ -77340,6 +77491,7 @@
        "outcome": "continuation-boundary",
        "pc": 267426436
       },
+      "violation_count": 0,
       "violations": []
      },
      "guard_prohibited": [],
@@ -77463,6 +77615,7 @@
        "outcome": "continuation-boundary",
        "pc": 267426436
       },
+      "violation_count": 0,
       "violations": []
      },
      "guard_prohibited": [],
@@ -77614,6 +77767,7 @@
        "outcome": "continuation-boundary",
        "pc": 267426436
       },
+      "violation_count": 0,
       "violations": []
      },
      "guard_prohibited": [],
@@ -77742,6 +77896,7 @@
        "outcome": "continuation-boundary",
        "pc": 267426436
       },
+      "violation_count": 0,
       "violations": []
      },
      "guard_prohibited": [],
@@ -77894,6 +78049,7 @@
        "pc": 267684760,
        "width": 4
       },
+      "violation_count": 0,
       "violations": []
      },
      "guard_prohibited": [
