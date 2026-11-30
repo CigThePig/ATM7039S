@@ -1,5 +1,156 @@
 # PR #10 research progress
 
+## Part 4: runtime memory ownership, allocator reconstruction and reservation safety
+
+Starting revision `c20de2c57e19c7a8d95f3d74687f620c77629a2a` (equal to the last reviewed head); PR #9 merge baseline `9b5c34b3e2526c7729d6a2ee9cabced5e400f3a3`. Implementation and evidence commit `98333d2`; the final revision is the PR head (`git rev-parse HEAD`). Software emulation of original instructions, static analysis, pinned public source and synthetic fixtures only; no hardware interaction. [Report](uboot-memory-ownership-reconstruction.md) · [Memory layout](../docs/boot-memory-layout.md)
+
+### Part 4 handoff
+
+**Repository state**
+
+1. **New tools.**
+   * `tools/uboot_allocator.py`: discovery, analytical verifier, observer.
+   * `tools/uboot_memory.py`: experiments, ownership map, campaign, evidence.
+   * `tools/boot_memory_validation.py`: independent temporal ownership verifier.
+   * `tools/uboot_lmb.py`: LMB discovery and model.
+2. **Modified.**
+   * `tools/continuation_policy.py`: `dma_observers`, `resume()`, maintenance coalescing stops, stopped blocks hidden from observers.
+   * `tools/intervals.py`: `overlaps` is false for an empty interval. Only the Part 4 verifier calls it.
+3. **Evidence and specifications.**
+   * `evidence/firmware/uboot-allocator.json`, `uboot-memory-layout.json`, `uboot-lmb.json` (digests in `specifications/research-validation-dependencies.json`).
+   * `specifications/uboot-memory-source-references.json` (11 vendor pins, verified).
+   * Findings BOOT-041–046.
+   * Component `memory-ownership` and obligation `part4-memory-campaign`.
+4. **Unchanged.** Relocation evidence (`05a085fc…`), startup, static, DRAM and chain evidence were not regenerated: Part 4 reads them and adds no reference scenario.
+
+**Allocator contract**
+
+5. **Implementation.** dlmalloc 2.6.6 (U-Boot 2015.04). The same instructions run in all four payloads (canonical fingerprints in the evidence).
+   * March family: `sbrk 0x05013180`, `mem_malloc_init 0x050131f0`, `malloc_trim 0x05013224`, `free 0x050132f0`, `malloc 0x05013528`, `calloc 0x05013b2c`, `memalign 0x05013c04`, `realloc 0x05013d10`.
+   * December family: each 0x28 lower.
+   * Runtime address = linked + `0x0af04fc0` at 256 MiB.
+6. **Globals.** `av_` (258 words; bin *i* at `av_ + 8i`, top `av_[2]`, binblocks `av_[1]`), `sbrk_base` (`−1` until the first extension), `trim_threshold` `0x20000`, `top_pad` 0, `mem_malloc_start/end/brk`. Addresses for each family are in `uboot-allocator.json`.
+7. **Chunk format.**
+   * `{prev_size, size | PREV_INUSE | IS_MMAPPED}`; user memory at chunk + 8.
+   * 8-byte alignment, `MINSIZE` 16, `request2size(n) = max(16, (n + 11) & ~7)`.
+   * Requests with bit 31 set fail.
+   * The top chunk always ends at the break. The break moves in 4 KiB steps after the first extension.
+8. **Lifetime semantics.**
+   * Outer operations are depth 0. Nested calls (`calloc→malloc`, `memalign→malloc/free`, `realloc→malloc/free`, `malloc→sbrk/free`, `free→malloc_trim→sbrk`) are internal.
+   * Tail calls share `(LR, SP)` and return together.
+   * Objects are keyed by user pointer. Reuse of a released range is recorded.
+9. **Integrity constraints checked.** 28 classes in `uboot_allocator.verify`. At I there are zero findings and exact reconciliation on all ten references.
+
+**Runtime memory contract (256 MiB; other capacities in the layout reference)**
+
+10. **Occupied at I.** Relocated image `[0x0ff05000, 0x0ffa5750)`, BSS `[0x0ffa5750, 0x0ffef344)`, page table `[0x0fff0000, 0x0fff4000)`, GD/BD `[0x0dec4f08, 0x0dec5000)`, control FDT copy `[0x0debff68, 0x0dec4f08)`. Heap `[0x0dec5000, break)` holds:
+    * 104 (March SD2) or 96–101 live objects;
+    * the 10 MiB splash buffer (March family cards only);
+    * 3–4 binned free chunks.
+11. **Reserved, potentially unused.**
+    * Arena above the break, up to `0x0ff05000`.
+    * Exception stacks (IRQ SP `0x0debff4c`, FIQ SP `0x0debef4c`).
+    * kinfo carve-out `[0x0fb00000, 0x0fc00000)` (structure `0x388`).
+    * Framebuffer carve-out `[0x0fc00000, 0x10000000)`, of which `[0x0fc00000, 0x0fd2c000)` is the active framebuffer. The carve-out also covers the monitor and page table.
+12. **Stack.** SVC from `0x0debeb40` down to `0x0de7e820` in slot 14. Two 128 KiB DMA-filled environment buffers sit there, and the frame is dead after slot 14.
+13. **DMA.** Every transfer lands inside a buffer its requester owns: stack, heap objects, the 4 KiB FAT buffer at `0x0ffcb100`. Model timing is immediate.
+14. **Original image.**
+    * `gd->env_addr = 0x0507901f` is retained and the default environment `[0x0507901f, 0x05079650)` was read in slot 14.
+    * 31–33 candidate original-image words exist at I; two BSS candidates have unknown writers.
+    * The original image's lifetime end is open.
+15. **Known reusable.** Memory freed by the allocator (temporal reuse recorded), the slot-14 stack frame after slot 14, and the relocation table after F (no later access). The rest of the original image is not classified reusable.
+16. **Unknown ownership.** DRAM below `0x05000000` and between the original image and the deepest stack. No observed owner before Linux loads.
+17. **Observed conflicts in ordinary execution.** None.
+    * At I the break is 18.2 MiB (March family) or 28.2 MiB (December family) below kinfo.
+    * Synthetic stress demonstrates overlapping allocations and conflicting writes (kinfo header, `calloc` clear, `malloc_trim` framebuffer wipe) and two request defects (`sbrk` negative increment, `calloc` overflow).
+
+**LMB contract**
+
+18. **Functions** (March family): `lmb_init 0x0503d514`, `lmb_add 0x0503d53c`, `lmb_add_region 0x0503d344`, `lmb_free 0x0503d540`, `lmb_reserve 0x0503d64c`, `__lmb_alloc_base 0x0503d654`, `lmb_alloc_base 0x0503d7cc`, `lmb_alloc 0x0503d800`, `board_lmb_reserve` (weak, `bx lr`) `0x0503d808`, `arch_lmb_reserve 0x050038fc`. `lmb_is_reserved` was not located.
+19. **Layout and semantics.**
+    * `struct lmb` is `0xa0` bytes: memory at +0, reserved at +0x50, `{cnt, size, property[9]}`.
+    * Insertion fails at 8 entries. Overlapping reservations are inserted without merging, and adjacency coalescing wraps modulo 2³².
+    * The analytical model agrees with every recorded step of the 9 isolated cases (59 per family).
+20. **Initial state from the live runtime.** `bootm_start` calls `lmb_init(images + 0xc4 = 0x0ffa5dc4)`, then `lmb_add(0, 0x10000000)`, `arch_lmb_reserve`, `board_lmb_reserve`.
+    * Result: `memory [0, 0x10000000)`, `reserved [0x0debd4b8, 0x10000000)` = `[SP − 0x1000, bank-0 end)`.
+    * Reached by continuous original execution from I on Koriki SD2 (629,591 blocks, after loading `uEnv.txt`, `uImage`, `ramdisk.img` and `kernel.dtb`) and stock 221203 SD2 (269,191 blocks).
+    * The LMB does not know about heap objects, kinfo or the framebuffer. It covers them only because they lie above SP.
+21. **Continuation starting point for Part 5.** `uboot_memory.main_loop_run` (replay of I, guard, boundary at `arch_lmb_reserve_call + 0xc`). Extend `stop_at` to the next `bootm` stage.
+
+**Part 5 preparation (not investigated here)**
+
+22. **Kernel.** Koriki loads `uImage` with its 64-byte header to `0x7fc0`, so the payload is at `0x8000`, length `0x548e00`. Decompression and relocation ranges are open.
+23. **Initrd.** `ramdisk.img` is read to `0x01ffffc0` (`0x3a4200` bytes); final placement through `boot_ramdisk_high` is open.
+24. **Linux FDT.** `kernel.dtb` (28,111 bytes) is loaded; its destination, the in-place `+0x3000` growth and the earlier `0x7000`/`0x7080` reservation discrepancy are to be measured against the LMB above.
+25. **LMB allocation policies.** `lmb_alloc_base` allocates top-down below `bootm_mapsize`/`fdt_high`; `fdt_high = 0xffffffff` places in-place.
+26. **Collision risks.** Anything placed above SP − 4 KiB is refused by the LMB. Below it, U-Boot's live structures are the stack (deeper calls after `arch_lmb_reserve`), DMA buffers and nothing else observed.
+27. **Capacity.** 128 MiB already fails in slot 19. 512 MiB has the same relationships shifted by 256 MiB. The 496 MiB fallback places no framebuffer.
+28. **Safe source-buffer lifetimes.** The `uImage`/ramdisk/DTB buffers are live from their FAT load until `bootm` consumes them. Cleanup and handoff requirements: see contract §15.
+
+**Experiments**
+
+29. **Fresh campaign used for the evidence.** 22 original-instruction experiments, 9 min 54 s wall with 4 workers:
+    * 10 H→I reference lifetime runs (all reproduce committed I);
+    * 4 capacity runs (128 MiB reproduces its committed terminal; 512 MiB ×2 and the 496 MiB fallback reproduce committed I);
+    * 2 HDMI-present synthetic runs (terminal at `0xb0178020`);
+    * 2 stress suites (36 branches, 16 completed + 2 guard-stopped per family, by design);
+    * 2 LMB suites (18 cases, 118 original calls);
+    * 2 main-loop continuations.
+30. **Development runs.** Earlier versions of these experiments, about 40 runs, were superseded and are not counted as evidence.
+31. **Performance.** H→I with the guard went from 15 min 56 s to 1 min 48 s once the guard coalesces DRAM pages. Results were identical (n = 1 each, 4 CPUs, Python 3.13.18, Unicorn 2.1.4). The reference executor and its 51-scenario timings are unchanged.
+
+**Corrections**
+
+32. Part 3B and the continuation-corrections report say the HDMI-present dependency is at `0xb0170020`. The committed hypothesis-audit evidence and the Part 4 runs record `0xb0178020` (I2C2 FIFO status). The address in that historical text is a documentation error.
+33. The Part 3 "126 outer requests" for Koriki SD2 include 5 `memalign`-internal and 3 `realloc`-internal `malloc` calls. The high-water mark is a transient slot-19 buffer (report §4).
+
+### Part 4 validation
+
+| Configuration | Revision | Run | Passed | Failed | Errors | Skipped |
+|---|---|---|---|---|---|---|
+| `validate_research.py quick` (no firmware): compile, evidence digests, ledger and generated-product checks | `98333d2` working tree | 641 | 587 | 0 | 0 | 54 (input gates) |
+| Part 4 modules, firmware-free (`test_uboot_allocator`, `test_uboot_lmb`, `test_boot_memory_validation`, `test_uboot_memory`, `test_continuation_policy`) | `98333d2` | 70 | 65 | 0 | 0 | 5 (firmware and source gates) |
+| **`validate_research.py affected --base c20de2c`** with FW, SRC, LOADERS and `ATM_MEMORY_FULL=1`: 11 test modules, 51 relocation experiments executed afresh, ledger commands, obligation `part4-memory-campaign` | `16a0500` (clean) | 261 tests; 51 experiments | 260; **51 reproduced** | 0 | 0 | 1 (`ATM_RELOCATION_FULL` regeneration; equivalent to the 51 fresh experiments) |
+| Status of that run | | `passed`: every executed and required check completed; `outstanding: []`; 0 cache reads, 0 reused | | | | |
+| Part 4 campaign used for the evidence (22 experiments, 4 workers, 9 min 54 s) | `98333d2` implementation | 22 | 22 completed | 0 | 0 | — |
+| Second fresh Part 4 campaign inside `test_full_campaign_reproduces_all_three_documents` (byte-identical reassembly of all three documents) | `16a0500` | 22 | 22 | 0 | 0 | — |
+| Outstanding Part 3B obligations discharged as a targeted run with all inputs (`test_ddr_timing`, `test_dram_complete`, `test_uboot_analysis`, `test_contract_semantics`, `test_adfu_analysis`, `test_capture_shells`), plus `uboot_relocation.py sources` (9 pins), `uboot_analysis.py sources` (27 pins), Part 4 pins (11) and the 5 contract pins | `16a0500` | 158 | 155 | 0 | 0 | 3 (host BusyBox, qemu-user; shellcheck then installed and its 2 tests passed separately) |
+| GitHub Actions (Linux offline, Windows operator, browser) | `98333d2` | — | passed | — | — | — |
+
+**Obligation reconciliation.**
+* *Discharged in this part, in the targeted run above:* DDR timing regeneration, DRAM-complete loader tests, static/contract/ADFU source pins, runtime source pins, shellcheck.
+* *Recorded as completed earlier:* the 16-case contract replay and the 240-run selector matrix. The older "not run" entries in the Part 3B handoff item 24 are superseded by its *Review fixes* section.
+* *Remaining for PR #10 closeout:*
+  * the host BusyBox and qemu-user tests (neither tool is installable in this environment);
+  * a single `full` invocation, which records these obligations as completed within one run;
+  * the cumulative `affected --base origin/main`, which escalates to `full` because Parts 1–3B changed foundational components.
+* *Covered rather than repeated:* the `ATM_RELOCATION_FULL=1` regeneration, covered by the 51 fresh relocation experiments of the same implementation.
+
+### Reproduction
+
+```sh
+FW=/path/to/expanded-images SRC=/path/to/sources LOADERS=/path/to/loader-windows
+python tools/uboot_memory.py --firmware-dir $FW campaign CAMPAIGN --jobs 4      # resumable: completed outputs are kept
+python tools/uboot_memory.py --firmware-dir $FW evidence CAMPAIGN               # writes the three documents
+git diff --exit-code evidence/firmware/uboot-allocator.json evidence/firmware/uboot-memory-layout.json evidence/firmware/uboot-lmb.json
+python tools/uboot_memory.py --firmware-dir $FW lifetimes koriki-v1.0 sd2-reference --output k.json
+python tools/uboot_memory.py --firmware-dir $FW stress koriki-v1.0 sd2-reference --lifetimes k.json --only memalign-into-kinfo
+python tools/uboot_memory.py --firmware-dir $FW main-loop koriki-v1.0 sd2-reference
+ATM_FIRMWARE_DIR=$FW ATM_MEMORY_FULL=1 python -m unittest tests.test_uboot_memory -v     # full Part 4 reproduction
+python tools/validate_research.py affected --base c20de2c --dry-run
+```
+
+```python
+import continuation_policy as cp, uboot_memory as mem, uboot_relocation as reloc
+rec = mem.committed_record('koriki-v1.0', 'sd2-reference', mem.I)
+with reloc.replay(FW, 'koriki-v1.0', 'sd2-reference', mem.I, rec['sha256']) as (rt, record):
+    disc, g = mem.allocator_layout(rt)
+    values, state, findings = mem.read_allocator(rt, g)              # decoded heap at I
+    harness = mem.Harness(rt)                                         # synthetic: original functions, recorded injections
+    harness.call('malloc', rt.rt(disc['functions']['malloc']['linked']), 64)
+    harness.finish()
+```
+
 ## Part 3B: research efficiency, validation architecture and runtime corrections
 
 Starting revision `ab56c35cfb674d0078217f5d6ee259991ffb258e`; PR #9 merge baseline `9b5c34b3e2526c7729d6a2ee9cabced5e400f3a3`. The optimized implementation was first verified at `9ccfb209cced7581dfb96f1474409eb6f08c1db3`. The final implementation is `84164c4`, which fixes a fork-isolation defect in the page backing (item 9), and was verified again. The final revision is the PR head (`git rev-parse HEAD`); commits after `84164c4` change only documentation. Software emulation, public source and synthetic fixtures only; no hardware interaction.
