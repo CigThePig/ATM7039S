@@ -758,7 +758,9 @@
         "specifications/uboot-memory-source-references.json"
       ],
       "impact": "observation",
-      "downstream": [],
+      "downstream": [
+        "linux-handoff"
+      ],
       "tests": [
         "tests.test_uboot_allocator",
         "tests.test_uboot_lmb",
@@ -769,6 +771,23 @@
         "continuation"
       ],
       "note": "Part 4 experiments start from verified replays of committed checkpoints H and I and execute under the continuation guard; they never alter the relocation evidence. Fresh reproduction of all three documents is the part4-memory-campaign obligation (uboot_memory.py campaign + evidence, or ATM_MEMORY_FULL=1)."
+    },
+    "linux-handoff": {
+      "description": "PR #10 closeout (work package B): guarded original-instruction continuation from checkpoint I through bootm to the legacy Linux entry on Koriki SD2 256 MiB, with the observed handoff state, placement table and PR #9 reconciliation",
+      "paths": [
+        "tools/uboot_handoff.py",
+        "evidence/firmware/uboot-linux-handoff.json",
+        "tests/test_uboot_handoff.py"
+      ],
+      "impact": "observation",
+      "downstream": [],
+      "tests": [
+        "tests.test_uboot_handoff"
+      ],
+      "experiments": [
+        "continuation"
+      ],
+      "note": "One representative scenario only. Regeneration (fresh H->I lifetimes + handoff, about 4.5 min) is the pr10-linux-handoff obligation."
     }
   },
   "quick_tests": [
@@ -797,7 +816,8 @@
     "tests.test_uboot_allocator",
     "tests.test_uboot_lmb",
     "tests.test_boot_memory_validation",
-    "tests.test_uboot_memory"
+    "tests.test_uboot_memory",
+    "tests.test_uboot_handoff"
   ],
   "quick_excluded": {
     "tests.test_runtime_capture": "about 55 s; selected by capture-and-lab and by ci",
@@ -958,6 +978,9 @@
       ],
       "components": [
         "runtime-peripheral-models"
+      ],
+      "tests": [
+        "tests.test_uboot_relocation.RuntimeSourcePins.test_runtime_source_pins"
       ]
     },
     {
@@ -974,6 +997,21 @@
         "memory-ownership",
         "continuation-policy"
       ]
+    },
+    {
+      "id": "pr10-linux-handoff",
+      "description": "Koriki SD2 I -> Linux entry continuation reproduced byte for byte (fresh H->I lifetime run + handoff)",
+      "tests": [
+        "tests.test_uboot_handoff.FirmwareBacked.test_handoff_evidence_reproduces"
+      ],
+      "inputs": [
+        "FW"
+      ],
+      "components": [
+        "linux-handoff",
+        "memory-ownership",
+        "continuation-policy"
+      ]
     }
   ],
   "evidence_digests": {
@@ -982,9 +1020,10 @@
     "evidence/firmware/uboot-static-analysis.json": "ec692d1aef3f81acf854c9084800c9d34a1c11097d318c16626f273452e98a12",
     "evidence/firmware/unified-boot-chain.json": "e46d79de4690d4f6241286f94dfb0918c3eca672d36fc9bba640f30103fa2428",
     "evidence/firmware/sd2-dram-comparison.json": "308676a9612bd87eab92e8d5382e18e2500b06f39af1ac6b32532b806868e5a9",
-    "evidence/firmware/uboot-allocator.json": "4e11ec5c9754c888075f37f420985532060404b973a8214f6484686baac62ea2",
-    "evidence/firmware/uboot-memory-layout.json": "87b5b2a24a63ac25745a1eddcbaf3177546dc04de5a82f148b9058f6735e3892",
-    "evidence/firmware/uboot-lmb.json": "7fc29e70e7b40d27a3c67e1c0590ddb8978d3f4948dc6458466ac61ade65be9b"
+    "evidence/firmware/uboot-allocator.json": "d4c08bbef3a43f4ea2f6a9ca1e98f5f2bb9d1ae38fb975b1c7e6f9601898bea6",
+    "evidence/firmware/uboot-memory-layout.json": "c5b7095dbd75735289e28392348ab0dff1e0e4bdd98fa4faccf92d90ba04f78b",
+    "evidence/firmware/uboot-lmb.json": "aaf43e56837ada35e5828a68cab45d1b189a547c4b877b38c3e7ea2932053cab",
+    "evidence/firmware/uboot-linux-handoff.json": "038ca8068670c9661f0d5aec0dbfa81984c8506991e44b8f37b9f63506de51f8"
   },
   "evidence_digests_note": "Committed-evidence integrity (quick level). Update an entry only together with a deliberate, documented evidence regeneration.",
   "skips_covered_by": {

@@ -2255,3 +2255,39 @@ Evidence:
 - [koriki-v1.0-release / evidence/firmware/uboot-lmb.json](https://github.com/rg35xx-cfw/Koriki/releases/tag/koriki_rg35xx_v1.0)
 
 Limits: Declared storage and peripheral models; heap, framebuffer and kinfo are covered only because they lie above SP; nothing below SP is reserved.
+
+## BOOT-047
+
+Continuing original U-Boot instructions from the verified checkpoint I on Koriki v1.0 SD2 (256 MiB model) through the command loop and the whole of bootm, with no intercepted routine, reaches the first kernel instruction at 0x8000 after 3,642,606 blocks with r0=0, r1=0, r2=0x03800000, A32 SVC, IRQ/FIQ/abort masked and SCTLR M/C/I clear. This reproduces the bounded PR #9 handoff (BOOT-017/BOOT-022) in every compared property except the GPIOC6 strap token allenS500=1 and the FDT digest that contains it. At the entry the bootm LMB reserves the kernel [0x8000,+0x548e20), the initrd [0x2000000,+0x3a43b1), the FDT [0x3800000,+0x7080) and [SP-0x1000, 0x10000000); the kernel and initrd bytes equal the card files; no pending DMA; the heap reconciles with the carried-forward allocator history.
+
+**Confidence:** strongly-supported · **Scope:** release-binary · **Validation:** reproducible-emulation
+
+Evidence:
+
+- [koriki-v1.0-release / evidence/firmware/uboot-linux-handoff.json](https://github.com/rg35xx-cfw/Koriki/releases/tag/koriki_rg35xx_v1.0)
+
+Limits: Declared runtime models (GPIOC6 strap read low, immediate DMA, coherent memory, no caches, no HDMI); one representative scenario; decompression and later kernel behaviour are not executed.
+
+## BOOT-048
+
+The 0x7000 FDT self-reservation versus the 0x7080 final totalsize on Koriki SD2 is an undersized reservation of padding only: in the continuous run the blob data (reservation map, struct and strings blocks) ends at offset 0x6e8f, no store touches [0x03807000, 0x03807080) (its page is never mapped), and U-Boot's own LMB reserves the full 0x7080. No overlapping allocation or corrupting write is observed; a future collision could affect only unused bytes inside totalsize. An independent bootloader must reserve the final totalsize (rounded to 4 KiB).
+
+**Confidence:** strongly-supported · **Scope:** release-binary · **Validation:** reproducible-emulation
+
+Evidence:
+
+- [koriki-v1.0-release / evidence/firmware/uboot-linux-handoff.json](https://github.com/rg35xx-cfw/Koriki/releases/tag/koriki_rg35xx_v1.0)
+
+Limits: Emulated execution of one scenario; what a given kernel does with bytes inside totalsize but outside the declared blocks is not tested.
+
+## BOOT-049
+
+On the way to the Linux entry the stock Koriki U-Boot calls v7_dcache_inval_range on a heap DMA buffer that is not cache-line aligned (0x0e8c9760..0x0e8c9960; the vendor serial-number read, which then reports "read SN failed") and prints its own misalignment errors. On cached hardware a partial-line invalidate can discard adjacent dirty data; emulation (coherent memory, no caches) cannot show the effect. A replacement bootloader must align DMA buffers to the cache line.
+
+**Confidence:** strongly-supported · **Scope:** release-binary · **Validation:** reproducible-emulation
+
+Evidence:
+
+- [koriki-v1.0-release / evidence/firmware/uboot-linux-handoff.json](https://github.com/rg35xx-cfw/Koriki/releases/tag/koriki_rg35xx_v1.0)
+
+Limits: Consequence is analytical; no physical observation.
