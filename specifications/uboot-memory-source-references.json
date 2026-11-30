@@ -1,0 +1,123 @@
+[
+  {
+    "folder": "vendor-uboot",
+    "git_blob_sha1": "b2ce063c5f40cff0d8b64b90011a375a3a01205a",
+    "license": "GPL-2.0+",
+    "path": "common/dlmalloc.c",
+    "relation": "related-source behaviour reference; binary instructions are the authority",
+    "repository": "https://github.com/rg35xx-cfw/u-boot_s500",
+    "revision": "0a557e37a5274d40bcd357585d4bcd3b73619371",
+    "scope": "dlmalloc 2.6.6 (U-Boot): chunk layout, bins, sbrk, mem_malloc_init, malloc/free/realloc/memalign/calloc, malloc_trim",
+    "sha256": "1616e56b3e34254ae00a0e4fc77d96a3c4f82f85818b45adbbfb6ac33ebe5918"
+  },
+  {
+    "folder": "vendor-uboot",
+    "git_blob_sha1": "5df634873f147f93fb444b9621abf07e1e6e21e1",
+    "license": "GPL-2.0+",
+    "path": "include/malloc.h",
+    "relation": "related-source behaviour reference; binary instructions are the authority",
+    "repository": "https://github.com/rg35xx-cfw/u-boot_s500",
+    "revision": "0a557e37a5274d40bcd357585d4bcd3b73619371",
+    "scope": "allocator declarations and configuration (MORECORE_CLEARS, HAVE_MMAP)",
+    "sha256": "1add89ef5a1f35f0f8305875fe26d29b3fb777edf21e733a246d56b797c074c8"
+  },
+  {
+    "folder": "vendor-uboot",
+    "git_blob_sha1": "031f0e1ac895289f772fb4bf538626ff065d1106",
+    "license": "GPL-2.0+",
+    "path": "lib/lmb.c",
+    "relation": "related-source behaviour reference; binary instructions are the authority",
+    "repository": "https://github.com/rg35xx-cfw/u-boot_s500",
+    "revision": "0a557e37a5274d40bcd357585d4bcd3b73619371",
+    "scope": "LMB region insertion, coalescing, free, top-down allocation",
+    "sha256": "3d9109b3aba32a5fa7edc5ab2b3ccca312e5d8b40e2c31b693fbce5279d731c9"
+  },
+  {
+    "folder": "vendor-uboot",
+    "git_blob_sha1": "6b6959fd8604d9f28d219de691928980b316eef7",
+    "license": "GPL-2.0+",
+    "path": "include/lmb.h",
+    "relation": "related-source behaviour reference; binary instructions are the authority",
+    "repository": "https://github.com/rg35xx-cfw/u-boot_s500",
+    "revision": "0a557e37a5274d40bcd357585d4bcd3b73619371",
+    "scope": "struct lmb layout and MAX_LMB_REGIONS",
+    "sha256": "dee1e2a8d600bf6be5482e568c1e305fecd780eb29201014f420ddbd52afc3ca"
+  },
+  {
+    "folder": "vendor-uboot",
+    "git_blob_sha1": "b6bb4abf68ee7227658f54ca02d69990b1834641",
+    "license": "GPL-2.0+",
+    "path": "arch/arm/lib/bootm.c",
+    "relation": "related-source behaviour reference; binary instructions are the authority",
+    "repository": "https://github.com/rg35xx-cfw/u-boot_s500",
+    "revision": "0a557e37a5274d40bcd357585d4bcd3b73619371",
+    "scope": "arch_lmb_reserve: [sp - 4 KiB, end of DRAM bank 0)",
+    "sha256": "8066bae7a93ac67f8c8ded672ad7af471ac7602bc70b105128e6a3d27713b713"
+  },
+  {
+    "folder": "vendor-uboot",
+    "git_blob_sha1": "34f60bbb5319e0fe8bea2c8ac0c5db85fdcae76f",
+    "license": "GPL-2.0+",
+    "path": "common/bootm.c",
+    "relation": "related-source behaviour reference; binary instructions are the authority",
+    "repository": "https://github.com/rg35xx-cfw/u-boot_s500",
+    "revision": "0a557e37a5274d40bcd357585d4bcd3b73619371",
+    "scope": "bootm_start: lmb_init, lmb_add(bootm_low, bootm_size), arch and board LMB reservations",
+    "sha256": "6ba3904922bad0f8459a1d1f5c0fa2ac7adf17864d7e9be8b4210fa7066ebbd9"
+  },
+  {
+    "folder": "vendor-uboot",
+    "git_blob_sha1": "f5aabbcad4c5473bab4b7cd97fd1359442f46547",
+    "license": "GPL-2.0+",
+    "path": "drivers/video/owl_dss.c",
+    "relation": "related-source behaviour reference; binary instructions are the authority",
+    "repository": "https://github.com/rg35xx-cfw/u-boot_s500",
+    "revision": "0a557e37a5274d40bcd357585d4bcd3b73619371",
+    "scope": "get_memory_size (DMM 0xb0290028), get_fb_heap_size, allocate_buf, kinfo_init, get_owl_reserved_size",
+    "sha256": "557cf26360eae18aaac467fa77a3de5cb6a15dc10aadb3ed588398577c165c1e"
+  },
+  {
+    "folder": "vendor-uboot",
+    "git_blob_sha1": "2a886d62400511b90353cacfbace4d195cb1c34c",
+    "license": "GPL-2.0+",
+    "path": "drivers/video/owl_splash.c",
+    "relation": "related-source behaviour reference; binary instructions are the authority",
+    "repository": "https://github.com/rg35xx-cfw/u-boot_s500",
+    "revision": "0a557e37a5274d40bcd357585d4bcd3b73619371",
+    "scope": "splash_image_load memalign(128, CONFIG_SYS_VIDEO_LOGO_MAX_SIZE); lcd_gamma_load into kinfo",
+    "sha256": "ecca289b2a293c0746205d00fcae07f9485703ee5e192c91b4c358b8f816bae1"
+  },
+  {
+    "folder": "vendor-uboot",
+    "git_blob_sha1": "cad537667f1989f49624f0ac6f87e6aab215c4ad",
+    "license": "GPL-2.0+",
+    "path": "include/owl_dss.h",
+    "relation": "related-source behaviour reference; binary instructions are the authority",
+    "repository": "https://github.com/rg35xx-cfw/u-boot_s500",
+    "revision": "0a557e37a5274d40bcd357585d4bcd3b73619371",
+    "scope": "struct kernel_reserve_info (gamma_info, cpu_pwm_volt_info), packed",
+    "sha256": "298777ad55b5c40faacd962f8588d0d9f25b71665f2dac830f22c2c9297b60ca"
+  },
+  {
+    "folder": "vendor-uboot",
+    "git_blob_sha1": "9d5600e4c0febe41d774e31b6023e8c6d0aabfcd",
+    "license": "GPL-2.0+",
+    "path": "board/actions/owl/owl.c",
+    "relation": "related-source behaviour reference; binary instructions are the authority",
+    "repository": "https://github.com/rg35xx-cfw/u-boot_s500",
+    "revision": "0a557e37a5274d40bcd357585d4bcd3b73619371",
+    "scope": "board_init calls kinfo_init; dram_init",
+    "sha256": "024c24fa382819300eceb09cec20b1f57b2cc40842b6604b6d2bb4ffa4477651"
+  },
+  {
+    "folder": "vendor-uboot",
+    "git_blob_sha1": "034fce2a2df62be6c21e6ec17c5bb97288c10bb3",
+    "license": "GPL-2.0+",
+    "path": "include/configs/s500.h",
+    "relation": "related-source behaviour reference; binary instructions are the authority",
+    "repository": "https://github.com/rg35xx-cfw/u-boot_s500",
+    "revision": "0a557e37a5274d40bcd357585d4bcd3b73619371",
+    "scope": "CONFIG_SYS_MALLOC_LEN, CONFIG_SYS_VIDEO_LOGO_MAX_SIZE, CONFIG_SYS_GAMMA_SIZE, CONFIG_ENV_SIZE",
+    "sha256": "fa7e69a20e40887d8a6f84a418eafd10463f5738d08a82093b063ddb21e96e1d"
+  }
+]

@@ -39,8 +39,8 @@ def covers(lo, hi, start, size):
 
 
 def overlaps(a_lo, a_hi, b_lo, b_hi):
-    """Non-empty intersection of two half-open intervals."""
-    return a_lo < b_hi and b_lo < a_hi
+    """Non-empty intersection of two half-open intervals (an empty interval overlaps nothing, even inside another)."""
+    return a_lo < a_hi and b_lo < b_hi and a_lo < b_hi and b_lo < a_hi
 
 
 def wraps32(start, size):

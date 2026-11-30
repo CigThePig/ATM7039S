@@ -423,6 +423,70 @@ class Enforcement(unittest.TestCase):
         self.assertEqual(rt.block_trace.hexdigest(), expected_blocks.hexdigest())
         self.assertEqual(rt.write_trace.hexdigest(), expected_writes.hexdigest())
 
+    def test_part4_dma_observers_see_every_decision_and_cannot_bypass_it(self):
+        seen = []
+        rt, guard = self.guarded([NOP, B_SELF], lambda rt: rt.pending_dma.extend([(0x5000, b'A' * 16)]),
+                                 stop_at=(TEXT + 4,), dma_observers=(lambda t, d, v: seen.append((t, len(d), v)),))
+        self.assertEqual(seen, [(0x5000, 16, None)])
+        self.assertEqual(guard.dma_commits, 1)
+        seen.clear()
+
+        def tamper(t, d, v):            # an observer that tries to change the queue must not change the decision
+            seen.append((t, v))
+            rt2.pending_dma.clear()
+        rt2 = SyntheticRuntime(arm(NOP, B_SELF))
+        rt2.pending_dma.append((0x5000, b'B' * 8))
+        rt2.checkpoints['command-loop-entry'].update(rt2.state_identity()[0])
+        g2 = rt2.release_for_continuation(policy(stop_at=(TEXT + 4,), prohibited_writes=((0x5000, 0x5004),),
+                                                 dma_observers=(tamper,)))
+        run(rt2)
+        self.assertEqual(seen, [(0x5000, 'dma-prohibited-write')])
+        self.assertEqual((g2.terminal['outcome'], g2.dma_commits), ('dma-prohibited-write', 0))
+        self.assertEqual(bytes(rt2.h.uc.mem_read(0x5000, 8)), b'\0' * 8)
+
+    def test_part4_resume_only_after_a_clean_boundary(self):
+        rt, guard = self.guarded([MOV_R0_1, ADD_R0_1, ADD_R0_1, B_SELF], stop_at=(TEXT + 4, TEXT + 0xc))
+        self.assertEqual((guard.terminal['pc'], rt.h.reg('r0')), (TEXT + 4, 1))
+        guard.resume()
+        run(rt)
+        self.assertEqual((guard.terminal['outcome'], guard.terminal['pc'], rt.h.reg('r0')),
+                         ('continuation-boundary', TEXT + 0xc, 3))
+        self.assertEqual(guard.summary()['resumed_boundaries'], 1)
+        rt, guard = self.guarded([B_SELF], budget=5)
+        with self.assertRaises(cp.ContinuationRefused):
+            guard.resume()                                 # a budget stop is never resumable
+        rt, guard = self.guarded([SVC_0, B_SELF])
+        with self.assertRaises(cp.ContinuationRefused):
+            guard.resume()
+
+    def test_part4_maintenance_stop_coalesces_and_resumes_without_changing_execution(self):
+        import dram_backing
+
+        class Backing:                  # stands in for the page backing: counts coalesce calls
+            def __init__(self):
+                self.fresh, self.maintenance, self.calls = dram_backing.THRESHOLD, False, 0
+
+            def coalesce(self):
+                self.calls += 1
+                self.fresh = 0
+        words = [MOV_R0_1, ADD_R0_1, ADD_R0_1, B_SELF]
+        plain, g1 = self.guarded(words, stop_at=(TEXT + 0xc,))
+        rt = SyntheticRuntime(arm(*words))
+        guard = rt.release_for_continuation(policy(stop_at=(TEXT + 0xc,)))
+        guard.backing = Backing()
+        guard.run()                                         # uncounted run: maintenance stops are allowed
+        self.assertEqual(guard.backing.calls, 1)
+        self.assertEqual(guard.maintenance_stops, 1)
+        self.assertEqual((guard.terminal['outcome'], guard.blocks, rt.h.reg('r0')),
+                         (g1.terminal['outcome'], g1.blocks, plain.h.reg('r0')))
+        self.assertEqual(rt.block_trace.hexdigest(), plain.block_trace.hexdigest())
+
+    def test_part4_block_observers_do_not_see_a_block_the_guard_stopped(self):
+        seen = []
+        rt, guard = self.guarded([MOV_R0_1, B_SELF], stop_at=(TEXT,),
+                                 observers=((UC_HOOK_BLOCK, lambda uc, a, s, u: seen.append(a), 1, 0),))
+        self.assertEqual((guard.terminal['outcome'], seen), ('continuation-boundary', []))
+
     def test_read_bounds_can_be_disabled_only_for_a_declared_investigation(self):
         rt = SyntheticRuntime(arm(NOP))
         with self.assertRaisesRegex(reloc.BoundaryError, 'investigation'):

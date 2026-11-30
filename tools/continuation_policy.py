@@ -84,6 +84,9 @@ class ContinuationPolicy:
     ``prohibited_writes``: [start, end) ranges inside RAM that must not be stored to.
     ``extra_readable``: additional permitted read ranges outside RAM (MMIO windows are derived from mappings).
     ``observers``: (hook type, callback, begin, end) tuples installed through the guard (research instrumentation).
+    ``dma_observers``: callables ``f(target, data, violation)`` told about every pending DMA transfer the guard decides
+    on, after the decision and before the commit (``violation`` is None for a committed transfer, else the refusal
+    outcome). They observe only: the decision is the guard's, and they cannot commit, alter or suppress a transfer.
     ``read_bounds``: False only for the documented Unicorn investigation; such a guard refuses to release unless
     ``investigation=True`` and never counts as reference evidence.
     """
@@ -93,6 +96,7 @@ class ContinuationPolicy:
     prohibited_writes: tuple = ()
     extra_readable: tuple = ()
     observers: tuple = ()
+    dma_observers: tuple = ()
     read_bounds: bool = True
     investigation: bool = False
     provides: tuple = field(default=('execution-bounds', 'memory-read-bounds', 'memory-write-bounds', 'dma-commit',
@@ -137,6 +141,13 @@ class ContinuationGuard:
         self.violations = []
         self.dma_commits = 0
         self.start_pc = None
+        self.stopped_block = None
+        self.skip_stop = self.skip_code = None
+        self.coalescing = False
+        self.maintenance_stops = 0
+        import dram_backing
+        self.backing = dram_backing.get(runtime.h.uc)
+        self.coalesce_threshold = dram_backing.THRESHOLD
         rt = runtime
         self.capacity = rt.capacity
         text_end = rt.dest + (rt.r['text_end'] - rt.r['linked_base'])
@@ -190,11 +201,25 @@ class ContinuationGuard:
             if self.terminal:
                 uc.emu_stop()
                 return
+            self.stopped_block = None
+            backing = self.backing
+            if backing is not None and self.coalescing and backing.fresh >= self.coalesce_threshold and \
+                    not self.h.reg('cpsr') & 0x20:
+                # Same maintenance stop as the reference block hook: stop before this block executes (no side
+                # effect yet), let run() coalesce newly mapped DRAM pages, and resume at the same PC. Guest-visible
+                # memory, mappings (canonical rows) and every trace are unchanged; only Unicorn's region list shrinks.
+                backing.maintenance = True
+                self.stopped_block = address
+                uc.emu_stop()
+                return
             self.commit_dma()
             if self.terminal:
                 return
-        if address in self.stop_at:
+        if address in self.stop_at and not probe and self.skip_stop == address:
+            self.skip_stop = None                        # resume(): the boundary instruction now executes once
+        elif address in self.stop_at:
             if not probe:
+                self.stopped_block = address
                 self.terminal = dict(outcome='continuation-boundary', pc=address, linked_pc=self.rt.linked(address),
                                      blocks=self.blocks)
                 self.state = 'terminated'
@@ -231,7 +256,9 @@ class ContinuationGuard:
         """Code hook at each stop address: stops before the instruction executes (block hook did not count it)."""
         if self._inactive(uc):
             return
-        if address in self.stop_at:
+        if address in self.stop_at and self.skip_code == address:
+            self.skip_code = None
+        elif address in self.stop_at:
             if self.terminal is None:
                 self.terminal = dict(outcome='continuation-boundary', pc=address, linked_pc=self.rt.linked(address),
                                      blocks=self.blocks)
@@ -316,6 +343,9 @@ class ContinuationGuard:
         while queue:
             target, data = queue[0]
             violation = self.dma_violation(target, data)
+            if probe_queue is None and self.state == 'active':
+                for observe in self.policy.dma_observers:
+                    observe(target, bytes(data), violation)
             if violation is not None:
                 if probe_queue is not None:
                     self.probe_log.append(violation)
@@ -340,18 +370,44 @@ class ContinuationGuard:
         from unified_loader import BoundaryError
         if self.state != 'active':
             raise ContinuationRefused('continuation-not-active', f'guard state is {self.state}')
-        try:
-            self.uc.emu_start(self.h.reg('pc'), 0xffffffff, count=count)
-        except BoundaryError as error:
-            self.stop(error.outcome, detail=str(error))
-        except UcError as error:
-            if self.terminal is None:
-                self.stop('emulator-fault', detail=str(error))
-        except Exception as error:   # a defect inside a callback: record it, never mask a firmware stop
-            self.stop('harness-internal-error', error_type=type(error).__name__, detail=str(error))
+        self.coalescing = not count                        # a counted run cannot be split by maintenance stops
+        while True:
+            if self.backing is not None:
+                self.backing.maintenance = False
+            try:
+                self.uc.emu_start(self.h.reg('pc'), 0xffffffff, count=count)
+            except BoundaryError as error:
+                self.stop(error.outcome, detail=str(error))
+            except UcError as error:
+                if self.terminal is None:
+                    self.stop('emulator-fault', detail=str(error))
+            except Exception as error:   # a defect inside a callback: record it, never mask a firmware stop
+                self.stop('harness-internal-error', error_type=type(error).__name__, detail=str(error))
+            if self.backing is not None and self.backing.maintenance and self.terminal is None and \
+                    self.state == 'active' and self.coalescing:
+                self.backing.coalesce()
+                self.maintenance_stops += 1
+                continue
+            break
         if self.terminal is None and self.state == 'active':
             self.stop('unexpected-execution-stop', detail='emulation returned without a recorded stop')
         return self.terminal
+
+    def resume(self):
+        """Continue after a clean ``continuation-boundary`` stop (Part 4 call harness). Every enforcing hook stays
+        installed; the block budget keeps accumulating. Refused after any other terminal, so a bounds violation, an
+        exception or a budget stop can never be resumed past."""
+        if self.state != 'terminated' or (self.terminal or {}).get('outcome') != 'continuation-boundary' or \
+                self.terminal.get('subsequent_stops'):
+            raise ContinuationRefused('continuation-not-resumable',
+                                      f'guard state {self.state}, terminal {(self.terminal or {}).get("outcome")}')
+        self.boundaries = getattr(self, 'boundaries', []) + [self.terminal]
+        pc = self.h.reg('pc')
+        if pc == self.terminal['pc']:
+            self.skip_stop = self.skip_code = pc          # continue past the boundary it stopped at
+        self.terminal = None
+        self.state = 'active'
+        return self
 
     def _sctlr(self):
         try:
@@ -408,9 +464,17 @@ class ContinuationGuard:
         self._add('mmio-dispatch', UC_HOOK_MEM_READ, self.on_noc_read, begin=self.noc, end=self.noc + 0xfff)
         self._add('mmio-dispatch', UC_HOOK_MEM_WRITE, self.on_noc_write, begin=self.noc, end=self.noc + 0xfff)
         for htype, callback, begin, end in self.policy.observers:
-            self._add('observer', htype, self._observer(callback), begin=begin, end=end)
+            self._add('observer', htype, self._observer(callback, block=htype == UC_HOOK_BLOCK), begin=begin, end=end)
 
-    def _observer(self, callback):
+    def _observer(self, callback, block=False):
+        if block:
+            def wrapped(uc, address, size, user):
+                # A block the guard stopped before execution (maintenance or boundary) is not shown to observers.
+                if self.state != 'active' or self.stopped_block == address:
+                    return None
+                return callback(uc, address, size, user)
+            return wrapped
+
         def wrapped(uc, *args):
             if self.state != 'active':
                 return None
@@ -496,4 +560,5 @@ class ContinuationGuard:
         return dict(policy=self.policy.name, state=self.state, terminal=self.terminal, blocks=self.blocks,
                     executed_bytes=self.bytes, dma_commits=self.dma_commits, violations=self.violations[:8],
                     hooks=sorted({c for c, _ in self.handles}), read_bounds=self.policy.read_bounds,
-                    investigation=self.policy.investigation, start_pc=self.start_pc)
+                    investigation=self.policy.investigation, start_pc=self.start_pc,
+                    resumed_boundaries=len(getattr(self, 'boundaries', [])), maintenance_stops=self.maintenance_stops)

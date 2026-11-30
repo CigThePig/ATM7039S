@@ -2183,3 +2183,75 @@ Evidence:
 - [koriki-v1.0-release / evidence/firmware/uboot-relocation.json, stack and per-slot stack_low](https://github.com/rg35xx-cfw/Koriki/releases/tag/koriki_rg35xx_v1.0)
 
 Limits: Depth measured at basic-block boundaries through the command-loop boundary under the declared models.
+
+## BOOT-041
+
+All four distinct U-Boot payloads embed the same dlmalloc 2.6.6 (U-Boot 2015.04) allocator: sbrk, mem_malloc_init, malloc_trim, free, malloc with malloc_extend_top inlined, calloc, memalign and realloc have identical address-normalized instruction fingerprints; only literal-pool global addresses differ. valloc, pvalloc, malloc_usable_size, mallinfo, CONFIG_SYS_MALLOC_F and malloc_bin_reloc are not linked.
+
+**Confidence:** strongly-supported · **Scope:** release-binary · **Validation:** reproducible-emulation
+
+Evidence:
+
+- [koriki-v1.0-release / evidence/firmware/uboot-allocator.json, releases and canonical_fingerprints](https://github.com/rg35xx-cfw/Koriki/releases/tag/koriki_rg35xx_v1.0)
+
+Limits: Static structure plus executed calls; source names are correspondences to the pinned common/dlmalloc.c.
+
+## BOOT-042
+
+For all ten release/medium references, every allocator operation from board_init_r to the first main_loop entry was observed through the continuation guard (H to I) and the end state equals the committed checkpoint I (machine and all trace digests). The decoded heap at I passes the independent chunk/bin verifier with no finding and reconciles exactly with the operation history (every in-use chunk is a live object and vice versa). No non-allocator store touched chunk headers, freed memory or padding.
+
+**Confidence:** strongly-supported · **Scope:** release-binary · **Validation:** reproducible-emulation
+
+Evidence:
+
+- [koriki-v1.0-release / evidence/firmware/uboot-allocator.json, references](https://github.com/rg35xx-cfw/Koriki/releases/tag/koriki_rg35xx_v1.0)
+
+Limits: Declared models; card contents steer the splash path (10 MiB memalign kept live, 10 MiB temporary malloc freed and trimmed on Koriki and 20231014; absent on the 1 GiB stock images).
+
+## BOOT-043
+
+Display memory is placed independently of the allocator: kinfo = gd->ram_size - (fb_heap_size + kinfo_heap_size) from /reserved/tiny (4 + 1 MiB) and the framebuffer = (DMM 0xb0290028 bits 8..10 + 1) * 256 MiB - fb_heap_size; the U-Boot clear is memset(0x0fc00000, 0, 0x12c000) (640x480x4). Both lie inside the dlmalloc arena above the break. No exclusion mechanism was found in the allocator: the arena bounds, break and bins do not account for them.
+
+**Confidence:** strongly-supported · **Scope:** release-binary · **Validation:** reproducible-emulation
+
+Evidence:
+
+- [koriki-v1.0-release / evidence/firmware/uboot-memory-layout.json, display and references](https://github.com/rg35xx-cfw/Koriki/releases/tag/koriki_rg35xx_v1.0)
+
+Limits: kinfo structure extent (0x388) is from source; the 4 MiB framebuffer reservation also covers the relocated monitor and page table, which only the kernel-facing carve-out claims.
+
+## BOOT-044
+
+Synthetic stress calls of the original allocator from a branch of checkpoint I show the display memory is allocator-reachable: an allocation can end exactly at kinfo and the next top-chunk header is then written at kinfo+4; memalign(1 MiB) returns kinfo itself; calloc over kinfo clears 0x388 bytes of it; a request spanning the framebuffer returns it, calloc of that range returns 564,402 non-zero framebuffer bytes, and freeing it lets malloc_trim memset the active framebuffer to zero. A guard that prohibits the framebuffer stops that memset at its first store.
+
+**Confidence:** strongly-supported · **Scope:** release-binary · **Validation:** reproducible-emulation
+
+Evidence:
+
+- [koriki-v1.0-release / evidence/firmware/uboot-allocator.json, stress](https://github.com/rg35xx-cfw/Koriki/releases/tag/koriki_rg35xx_v1.0)
+
+Limits: Synthetic stress experiments, not ordinary boot: at checkpoint I the break is 18.2 MiB (March family) or 28.2 MiB (December family) below kinfo; the March family's transient slot-19 peak comes within 8.2 MiB.
+
+## BOOT-045
+
+The compiled sbrk zeroes memory before its range check when the increment is negative. A malloc request of 0x7ffffff0 bytes makes malloc_extend_top pass sbrk an increment of 0x80001000, which sbrk treats as negative and memsets from far beyond RAM; the guard stops it at its first out-of-bounds store. Requests with bit 31 set are refused before rounding; calloc does not check the multiplication for overflow.
+
+**Confidence:** strongly-supported · **Scope:** release-binary · **Validation:** reproducible-emulation
+
+Evidence:
+
+- [koriki-v1.0-release / evidence/firmware/uboot-allocator.json, stress request-* and calloc-product-wrap](https://github.com/rg35xx-cfw/Koriki/releases/tag/koriki_rg35xx_v1.0)
+
+Limits: Synthetic inputs; no observed firmware caller makes such requests.
+
+## BOOT-046
+
+Continuing original instructions from checkpoint I reaches bootm LMB set-up on both families: Koriki SD2 reads uEnv.txt, uImage (5,541,472 bytes, DMA to 0x7fc0), ramdisk.img and kernel.dtb before bootm_start; stock 221203 SD2 reaches it after partition-table errors. The live LMB is images+0xc4 in relocated BSS with memory [0, 0x10000000) and one reservation [SP - 0x1000, 0x10000000); board_lmb_reserve is the empty weak default. The analytical lib/lmb.c model agrees with that table and with 9 isolated original-instruction LMB cases per family.
+
+**Confidence:** strongly-supported · **Scope:** release-binary · **Validation:** reproducible-emulation
+
+Evidence:
+
+- [koriki-v1.0-release / evidence/firmware/uboot-lmb.json](https://github.com/rg35xx-cfw/Koriki/releases/tag/koriki_rg35xx_v1.0)
+
+Limits: Declared storage and peripheral models; heap, framebuffer and kinfo are covered only because they lie above SP; nothing below SP is reserved.

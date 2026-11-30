@@ -744,6 +744,31 @@
       "downstream": [],
       "tests": [],
       "experiments": []
+    },
+    "memory-ownership": {
+      "description": "Part 4: allocator reconstruction (static discovery, analytical chunk/bin verifier, live observer), temporal ownership verifier, display-memory and LMB experiments, and their evidence",
+      "paths": [
+        "tools/uboot_allocator.py",
+        "tools/uboot_memory.py",
+        "tools/boot_memory_validation.py",
+        "tools/uboot_lmb.py",
+        "evidence/firmware/uboot-allocator.json",
+        "evidence/firmware/uboot-memory-layout.json",
+        "evidence/firmware/uboot-lmb.json",
+        "specifications/uboot-memory-source-references.json"
+      ],
+      "impact": "observation",
+      "downstream": [],
+      "tests": [
+        "tests.test_uboot_allocator",
+        "tests.test_uboot_lmb",
+        "tests.test_boot_memory_validation",
+        "tests.test_uboot_memory"
+      ],
+      "experiments": [
+        "continuation"
+      ],
+      "note": "Part 4 experiments start from verified replays of committed checkpoints H and I and execute under the continuation guard; they never alter the relocation evidence. Fresh reproduction of all three documents is the part4-memory-campaign obligation (uboot_memory.py campaign + evidence, or ATM_MEMORY_FULL=1)."
     }
   },
   "quick_tests": [
@@ -768,7 +793,11 @@
     "tests.test_kallsyms",
     "tests.test_adfu_analysis",
     "tests.test_v3_preflight",
-    "tests.test_v3_rootfs_review"
+    "tests.test_v3_rootfs_review",
+    "tests.test_uboot_allocator",
+    "tests.test_uboot_lmb",
+    "tests.test_boot_memory_validation",
+    "tests.test_uboot_memory"
   ],
   "quick_excluded": {
     "tests.test_runtime_capture": "about 55 s; selected by capture-and-lab and by ci",
@@ -930,6 +959,21 @@
       "components": [
         "runtime-peripheral-models"
       ]
+    },
+    {
+      "id": "part4-memory-campaign",
+      "description": "Part 4 campaign (10 reference lifetime runs, 4 capacity, 2 HDMI sensitivity, 2 stress suites, 2 LMB suites, 2 main_loop continuations) executed afresh and reassembled byte for byte",
+      "tests": [
+        "tests.test_uboot_memory.FirmwareBacked.test_full_campaign_reproduces_all_three_documents"
+      ],
+      "inputs": [
+        "FW",
+        "ATM_MEMORY_FULL=1"
+      ],
+      "components": [
+        "memory-ownership",
+        "continuation-policy"
+      ]
     }
   ],
   "evidence_digests": {
@@ -937,7 +981,10 @@
     "evidence/firmware/uboot-startup.json": "1a7ea16a9ad223181115d125f20a6f5bee029e5c2a1f4dea6cd090a0df3141ab",
     "evidence/firmware/uboot-static-analysis.json": "ec692d1aef3f81acf854c9084800c9d34a1c11097d318c16626f273452e98a12",
     "evidence/firmware/unified-boot-chain.json": "e46d79de4690d4f6241286f94dfb0918c3eca672d36fc9bba640f30103fa2428",
-    "evidence/firmware/sd2-dram-comparison.json": "308676a9612bd87eab92e8d5382e18e2500b06f39af1ac6b32532b806868e5a9"
+    "evidence/firmware/sd2-dram-comparison.json": "308676a9612bd87eab92e8d5382e18e2500b06f39af1ac6b32532b806868e5a9",
+    "evidence/firmware/uboot-allocator.json": "563fc7e412a56dd5f0c98bb0d922ab92c1423665c9464f025b2fe0d481fa607b",
+    "evidence/firmware/uboot-memory-layout.json": "c957f407478e617db6e09a144c7825d499904a6dade2c4df3ff16de8b6d1cfb6",
+    "evidence/firmware/uboot-lmb.json": "ed8aa49f9072c47f82e071af172554969de926f0ad85dc9ae9743e70696ad4fc"
   },
   "evidence_digests_note": "Committed-evidence integrity (quick level). Update an entry only together with a deliberate, documented evidence regeneration.",
   "skips_covered_by": {

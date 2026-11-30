@@ -1,0 +1,241 @@
+#!/usr/bin/env python3
+"""Independent temporal memory-ownership verifier for the ATM7039S boot chain (Part 4, reusable by Part 5).
+
+This module is pure: it never touches the emulator. It takes *declared* regions (from evidence) and *observed*
+accesses, and classifies every spatial relationship and every access with half-open interval arithmetic
+(``intervals``) and explicit lifetimes. It is deliberately independent of the runtime observer: it recomputes
+overlaps, containment and concurrency from the raw intervals and boundaries, so an observer that mislabels a
+region is contradicted here rather than echoed.
+
+Time. Boundaries are points on one ordered boot timeline (``TIMELINE``/``point``). A lifetime is
+``[start, end)`` over that order; ``end=None`` means the end is *not established* (not "forever": a last observed
+access never ends a lifetime by itself). Two lifetimes are concurrent unless one provably ends at or before the
+other starts.
+
+Region fields: ``id``, ``start``, ``end`` (exclusive), ``kind`` (``ram``, ``not-ram``, ``reservation``,
+``occupancy``, ``allocation``, ``free``, ``unallocated``, ``stack``, ``dma``, ``metadata``), ``owner``,
+``purpose``, ``parent`` (declared containing region id), ``lifetime`` ``[start_point, end_point_or_None]``,
+``evidence`` (one of ``EVIDENCE``), ``confidence``, ``sources``.
+
+Relationship classes (``classify_pair``), in precedence order: ``invalid-interval``, ``out-of-bounds``,
+``disjoint`` (``boundary-contact`` when they touch), ``intentional-containment`` (declared parent chain),
+``temporally-valid-reuse`` (lifetimes provably disjoint), ``potential-allocator-reachability`` (allocator free or
+unallocated space overlapping another owner's live data: the allocator may hand it out), ``protected-reservation`` (one side declares the other in
+``protects``), ``overlapping-reservation`` (both are reservations), ``unknown-ownership`` (either side has
+``owner`` unknown or an unestablished lifetime end that overlaps), ``concurrent-overlap`` (two live occupancies of
+different owners: a collision candidate that needs instruction evidence before being called a conflict).
+
+Access classes (``classify_access``): ``owned`` (inside a live region of the same owner or of a declared child),
+``conflicting`` (inside a live region of another owner that does not contain the writer's region),
+``out-of-bounds`` (beyond RAM), ``crosses-boundary`` (partly inside), ``unowned`` (no live region),
+``prevented`` (marked as stopped by a guard before commit) and ``attempted-committed`` (stopped, first store
+committed by the emulator).
+"""
+import hashlib
+import json
+
+import intervals as iv
+
+FORMAT = 1
+EVIDENCE = ('physical-capture', 'firmware-execution', 'static-binary', 'source-correspondence', 'analytical',
+            'synthetic-sensitivity', 'synthetic-stress', 'model-dependent', 'hypothesis')
+TIMELINE = ['load', 'startup-B', 'relocation-C', 'copy-D', 'fixups-E', 'continuation-F', 'bss-G', 'board-init-r-H'] + \
+           [f'slot-{k}{e}' for k in range(28) for e in ('', '-end')] + ['main-loop-I', 'command-loop', 'bootm', 'linux']
+ORDER = {name: i for i, name in enumerate(TIMELINE)}
+KINDS = ('ram', 'not-ram', 'reservation', 'occupancy', 'allocation', 'free', 'unallocated', 'stack', 'dma', 'metadata')
+
+
+class OwnershipError(ValueError):
+    pass
+
+
+def point(name):
+    """Order key of a boundary: a name from ``TIMELINE`` or ``[name, sequence]`` (an allocator event sequence number
+    inside that boundary's interval, for ordering operations within one runtime slot)."""
+    if name is None:
+        return None
+    sub = 0
+    if isinstance(name, (list, tuple)):
+        name, sub = name
+    if name not in ORDER:
+        raise OwnershipError(f'unknown boundary {name!r}')
+    return (ORDER[name], sub)
+
+
+def check_region(r, capacity):
+    """Normalise one region; raises on malformed input. Returns (findings, region)."""
+    out = []
+    try:
+        iv.check_interval(r['start'], r['end'], what=r['id'])
+    except iv.IntervalError as e:
+        return [dict(kind='invalid-interval', region=r['id'], detail=str(e))], None
+    if r.get('kind') not in KINDS:
+        raise OwnershipError(f"{r['id']}: kind {r.get('kind')!r}")
+    if r.get('evidence') not in EVIDENCE:
+        raise OwnershipError(f"{r['id']}: evidence {r.get('evidence')!r}")
+    life = r.get('lifetime') or [None, None]
+    if point(life[0]) is not None and point(life[1]) is not None and point(life[1]) < point(life[0]):
+        out.append(dict(kind='reversed-lifetime', region=r['id']))
+    if r['kind'] not in ('not-ram',) and r['end'] > capacity and r['start'] < iv.U32:
+        out.append(dict(kind='out-of-bounds', region=r['id'], interval=[r['start'], r['end']], capacity=capacity,
+                        beyond=[max(r['start'], capacity), r['end']]))
+    return out, r
+
+
+def concurrent(a, b):
+    """True unless one lifetime provably ends at or before the other begins (unknown ends are open)."""
+    la, lb = a.get('lifetime') or [None, None], b.get('lifetime') or [None, None]
+    sa, ea, sb, eb = point(la[0]), point(la[1]), point(lb[0]), point(lb[1])
+    if ea is not None and sb is not None and ea <= sb:
+        return False
+    if eb is not None and sa is not None and eb <= sa:
+        return False
+    return True
+
+
+def ancestors(region, by_id, limit=64):
+    out, cur = [], region.get('parent')
+    while cur is not None and len(out) < limit:
+        if cur in out:
+            raise OwnershipError(f'parent cycle at {cur}')
+        out.append(cur)
+        cur = by_id[cur].get('parent') if cur in by_id else None
+    return out
+
+
+def classify_pair(a, b, by_id, capacity):
+    if not iv.overlaps(a['start'], a['end'], b['start'], b['end']):
+        touch = a['end'] == b['start'] or b['end'] == a['start']
+        return 'boundary-contact' if touch else 'disjoint'
+    if 'not-ram' in (a['kind'], b['kind']):
+        return 'out-of-bounds'
+    if b['id'] in ancestors(a, by_id) or a['id'] in ancestors(b, by_id):
+        return 'intentional-containment'
+    if not concurrent(a, b):
+        return 'temporally-valid-reuse'
+    if b['id'] in a.get('protects', ()) or a['id'] in b.get('protects', ()):
+        return 'protected-reservation'
+    if a['kind'] == 'reservation' and b['kind'] == 'reservation':
+        return 'overlapping-reservation'
+    space = ('unallocated', 'free')
+    if (a['kind'] in space) != (b['kind'] in space) and 'reservation' not in (a['kind'], b['kind']):
+        other = b if a['kind'] in space else a
+        return 'intentional-containment' if other.get('owner') == (a if other is b else b).get('owner') else \
+            'potential-allocator-reachability'
+    if 'reservation' in (a['kind'], b['kind']):
+        other = b if a['kind'] == 'reservation' else a
+        res = a if other is b else b
+        return 'intentional-containment' if other.get('owner') == res.get('owner') else 'overlapping-reservation'
+    if 'unknown' in (a.get('owner'), b.get('owner')):
+        return 'unknown-ownership'
+    if a.get('owner') == b.get('owner'):
+        return 'same-owner-overlap'
+    return 'concurrent-overlap'
+
+
+def verify(regions, capacity, accesses=()):
+    """Classify every overlapping pair and every access. Returns a deterministic report."""
+    findings, valid = [], []
+    seen = set()
+    for r in regions:
+        if r['id'] in seen:
+            raise OwnershipError(f"duplicate region id {r['id']}")
+        seen.add(r['id'])
+        f, ok = check_region(r, capacity)
+        findings += f
+        if ok is not None:
+            valid.append(ok)
+    by_id = {r['id']: r for r in valid}
+    for r in valid:
+        if r.get('parent') is not None:
+            p = by_id.get(r['parent'])
+            if p is None:
+                findings.append(dict(kind='missing-parent', region=r['id'], parent=r['parent']))
+            elif not (p['start'] <= r['start'] and r['end'] <= p['end']):
+                findings.append(dict(kind='escapes-parent', region=r['id'], parent=p['id'],
+                                     interval=[r['start'], r['end']], parent_interval=[p['start'], p['end']]))
+    rows = sorted(valid, key=lambda r: (r['start'], -r['end'], r['id']))
+    relations = []
+    for i, a in enumerate(rows):                     # sweep: only regions starting before a ends can overlap it
+        for b in rows[i + 1:]:
+            if b['start'] > a['end']:
+                break
+            if 'ram' in (a['kind'], b['kind']):
+                continue                              # everything below capacity is in RAM; bounds are checked above
+            cls = classify_pair(a, b, by_id, capacity)
+            if cls == 'disjoint':
+                continue
+            lo, hi = max(a['start'], b['start']), min(a['end'], b['end'])
+            relations.append(dict(a=a['id'], b=b['id'], relation=cls, overlap=[lo, hi] if hi > lo else None,
+                                  overlap_bytes=max(0, hi - lo)))
+    access_rows = [classify_access(x, valid, by_id, capacity) for x in accesses]
+    counts = {}
+    for r in relations:
+        counts[r['relation']] = counts.get(r['relation'], 0) + 1
+    acounts = {}
+    for r in access_rows:
+        acounts[r['class']] = acounts.get(r['class'], 0) + 1
+    report = dict(format=FORMAT, capacity=capacity, regions=len(valid), findings=findings,
+                  relation_counts=dict(sorted(counts.items())), relations=relations,
+                  access_counts=dict(sorted(acounts.items())), accesses=access_rows)
+    report['sha256'] = hashlib.sha256(json.dumps(report, sort_keys=True).encode()).hexdigest()
+    return report
+
+
+def live_at(region, when):
+    life = region.get('lifetime') or [None, None]
+    s, e = point(life[0]), point(life[1])
+    t = point(when)
+    return (s is None or s <= t) and (e is None or t < e)
+
+
+def classify_access(x, regions, by_id, capacity):
+    """``x``: dict(id, start, size, when, owner, writer_region, kind ('cpu-write'|'dma-write'|'read'), state)."""
+    start, size = x['start'], x['size']
+    row = dict(id=x['id'], kind=x.get('kind', 'cpu-write'), interval=[start, start + size], when=x['when'])
+    if size < 0 or start < 0 or start + size > iv.U32:
+        row['class'] = 'invalid-interval'
+        return row
+    if start + size > capacity:
+        row['class'] = 'out-of-bounds' if start >= capacity else 'crosses-boundary'
+        row['beyond'] = [max(start, capacity), start + size]
+        if x.get('state') in ('not-committed', 'prevented'):
+            row['class'] += '-prevented'
+        return row
+    live = [r for r in regions if r['kind'] not in ('ram', 'not-ram') and live_at(r, x['when']) and
+            iv.overlaps(r['start'], r['end'], start, start + size)]
+    writer = x.get('writer_region')
+    chain = set([writer] + ancestors(by_id[writer], by_id)) if writer in by_id else set()
+    foreign = []
+    for r in live:
+        if r['id'] in chain or r.get('owner') == x.get('owner'):
+            continue
+        if writer in by_id and r['id'] in ancestors(by_id[writer], by_id):
+            continue
+        if writer in by_id and writer in ancestors(r, by_id) and r['kind'] in ('free', 'unallocated'):
+            continue
+        foreign.append(r)
+    # Claims that do not hold data of their own (a reservation, the allocator's free or unallocated space) do not
+    # make an access by the owner of a live occupancy covering it a conflict; they are reported alongside.
+    claims = [r for r in foreign if r['kind'] in ('reservation', 'unallocated', 'free')]
+    own = [r for r in live if r.get('owner') == x.get('owner') and r['start'] <= start and start + size <= r['end']]
+    if own and claims:
+        foreign = [r for r in foreign if r not in claims]
+        row['also_claimed_by'] = sorted(r['id'] for r in claims)
+    if not live:
+        row['class'] = 'unowned'
+    elif not foreign:
+        row['class'] = 'owned'
+    else:
+        partial = [r['id'] for r in foreign if not (r['start'] <= start and start + size <= r['end'])]
+        row['class'] = 'conflicting'
+        row['with'] = sorted(r['id'] for r in foreign)
+        if partial:
+            row['crosses'] = partial
+    state = x.get('state')
+    if state in ('prevented', 'not-committed') and row['class'] == 'conflicting':
+        row['class'] = 'attempted-prevented'
+    elif state == 'attempted-committed' and row['class'] == 'conflicting':
+        row['class'] = 'attempted-committed'
+    row['evidence'] = x.get('evidence')
+    return row

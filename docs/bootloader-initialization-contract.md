@@ -323,6 +323,19 @@ A targeted reading of the pinned Koriki payload anchors these static startup fac
 
 The remaining bounded calls exercise boot flags, early MMC registration, part of environment initialization, FDT fixups and cleanup with the embedded DT, selected inputs and stubs. Runtime board initialization, reservations and the complete relocation path remain explicit compatibility blockers. A separately designed second stage needs an agreed entry mode and stack ownership, supported image type, versioned boot source/board/memory parameters, and reservations for still-live regions. It can use that interface without the proprietary AFI, INI or app.bin once all relevant compatibility duties are addressed. [Startup landmarks](../evidence/firmware/boot-initialization-trace.json) · [Bounded consumer methods](boot-chain-emulation.md)
 
+### 13a. Runtime memory ownership (PR #10 Part 4)
+
+The original runtime's memory obligations are now instruction-backed for the ten reference runs. They are listed in the [layout reference](boot-memory-layout.md) and [report](../reports/uboot-memory-ownership-reconstruction.md). A compatible second stage that hands over to the same kernel must account for the following:
+
+| Obligation | Original behaviour | Requirement for a replacement |
+|---|---|---|
+| Display carve-outs | kinfo at `ram_size − 5 MiB` (1 MiB) and framebuffer at `DMM size − 4 MiB` (4 MiB, 640×480×4 active), written by U-Boot | Place and preserve them where the kernel expects them. Keep them out of any allocator. The original allocator does not exclude them (synthetic calls reach, clear and trim them). |
+| 128 MiB boards | Framebuffer address uses a 256 MiB floor and is outside RAM | Derive both carve-outs from the validated RAM size |
+| Default environment | `gd->env_addr` still points into the original image at I | Do not reuse the original image while that pointer can be dereferenced |
+| Stack | Up to ~257 KiB of SVC stack in environment init (two 128 KiB DMA buffers) | Reserve stack space for it, or avoid on-stack DMA buffers |
+| Allocator requests | `sbrk` zeroes before its range check; `calloc` has no overflow check; `calloc` trusts that the arena beyond the old top is zero | Do not inherit these behaviours |
+| LMB at `bootm` | `memory [0, top)`, `reserved [SP − 4 KiB, top)`; empty board hook | Payload placement below SP is unreserved; Part 5 analyses kernel, initrd and FDT placement against it |
+
 ## 14. Storage and executable policy
 
 | Quantity | SD0 reference | SD2 reference |
