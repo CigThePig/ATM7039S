@@ -19,6 +19,7 @@ from bisect import bisect_right
 from collections import Counter
 from contextlib import contextmanager
 from dataclasses import dataclass, asdict
+from functools import lru_cache
 import gc
 import hashlib
 from importlib.metadata import version
@@ -33,6 +34,8 @@ from unicorn import (Uc, UC_HOOK_BLOCK, UC_HOOK_CODE, UC_HOOK_INTR, UC_HOOK_MEM_
 from unicorn import arm_const
 
 import boot_chain as boot
+import continuation_policy as cpolicy
+import dram_backing
 import experiment_cache as cache
 import intervals as iv
 import runtime_state_inventory as inventory
@@ -385,6 +388,45 @@ class RuntimeLoader(startup.StartupLoader):
             Uc.hook_add = original
         self.inherited_hooks = recorded
 
+    # Core registers read through the C entry point (same values as Uc.reg_read; tests compare both).
+    _FAST_REGS = frozenset(('r0', 'r1', 'r2', 'r3', 'r4', 'r5', 'r6', 'r7', 'r8', 'r9', 'r10', 'r11', 'r12', 'sp',
+                            'lr', 'pc', 'cpsr', 'spsr', 'sb', 'sl', 'fp', 'ip'))
+
+    def reg(self, name):
+        reader = getattr(self.uc, '_atm_reg_reader', None)
+        if reader is None:
+            return super().reg(name)
+        rid = reader[1].get(name)
+        if rid is None:
+            if name not in self._FAST_REGS:
+                return super().reg(name)
+            rid = reader[1][name] = getattr(self.A, 'UC_ARM_REG_' + name.upper())
+        if reader[0](reader[2], rid, reader[4]):
+            return super().reg(name)
+        return reader[3].value
+
+    def enable_fast_registers(self):
+        """Bind a direct register reader to this loader's Uc (observation only; values are identical).
+
+        The reader lives on the Uc object, not on the loader, so it is host-side machinery outside the
+        checkpointed loader attributes (runtime_state_inventory)."""
+        import ctypes
+        try:
+            from unicorn.unicorn_py3.unicorn import uclib
+            handle = self.uc._uch
+        except (ImportError, AttributeError):
+            return False
+        value = ctypes.c_uint32()
+        self.uc._atm_reg_reader = (uclib.uc_reg_read, {}, handle, value, ctypes.byref(value))
+        return True
+
+    def _map_flat(self, start, length):
+        before = len(self.dram_pages)
+        super()._map_flat(start, length)
+        backing = dram_backing.get(self.uc)
+        if backing is not None:
+            backing.note_mapped(len(self.dram_pages) - before)
+
     def _code(self, uc, address, size, user):
         if self.runtime is None:
             return super()._code(uc, address, size, user)
@@ -411,6 +453,34 @@ class RuntimeLoader(startup.StartupLoader):
         if self.runtime is None:
             return super()._mmio_write(uc, access, address, size, value, user)
         self.runtime.mmio_write(uc, access, address, size, value, user)
+
+
+class HookContext:
+    """Host-side helpers handed to the runtime block hook as Unicorn user data.
+
+    Not machine or observer state: it holds the page-coalescing backing (``dram_backing``) and a batched C
+    register reader for SP and CPSR (one call per block instead of two Python ``reg`` calls; the values are the
+    same registers, compared with ``Uc.reg_read`` by tests)."""
+    __slots__ = ('backing', 'batch', 'handle', 'ids', 'ptrs', 'vals')
+
+    def __init__(self, uc, backing):
+        import ctypes
+        self.backing = backing
+        self.batch = None
+        try:
+            from unicorn.unicorn_py3.unicorn import uclib
+            self.handle = uc._uch
+            self.ids = (ctypes.c_int * 2)(arm_const.UC_ARM_REG_SP, arm_const.UC_ARM_REG_CPSR)
+            self.vals = (ctypes.c_uint32 * 2)()
+            self.ptrs = (ctypes.c_void_p * 2)(*(ctypes.addressof(self.vals) + 4 * i for i in range(2)))
+            self.batch = uclib.uc_reg_read_batch
+        except (ImportError, AttributeError):
+            pass
+
+    def sp_cpsr(self, h):
+        if self.batch is not None and not self.batch(self.handle, self.ids, self.ptrs, 2):
+            return self.vals[0], self.vals[1]
+        return h.reg('sp'), h.reg('cpsr')
 
 
 class RuntimeExecution(startup.Execution):
@@ -451,8 +521,44 @@ CP15 = (('midr', 0, 0, 0, 0), ('sctlr', 0, 1, 0, 0), ('actlr', 0, 1, 0, 1), ('cp
         ('prrr', 0, 10, 2, 0), ('nmrr', 0, 10, 2, 1), ('vbar', 0, 12, 0, 0), ('contextidr', 0, 13, 0, 1))
 
 
+@lru_cache(maxsize=4096)
+def _decode(word, address):
+    """Capstone text of one A32 word at ``address`` (pure function of its arguments, so it is memoized)."""
+    from capstone import Cs, CS_ARCH_ARM, CS_MODE_ARM
+    ins = next(Cs(CS_ARCH_ARM, CS_MODE_ARM).disasm(struct.pack('<I', word), address))
+    return f'{ins.mnemonic} {ins.op_str}'
+
+
+def _cp15_reader(uc):
+    """Prebuilt CP15 register structures read through the C entry point Uc.cpr_read uses (same arguments: cp 15,
+    32-bit, security state 0); None when unavailable, so cp15() falls back to Uc.cpr_read."""
+    reader = getattr(uc, '_atm_cp15_reader', False)
+    if reader is False:
+        reader = None
+        try:
+            import ctypes
+            from unicorn.unicorn_py3.unicorn import uclib
+            from unicorn.unicorn_py3.arch.arm import UcRegCP
+            rows = []
+            for name, opc1, crn, crm, opc2 in CP15:
+                reg = UcRegCP(15, 0, 0, crn, crm, opc1, opc2, 0)
+                rows.append((name, reg, ctypes.byref(reg)))
+            reader = (uclib.uc_reg_read, uc._uch, arm_const.UC_ARM_REG_CP_REG, rows)
+        except (ImportError, AttributeError, TypeError):
+            reader = None
+        uc._atm_cp15_reader = reader
+    return reader
+
+
 def cp15(h):
+    reader = _cp15_reader(h.uc)
     values = {}
+    if reader is not None:
+        read, handle, rid, rows = reader
+        for name, reg, ref in rows:
+            reg.val = 0
+            values[name] = None if read(handle, rid, ref) else reg.val
+        return values
     for name, opc1, crn, crm, opc2 in CP15:
         try:
             values[name] = h.uc.cpr_read(15, opc1, crn, crm, opc2, 0, 0)
@@ -493,7 +599,7 @@ def banked_registers(h):
 def mapping_state(h):
     """Every Unicorn mapping with its permissions, and the contents of mappings no other digest covers."""
     rows, other = [], hashlib.sha256()
-    for begin, end, perms in sorted(h.uc.mem_regions()):
+    for begin, end, perms in dram_backing.canonical_regions(h.uc):
         rows.append([begin, end, perms])
         covered = (begin < 0x80000000 and end < 0x80000000) or (0xb0000000 <= begin and end < 0xb0400000) or \
             (boot.SRAM_BASE <= begin and end < boot.SRAM_BASE + boot.SRAM_SIZE)
@@ -709,8 +815,13 @@ class Runtime:
         self.devices = [self.i2c, self.dma, self.sps, *self.sd.values()]
         uc = h.uc
         uc.mem_map(NOC_PAGE, 0x1000)
+        # Host-backed page coalescing between emulation segments (dram_backing); the block hook receives it as
+        # user data so it can request a maintenance stop at a block boundary.
+        backing = dram_backing.attach(h)
+        backing.coalesce()
+        h.enable_fast_registers()
         self.hooks = [
-            uc.hook_add(UC_HOOK_BLOCK, self._block),
+            uc.hook_add(UC_HOOK_BLOCK, self._block, user_data=HookContext(uc, backing)),
             uc.hook_add(UC_HOOK_MEM_WRITE, self._write, begin=0, end=0x7fffffff),
             uc.hook_add(UC_HOOK_MEM_WRITE, lambda u, a, ad, s, v, x: self.mmio_write(u, a, ad, s, v, x),
                         begin=NOC_PAGE, end=NOC_PAGE + 0xfff),
@@ -829,6 +940,10 @@ class Runtime:
         kept as ``detail_<key>`` and listed in ``reserved_field_conflicts``. Later stops are summarized in
         ``subsequent_stops`` so the first meaningful failure is preserved.
         """
+        guard = (self.__dict__.get('sealed') or {}).get('guard')
+        if guard is not None and guard.state in ('active', 'terminated'):
+            # After release, loader callbacks (unmapped access, MMIO models) report to the continuation guard.
+            return guard.stop(outcome, **detail)
         conflicts = sorted(set(detail) & set(TERMINAL_FIELDS))
         for key in conflicts:
             detail['detail_' + key] = detail.pop(key)
@@ -855,6 +970,12 @@ class Runtime:
         if self.terminal:
             uc.emu_stop()
             return
+        if user is not None and user.backing.fresh >= dram_backing.THRESHOLD and not self.h.reg('cpsr') & 0x20:
+            # Stop before this block executes (no side effect has happened in this invocation); _execute
+            # coalesces the newly mapped pages and resumes at the same PC, where this hook runs again.
+            user.backing.maintenance = True
+            uc.emu_stop()
+            return
         while self.pending_dma:
             target, data = self.pending_dma.pop(0)
             self.h._map_flat(target, len(data))
@@ -868,8 +989,11 @@ class Runtime:
         self.recent.append(address)
         if address in self.pending_returns:
             self._alloc_return(address)
-        sp = self.h.reg('sp')
-        mode = self.h.reg('cpsr') & 0x1f
+        if user is not None:
+            sp, cpsr = user.sp_cpsr(self.h)
+        else:
+            sp, cpsr = self.h.reg('sp'), self.h.reg('cpsr')
+        mode = cpsr & 0x1f
         if sp < self.sp_low.get(mode, U32):
             self.sp_low[mode] = sp
         if mode == 0x13 and self.slot_sp_low is not None and sp < self.slot_sp_low:
@@ -1269,15 +1393,23 @@ class Runtime:
 
     def _execute(self):
         self.stop_at = None
-        try:
-            self.h.uc.emu_start(self.h.reg('pc'), 0xffffffff)
-        except BoundaryError as error:
-            self.stop(error.outcome, detail=str(error))
-        except UcError as error:
-            if self.terminal is None:
-                self.stop('emulator-fault', detail=str(error))
-        except Exception as error:  # a harness defect inside a callback: record it, never mask a firmware stop
-            self.stop('harness-internal-error', error_type=type(error).__name__, detail=str(error))
+        backing = dram_backing.get(self.h.uc)
+        while True:
+            if backing is not None:
+                backing.maintenance = False
+            try:
+                self.h.uc.emu_start(self.h.reg('pc'), 0xffffffff)
+            except BoundaryError as error:
+                self.stop(error.outcome, detail=str(error))
+            except UcError as error:
+                if self.terminal is None:
+                    self.stop('emulator-fault', detail=str(error))
+            except Exception as error:  # a harness defect inside a callback: record it, never mask a firmware stop
+                self.stop('harness-internal-error', error_type=type(error).__name__, detail=str(error))
+            if backing is not None and backing.maintenance and self.terminal is None and self.stop_at is None:
+                backing.coalesce()
+                continue
+            break
         if self.h.failure and self.terminal is None:
             self.stop(self.h.failure[0], detail=self.h.failure[1])
         if self.terminal is None and self.stop_at is None:
@@ -1476,9 +1608,7 @@ class Runtime:
                 self.cp15_seen[key]['count'] += 1
         if address in self.cp15_sites_set:
             word = int.from_bytes(uc.mem_read(address, 4), 'little')
-            from capstone import Cs, CS_ARCH_ARM, CS_MODE_ARM
-            ins = next(Cs(CS_ARCH_ARM, CS_MODE_ARM).disasm(struct.pack('<I', word), address))
-            self.cp15_pending = dict(runtime_pc=address, linked_pc=self.linked(address), instruction=f'{ins.mnemonic} {ins.op_str}',
+            self.cp15_pending = dict(runtime_pc=address, linked_pc=self.linked(address), instruction=_decode(word, address),
                                      block=self.blocks, slot=self.active['index'] if self.active else None,
                                      before=cp15(h), count=1)
 
@@ -1734,42 +1864,86 @@ class Runtime:
     def continuation_contract(self):
         """What a caller holds after ``run()`` or ``replay()``, and what it must install before executing."""
         removed = set(self.removed_hooks)
+        guard = (self.sealed or {}).get('guard')
         return dict(
             boundary=(self.terminal or {}).get('outcome'), pc=self.h.reg('pc'),
             checkpoint=self.checkpoints[max(self.checkpoints, key=CHECKPOINTS.index)]['sha256'] if self.checkpoints else None,
             hooks_active=dict(
                 inherited_loader=sorted({name for name, _, _ in self.h.inherited_hooks if name not in removed}),
-                seal='block hook that stops before the first block and counts attempts' if self.sealed else None),
+                seal='block hook that stops before the first block and counts attempts'
+                     if self.sealed and 'handle' in self.sealed else None,
+                continuation_guard=guard.summary() if guard else None),
             hooks_removed=dict(startup=sorted(removed),
                                runtime=['block policy and DMA commit', 'DRAM write accounting and bounds',
                                         'read bounds beyond RAM', 'relocation routine, checkpoint, BSS, dispatcher and '
                                         'allocator site hooks', 'NoC page access hooks', 'CPU exception trap']),
             callbacks_referencing_observer=(['RuntimeLoader._unmapped', 'RuntimeLoader._mmio_read',
                                              'RuntimeLoader._mmio_write'] if self.h.runtime is self else []),
-            bounds_active=dict(write_bounds=False, read_bounds_beyond_capacity=False,
+            bounds_active=dict(write_bounds=bool(guard and guard.state == 'active'),
+                               read_bounds_beyond_capacity=bool(guard and guard.state == 'active' and
+                                                                guard.policy.read_bounds),
                                unmapped_callback='inherited loader handler (maps below flat_limit, refuses above)'),
             pending_dma=len(self.pending_dma), pending_allocations=sum(map(len, self.pending_returns.values())),
             models_attached=['OwlI2C', 'Atc260xPmic', 'OwlSdHost x2', 'OwlDma', 'SpsPowerGate', 'NoC register file'],
-            safe_to_inspect=True, safe_to_execute=False, required_policy=list(CONTINUATION_REQUIREMENTS),
+            safe_to_inspect=True, safe_to_execute=bool(guard and guard.state == 'active'),
+            required_policy=list(CONTINUATION_REQUIREMENTS),
             procedure=['verify the live state against the checkpoint record (verify_live_state)',
-                       'install a policy that provides every required capability',
-                       'commit or explicitly carry any pending DMA before the first block',
-                       'release the seal through release_for_continuation(policy)'])
+                       'pass a continuation_policy.ContinuationPolicy to release_for_continuation; the runtime '
+                       'installs the enforcing ContinuationGuard itself, probes every callback and keeps the seal '
+                       'on any failure',
+                       'pending DMA is validated and committed by the guard before the first block',
+                       'end_continuation() removes the guard and reseals the runtime'])
 
     def release_for_continuation(self, policy):
-        """Install a continuation policy and remove the seal; refuses an incomplete policy or a modified machine.
+        """Install the enforcing continuation guard and remove the seal. Fail-closed and transactional.
 
-        ``policy.provides`` names capabilities; ``policy.install(runtime)`` returns its hook handles.
+        Refused (``BoundaryError``, runtime still sealed): an object that is not a ``ContinuationPolicy`` (declared
+        capability names alone are not trusted), a policy lacking a declared requirement, a second release, a
+        live machine that differs from the final checkpoint, a guard whose installation raises, whose behavioural
+        probe fails, or whose installation changed the machine. Returns the active ``ContinuationGuard``.
         """
+        sealed = self.sealed
+        require(sealed is not None and 'handle' in sealed, 'continuation-not-sealed',
+                'the runtime is not sealed at a checkpoint (already released, or never run)')
+        require(isinstance(policy, cpolicy.ContinuationPolicy), 'incomplete-continuation-policy',
+                f'{type(policy).__name__} is not a ContinuationPolicy; declared capabilities alone are not trusted')
         missing = sorted(set(CONTINUATION_REQUIREMENTS) - set(getattr(policy, 'provides', ())))
         require(not missing, 'incomplete-continuation-policy', f'continuation policy lacks {missing}')
         final = self.checkpoints[max(self.checkpoints, key=CHECKPOINTS.index)]
         self.verify_live_state(final)
-        handles = policy.install(self)
-        if self.sealed is not None:
-            self.h.uc.hook_del(self.sealed.pop('handle'))
-            self.sealed['released'] = True
-        return handles
+        guard = None
+        try:
+            guard = cpolicy.ContinuationGuard(self, policy)
+            guard.install()
+            failed = guard.probe()
+            if failed:
+                raise cpolicy.ContinuationRefused('continuation-policy-probe-failed', f'probe failed: {failed}')
+            self.verify_live_state(final)
+        except (cpolicy.ContinuationRefused, BoundaryError, UcError, Exception) as error:
+            if guard is not None:
+                guard.remove()
+                guard.state = 'install-failed'
+            sealed.setdefault('failed_installations', []).append(
+                dict(policy=getattr(policy, 'name', None), error=type(error).__name__, detail=str(error)))
+            outcome = getattr(error, 'outcome', 'continuation-install-failed')
+            raise BoundaryError(outcome, f'continuation not released: {error}') from error
+        self.h.uc.hook_del(sealed.pop('handle'))
+        sealed.update(released=True, guard=guard)
+        guard.start_pc = self.h.reg('pc')
+        guard.state = 'active'
+        return guard
+
+    def end_continuation(self):
+        """Remove the continuation guard and reseal. Returns the guard summary (terminal record included)."""
+        guard = (self.sealed or {}).get('guard')
+        require(guard is not None, 'continuation-not-released', 'no continuation guard is installed')
+        guard.remove()
+        summary = guard.summary()
+        self.sealed.setdefault('history', []).append(summary)
+        self.sealed.pop('guard')
+        self.sealed['released'] = False
+        self.sealed['handle'] = self.h.uc.hook_add(UC_HOOK_BLOCK, self._sealed_block)
+        return summary
 
     def checkpoint(self, name):
         identity, state, extended = self.state_identity()
@@ -2099,6 +2273,13 @@ def build(directory, group='all', jobs=None, *, cache_dir=None, cache_mode='off'
     if report is not None:
         report.update(cache_mode=cache_mode, cache_dir=str(cache_dir) if cache_dir else None, jobs=jobs,
                       serial=serial, experiments=len(tasks), stats=dict(sorted(stats.items())), rejections=rejections)
+    return assemble(results, group)
+
+
+def assemble(results, group='all'):
+    """The evidence document for ``results`` ({(release, scenario): result}). Pure: no firmware execution, so a
+    campaign whose per-experiment results were executed afresh (possibly across resumed invocations) produces
+    exactly the bytes ``build`` would."""
     releases = {}
     for release in static.RELEASES:
         rows = {name: results[(release, name)] for name in scenario_matrix(release, group)}
@@ -2147,6 +2328,60 @@ def replay(directory, release, scenario, checkpoint, expected_sha256):
 
 def evidence_bytes(doc):
     return startup.evidence_bytes(doc)
+
+
+def with_through(name, through=None):
+    """The scenario ``name`` with an optional earlier stopping checkpoint (identities are unaffected: format 2
+    scenario identities exclude the stopping boundary)."""
+    base = SCENARIOS[name]
+    if through is None or through == base.through:
+        return base
+    if through not in CHECKPOINTS:
+        raise ValueError(f'unknown checkpoint {through}')
+    if CHECKPOINTS.index(through) > CHECKPOINTS.index(base.through):
+        raise ValueError(f'{name} stops at {base.through}; {through} is later')
+    return Scenario(base.name, startup=base.startup, control=base.control, budget=base.budget, through=through)
+
+
+def observe_scenario(directory, release, scenario, detail=False, identity=None):
+    """``observe`` for an explicit Scenario object (used for early stopping checkpoints)."""
+    expected = startup_identities().get((release, scenario.startup))
+    with Release(directory, release) as firmware:
+        if identity is not None:
+            identity.update(verified_expanded_sha256=firmware.identity.get('actual_sha256'),
+                            verified_size=firmware.identity.get('verified_size'))
+        result, runtime = firmware.observe(scenario, detail=detail, expected_b=expected)
+        if runtime is not None:
+            runtime.h.runtime = None
+        result['expected_startup_checkpoint'] = expected
+        return result
+
+
+def compare_with_committed(release, name, result, committed=None):
+    """Classify a fresh result against the committed evidence for (release, scenario).
+
+    ``reproduced``: the complete serialized result is identical. ``prefix-reproduced``: the experiment stopped at
+    an earlier requested checkpoint and every checkpoint record it reached is identical to the committed one.
+    ``mismatch``: anything else; ``differences`` names the differing checkpoints or top-level keys."""
+    doc = committed if committed is not None else json.loads(EVIDENCE.read_bytes())
+    expected = doc['releases'][release]['scenarios'][name]
+    actual = json.loads(static.serial(result))
+    if actual == expected:
+        return dict(status='reproduced', differences=[])
+    def without_through(row):
+        return dict(row, scenario={k: v for k, v in row['scenario'].items() if k != 'through'})
+    if without_through(actual) == without_through(expected):
+        # Terminated (as committed) before the requested stopping checkpoint: the complete record is identical.
+        return dict(status='reproduced', differences=[], note='terminated before the requested checkpoint')
+    reached = actual.get('checkpoints') or {}
+    differing = sorted(k for k, v in reached.items() if expected.get('checkpoints', {}).get(k) != v)
+    through = actual['scenario']['through']
+    stopped_early = through != expected['scenario']['through'] and (actual.get('terminal') or {}).get('outcome') == through
+    if stopped_early and not differing and through in reached:
+        return dict(status='prefix-reproduced', differences=[], through=through,
+                    checkpoints=sorted(reached, key=CHECKPOINTS.index))
+    top = sorted(k for k in set(actual) | set(expected) if actual.get(k) != expected.get(k))
+    return dict(status='mismatch', differences=differing or top, through=through)
 
 
 RUNTIME_SOURCE_PINS = static.ROOT / 'specifications/uboot-runtime-source-references.json'
