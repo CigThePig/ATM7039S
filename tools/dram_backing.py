@@ -43,7 +43,10 @@ class Backing:
         if limit <= 0 or limit % PAGE:
             raise ValueError('backing limit must be a positive multiple of the page size')
         self.uc, self.limit = uc, limit
-        self.mm = mmap.mmap(-1, limit)                 # zero-filled lazily by the host kernel
+        # Private anonymous memory, zero-filled lazily. MAP_PRIVATE is required: with the default MAP_SHARED a
+        # forked branch (checkpoint_branch) would write through to its parent's machine.
+        flags = getattr(mmap, 'MAP_PRIVATE', None)
+        self.mm = mmap.mmap(-1, limit) if flags is None else mmap.mmap(-1, limit, flags=flags)
         self.ptr = ctypes.addressof(ctypes.c_char.from_buffer(self.mm))
         uc._atm_dram_backing = self                    # backing (and its host memory) lives as long as the Uc
         self.ours = {}                                 # begin -> end (inclusive) of host-backed regions

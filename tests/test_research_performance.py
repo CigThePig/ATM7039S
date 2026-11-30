@@ -143,6 +143,22 @@ class Coalescing(unittest.TestCase):
         self.assertEqual([tuple(r) for r in rows], [tuple(r) for r in self.plain['regions']])
 
 
+class ForkIsolation(unittest.TestCase):
+    @unittest.skipUnless(hasattr(__import__('os'), 'fork'), 'needs fork')
+    def test_a_forked_child_cannot_write_into_the_parents_host_backed_memory(self):
+        import os
+        fast = machine(True)
+        uc = fast['backing'].uc
+        before = bytes(uc.mem_read(0x00100000, 64))
+        pid = os.fork()
+        if pid == 0:
+            uc.mem_write(0x00100000, b'\xa5' * 64)
+            os._exit(0 if bytes(uc.mem_read(0x00100000, 64)) == b'\xa5' * 64 else 1)
+        _, status = os.waitpid(pid, 0)
+        self.assertEqual(os.waitstatus_to_exitcode(status), 0)
+        self.assertEqual(bytes(uc.mem_read(0x00100000, 64)), before)
+
+
 class Registers(unittest.TestCase):
     def loader(self):
         h = reloc.RuntimeLoader.__new__(reloc.RuntimeLoader)
