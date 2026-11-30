@@ -15,6 +15,9 @@ jobs:
       - run: sudo apt-get install -y --no-install-recommends busybox dash
       - run: python -m pip install shellcheck-py==0.10.0.1
       - run: python -m unittest discover -s tests -v
+      # Tiered validation, quick level: compile check, committed-evidence digests and ledger checks (the unit tests
+      # ran above). Firmware-backed levels are local and explicitly opted in (docs/research-validation-workflow.md).
+      - run: python tools/validate_research.py quick --no-tests --report quick-validation.json
       - name: Lab launcher self-test (fresh venv, as the operator runs it)
         run: ./start-lab.sh selftest | tee selftest.txt && grep -q 'selftest OK' selftest.txt
       - run: python tools/research.py validate

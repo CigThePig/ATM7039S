@@ -840,7 +840,8 @@ class Runtime:
             uc.hook_add(UC_HOOK_INTR, lambda u, n, x: self.stop('unexpected-cpu-exception', number=n)),
             uc.hook_add(UC_HOOK_CODE, self._routine, begin=self.r['relocate'], end=self.r['fix_done']),
             uc.hook_add(UC_HOOK_MEM_READ, self._source_read, begin=self.st.loaded[0], end=self.st.loaded[2] - 1),
-            # Explicit bound: with SCTLR.M set, unbacked reads need not reach the unmapped callback.
+            # Explicit bound: the early DRAM probe leaves the page at capacity mapped, so reads there never reach
+            # the unmapped callback (MMU on or off; RELOC-CORR-009, unicorn-read-anomaly.json).
             uc.hook_add(UC_HOOK_MEM_READ, self._beyond_read, begin=self.capacity, end=0x7fffffff),
             # Reads that start inside RAM but end beyond it (the start-address range test above misses them).
             uc.hook_add(UC_HOOK_MEM_READ, self._edge_read, begin=self.capacity - 8, end=self.capacity - 1),

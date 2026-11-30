@@ -545,7 +545,8 @@
     "continuation-policy": {
       "description": "Sealed runtime, continuation guard, release and reseal (after the stopping boundary; no reference experiment executes it)",
       "paths": [
-        "tools/continuation_policy.py"
+        "tools/continuation_policy.py",
+        "tools/checkpoint_branch.py"
       ],
       "symbols": {
         "tools/uboot_relocation.py": [
@@ -597,11 +598,7 @@
       "paths": [
         "tools/validate_research.py",
         "tools/benchmark_research.py",
-        "specifications/research-validation-dependencies.json",
-        "tools/hypothesis_audit.py",
-        "tools/unicorn_read_anomaly.py",
-        "evidence/firmware/hypothesis-audit.json",
-        "evidence/firmware/unicorn-read-anomaly.json"
+        "specifications/research-validation-dependencies.json"
       ],
       "impact": "tooling",
       "downstream": [],
@@ -734,6 +731,19 @@
       "tests": [],
       "experiments": [],
       "self_tests": true
+    },
+    "investigations": {
+      "description": "Bounded investigations and their outputs (synthetic sensitivity, emulator behaviour); never reference evidence",
+      "paths": [
+        "tools/hypothesis_audit.py",
+        "tools/unicorn_read_anomaly.py",
+        "evidence/firmware/hypothesis-audit.json",
+        "evidence/firmware/unicorn-read-anomaly.json"
+      ],
+      "impact": "tooling",
+      "downstream": [],
+      "tests": [],
+      "experiments": []
     }
   },
   "quick_tests": [

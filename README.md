@@ -59,6 +59,8 @@ A manufacturer-branded **329-page S500 document** was found and catalogued, with
 
 ## Reproduce and validate
 
+For research changes, use the tiered [validation workflow](docs/research-validation-workflow.md). Start with `python tools/validate_research.py quick` (no firmware, under a minute) and inspect any firmware plan with `--dry-run` first. The repository checks below remain the CI baseline. Agent instructions are in [AGENTS.md](AGENTS.md).
+
 ```sh
 python -m venv .venv
 . .venv/bin/activate

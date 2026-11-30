@@ -1110,6 +1110,44 @@ class FirmwareBacked(unittest.TestCase):
             rt.h.uc.emu_start(pc, 0xffffffff, count=10)
             self.assertEqual(rt.h.reg('pc'), pc)           # resealed
 
+    def test_forked_branches_from_one_replay_equal_fresh_continuation(self):
+        """Checkpoint reuse: two process branches from one replayed G each continue to H and reproduce H's committed
+        digests; a branch that corrupts memory leaves the parent untouched; the parent still equals G."""
+        import checkpoint_branch as cb
+        import continuation_policy as cp
+        if not cb.available():
+            self.skipTest('process branching needs fork')
+        reloc = self.reloc
+        run = self.doc['releases']['koriki-v1.0']['scenarios']['sd2-reference']['checkpoints']
+
+        def to_h(rt, record):
+            guard = rt.release_for_continuation(cp.ContinuationPolicy(stop_at=(rt._checkpoint_pc('board-init-r-entry'),),
+                                                                      budget=1000))
+            guard.run()
+            return dict(outcome=guard.terminal['outcome'], blocks=rt.blocks + guard.blocks,
+                        block_trace_sha256=rt.block_trace.hexdigest(), cpu_write_trace_sha256=rt.write_trace.hexdigest(),
+                        mmio_trace_sha256=rt.mmio_trace.hexdigest(), machine_sha256=reloc.sd2.digest(rt.st.machine()))
+
+        def corrupt(rt, record):
+            rt.h.uc.mem_write(rt.dest, b'\xff' * 64)
+            rt.h.setreg('r4', 0x1234)
+            return rt.verify_live_state(record)          # raises in the child: the corruption is visible there
+        expected = {k: run['board-init-r-entry'][k] for k in ('blocks', 'block_trace_sha256', 'cpu_write_trace_sha256',
+                                                               'mmio_trace_sha256', 'machine_sha256')}
+        with reloc.replay(FW, 'koriki-v1.0', 'sd2-reference', 'relocated-bss-cleared',
+                          run['relocated-bss-cleared']['sha256']) as (rt, record):
+            first, _ = cb.branch(rt, record, to_h)
+            bad, _ = cb.branch(rt, record, corrupt)
+            second, _ = cb.branch(rt, record, to_h)
+            self.assertTrue(first['ok'] and second['ok'], (first, second))
+            self.assertFalse(bad['ok'])
+            self.assertIn('differs from checkpoint', bad['error'])
+            for result in (first['result'], second['result']):
+                self.assertEqual(result.pop('outcome'), 'continuation-boundary')
+                self.assertEqual(result, expected)
+            rt.verify_live_state(record)
+            self.assertIn('handle', rt.sealed)
+
     def test_guarded_continuation_from_G_reproduces_checkpoint_H_march_family(self):
         """Original instructions under the guard reach H with H's committed machine and trace digests."""
         self.guarded_g_to_h('koriki-v1.0')
