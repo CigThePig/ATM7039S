@@ -199,6 +199,71 @@ class Lifetimes(unittest.TestCase):
         self.assertIn('live-object-larger-than-chunk', kinds(alloc.reconcile(state, life3)))
 
 
+class _Obs:
+    """Minimal observer for ArenaWrites: no outstanding call, a lifetime table, a fixed PC."""
+    def __init__(self, life):
+        self.stack, self.lifetimes, self.sequence, self.slot, self.clock = [], life, 1, 7, 10
+        self.rt = type('Rt', (), dict(linked=staticmethod(lambda a: a)))()
+        self.h = type('H', (), dict(reg=staticmethod(lambda name: 0x1234)))()
+
+
+class ArenaWriteClassification(unittest.TestCase):
+    def setUp(self):
+        life = alloc.Lifetimes()
+        self.a = life.allocate(HEAP + 8, 0x18, dict(sequence=0, operation='malloc'), 0)    # chunk [HEAP, HEAP+0x20)
+        self.b = life.allocate(HEAP + 0x28, 0x10, dict(sequence=1, operation='malloc'), 1)  # chunk [HEAP+0x20, +0x38)
+        f = life.allocate(HEAP + 0x40, 0x10, dict(sequence=2, operation='malloc'), 2)
+        life.release(HEAP + 0x40, dict(sequence=3, operation='free'), 3)
+        self.w = alloc.ArenaWrites(_Obs(life), None, read_brk=lambda: HEAP + 0x1000)
+
+    def test_the_complete_store_extent_is_classified(self):
+        c = self.w.classify
+        self.assertEqual(c(HEAP + 8, 4), 'user-live')
+        self.assertEqual(c(HEAP + 0x1c, 4), 'user-live')                     # last word of the requested range
+        self.assertEqual(c(HEAP + 0x1e, 4), 'crossing:user-live+header-live')  # runs into the next chunk header
+        self.assertEqual(c(HEAP + 0x24, 8), 'crossing:header-live+user-live')
+        self.assertEqual(c(HEAP + 0x34, 8), 'crossing:user-live+heap-untracked')    # b ends 0x38; f's header
+        self.assertEqual(c(HEAP + 0x3c, 8), 'crossing:heap-untracked+freed')
+        self.assertEqual(c(HEAP + 0xff8, 0x10), 'crossing:heap-untracked+unallocated')
+        self.assertEqual(c(HEAP + 0x40, 4), 'freed')
+        self.assertEqual(c(HEAP + 0x2000, 4), 'unallocated')
+
+    def test_prev_size_word_belongs_to_the_previous_in_use_chunk(self):
+        life = alloc.Lifetimes()
+        life.allocate(HEAP + 8, 12, dict(sequence=0, operation='malloc'), 0)      # chunk 16: user [+8, +20)
+        life.allocate(HEAP + 0x18, 8, dict(sequence=1, operation='malloc'), 1)    # next chunk at +0x10
+        w = alloc.ArenaWrites(_Obs(life), None, read_brk=lambda: HEAP + 0x1000)
+        self.assertEqual(w.classify(HEAP + 0x10, 4), 'user-live')                  # prev_size lent to the first
+        self.assertEqual(w.classify(HEAP + 0x12, 4), 'crossing:user-live+header-live')
+        self.assertEqual(w.classify(HEAP + 0x14, 4), 'header-live')                # the size field never is
+
+    def test_span_aggregation_keeps_descending_interleaved_and_separated_stores(self):
+        w = self.w
+        for address in (HEAP + 0x1000 + 0x40 - 4 * k for k in range(16)):   # descending, contiguous
+            w.on_write(None, 0, address, 4, 0, None)
+        w.on_write(None, 0, HEAP + 0x3000, 4, 0, None)                      # separated
+        w.on_write(None, 0, HEAP + 0x1002, 4, 0, None)                      # overlapping, out of order
+        w.on_write(None, 0, HEAP + 0x2000, 4, 0, None)                      # lower than the last span
+        spans = w.summary()['unallocated']['spans']
+        self.assertEqual(spans, [[HEAP + 0x1002, HEAP + 0x1044], [HEAP + 0x2000, HEAP + 0x2004],
+                                 [HEAP + 0x3000, HEAP + 0x3004]])
+        self.assertEqual(w.summary()['unallocated']['stores'], 19)
+        w.on_write(None, 0, HEAP + 0x1e, 4, 0, None)
+        self.assertEqual(w.summary()['detail'][-1]['kind'], 'crossing:user-live+header-live')
+
+
+class VersionedLifetimes(unittest.TestCase):
+    def test_in_place_resize_keeps_every_extent(self):
+        life = alloc.Lifetimes()
+        o = life.allocate(HEAP + 8, 0x10, dict(sequence=0, operation='malloc'), 1)
+        life.resize(o, 0x100, dict(sequence=5, operation='realloc'), 9)
+        self.assertEqual([(v['size'], v['clock']) for v in o['versions']], [(0x10, 1), (0x100, 9)])
+        self.assertEqual((o['size'], o['acquired']), (0x100, 1))
+        life.release(HEAP + 8, dict(sequence=6, operation='free'), 12)
+        self.assertEqual((o['released'], o['released_by']), (12, 6))
+        self.assertEqual(life.freed_ranges[-1], (HEAP + 8, HEAP + 8 + 0x100, o['id']))
+
+
 class BinInitialisation(unittest.TestCase):
     def test_link_time_bins(self):
         words = [0, 0] + [w for i in range(alloc.NAV) for w in (AV + 8 * i, AV + 8 * i)]

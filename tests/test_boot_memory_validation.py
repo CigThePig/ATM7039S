@@ -109,8 +109,42 @@ class Accesses(unittest.TestCase):
             self.access(0x50, 4, 'x'),                                            # outside every region
             self.access(0xfffffffe, 4, 'x'), self.access(0x10, -1, 'x'),          # 32-bit wrap, negative size
         ), ['owned', 'conflicting', 'attempted-prevented', 'attempted-committed', 'owned', 'out-of-bounds',
-            'crosses-boundary', 'out-of-bounds-prevented', 'conflicting', 'unowned', 'invalid-interval',
+            'crosses-boundary', 'out-of-bounds-prevented', 'unauthorized', 'unowned', 'invalid-interval',
             'invalid-interval'])
+
+    def test_authorization_covers_the_complete_interval(self):
+        """Negative controls: an access is owned only if every byte lies in a live authorizing region."""
+        rows = bmv.verify(self.regions + [R('obj2', 0x2200, 0x2300, kind='allocation', owner='driver', parent='heap')],
+                          CAP, [
+            self.access(0x20f8, 0x10, 'driver', writer='obj'),          # starts inside obj, runs into top
+            self.access(0x2000, 0x300, 'driver', writer='obj'),         # spans obj, a gap and obj2 (same owner)
+            self.access(0x2000, 0x100, 'driver', writer='obj'),         # exactly obj
+            self.access(0x20fe, 0x4, 'driver', writer='obj'),           # 2 bytes in obj, 2 bytes beyond it
+            self.access(0x2400, 0x4, 'driver', writer='obj'),           # entirely outside the writer
+            self.access(0x50, 0x4, 'x', writer=None),                   # outside every region
+        ])['accesses']
+        self.assertEqual([r['class'] for r in rows], ['partially-authorized', 'partially-authorized', 'owned',
+                                                       'partially-authorized', 'unauthorized', 'unowned'])
+        self.assertEqual(rows[0]['unauthorized'], [[0x2100, 0x2108]])
+        self.assertEqual(rows[1]['unauthorized'], [[0x2100, 0x2200]])        # the gap between the two objects
+        self.assertEqual(rows[3]['unauthorized'], [[0x2100, 0x2102]])
+        self.assertIn('top', rows[0]['claimed_by'])
+
+    def test_containers_inactive_and_unknown_writers_do_not_authorize(self):
+        rows = bmv.verify(self.regions, CAP, [
+            self.access(0x3000, 4, 'env', when='slot-8', writer='freed'),     # writer region released at slot-6
+            self.access(0x3000, 4, 'env', when='slot-5', writer='freed'),     # while it is live
+            self.access(0x2000, 4, 'driver', writer='nobody'),
+            self.access(0x5000, 4, 'driver', writer='obj'),                   # heap (obj's container) is no authority
+        ])['accesses']
+        self.assertEqual([r['class'] for r in rows], ['writer-not-live', 'owned', 'unknown-writer', 'unauthorized'])
+
+    def test_an_operation_region_never_authorizes_itself(self):
+        regions = self.regions + [R('dma-0', 0x6000, 0x6100, kind='dma', owner='mmc-dma')]
+        rows = bmv.verify(regions, CAP, [self.access(0x6000, 0x100, 'mmc-dma', writer='dma-0'),
+                                          self.access(0x2000, 0x100, 'driver', writer='obj')])['accesses']
+        self.assertEqual(rows[0]['class'], 'unauthorized')            # only the heap and top claim that memory
+        self.assertEqual(rows[1]['class'], 'owned')
 
     def test_conflict_names_regions_and_crossing(self):
         row = bmv.verify(self.regions, CAP, [self.access(0x7ff0, 0x20, 'allocator', writer='top')])['accesses'][0]

@@ -440,17 +440,48 @@ def summarize(state):
 
 # ------------------------------------------------------------------------------------------ lifetime bookkeeping
 class Lifetimes:
-    """Object identities from the observed operation history (independent of the chunk metadata)."""
+    """Object identities from the observed operation history (independent of the chunk metadata).
+
+    Time is the observer's ``clock``: it advances once at every allocator entry and once at every return, so
+    acquisition (the allocating call's return), resizing (an in-place ``realloc``'s return) and release (``free``'s
+    entry, or a moving ``realloc``'s return) are ordered even for nested calls. An object keeps every extent it ever
+    had in ``versions`` (``size`` and ``chunk_size`` from ``clock`` on); ``size`` is only the current extent and
+    never rewrites an earlier one."""
 
     def __init__(self):
         self.live = {}            # user pointer -> object
         self.objects = []
         self.freed_ranges = []    # (start, end, object id) of released user ranges, most recent last
 
-    def allocate(self, pointer, size, event):
+    @classmethod
+    def seed(cls, objects):
+        """Rebuild the table from an earlier run's object rows (``uboot_memory.object_row``), live and released, so a
+        continuation keeps object identities, extents and the freed ranges used to classify later stores."""
+        life = cls()
+        for row in sorted(objects, key=lambda o: o['id']):
+            obj = dict(row, chunk=row['pointer'] - 8, released_by=row.get('released_by'),
+                       released=row.get('released'), reuses=row.get('reuses'),
+                       versions=[dict(v) for v in row['versions']])
+            if len(life.objects) != obj['id']:
+                raise ValueError('object identities are not contiguous')
+            life.objects.append(obj)
+            if obj['released_by'] is None:
+                life.live[obj['pointer']] = obj
+            else:
+                life.freed_ranges.append((obj['pointer'], obj['pointer'] + max(max(v['size'] for v in obj['versions']),
+                                                                            1), obj['id']))
+        return life
+
+    @staticmethod
+    def _chunk_size(size):
+        return request2size(size) if size < 1 << 31 else None
+
+    def allocate(self, pointer, size, event, clock=None):
         obj = dict(id=len(self.objects), pointer=pointer, size=size, chunk=pointer - 8,
-                   chunk_size=request2size(size) if size < 1 << 31 else None, allocated_by=event['sequence'],
-                   operation=event['operation'], released_by=None, reuses=None)
+                   chunk_size=self._chunk_size(size), allocated_by=event['sequence'],
+                   operation=event['operation'], released_by=None, reuses=None, acquired=clock, released=None,
+                   versions=[dict(size=size, chunk_size=self._chunk_size(size), clock=clock,
+                                  event=event['sequence'])])
         for start, end, oid in reversed(self.freed_ranges):
             if start < pointer + max(size, 1) and pointer < end:
                 obj['reuses'] = oid
@@ -461,12 +492,20 @@ class Lifetimes:
         self.objects.append(obj)
         return obj
 
-    def release(self, pointer, event):
+    def resize(self, obj, size, event, clock=None):
+        """An in-place resize: a new version from ``clock``; the earlier extents stay recorded."""
+        obj['versions'].append(dict(size=size, chunk_size=self._chunk_size(size), clock=clock,
+                                    event=event['sequence']))
+        obj['size'], obj['chunk_size'] = size, self._chunk_size(size)
+        obj.setdefault('resized_by', []).append(event['sequence'])
+
+    def release(self, pointer, event, clock=None):
         obj = self.live.pop(pointer, None)
         if obj is None:
             return None
         obj['released_by'] = event['sequence']
-        self.freed_ranges.append((pointer, pointer + max(obj['size'], 1), obj['id']))
+        obj['released'] = clock
+        self.freed_ranges.append((pointer, pointer + max(max(v['size'] for v in obj['versions']), 1), obj['id']))
         return obj
 
 
@@ -485,6 +524,7 @@ class Observer:
         self.arena = arena
         self.events, self.pending = [], {}
         self.sequence = 0
+        self.clock = 0            # advances at every allocator entry and every return (see Lifetimes)
         self.stack = []           # outstanding calls, innermost last
         self.lifetimes = Lifetimes()
         self.slot = None
@@ -516,7 +556,8 @@ class Observer:
         lr, sp = h.reg('lr'), h.reg('sp')
         event = dict(sequence=self.sequence, operation=name, arguments=args, caller=self.rt.linked(lr - 4),
                      return_address=lr, depth=len(self.stack), slot=self.slot, entry_pc=address,
-                     linked_pc=self.rt.linked(address))
+                     linked_pc=self.rt.linked(address), entry_clock=self.clock)
+        self.clock += 1
         if self.stack:
             event['parent'] = self.stack[-1]['sequence']
         if name == 'calloc':
@@ -555,24 +596,28 @@ class Observer:
             if len(calls) > 1:
                 event['tail_call_chain'] = [e['sequence'] for e in calls]
             event['result'] = result
+            event['return_clock'] = self.clock
+            self.clock += 1
             self._lifetime(event, result)
             self.events.append(event)
 
     def _lifetime(self, event, result):
         op, outer = event['operation'], event['depth'] == 0
         lo, hi = self.arena
+        done = event['return_clock']
         if op in ('malloc', 'calloc', 'memalign') and outer:
             if result:
                 event['result_class'] = 'inside-arena' if lo <= result - 8 and result + event['requested'] <= hi \
                     else 'outside-arena'
-                obj = self.lifetimes.allocate(result, event['requested'], event)
+                obj = self.lifetimes.allocate(result, event['requested'], event, done)
                 event['object'] = obj['id']
                 if obj['reuses'] is not None:
                     event['reuses_object'] = obj['reuses']
             else:
                 event['result_class'] = 'null'
         elif op == 'free' and outer:
-            obj = self.lifetimes.release(event['arguments'][0], event)
+            # Ownership ends when free is entered: from then on the allocator may write the chunk.
+            obj = self.lifetimes.release(event['arguments'][0], event, event['entry_clock'])
             event['object'] = obj['id'] if obj else None
             event['release_class'] = 'null-pointer' if not event['arguments'][0] else \
                 'released' if obj else 'unknown-pointer'
@@ -589,15 +634,15 @@ class Observer:
             prior = self.lifetimes.live.get(old)
             if result and old:
                 if result == old and prior is not None:
-                    prior['size'] = size
-                    prior.setdefault('resized_by', []).append(event['sequence'])
+                    self.lifetimes.resize(prior, size, event, done)
                     event['object'] = prior['id']
                 else:
                     if prior is not None:
-                        self.lifetimes.release(old, event)
-                    event['object'] = self.lifetimes.allocate(result, size, event)['id']
+                        # The old data is read until realloc returns (memcpy), so it is released at the return.
+                        self.lifetimes.release(old, event, done)
+                    event['object'] = self.lifetimes.allocate(result, size, event, done)['id']
             elif result:
-                event['object'] = self.lifetimes.allocate(result, size, event)['id']
+                event['object'] = self.lifetimes.allocate(result, size, event, done)['id']
 
     # summaries -----------------------------------------------------------------------------------------------
     def outer(self):
@@ -640,13 +685,23 @@ def reconcile(state, lifetimes, *, internal_chunks=()):
 class ArenaWrites:
     """Classify every CPU store inside the arena against the allocator's own state at store time.
 
-    Categories: ``allocator`` (an allocator call is outstanding, including its memset/memcpy), ``user-live``
-    (inside the user range of a live object), ``header-live`` (a live chunk's 8-byte header by non-allocator code),
-    ``freed`` (inside a released object's range that no live object covers), ``unallocated`` (at or above the
-    break at store time: not part of any chunk), ``heap-untracked`` (below the break but in no observed object)."""
+    The complete store extent ``[address, address + size)`` is classified: it is split wherever the class can
+    change (a chunk header, a requested-range end, a chunk end, the break, a freed range) and the store's class is
+    the single class of its pieces, or ``crossing:<a>+<b>`` when they differ. Classes: ``allocator`` (an allocator
+    call is outstanding, including its memset/memcpy), ``user-live`` (inside the requested range of a live object),
+    ``user-live-padding`` (beyond the requested size but inside the object's chunk), ``header-live`` (a live chunk's
+    8-byte header), ``freed`` (a released object's range that no live object covers), ``unallocated`` (at or above
+    the break), ``heap-untracked`` (below the break in no observed object).
 
-    def __init__(self, observer, brk_address):
+    Coverage spans are merged in both directions and re-merged after sorting, so descending or interleaved stores
+    keep their coverage."""
+
+    DETAILED = None     # every class except allocator, user-live and unallocated is recorded store by store
+    ORDINARY = ('allocator', 'user-live', 'unallocated')
+
+    def __init__(self, observer, brk_address, read_brk=None):
         self.obs, self.brk_address = observer, brk_address
+        self.read_brk = read_brk
         self.counts = Counter()
         self.spans = {}
         self.sites = {}
@@ -654,10 +709,11 @@ class ArenaWrites:
         self.detail = []
         self.last_freed = None
         self._seq = None
-
-    DETAILED = ('freed', 'heap-untracked', 'header-live', 'user-live-padding')
+        self.slot_spans = {}      # (class, runtime slot) -> spans, for classes other than allocator and user-live
 
     def _brk(self):
+        if self.read_brk is not None:
+            return self.read_brk()
         return struct.unpack('<I', bytes(self.obs.h.uc.mem_read(self.brk_address, 4)))[0]
 
     def refresh(self):
@@ -665,44 +721,71 @@ class ArenaWrites:
         self._starts = sorted(p - 8 for p in live)
         self._rows = {p - 8: o for p, o in live.items()}
 
+    def _piece(self, a, brk):
+        """(class, exclusive limit up to which that class holds) at address ``a``."""
+        i = bisect_right(self._starts, a) - 1
+        nxt = self._starts[i + 1] if i + 1 < len(self._starts) else U32
+        if i >= 0:
+            chunk = self._starts[i]
+            obj = self._rows[chunk]
+            user_end = obj['pointer'] + max(obj['size'], 1)
+            chunk_end = chunk + (obj['chunk_size'] or 0)
+            if a < chunk + 8:
+                # An in-use chunk lends its prev_size word to the preceding in-use chunk's user range (dlmalloc
+                # usable size = chunk size - 4): a store there by the previous object's code is a user store.
+                if a < chunk + SIZE_SZ and i > 0:
+                    prev = self._rows[self._starts[i - 1]]
+                    prev_end = prev['pointer'] + max(prev['size'], 1)
+                    if a < prev_end:
+                        return 'user-live', min(prev_end, chunk + SIZE_SZ)
+                return 'header-live', min(chunk + 8, nxt)
+            if a < user_end:
+                return 'user-live', min(user_end, nxt)
+            if a < chunk_end:
+                return 'user-live-padding', min(chunk_end, nxt)
+        if a >= brk:
+            return 'unallocated', U32
+        limit = min(nxt, brk)
+        for start, end, oid in reversed(self.obs.lifetimes.freed_ranges[-256:]):
+            if start <= a < end:
+                self.last_freed = oid
+                return 'freed', min(end, limit)
+            if a < start < limit:
+                limit = start
+        return 'heap-untracked', limit
+
     def classify(self, address, size):
         if self.obs.stack:
             return 'allocator'
-        live = self.obs.lifetimes.live
         if self._seq != self.obs.sequence:
             self.refresh()
             self._seq = self.obs.sequence
-        i = bisect_right(self._starts, address) - 1
-        if i >= 0:
-            chunk = self._starts[i]
-            obj = self._rows.get(chunk)
-            if obj is not None and obj['pointer'] in live:
-                if address < chunk + 8:
-                    return 'header-live'
-                if address < obj['pointer'] + max(obj['size'], 1):
-                    return 'user-live'
-                if address < chunk + (obj['chunk_size'] or 0):
-                    return 'user-live-padding'
-        if address >= self._brk():
-            return 'unallocated'
-        for start, end, oid in reversed(self.obs.lifetimes.freed_ranges[-256:]):
-            if start <= address < end:
-                self.last_freed = oid
-                return 'freed'
-        return 'heap-untracked'
+        brk = self._brk()
+        end, cursor, kinds = address + max(size, 1), address, []
+        while cursor < end:
+            kind, limit = self._piece(cursor, brk)
+            if kind not in kinds:
+                kinds.append(kind)
+            cursor = max(cursor + 1, min(end, limit))
+        return kinds[0] if len(kinds) == 1 else 'crossing:' + '+'.join(kinds)
+
+    @staticmethod
+    def add_span(spans, lo, hi):
+        if spans and spans[-1][0] <= hi and lo <= spans[-1][1]:
+            spans[-1][0], spans[-1][1] = min(spans[-1][0], lo), max(spans[-1][1], hi)
+        else:
+            spans.append([lo, hi])
 
     def on_write(self, uc, access, address, size, value, user):
         kind = self.classify(address, size)
         self.counts[kind] += 1
-        span = self.spans.setdefault(kind, [])
-        if span and span[-1][1] >= address:
-            span[-1][1] = max(span[-1][1], address + size)
-        else:
-            span.append([address, address + size])
-        if kind in self.DETAILED and len(self.detail) < 512:
+        self.add_span(self.spans.setdefault(kind, []), address, address + size)
+        if kind not in ('allocator', 'user-live'):
+            self.add_span(self.slot_spans.setdefault((kind, self.obs.slot), []), address, address + size)
+        if kind not in self.ORDINARY and len(self.detail) < 512:
             row = dict(kind=kind, address=address, width=size, linked_pc=self.obs.rt.linked(self.obs.h.reg('pc')),
-                       slot=self.obs.slot, after_event=self.obs.sequence - 1)
-            if kind == 'freed':
+                       slot=self.obs.slot, after_event=self.obs.sequence - 1, clock=self.obs.clock)
+            if 'freed' in kind and self.last_freed is not None:
                 row['freed_object'] = self.last_freed
                 obj = self.obs.lifetimes.objects[self.last_freed]
                 row['released_by'] = obj['released_by']
@@ -714,17 +797,24 @@ class ArenaWrites:
             if len(sites) < 64 or pc in sites:
                 sites[pc] += 1
 
+    @staticmethod
+    def merged(spans):
+        out = []
+        for lo, hi in sorted(spans):
+            if out and lo <= out[-1][1]:
+                out[-1][1] = max(out[-1][1], hi)
+            else:
+                out.append([lo, hi])
+        return out
+
     def summary(self):
         out = {}
         for kind, spans in sorted(self.spans.items()):
-            merged = []
-            for lo, hi in sorted(spans):
-                if merged and lo <= merged[-1][1]:
-                    merged[-1][1] = max(merged[-1][1], hi)
-                else:
-                    merged.append([lo, hi])
+            merged = self.merged(spans)
             out[kind] = dict(stores=self.counts[kind], bytes=sum(b - a for a, b in merged), span_count=len(merged),
                              spans_sha256=hashlib.sha256(repr(merged).encode()).hexdigest(),
                              spans=merged[:24], sites=dict(sorted(self.sites.get(kind, Counter()).most_common(12))))
         out['detail'] = self.detail
+        out['by_slot'] = [[kind, slot, self.merged(spans)[:64]] for (kind, slot), spans in
+                          sorted(self.slot_spans.items(), key=lambda kv: (kv[0][0], -1 if kv[0][1] is None else kv[0][1]))]
         return out

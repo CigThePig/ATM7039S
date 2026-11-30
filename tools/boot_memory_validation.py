@@ -189,53 +189,92 @@ def live_at(region, when):
     return (s is None or s <= t) and (e is None or t < e)
 
 
+CLAIMS = ('reservation', 'unallocated', 'free')     # claims on memory that hold no data of their own
+OPERATIONS = ('dma',)                                # transfers: never owners, never authorize an access
+
+
+def _uncovered(start, end, spans):
+    out, cursor = [], start
+    for lo, hi in sorted(spans):
+        if hi <= cursor or lo >= end:
+            continue
+        if lo > cursor:
+            out.append([cursor, lo])
+        cursor = max(cursor, hi)
+        if cursor >= end:
+            break
+    if cursor < end:
+        out.append([cursor, end])
+    return out
+
+
 def classify_access(x, regions, by_id, capacity):
-    """``x``: dict(id, start, size, when, owner, writer_region, kind ('cpu-write'|'dma-write'|'read'), state)."""
+    """Classify one access ``x`` = dict(id, start, size, when, owner, writer_region, kind, state, evidence).
+
+    Authorization is established for the *complete* half-open interval: it is the union of the writer region (only
+    if it is live at ``when``) and every live region of the access's owner. Containers of the writer (its ancestors,
+    e.g. the heap arena around an object) do not authorize anything. Classes, in precedence order:
+
+    ``invalid-interval``, ``out-of-bounds`` / ``crosses-boundary`` (capacity; ``-prevented`` if not committed),
+    ``unknown-writer`` (names a region that does not exist), ``writer-not-live``, ``conflicting`` (a live data
+    region of another owner overlaps; ``attempted-*`` when a guard stopped it), ``owned`` (fully authorized; other
+    owners' claims are listed in ``also_claimed_by``), ``partially-authorized`` (some bytes are outside every
+    authorizing region; listed in ``unauthorized``), ``unauthorized`` (no byte authorized, inside another owner's
+    claim) and ``unowned`` (no byte authorized and no live region at all)."""
     start, size = x['start'], x['size']
-    row = dict(id=x['id'], kind=x.get('kind', 'cpu-write'), interval=[start, start + size], when=x['when'])
-    if size < 0 or start < 0 or start + size > iv.U32:
+    end = start + size
+    row = dict(id=x['id'], kind=x.get('kind', 'cpu-write'), interval=[start, end], when=x['when'])
+    row['evidence'] = x.get('evidence')
+    if size < 0 or start < 0 or end > iv.U32:
         row['class'] = 'invalid-interval'
         return row
-    if start + size > capacity:
+    if end > capacity:
         row['class'] = 'out-of-bounds' if start >= capacity else 'crosses-boundary'
-        row['beyond'] = [max(start, capacity), start + size]
+        row['beyond'] = [max(start, capacity), end]
         if x.get('state') in ('not-committed', 'prevented'):
             row['class'] += '-prevented'
         return row
-    live = [r for r in regions if r['kind'] not in ('ram', 'not-ram') and live_at(r, x['when']) and
-            iv.overlaps(r['start'], r['end'], start, start + size)]
     writer = x.get('writer_region')
-    chain = set([writer] + ancestors(by_id[writer], by_id)) if writer in by_id else set()
-    foreign = []
+    if writer is not None and writer not in by_id:
+        row['class'] = 'unknown-writer'
+        return row
+    if writer is not None and not live_at(by_id[writer], x['when']):
+        row['class'] = 'writer-not-live'
+        row['writer_lifetime'] = by_id[writer].get('lifetime')
+        return row
+    live = [r for r in regions if r['kind'] not in ('ram', 'not-ram') + OPERATIONS and live_at(r, x['when']) and
+            iv.overlaps(r['start'], r['end'], start, end)]
+    authorizing = [r for r in live if r['id'] == writer or (r.get('owner') == x.get('owner'))]
+    auth_ids = {r['id'] for r in authorizing}
+    containers = set(ancestors(by_id[writer], by_id)) if writer is not None else set()
+    conflicts, claims = [], []
     for r in live:
-        if r['id'] in chain or r.get('owner') == x.get('owner'):
+        if r['id'] in auth_ids or r['id'] in containers:
             continue
-        if writer in by_id and r['id'] in ancestors(by_id[writer], by_id):
+        if writer is not None and writer in ancestors(r, by_id) and r['kind'] in ('free', 'unallocated'):
             continue
-        if writer in by_id and writer in ancestors(r, by_id) and r['kind'] in ('free', 'unallocated'):
-            continue
-        foreign.append(r)
-    # Claims that do not hold data of their own (a reservation, the allocator's free or unallocated space) do not
-    # make an access by the owner of a live occupancy covering it a conflict; they are reported alongside.
-    claims = [r for r in foreign if r['kind'] in ('reservation', 'unallocated', 'free')]
-    own = [r for r in live if r.get('owner') == x.get('owner') and r['start'] <= start and start + size <= r['end']]
-    if own and claims:
-        foreign = [r for r in foreign if r not in claims]
-        row['also_claimed_by'] = sorted(r['id'] for r in claims)
-    if not live:
-        row['class'] = 'unowned'
-    elif not foreign:
-        row['class'] = 'owned'
-    else:
-        partial = [r['id'] for r in foreign if not (r['start'] <= start and start + size <= r['end'])]
+        (claims if r['kind'] in CLAIMS else conflicts).append(r)
+    uncovered = _uncovered(start, end, [(r['start'], r['end']) for r in authorizing])
+    if conflicts:
         row['class'] = 'conflicting'
-        row['with'] = sorted(r['id'] for r in foreign)
+        row['with'] = sorted(r['id'] for r in conflicts)
+        partial = [r['id'] for r in conflicts if not (r['start'] <= start and end <= r['end'])]
         if partial:
             row['crosses'] = partial
-    state = x.get('state')
-    if state in ('prevented', 'not-committed') and row['class'] == 'conflicting':
-        row['class'] = 'attempted-prevented'
-    elif state == 'attempted-committed' and row['class'] == 'conflicting':
-        row['class'] = 'attempted-committed'
-    row['evidence'] = x.get('evidence')
+        state = x.get('state')
+        if state in ('prevented', 'not-committed'):
+            row['class'] = 'attempted-prevented'
+        elif state == 'attempted-committed':
+            row['class'] = 'attempted-committed'
+    elif not uncovered:
+        row['class'] = 'owned'
+        if claims:
+            row['also_claimed_by'] = sorted(r['id'] for r in claims)
+    elif uncovered != [[start, end]]:
+        row['class'] = 'partially-authorized'
+        row['unauthorized'] = uncovered
+    else:
+        row['class'] = 'unauthorized' if claims else 'unowned'
+    if uncovered and claims:
+        row['claimed_by'] = sorted(r['id'] for r in claims)
     return row

@@ -2198,7 +2198,7 @@ Limits: Static structure plus executed calls; source names are correspondences t
 
 ## BOOT-042
 
-For all ten release/medium references, every allocator operation from board_init_r to the first main_loop entry was observed through the continuation guard (H to I) and the end state equals the committed checkpoint I (machine and all trace digests). The decoded heap at I passes the independent chunk/bin verifier with no finding and reconciles exactly with the operation history (every in-use chunk is a live object and vice versa). No non-allocator store touched chunk headers, freed memory or padding.
+For all ten release/medium references, every allocator operation from board_init_r to the first main_loop entry was observed through the continuation guard (H to I) and the end state equals the committed checkpoint I (machine and all trace digests). The decoded heap at I passes the independent chunk/bin verifier with no finding and reconciles exactly with the operation history (every in-use chunk is a live object and vice versa). Every non-allocator store, classified over its complete extent, lies in a live object's requested range or above the break; none touched chunk headers, freed memory or padding. The same holds through the command-loop continuation to bootm, with the H to I history carried forward.
 
 **Confidence:** strongly-supported · **Scope:** release-binary · **Validation:** reproducible-emulation
 

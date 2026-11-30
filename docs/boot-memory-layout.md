@@ -35,7 +35,7 @@ Intervals are half-open `[start, end)`. *Lifetime* is the first boundary where t
 
 ## Relationships the verifier reports
 
-`tools/boot_memory_validation.py` classifies every overlapping pair and every observed access. For all ten references it finds no malformed region and every observed CPU store and DMA write it is given is `owned`.
+`tools/boot_memory_validation.py` classifies every overlapping pair and every observed access. For all ten references it finds no malformed region, and every observed display store and DMA write it is given is `owned`. Authorization is established over the complete interval, by a live writer region or by live regions of the same owner. A DMA transfer never authorizes itself: it must fit inside a buffer established independently (live object, stack at or above SP, relocated BSS).
 
 | Relationship | Class | Meaning |
 |---|---|---|

@@ -73,7 +73,7 @@ class CommittedAllocatorEvidence(unittest.TestCase):
 
     def test_arena_writes_have_no_unexpected_classes(self):
         for key, row in self.doc['references'].items():
-            classes = set(row['arena_writes']) - {'detail'}
+            classes = set(row['arena_writes']) - {'detail', 'by_slot'}
             self.assertTrue(classes <= {'allocator', 'user-live', 'unallocated'}, (key, classes))
             self.assertEqual(row['arena_writes']['detail'], [], key)
 
@@ -105,6 +105,39 @@ class CommittedAllocatorEvidence(unittest.TestCase):
                         self.assertTrue(call['abi_preserved'], (key, e['experiment'], call))
 
 
+class CampaignRecords(unittest.TestCase):
+    """Resume accepts only results bound to the current identity that are not failures; stage 2 waits for stage 1."""
+
+    def test_identity_binding_failures_and_staging(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            r, s = mem.STRESS_RUNS[0]
+            self.assertEqual(mem.campaign_jobs('FW', out, 'all', stage=2), [])        # no lifetimes yet
+            ident = mem.job_identity('lifetimes', r, s, None)
+            path = out / f'lifetimes--{r}--{s}.json'
+            row = dict(display=dict(calls=[], bulk=[]))
+
+            def write(**doc):
+                mem._write_atomic(path, json.dumps(dict(dict(campaign_format=mem.CAMPAIGN_FORMAT, identity=ident,
+                                                             result=row), **doc)))
+            write()
+            self.assertEqual(mem.load_result(path, ident), row)
+            self.assertFalse(Path(str(path) + '.tmp').exists())
+            self.assertIsNone(mem.load_result(path, '0' * 64))                           # other implementation
+            write(campaign_format=1)
+            self.assertIsNone(mem.load_result(path, ident))                              # older record format
+            write(result=dict(error='RuntimeError: x'))
+            self.assertIsNone(mem.load_result(path, ident))                              # failure record
+            path.write_text('{"truncated": ')
+            self.assertIsNone(mem.load_result(path, ident))
+            write()
+            stage2 = mem.campaign_jobs('FW', out, 'all', stage=2)
+            self.assertEqual(sorted(j[0] for j in stage2 if j[2] == r), ['main-loop', 'stress'])
+            for j in stage2:
+                self.assertEqual(j[7], row)                                             # dependency passed on
+                self.assertEqual(j[6], mem.job_identity(j[0], j[2], j[3], None, ident))  # bound to stage 1
+
+
 class CommittedLayoutEvidence(unittest.TestCase):
     def test_independent_recomputation_of_every_ownership_report(self):
         doc = load(mem.LAYOUT_EVIDENCE)
@@ -113,6 +146,10 @@ class CommittedLayoutEvidence(unittest.TestCase):
             self.assertEqual(again, row['verification'], key)
             self.assertEqual(row['verification']['findings'], [], key)
             self.assertTrue(set(row['verification']['access_counts']) <= {'owned'}, key)
+            for access in row['accesses']:
+                if access['kind'] == 'dma-write':           # the transfer is never its own authority
+                    self.assertFalse(str(access['writer_region']).startswith('dma-'), key)
+                    self.assertNotIn('disagrees', access['authorization'], key)
             self.assertNotIn('concurrent-overlap', {r['relation'] for r in row['verification']['relations']}, key)
             self.assertEqual({r['relation'] for r in row['verification']['relations']
                               if r['relation'] == 'potential-allocator-reachability'} and
@@ -157,6 +194,20 @@ class CommittedLmbEvidence(unittest.TestCase):
                         self.assertEqual(want, step['firmware_result'], (key, name, step))
                     self.assertEqual(lmb.decode(model.to_bytes()), step['table'], (key, name, step))
 
+    def test_command_loop_continuation_carries_the_history_forward(self):
+        doc = load(mem.LMB_EVIDENCE)
+        for key, run in doc['main_loop'].items():
+            seeded = run['seeded_history']
+            self.assertTrue(seeded['reconciled_at_I'], key)
+            heap = run['heap_at_boundary']
+            self.assertEqual((heap['findings'], heap['reconciliation']), ([], []), key)
+            classes = set(run['arena_writes']) - {'detail', 'by_slot'}
+            self.assertTrue(classes <= {'allocator', 'user-live', 'unallocated'}, (key, classes))
+            self.assertEqual(run['arena_writes']['detail'], [], key)
+            for row in run['dma']:                      # classified at commit time, never from the transfer itself
+                self.assertIn(row['destination_class'].split(' ')[0], (
+                    'live-heap-object', 'svc-stack-at-or-above-sp', 'relocated-bss', 'outside-u-boot-structures'), key)
+
     def test_runtime_lmb_boundary(self):
         doc = load(mem.LMB_EVIDENCE)
         for key, run in doc['main_loop'].items():
@@ -199,10 +250,9 @@ class FirmwareBacked(unittest.TestCase):
     @unittest.skipUnless(FULL, 'set ATM_MEMORY_FULL=1 for the complete Part 4 campaign (about 25 minutes, 4 workers)')
     def test_full_campaign_reproduces_all_three_documents(self):
         with tempfile.TemporaryDirectory() as tmp:
-            mem.batch(mem.campaign_jobs(FW, Path(tmp), 'references') + mem.campaign_jobs(FW, Path(tmp), 'capacity') +
-                      mem.campaign_jobs(FW, Path(tmp), 'sensitivity') + mem.campaign_jobs(FW, Path(tmp), 'lmb') +
-                      mem.campaign_jobs(FW, Path(tmp), 'main-loop'), int(os.environ.get('ATM_MEMORY_JOBS', '4')))
-            mem.batch(mem.campaign_jobs(FW, Path(tmp), 'stress'), int(os.environ.get('ATM_MEMORY_JOBS', '4')))
+            report = mem.run_campaign(FW, tmp, int(os.environ.get('ATM_MEMORY_JOBS', '4')))
+            self.assertEqual((report['stage1']['failed'], report['stage2']['failed'], report['stage1']['reused']),
+                             ([], [], 0))
             docs = mem.build_evidence(tmp, FW)
         for path, doc in zip((mem.ALLOCATOR_EVIDENCE, mem.LAYOUT_EVIDENCE, mem.LMB_EVIDENCE), docs):
             self.assertEqual(mem.evidence_bytes(doc), path.read_bytes(), path.name)

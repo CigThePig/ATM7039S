@@ -133,7 +133,16 @@ class DmaLog:
                               slot=self.obs.slot, region=self.rt.region(target),
                               sha256=hashlib.sha256(data).hexdigest(), violation=violation,
                               outstanding_allocator_call=self.obs.stack[-1]['operation'] if self.obs.stack else None,
-                              after_event=self.obs.sequence - 1))
+                              after_event=self.obs.sequence - 1, clock=self.obs.clock, sp=self.rt.h.reg('sp'),
+                              # Classified at commit time against the live object table: the transfer happens
+                              # after every allocator event with a smaller clock and before the next one.
+                              destination_object=self._object(target, target + len(data))))
+
+    def _object(self, lo, hi):
+        for o in self.obs.lifetimes.live.values():
+            if o['pointer'] <= lo and hi <= o['pointer'] + o['size']:
+                return o['id']
+        return None
 
 
 def _merge(spans):
@@ -690,40 +699,112 @@ def _overrides(values):
         reloc.HYPOTHESIS_OVERRIDES.update(saved)
 
 
+IMPLEMENTATION_FILES = ('tools/uboot_memory.py', 'tools/uboot_allocator.py', 'tools/uboot_lmb.py',
+                        'tools/boot_memory_validation.py', 'tools/continuation_policy.py', 'tools/checkpoint_branch.py',
+                        'tools/dram_backing.py', 'tools/intervals.py')
+CAMPAIGN_FORMAT = 2       # format 1 (98333d2..3945601): bare result files, existence-only resume, unstaged jobs
+
+
+def implementation_identity():
+    """What a stored result depends on: the Part 4 code, the executor's own fingerprint (its import closure), the
+    committed relocation, startup and static evidence that replays are verified against, the acquisition manifest
+    (image hashes; each replay also verifies the image itself) and the emulator versions."""
+    from importlib.metadata import version
+    h = hashlib.sha256(f'part4-campaign-{CAMPAIGN_FORMAT}'.encode())
+    for name in IMPLEMENTATION_FILES:
+        h.update(name.encode() + hashlib.sha256((ROOT / name).read_bytes()).digest())
+    for path in (reloc.EVIDENCE, reloc.STARTUP_EVIDENCE, reloc.static.EVIDENCE, reloc.ACQUISITIONS):
+        h.update(hashlib.sha256(path.read_bytes()).digest())
+    h.update(reloc._fingerprint().encode() + version('unicorn').encode() + version('capstone').encode())
+    return h.hexdigest()
+
+
+def job_identity(kind, release, scenario, extra, dependency=None):
+    key = dict(kind=kind, release=release, scenario=scenario, extra=extra, implementation=implementation_identity(),
+               dependency=dependency)
+    return hashlib.sha256(json.dumps(key, sort_keys=True, default=str).encode()).hexdigest()
+
+
+def load_result(path, identity):
+    """The stored result if it is bound to ``identity`` and is not a failure record; otherwise None."""
+    path = Path(path)
+    if not path.exists():
+        return None
+    try:
+        doc = json.loads(path.read_text())
+    except ValueError:
+        return None
+    if doc.get('campaign_format') != CAMPAIGN_FORMAT or doc.get('identity') != identity:
+        return None
+    if 'error' in doc.get('result', {}):
+        return None
+    return doc['result']
+
+
+def _write_atomic(path, text):
+    import os
+    tmp = Path(str(path) + '.tmp')
+    tmp.write_text(text)
+    os.replace(tmp, path)
+
+
 def _batch_job(job):
-    kind, directory, release, scenario, extra, out = job
+    kind, directory, release, scenario, extra, out, identity, dependency = job
     try:
         if kind == 'lifetimes':
             row = lifetime_run(directory, release, scenario, sensitivity=extra)
         elif kind == 'lmb':
             row = lmb_suite(directory, release, scenario)
         elif kind == 'main-loop':
-            row = main_loop_run(directory, release, scenario)
+            row = main_loop_run(directory, release, scenario, lifetimes=dependency)
         else:
-            row = stress_suite(directory, release, scenario, extra)
-    except Exception as error:     # recorded, never masked
+            row = stress_suite(directory, release, scenario, display_summary(dependency))
+    except Exception as error:     # recorded, never masked; never accepted on resume
         import traceback
         row = dict(release=release, scenario=scenario, error=f'{type(error).__name__}: {error}',
                    traceback=traceback.format_exc()[-3000:])
-    Path(out).write_text(json.dumps(row, sort_keys=True, indent=1, default=str))
+    doc = dict(campaign_format=CAMPAIGN_FORMAT, identity=identity, job=dict(kind=kind, release=release,
+                                                                            scenario=scenario, extra=extra),
+               result=row)
+    _write_atomic(out, json.dumps(doc, sort_keys=True, indent=1, default=str))
     return out
 
 
 def batch(jobs, workers):
-    """Run experiments one process each (fork pool, one task per child), skipping outputs that already exist."""
+    """Run jobs one process each (fork pool, one task per child). A job whose output is already bound to its
+    identity and is not a failure is reused (reported); anything else is executed again and overwritten."""
     import multiprocessing
-    todo = [j for j in jobs if not Path(j[-1]).exists()]
+    todo = [j for j in jobs if load_result(j[5], j[6]) is None]
+    reused = len(jobs) - len(todo)
     if workers <= 1 or len(todo) <= 1:
-        return [_batch_job(j) for j in todo]
-    with multiprocessing.get_context('fork').Pool(workers, maxtasksperchild=1) as pool:
-        return pool.map(_batch_job, todo, chunksize=1)
+        [_batch_job(j) for j in todo]
+    else:
+        with multiprocessing.get_context('fork').Pool(workers, maxtasksperchild=1) as pool:
+            pool.map(_batch_job, todo, chunksize=1)
+    failed = [j[5].name for j in todo if load_result(j[5], j[6]) is None]
+    return dict(executed=len(todo), reused=reused, failed=failed)
+
+
+def run_campaign(directory, outdir, workers=4, which='all'):
+    """Two stages: independent experiments, then the ones that consume a stage-1 lifetime result (stress needs the
+    display placement, main-loop needs the object history). Stage-2 identities include the stage-1 identity."""
+    outdir = Path(outdir)
+    outdir.mkdir(parents=True, exist_ok=True)
+    first = campaign_jobs(directory, outdir, which, stage=1)
+    report = dict(stage1=batch(first, workers))
+    second = campaign_jobs(directory, outdir, which, stage=2)
+    report['stage2'] = batch(second, workers)
+    missing = sorted({(j[2], j[3]) for j in campaign_jobs(directory, outdir, which, stage=2, strict=False)} -
+                     {(j[2], j[3]) for j in second}) if which in ('all', 'stress', 'main-loop') else []
+    report['stage2_blocked_by_missing_lifetimes'] = missing
+    return report
 
 
 def retained_pointers(rt, lifetimes, limit=256):
     """Words at I that hold an address inside the original loaded image (candidate retained references).
 
     Scanned: the replacement GD and BD, the relocated data and BSS (text excluded: instruction words that happen to
-    look like addresses are not references), and every live heap object. A hit is a *candidate*; ``gd_env_addr``
+    look like addresses are not references), and every live heap object in full (read in 1 MiB pieces). A hit is a *candidate*; ``gd_env_addr``
     is the one established by execution (read 3,322 times in slot 14)."""
     lo, hi = rt.st.loaded[0], rt.st.loaded[2]
     uc = rt.h.uc
@@ -732,19 +813,23 @@ def retained_pointers(rt, lifetimes, limit=256):
              ('board-data', rt.prediction['bd'], rt.prediction['bd'] + startup.BD_SIZE),
              ('relocated-data', text_end, rt.dest + rt.copy_len), ('relocated-bss', rt.dest + rt.copy_len, rt.dest + rt.extent)]
     spans += [(f"heap-object-{o['id']}", o['pointer'] & ~3, (o['pointer'] + o['size'] + 3) & ~3)
-              for o in lifetimes.live.values() if o['size'] <= 0x100000]
-    hits, total = [], 0
+              for o in sorted(lifetimes.live.values(), key=lambda o: o['pointer'])]
+    hits, total, scanned = [], 0, 0
     for name, a, b in spans:
-        data = bytes(uc.mem_read(a, b - a))
-        for off in range(0, len(data) - 3, 4):
-            v = struct.unpack_from('<I', data, off)[0]
-            if lo <= v < hi:
-                total += 1
-                if len(hits) < limit:
-                    hits.append(dict(region=name, address=a + off, value=v, linked_region=rt.region(v)))
+        for chunk in range(a, b, 0x100000):           # bounded reads: every live object, however large
+            data = bytes(uc.mem_read(chunk, min(b, chunk + 0x100000) - chunk))
+            scanned += len(data)
+            for off in range(0, len(data) - 3, 4):
+                v = struct.unpack_from('<I', data, off)[0]
+                if lo <= v < hi:
+                    total += 1
+                    if len(hits) < limit:
+                        hits.append(dict(region=name, address=chunk + off, value=v, linked_region=rt.region(v)))
     gd_env = struct.unpack('<I', bytes(uc.mem_read(rt.prediction['gd'] + 0x24, 4)))[0]
     return dict(gd_env_addr=gd_env, gd_env_addr_in_original_image=lo <= gd_env < hi, candidates=total,
                 rows=hits, scanned=[[n, a, b] for n, a, b in spans[:4]] + [['live heap objects', len(spans) - 4]],
+                scanned_bytes=scanned, not_scanned='relocated text (instruction words), stack, display memory, '
+                                                  'unallocated arena and DRAM outside U-Boot structures',
                 original_image=[lo, hi])
 
 
@@ -862,14 +947,17 @@ class CallLog:
                                   caller=self.rt.linked(h.reg('lr') - 4), block=None))
 
 
-def main_loop_run(directory, release, scenario, budget=40_000_000):
+def main_loop_run(directory, release, scenario, lifetimes=None, budget=40_000_000):
     """Reference continuation from the verified checkpoint I into the original command loop, under the guard.
 
-    Observers: allocator operations, entries of the LMB routines (arguments), DMA destinations. The continuation
-    stops at the first ``bootm`` LMB set-up boundary: the instruction after ``bootm_start`` calls
-    ``board_lmb_reserve`` (the static landmark ``arch_lmb_reserve_call`` + 0xc), where ``lmb_init``, ``lmb_add``,
-    ``arch_lmb_reserve`` and the board hook have all executed. The LMB table there is decoded. Any unresolved model
-    dependency or the budget ends the run first and is reported as the terminal."""
+    ``lifetimes`` is the H->I lifetime result of the same scenario: its object table seeds the allocator observer, so
+    objects already live at I keep their identities and extents and later frees, reallocations and stores are judged
+    against the whole history. Observers: allocator operations, entries of the LMB routines, every CPU store inside the
+    arena (``ArenaWrites``, complete store extents), DMA destinations and the SP at each commit. The continuation
+    stops at the first ``bootm`` LMB set-up boundary (the instruction after ``bootm_start`` calls
+    ``board_lmb_reserve``: the static landmark ``arch_lmb_reserve_call`` + 0xc). There the heap is decoded, verified
+    and reconciled with the carried-forward history and the LMB table is decoded. An unresolved model dependency or
+    the budget ends the run first and is reported as the terminal."""
     import uboot_lmb as L
     rec = committed_record(release, scenario, I)
     static_doc = json.loads(reloc.static.EVIDENCE.read_text())
@@ -877,7 +965,20 @@ def main_loop_run(directory, release, scenario, budget=40_000_000):
     with reloc.replay(directory, release, scenario, I, rec['sha256']) as (rt, record):
         disc, g = allocator_layout(rt)
         lmb = L.discover(rt.ub, landmarks)['functions']
-        obs = alloc.Observer(rt, disc['functions'], arena=(rt.prediction['heap'], rt.dest))
+        arena = (rt.prediction['heap'], rt.dest)
+        obs = alloc.Observer(rt, disc['functions'], arena=arena)
+        seeded = None
+        if lifetimes is not None:
+            if lifetimes['end_checkpoint']['sha256'] != rec['sha256'] or not lifetimes['end_checkpoint']['reproduced']:
+                raise reloc.BoundaryError('invalid-handoff-state', 'lifetime history does not end at this checkpoint I')
+            obs.lifetimes = alloc.Lifetimes.seed(lifetimes['objects'])
+            obs.sequence = 1 + max(e['sequence'] for e in lifetimes['events'])
+            obs.clock = 1 + max(max(e['entry_clock'], e.get('return_clock', -1)) for e in lifetimes['events'])
+            seeded = dict(objects=len(obs.lifetimes.objects), live=len(obs.lifetimes.live),
+                          next_sequence=obs.sequence, next_clock=obs.clock)
+            values, state, findings = read_allocator(rt, g)
+            seeded['reconciled_at_I'] = alloc.reconcile(state, obs.lifetimes) == [] and findings == []
+        writes = FastArenaWrites(obs, g['mem_malloc_brk'])
         named = {rt.rt(a): n for n, a in lmb.items()}
         named[rt.rt(landmarks['arch_lmb_reserve'])] = 'arch_lmb_reserve'
         calls = CallLog(rt, named)
@@ -885,12 +986,14 @@ def main_loop_run(directory, release, scenario, budget=40_000_000):
         console_start = len(rt.console)
         reads_start = sum(len(sd.card.reads) for sd in rt.sd.values() if sd.card)
         boundary = rt.rt(landmarks['arch_lmb_reserve_call'] + 0xc)
-        policy = cpolicy.ContinuationPolicy(stop_at=(boundary,), budget=budget, observers=tuple(obs.hooks()) +
-                                            tuple(calls.hooks()), dma_observers=(dma,), name='part4-main-loop')
+        policy = cpolicy.ContinuationPolicy(stop_at=(boundary,), budget=budget,
+                                            observers=tuple(obs.hooks()) + tuple(calls.hooks()) +
+                                            ((UC_HOOK_MEM_WRITE, writes.on_write, arena[0], arena[1] - 1),),
+                                            dma_observers=(dma,), name='part4-main-loop')
         guard = rt.release_for_continuation(policy)
         terminal = guard.run()
         reads = [r for sd in rt.sd.values() if sd.card for r in sd.card.reads][reads_start:]
-        state = None
+        state = heap = None
         if terminal['outcome'] == 'continuation-boundary':
             init = next(c for c in calls.rows if c['function'] == 'lmb_init')
             table = bytes(rt.h.uc.mem_read(init['args'][0], L.LMB_SIZE))
@@ -907,16 +1010,28 @@ def main_loop_run(directory, release, scenario, budget=40_000_000):
                 elif c['function'] == 'lmb_reserve':
                     model.reserve(c['args'][1], c['args'][2])
             state['analytical_replay_agrees'] = L.decode(model.to_bytes()) == state['table']
+            values, hstate, findings = read_allocator(rt, g)
+            heap = dict(globals=values, state=compact_state(hstate), findings=findings,
+                        reconciliation=alloc.reconcile(hstate, obs.lifetimes) if seeded else None,
+                        live_objects=len(obs.lifetimes.live))
+        sp_top = rt.prediction['sp']
+        for row in dma.rows:
+            lo, hi = row['destination'], row['end']
+            row['destination_class'] = ('live-heap-object' if row['destination_object'] is not None else
+                                        'svc-stack-at-or-above-sp' if row['sp'] <= lo and hi <= sp_top else
+                                        'relocated-bss' if rt.dest + rt.copy_len <= lo and hi <= rt.dest + rt.extent else
+                                        'inside-arena-not-a-live-object' if arena[0] <= lo < arena[1] else
+                                        'outside-u-boot-structures (payload load address; ownership is Part 5)')
         summary = rt.end_continuation()
         return dict(release=release, scenario=scenario, classification='reference-continuation',
-                    start_checkpoint=dict(name=I, sha256=rec['sha256']),
-                    terminal=dict(terminal), guard=summary, lmb_state=state,
+                    start_checkpoint=dict(name=I, sha256=rec['sha256']), seeded_history=seeded,
+                    terminal=dict(terminal), guard=summary, lmb_state=state, heap_at_boundary=heap,
+                    arena_writes=writes.summary(),
                     console=rt.console[console_start:].decode('latin-1')[-4000:],
                     storage_reads=reads[:96], storage_read_count=len(reads),
                     allocator=obs.summary(), live_objects_at_end=len(obs.lifetimes.live),
                     events=_columns([event_row(e) for e in obs.events], EVENT_COLUMNS),
-                    lmb_calls=calls.rows, dma=[{k: v for k, v in r.items() if k != 'sha256'} | dict(sha256=r['sha256'])
-                                               for r in dma.rows])
+                    lmb_calls=calls.rows, dma=dma.rows)
 
 
 def layout_rows(rt, disc, g):
@@ -931,7 +1046,7 @@ def layout_rows(rt, disc, g):
 
 EVENT_KEYS = ('sequence', 'operation', 'arguments', 'requested', 'result', 'result_class', 'release_class',
               'realloc_class', 'object', 'reuses_object', 'caller', 'slot', 'depth', 'parent', 'product_overflow',
-              'unbalanced_return', 'tail_call_chain')
+              'unbalanced_return', 'tail_call_chain', 'entry_clock', 'return_clock')
 
 
 def event_row(e):
@@ -940,7 +1055,8 @@ def event_row(e):
 
 def object_row(o):
     return {k: o[k] for k in ('id', 'pointer', 'size', 'chunk_size', 'allocated_by', 'released_by', 'reuses',
-                              'operation', 'resized_by') if k in o and o[k] is not None}
+                              'operation', 'resized_by', 'acquired', 'released', 'versions')
+            if k in o and o[k] is not None}
 
 
 CAPACITY_RUNS = [('stock-221203', '128m'), ('stock-221203', '512m'), ('stock-230309', '512m'),
@@ -950,25 +1066,32 @@ SENSITIVITY_RUNS = [('koriki-v1.0', 'sd2-reference', 'hdmi-hotplug-present'),
 STRESS_RUNS = [('koriki-v1.0', 'sd2-reference'), ('stock-221203', 'sd2-reference')]
 
 
-def campaign_jobs(directory, outdir, which='all'):
+def campaign_jobs(directory, outdir, which='all', stage=1, strict=True):
+    """Job tuples (kind, firmware, release, scenario, extra, output, identity, dependency) of one stage."""
+    outdir = Path(outdir)
+
+    def job(kind, r, s, extra, name, dependency=None, dep_identity=None):
+        return (kind, directory, r, s, extra, outdir / name, job_identity(kind, r, s, extra, dep_identity), dependency)
     jobs = []
-    if which in ('references', 'all'):
-        jobs += [('lifetimes', directory, r, s, None, outdir / f'lifetimes--{r}--{s}.json') for r, s in REFERENCES]
-    if which in ('capacity', 'all'):
-        jobs += [('lifetimes', directory, r, s, None, outdir / f'lifetimes--{r}--{s}.json') for r, s in CAPACITY_RUNS]
-    if which in ('sensitivity', 'all'):
-        jobs += [('lifetimes', directory, r, s, v, outdir / f'sensitivity--{r}--{s}--{v}.json')
-                 for r, s, v in SENSITIVITY_RUNS]
-    if which in ('stress', 'all'):
-        for r, s in STRESS_RUNS:
-            lt = outdir / f'lifetimes--{r}--{s}.json'
-            if lt.exists():
-                jobs.append(('stress', directory, r, s, display_summary(json.loads(lt.read_text())),
-                             outdir / f'stress--{r}--{s}.json'))
-    if which in ('lmb', 'all'):
-        jobs += [('lmb', directory, r, s, None, outdir / f'lmb--{r}--{s}.json') for r, s in STRESS_RUNS]
-    if which in ('main-loop', 'all'):
-        jobs += [('main-loop', directory, r, s, None, outdir / f'main-loop--{r}--{s}.json') for r, s in STRESS_RUNS]
+    if stage == 1:
+        if which in ('references', 'all'):
+            jobs += [job('lifetimes', r, s, None, f'lifetimes--{r}--{s}.json') for r, s in REFERENCES]
+        if which in ('capacity', 'all'):
+            jobs += [job('lifetimes', r, s, None, f'lifetimes--{r}--{s}.json') for r, s in CAPACITY_RUNS]
+        if which in ('sensitivity', 'all'):
+            jobs += [job('lifetimes', r, s, v, f'sensitivity--{r}--{s}--{v}.json') for r, s, v in SENSITIVITY_RUNS]
+        if which in ('lmb', 'all'):
+            jobs += [job('lmb', r, s, None, f'lmb--{r}--{s}.json') for r, s in STRESS_RUNS]
+        return jobs
+    for r, s in STRESS_RUNS:
+        lt_identity = job_identity('lifetimes', r, s, None)
+        lt = load_result(outdir / f'lifetimes--{r}--{s}.json', lt_identity)
+        if lt is None and strict:
+            continue
+        if which in ('stress', 'all'):
+            jobs.append(job('stress', r, s, None, f'stress--{r}--{s}.json', lt, lt_identity))
+        if which in ('main-loop', 'all'):
+            jobs.append(job('main-loop', r, s, None, f'main-loop--{r}--{s}.json', lt, lt_identity))
     return jobs
 
 
@@ -1035,15 +1158,23 @@ def ownership_map(d):
                             evidence='firmware-execution',
                             purpose='bytes read through the unrelocated gd->env_addr after relocation'))
     events = {e['sequence']: e for e in d['events']}
+
+    def at(sequence, clock):
+        return _slot_point(events[sequence]['slot'], seq=clock)
     for o in d['objects']:
         ev = events[o['allocated_by']]
-        rel = events.get(o.get('released_by'))
-        life = [_slot_point(ev['slot'], seq=ev['sequence']),
-                _slot_point(rel['slot'], seq=rel['sequence']) if rel else None]
-        regions.append(dict(id=f"object-{o['id']}", start=o['pointer'], end=o['pointer'] + max(o['size'], 1),
-                            kind='allocation', owner=f"heap-object-{o['id']}", parent='runtime-heap', lifetime=life,
-                            evidence='firmware-execution', caller=ev.get('caller'), operation=o['operation'],
-                            purpose=f"{o['operation']} from linked {ev.get('caller', 0):#x}"))
+        versions = o['versions']
+        end = at(o['released_by'], o['released']) if o.get('released_by') is not None else None
+        # One region per extent version: an in-place realloc starts a new extent and ends the previous one, so an
+        # earlier, smaller extent is never treated as having owned the later bytes (or the reverse).
+        for k, v in enumerate(versions):
+            stop = at(versions[k + 1]['event'], versions[k + 1]['clock']) if k + 1 < len(versions) else end
+            regions.append(dict(id=f"object-{o['id']}" + (f'-v{k}' if len(versions) > 1 else ''),
+                                start=o['pointer'], end=o['pointer'] + max(v['size'], 1), kind='allocation',
+                                owner=f"heap-object-{o['id']}", parent='runtime-heap',
+                                lifetime=[at(v['event'], v['clock']), stop], evidence='firmware-execution',
+                                caller=ev.get('caller'), operation=o['operation'], version=k,
+                                purpose=f"{o['operation']} from linked {ev.get('caller', 0):#x}"))
     st = d['state_at_I']
     brk = st['summary']['brk']
     top = st['top_chunk']
@@ -1084,34 +1215,60 @@ def ownership_map(d):
                         owner='svc-stack', lifetime=['board-init-r-H', None], evidence='firmware-execution',
                         purpose=f"deepest SP {stk['deepest_sp']:#x} in slot {stk['deepest_sp_slot']} "
                                 f"(linked {stk['deepest_sp_linked_pc']:#x})"))
-    def live_object(address, seq):
-        best = None
+    # DMA. The transfer is an operation, never an owner: its destination must lie entirely inside a buffer whose
+    # existence and liveness are established independently of the transfer (an allocator object live at the commit
+    # clock, the SVC stack at or above the SP at commit, or the relocated BSS for a static driver buffer). The access is
+    # attributed to that buffer's owner; with no such buffer it has no writer and the verifier reports it.
+    # A DMA row's ``clock`` is the next clock value: the commit happened after every event below it and before
+    # the event that takes it, i.e. at clock - 1/2.
+    def live_extent(lo, hi, clock):
         for o in d['objects']:
-            a, r = o['allocated_by'], o.get('released_by')
-            if o['pointer'] <= address < o['pointer'] + max(o['size'], 1) and a <= seq and (r is None or seq < r):
-                best = f"object-{o['id']}"
-        return best
-    statics = {r['id']: r for r in regions if r['kind'] in ('occupancy', 'stack') and r['id'] != 'dram'}
+            if o.get('acquired') is None or o['acquired'] >= clock or (o.get('released') is not None and
+                                                                        o['released'] < clock):
+                continue
+            version = [v for v in o['versions'] if v['clock'] < clock][-1]
+            if o['pointer'] <= lo and hi <= o['pointer'] + version['size']:
+                return f"object-{o['id']}" + (f"-v{o['versions'].index(version)}" if len(o['versions']) > 1 else ''), \
+                    f"heap-object-{o['id']}"
+        return None, None
+    bss = next(r for r in regions if r['id'] == 'relocated-bss')
     for k, row in enumerate(d['dma']):
-        dst, seq = row['destination'], row.get('after_event', -1)
-        parent = 'svc-stack-observed' if stk['deepest_sp'] <= dst < stk['initial_sp'] else live_object(dst, seq)
-        if parent is None:
-            inside = [r for r in statics.values() if r['start'] <= dst and row['end'] <= r['end']]
-            parent = min(inside, key=lambda r: r['end'] - r['start'])['id'] if inside else None
+        lo, hi, clock = row['destination'], row['end'], row['clock']
+        writer, owner, basis = None, 'unattributed-dma', 'no independently established live buffer contains it'
+        if row['sp'] <= lo and hi <= stk['initial_sp']:
+            writer, owner, basis = 'svc-stack-observed', 'svc-stack', 'inside the live SVC stack (at or above SP)'
+        else:
+            writer, owner = live_extent(lo, hi, clock)
+            if writer:
+                basis = 'inside an allocator object live at the commit clock'
+            elif bss['start'] <= lo and hi <= bss['end']:
+                writer, owner, basis = 'relocated-bss', 'u-boot', ('inside the relocated BSS (a static driver buffer; '
+                                                                   'the buffer identity itself is not established)')
+            else:
+                writer, owner = None, 'unattributed-dma'
+        point = _slot_point(row['slot'], seq=clock - 0.5)
+        if writer and writer.startswith('object-') and row.get('destination_object') is not None and \
+                not writer.split('-v')[0] == f"object-{row['destination_object']}":
+            basis += f"; disagrees with the observer's commit-time object {row['destination_object']}"
         rid = f'dma-{k}'
-        regions.append(dict(id=rid, start=dst, end=row['end'], kind='dma', owner='mmc-dma', parent=parent,
-                            # The modeled transfer completes before the next allocator operation (immediate model
-                            # timing), so its lifetime ends at the next event of the same slot.
-                            lifetime=[_slot_point(row['slot'], seq=seq), _slot_point(row['slot'], seq=seq + 1)],
-                            evidence='model-dependent', purpose='SD FIFO to memory (immediate model completion)'))
-        accesses.append(dict(id=rid, start=dst, size=row['length'], owner='mmc-dma', writer_region=rid,
-                             when=_slot_point(row['slot'], seq=seq), kind='dma-write', evidence='firmware-execution'))
-    for k, (lo, hi) in enumerate(d['arena_writes'].get('unallocated', {}).get('spans', [])):
-        writer = 'framebuffer-active' if disp['fb'] <= lo < disp['fb'] + disp['fb_len'] else \
-            'kinfo-structure' if disp['kinfo'] <= lo < disp['kinfo'] + KINFO_EXTENT else None
-        accesses.append(dict(id=f'display-store-{k}', start=lo, size=hi - lo, owner='display' if writer else 'unknown',
-                             writer_region=writer, when='slot-19' if writer == 'framebuffer-active' else 'slot-18',
-                             kind='cpu-write', evidence='firmware-execution'))
+        regions.append(dict(id=rid, start=lo, end=hi, kind='dma', owner='mmc-dma', parent=writer,
+                            lifetime=[point, _slot_point(row['slot'], seq=clock)],
+                            evidence='model-dependent', purpose='SD FIFO to memory (operation; immediate completion)',
+                            authorization=basis))
+        accesses.append(dict(id=rid, start=lo, size=hi - lo, owner=owner, writer_region=writer, when=point,
+                             kind='dma-write', evidence='firmware-execution', authorization=basis))
+    # Display stores above the break: attributed only when the whole span lies inside the executed placement.
+    k = 0
+    for kind, slot, spans in d['arena_writes'].get('by_slot', []):
+        if kind != 'unallocated':
+            continue
+        for lo, hi in spans:
+            writer = 'framebuffer-active' if disp['fb'] <= lo and hi <= disp['fb'] + disp['fb_len'] else \
+                'kinfo-structure' if disp['kinfo'] <= lo and hi <= disp['kinfo'] + KINFO_EXTENT else None
+            accesses.append(dict(id=f'display-store-{k}', start=lo, size=hi - lo,
+                                 owner='display' if writer else 'unknown', writer_region=writer,
+                                 when=_slot_point(slot, end=True), kind='cpu-write', evidence='firmware-execution'))
+            k += 1
     return regions, accesses
 
 
@@ -1137,8 +1294,10 @@ ALLOCATOR_EVIDENCE = ROOT / 'evidence/firmware/uboot-allocator.json'
 LAYOUT_EVIDENCE = ROOT / 'evidence/firmware/uboot-memory-layout.json'
 LMB_EVIDENCE = ROOT / 'evidence/firmware/uboot-lmb.json'
 EVENT_COLUMNS = ('sequence', 'operation', 'arguments', 'requested', 'result', 'result_class', 'object', 'reuses_object',
-                 'release_class', 'realloc_class', 'caller', 'slot', 'depth', 'parent', 'tail_call_chain')
-OBJECT_COLUMNS = ('id', 'pointer', 'size', 'chunk_size', 'operation', 'allocated_by', 'released_by', 'reuses')
+                 'release_class', 'realloc_class', 'caller', 'slot', 'depth', 'parent', 'tail_call_chain',
+                 'entry_clock', 'return_clock')
+OBJECT_COLUMNS = ('id', 'pointer', 'size', 'chunk_size', 'operation', 'allocated_by', 'released_by', 'reuses',
+                  'acquired', 'released', 'versions')
 
 
 def _columns(rows, columns):
@@ -1194,9 +1353,11 @@ def _reference_row(d):
 def build_evidence(campaign, directory):
     campaign = Path(campaign)
 
+    jobs = {j[5].name: j for stage in (1, 2) for j in campaign_jobs(directory, campaign, 'all', stage=stage)}
+
     def load(name):
-        path = campaign / name
-        return json.loads(path.read_text()) if path.exists() else None
+        # Only results bound to the current implementation and inputs, never failure records.
+        return load_result(campaign / name, jobs[name][6]) if name in jobs else None
     refs = {f'{r}/{s}': load(f'lifetimes--{r}--{s}.json') for r, s in REFERENCES}
     capacity = {f'{r}/{s}': load(f'lifetimes--{r}--{s}.json') for r, s in CAPACITY_RUNS}
     sens = {f'{r}/{s}/{v}': load(f'sensitivity--{r}--{s}--{v}.json') for r, s, v in SENSITIVITY_RUNS}
@@ -1308,9 +1469,7 @@ def main(argv=None):
         (a.output.write_text(text) if a.output else print(text))
         return
     if a.command == 'campaign':
-        a.outdir.mkdir(parents=True, exist_ok=True)
-        jobs = campaign_jobs(a.firmware_dir, a.outdir, a.set)
-        batch(jobs, a.jobs)
+        print(json.dumps(run_campaign(a.firmware_dir, a.outdir, a.jobs, a.set), indent=1))
         return
     if a.command == 'stress':
         lt = json.loads(a.lifetimes.read_text())

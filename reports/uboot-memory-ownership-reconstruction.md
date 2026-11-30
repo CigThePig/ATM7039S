@@ -161,7 +161,7 @@ The December family gives the same classes, at its own addresses. Its framebuffe
 Observed accesses come with it. `boot_memory_validation.verify` is independent of the observer. It recomputes every overlap with half-open arithmetic and an empty-interval rule. It also handles containment chains, concurrency (an unknown end is open, never "ended"), capacity and the 32-bit boundary.
 
 * **Regions.** 153–184 per reference: static U-Boot regions, every heap object with its lifetime, free chunks, top and above-break space, display carve-outs and structures, the SVC stack, and every DMA destination.
-* **Findings.** None (no malformed region, no parent escape). Every observed access is `owned`.
+* **Findings.** None (no malformed region, no parent escape). Every observed access is `owned`, with authorization established over its complete interval (§10).
 * **Relations.** Heap objects show `temporally-valid-reuse`. Arena versus display gives `overlapping-reservation`. Above-break space versus kinfo and the active framebuffer gives `potential-allocator-reachability`. The framebuffer carve-out versus the monitor, BSS and page table gives `overlapping-reservation`. No `concurrent-overlap` remains. A DMA transfer's lifetime ends at the next allocator event, because model completion is immediate. A first version ended it at the slot's end, which made 2–4 transfers per March-family reference appear concurrent with later reuse of their buffer. Fixing this was a derived-document change, reassembled from the same campaign results.
 
 **Stack.**
@@ -175,7 +175,7 @@ Observed accesses come with it. `boot_memory_validation.verify` is independent o
 
 * `gd->env_addr` is still `0x0507901f` at I.
 * After relocation, only `[0x0507901f, 0x05079650)` is read (3,322 reads, slot 14). From H to I nothing executes in, and nothing else reads, the original image.
-* At I a scan of GD, BD, relocated data, relocated BSS and live heap objects finds 31–33 words that hold original-image addresses. That includes the `gd->env_addr` word. Two BSS words written at run time (`0x0507b447`, `0x0502c858` on Koriki) are the strongest candidates. Their writers are not established.
+* At I a scan of GD, BD, relocated data, relocated BSS and every live heap object finds 31–36 words that hold original-image addresses. Large objects, including the 10 MiB splash buffer, are scanned in full in 1 MiB pieces. Relocated text, the stack, display memory and the unallocated arena are not scanned. That includes the `gd->env_addr` word. Two BSS words written at run time (`0x0507b447`, `0x0502c858` on Koriki) are the strongest candidates. Their writers are not established.
 * The original image is therefore **not** classified as reusable. Its lifetime end is open.
 
 **DMA.**
@@ -185,7 +185,7 @@ Observed accesses come with it. `boot_memory_validation.verify` is independent o
   * stack buffers (environment, MMC probe);
   * heap buffers (FAT cluster `memalign(64, 3072)`, the splash file into the splash buffer);
   * a 4 KiB static FAT buffer at `0x0ffcb100` in BSS.
-* All are inside a buffer the requesting code owns when the transfer completes. Completion is immediate in the model (declared timing limitation).
+* Each transfer is checked against a buffer established independently of the transfer: an allocator object live at the commit clock, the SVC stack at or above the SP recorded at commit, or the relocated BSS. The BSS case is a static driver buffer whose identity is not itself established. All fit entirely inside such a buffer. Completion is immediate in the model (declared timing limitation).
 
 ## 7. Guard extensions and performance
 
@@ -229,6 +229,13 @@ Each runs on LMB storage obtained from the firmware's own `malloc`. After every 
   * `uImage` (5,541,472 bytes, DMA to `0x7fc0`), `ramdisk.img` (3,818,481 bytes, to `0x01ffffc0`) and `kernel.dtb` (28,111 bytes) read through the verified SD backing.
   * Then `bootm`.
 * **Stock 221203 SD2** (269,191 blocks): reaches the same boundary after GPT errors, without loading files. The acquired 1 GiB image is shorter than the card its GPT describes (`last_usable_lba 0x7347fde`). That is an input property, not a hardware observation.
+* **Ownership through the continuation.** The observer is seeded with the H→I object history (126 objects, 104 live on Koriki), which reconciles with the heap decoded at I.
+  * Every arena store is classified over its full extent; all are `allocator` or `user-live`.
+  * At the boundary the heap has no integrity finding and reconciles exactly with the carried-forward history: 300 live objects on Koriki, 287 on stock 221203.
+  * DMA destinations are classified at commit time:
+    * Koriki: 11 into live heap objects, 14 into the stack at or above SP, 5 into the relocated BSS.
+    * Koriki: 3 outside every U-Boot structure, namely `uImage`, ramdisk and DTB at their environment-selected load addresses. Their ownership is Part 5's subject.
+    * Stock 221203: 10, all into the stack.
 * **LMB at the boundary.** It is `images + 0xc4` (`0x0ffa5dc4`, relocated BSS). `memory = [0, 0x10000000)`, `reserved = [0x0debd4b8, 0x10000000)` = `[SP − 0x1000, bank-0 end)`. The analytical replay of the observed `lmb_add`/`lmb_reserve` arguments gives the identical table.
 
 **Contract for Part 5.**
@@ -245,7 +252,7 @@ Each runs on LMB storage obtained from the firmware's own `malloc`. After every 
 | `evidence/firmware/uboot-memory-layout.json` | same |
 | `evidence/firmware/uboot-lmb.json` | same |
 
-The three documents are assembled by `uboot_memory.py evidence CAMPAIGN` from one fresh campaign of 22 experiments:
+The three documents are assembled by `uboot_memory.py evidence CAMPAIGN` from one fresh, identity-bound campaign (format 2, two stages) of 22 experiments:
 
 * 10 reference lifetime runs;
 * 4 capacity runs;
@@ -256,12 +263,33 @@ The three documents are assembled by `uboot_memory.py evidence CAMPAIGN` from on
 
 The `part4-memory-campaign` obligation (`ATM_MEMORY_FULL=1`) re-executes all of them and requires byte-identical reassembly. Results of each validation run are recorded in the [handoff](pr10-research-progress.md#part-4-validation).
 
-## 10. Limitations
+## 10. Review corrections (after `3945601`)
+
+A review raised seven issues. Each was checked against the code before any change; all seven were real. The corrected checks then surfaced two artifacts of the corrections themselves, which were confirmed and fixed. The Part 4 evidence was regenerated by a fresh, identity-bound campaign (22 experiments, 9 min 59 s).
+
+| # | Issue | Confirmed defect | Correction | Effect on findings |
+|---|---|---|---|---|
+| 1 | Verifier approved partially unauthorized accesses | `classify_access` returned `owned` when nothing foreign overlapped; it never required coverage and never checked that the writer was live | Authorization is the union of the live writer region and the live regions of the access's owner over the complete interval. Containers (the heap around an object) and operation regions never authorize. New classes: `partially-authorized`, `unauthorized`, `writer-not-live`, `unknown-writer`. Negative tests: partial, gap, crossing, inactive writer, unknown writer, container, self-authorizing operation. | All references: every access still `owned` under the stricter rule |
+| 2 | DMA authorized itself | The DMA access named its own `dma-N` region as writer; the parent was chosen from the start address | The DMA region is an operation. The access is attributed to a buffer established independently and checked over the full extent: object live at the commit clock, stack at or above the SP recorded at commit, or relocated BSS. Otherwise it has no writer. | All H→I transfers authorized; 3 main-loop payload loads are outside U-Boot structures (Part 5) |
+| 3 | Arena-write classifier saw only the start address; spans lost descending writes | Confirmed: `classify(address, size)` ignored `size`; the merge `span[-1][1] >= address` dropped a lower, non-adjacent store | The complete store extent is split at every class boundary (`crossing:a+b` when classes differ). Spans merge in both directions and are re-merged after sorting. Tests cover descending, interleaved, separated, overlapping and crossing stores. | H→I unchanged: no store outside the ordinary classes |
+| 4 | In-place `realloc` rewrote history; events had entry order only | Confirmed | Objects keep versioned extents. An entry/return clock orders acquisition (return), resize (return), release (`free` entry, moving-`realloc` return) and DMA/stores (between ticks). Each version is its own temporal region. | No change in classifications |
+| 5 | Main-loop continuation had no ownership checking | Confirmed: fresh `Lifetimes`, no write observer | Seeded from the H→I history, full arena-write classification, heap verification and reconciliation at the boundary, commit-time DMA classification | Clean (§8) |
+| 6 | Campaign omitted stress on a fresh directory; resume trusted any file | Confirmed | Two stages (stage 2 consumes verified stage-1 results). Each result is bound to an identity: Part 4 sources, executor fingerprint, committed evidence, acquisition manifest, Unicorn/Capstone, and the stage-1 identity for stage 2. Results are written atomically; failure, stale and older-format records are re-executed. | Campaign format 2 |
+| 7 | Retained-pointer scan skipped objects over 1 MiB | Confirmed (`size <= 0x100000`) | Every live object is scanned in full, in 1 MiB pieces; unscanned areas are listed in the evidence | March family: 36 candidates (was 33; 3 inside the splash buffer) |
+
+**Artifacts found by the corrected checks.**
+* **DMA clock bound.** The corrected DMA check first marked 3–6 March-family transfers `unauthorized`. A row's `clock` is the next clock value, and the containment test used `released <= clock`. A transfer committed before the buffer's `free` was entered therefore failed to match a live buffer. Transfers are now timed at `clock − ½`.
+* **`prev_size` overlap.** The corrected classifier first reported 204 (Koriki) and 187 (stock) main-loop stores as `header-live`. Every one lies in the 4-byte `prev_size` word that dlmalloc lends to the preceding in-use chunk's user range. A regression test pins this: the size field is still `header-live`.
+
+**Earlier claims and their status.** The statements "no non-allocator store touched metadata, freed memory or padding" and "all DMA lands in buffers its requester owns" were made with the start-address classifier and the self-authorizing DMA check. They are now re-established with the corrected checks on all ten references, and extended to the command-loop continuation.
+
+## 11. Limitations
 
 * Emulated behaviour under declared models: reset/PMIC hypotheses, immediate DMA and SD timing, Unicorn coherent memory, no cache or TLB behaviour, no interrupts taken.
 * Card contents steer the splash and boot paths. The stock 1 GiB images are shorter than the cards their GPT describes.
 * The kinfo structure extent comes from source. The framebuffer carve-out beyond `0x12c000` is never touched by U-Boot.
 * HDMI-present ends at an unmodeled I2C2 read (`0xb0178020`) before framebuffer placement. The 496 MiB fallback's missing framebuffer path is unexplained.
-* Retained original-image candidates other than `gd->env_addr` are not resolved. The original image's lifetime end stays open.
+* Retained original-image candidates other than `gd->env_addr` are not resolved, and the stack, relocated text, display memory and unallocated arena were not scanned. The original image's lifetime end stays open.
+* DMA into the relocated BSS is authorized by the static region, not by an identified driver buffer. Stack DMA is checked against the SP at commit, not against the frame that owns the buffer.
 * Stress and sbrk/calloc defects are synthetic. No observed caller makes such requests.
 * `lmb_is_reserved` is not located. Kernel loading, decompression, initrd and FDT placement are Part 5.
