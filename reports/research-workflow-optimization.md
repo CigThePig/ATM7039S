@@ -36,17 +36,17 @@ The observer still executes every original instruction and sees every block and 
 
 | Run | Workers | Wall | Experiment CPU (sum) | Cache reads |
 |---|---|---|---|---|
-| Baseline `uboot_relocation.py check` at `ab56c35`, this host | 4 | BASELINE_MATRIX | — | 0 |
+| Baseline `uboot_relocation.py check` at `ab56c35`, this host | 4 | **2,713 s** (45 min 13 s); reproduced byte for byte | 10,597 s (process user time) | 0 |
 | Part 3B `validate_research.py full` campaign at `9ccfb20`, this host | 4 | **453 s** (7.6 min) for the experiments; 501 s including the startup check and ledger commands | 1,794 s | 0 |
 | Corrective review (different host, for reference only) | 3 | ≈74 min | — | 0 |
 
-Longest-first scheduling keeps the tail short. The 75 s Koriki references start first, and the 4 s controls fill the gaps.
+**Equivalent-workload speedup on this host: 6.0× wall (2,713 → 453 s), 5.9× CPU (10,597 → 1,794 s).** Both runs execute the same 51 experiments afresh with 4 workers, and both reproduce the same evidence bytes. The gain comes from faster execution of each experiment, not from doing less work. Longest-first scheduling keeps the tail short. The 75 s Koriki references start first, and the 4 s controls fill the gaps.
 
 ### Reduced repeated work (workload reduction, not execution speed)
 
 | Situation | Before | Now |
 |---|---|---|
-| Ordinary development feedback | Full firmware-free discovery, 131 s | `quick`, QUICK_TIME s, no firmware |
+| Ordinary development feedback | Full firmware-free discovery, 131 s | `quick`: 581 tests plus compile, evidence-digest and ledger checks in 31.8 s, no firmware |
 | Changing one subsystem | Full 51-matrix `check` | `targeted`/`affected`, which selects only claimed components; an early `--through` stops after the property is shown |
 | Integration check | No defined set | `smoke`: 4 experiments, 80 s wall |
 | Resuming after an interrupted batch | Re-execute, or admit cache entries | Campaign `--resume` reuses only identically bound fresh results (smoke: 4 reused, 0 executed, 3.8 s) |

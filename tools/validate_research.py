@@ -571,12 +571,13 @@ def run_tests(modules, env_extra=None, firmware=None):
 
 def _unittest_child(modules):
     import unittest
-    sys.path.insert(0, str(ROOT / 'tests'))
+    sys.path.insert(0, str(ROOT))          # as `python -m unittest` from the root: modules import `tests.*`
     loader = unittest.defaultTestLoader
     if modules == ['discover']:
-        suite = loader.discover(str(ROOT / 'tests'))
+        suite = loader.discover(str(ROOT / 'tests'), top_level_dir=str(ROOT))
     else:
-        suite = unittest.TestSuite(loader.loadTestsFromName(m.removeprefix('tests.')) for m in modules)
+        suite = unittest.TestSuite(loader.loadTestsFromName(m if m.startswith('tests.') else 'tests.' + m)
+                                   for m in modules)
     runner = unittest.TextTestRunner(stream=sys.stderr, verbosity=1)
     result = runner.run(suite)
     skipped = Counter(reason for _, reason in result.skipped)
