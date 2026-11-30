@@ -6,6 +6,31 @@ Starting revision `ab56c35cfb674d0078217f5d6ee259991ffb258e`; PR #9 merge baseli
 
 [Performance baseline](research-performance-baseline.md) · [Workflow optimization](research-workflow-optimization.md) · [Continuation corrections](uboot-runtime-continuation-corrections.md) · [Validation workflow](../docs/research-validation-workflow.md) · [Agent instructions](../AGENTS.md)
 
+### Review fixes after the Part 3B handoff
+
+An independent review raised five issues. Each was verified as real, fixed, and pinned by a test that fails on the previous code ([details](uboot-runtime-continuation-corrections.md#4b-review-findings-after-part-3b-all-confirmed-and-fixed)):
+
+1. **Guard DMA ignored prohibited write ranges.** DMA now obeys the same ranges as CPU stores, and the release probe checks this.
+2. **Campaigns did not bind the committed evidence they compared against.** The evidence digest is now part of the campaign identity, each verdict records `compared_against`, and stale verdicts are rejected and re-executed.
+3. **`full` could report success with checks outstanding.** Results are now `passed`/`incomplete`/`failed` (exit 0/3/1), with `outstanding` itemized. Each obligation names the tests that discharge it.
+4. **Sub-word or unaligned writes reached word-register models.** They are now refused, the same rule as reads. No committed run makes such a write, which the re-executed matrix confirms.
+5. **The guard counted and traced a block before rejecting it.** Only executed blocks are now counted; a rejected block is reported separately. The reference observer's own format 2 convention is documented, not changed.
+
+Two runner defects found while doing this, both now covered by tests:
+- Discovery failed to load because `tests/` is not a package.
+- Test IDs were collected after unittest had released the tests.
+
+**Reporting correction.** The contract replay (16 cases) and the 240-run selector matrix had in fact executed and passed in the firmware discovery. They are now computed as completed.
+
+**Final validation, `full` at `d5e5655`.**
+- Campaign `full-5f8321b`: 51 fresh executions on implementation `5f8321b`. The later commits change only the runner and tests, which are outside the executor's import closure, so the implementation fingerprint is unchanged.
+- Reassembled evidence byte-identical. Startup check passed.
+- 798 tests: 0 failures, 0 errors, 12 skipped.
+- **Status `incomplete` (exit 3).**
+  - Completed: 520-run DRAM, 35-scenario chain, 16-case contract replay, 240-run selector, static U-Boot evidence, 41-scenario startup regeneration.
+  - Covered by the campaign: `ATM_RELOCATION_FULL=1`.
+  - Outstanding: DDR timing and DRAM-complete loader checks (need `LOADERS`), source pins (need `SRC`), runtime source pins (command), and 4 skipped tests (3 host tools, 1 loader-gated).
+
 ### Handoff
 
 1. **Revisions.** Start `ab56c35`; first optimized implementation `9ccfb20`; final implementation `84164c4`; final head as above. The relocation evidence is unchanged: SHA-256 `05a085fcc73bf9f27c01a1aaa98d0108dafdaafc009c65a172cf81ba84f3036f`.
@@ -59,8 +84,13 @@ Starting revision `ab56c35cfb674d0078217f5d6ee259991ffb258e`; PR #9 merge baseli
     - Executed and passed in the firmware discovery: the 520-run SD0/SD2 DRAM byte-exact regeneration, the 35-scenario unified boot-chain byte-exact reproduction, and the 41-scenario startup regeneration.
     - `uboot_analysis.py check FW` matches.
     - Not run (needs `LOADERS`/`SRC`): contract replay (16), selector and capacity check (240), DDR timing regeneration, and source pins.
-25. **Outstanding full-verification obligations (PR #10 closeout).**
-    - Contract replay `--check`, `contract_semantics.py check`, DDR timing regeneration, and the 27 static + 9 runtime + 5 contract source pins. They need `LOADERS` and `SRC`, which were not prepared in this session. Their dependencies are unchanged in Part 3B.
+25. **Outstanding full-verification obligations (PR #10 closeout).** These are the `outstanding` list of the final `full` report:
+    - DDR timing regeneration and the DRAM-complete loader tests (`LOADERS`);
+    - the static, contract and ADFU source pins (`SRC`);
+    - the 9 runtime source pins (`uboot_relocation.py sources SRC`);
+    - the BusyBox, qemu-user and shellcheck host-tool tests.
+
+    Their dependencies are unchanged in Part 3B. The contract replay and selector matrix are completed; see *Review fixes*.
     - The opt-in `ATM_RELOCATION_FULL=1` test, recorded as covered by the `full` campaign: same code, inputs and assertions. It was not separately executed.
 26. **Development commands.**
     ```sh
