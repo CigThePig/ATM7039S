@@ -249,6 +249,16 @@ class TestLoading(unittest.TestCase):
                 self.assertIn(name, discovered)
 
 
+class ChildRunner(unittest.TestCase):
+    def test_the_child_reports_per_test_outcomes_after_running(self):
+        """End to end through the subprocess (regression: ids were collected after unittest released the tests)."""
+        result = vr.run_tests(['tests.test_kallsyms'])
+        self.assertEqual(result['returncode'], 0, result.get('tail') or result.get('error'))
+        self.assertEqual((result['failures'], result['errors']), (0, 0))
+        self.assertEqual(len(result['executed_ids']) + len(result['skipped_ids']), result['run'])
+        self.assertTrue(all(i.startswith('tests.test_kallsyms.') for i in result['executed_ids']))
+
+
 class Completion(unittest.TestCase):
     """Review issue 3: 'all executed checks passed' is distinguished from 'all required checks completed'."""
 

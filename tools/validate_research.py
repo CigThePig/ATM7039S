@@ -616,6 +616,7 @@ def load_suite(modules):
 def _unittest_child(modules):
     import unittest
     suite = load_suite(modules)
+    planned = _ids(suite)                    # before running: unittest releases each test from its suite after it runs
     runner = unittest.TextTestRunner(stream=sys.stderr, verbosity=1)
     result = runner.run(suite)
     skipped = Counter(reason for _, reason in result.skipped)
@@ -627,7 +628,7 @@ def _unittest_child(modules):
                                         skipped=len(result.skipped), skip_reasons=dict(skipped.most_common(12)),
                                         failed=[str(t) for t, _ in result.failures + result.errors][:20],
                                         failed_ids=failed_ids, skipped_ids=skipped_ids,
-                                        executed_ids=sorted(_ids(suite) - {i for i, _ in skipped_ids})))))
+                                        executed_ids=sorted(planned - {i for i, _ in skipped_ids})))))
     sys.exit(0 if result.wasSuccessful() else 1)
 
 
@@ -635,6 +636,8 @@ def _ids(suite):
     import unittest
     out = set()
     for item in suite:
+        if item is None:                     # a test already run and released by its suite
+            continue
         if isinstance(item, unittest.TestSuite):
             out |= _ids(item)
         else:
