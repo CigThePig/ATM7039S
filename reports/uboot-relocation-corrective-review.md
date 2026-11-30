@@ -111,7 +111,7 @@ Reproduction runs:
 
 - **Generation 1.** 51 results were executed by the final implementation, assembled through a resumed cache: 47 cache hits from a fresh write-mode run with the same fingerprint, plus 4 freshly executed. This run is not counted as a fresh reproduction.
 - **Generation 2.** `check --jobs 3` with no cache reads. All 51 were executed afresh and reproduced the committed file byte for byte (74 minutes).
-- **Generation 3.** The opt-in full-regeneration test, recorded with the test totals in [the handoff](pr10-research-progress.md#corrective-validation).
+- **Generation 3 (deferred).** The opt-in full-regeneration test was stopped by a 2-hour session limit before it completed. It is deferred to the PR #10 closeout and not counted ([deferred verification](pr10-research-progress.md#deferred-verification)).
 
 Commands and per-configuration test totals are in [the handoff](pr10-research-progress.md#corrective-review-of-part-3).
 

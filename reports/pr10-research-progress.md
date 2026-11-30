@@ -57,7 +57,7 @@ This section supersedes items 3, 9 and the validation table of part 3 below wher
 17. **Evidence.** Evidence format 2, checkpoint format 2, trace format 2 and reference format 2; 51 experiments; SHA-256 `05a085fcc73bf9f27c01a1aaa98d0108dafdaafc009c65a172cf81ba84f3036f`. Format 1 identities are kept in `format_history`.
 18. **Generation 1.** All 51 results were executed by the final implementation (identical fingerprint). 47 were executed into a write-mode cache and 4 more on resume (cache report: 47 hit, 4 executed). These hits are not counted as a fresh run.
 19. **Generation 2 (fresh).** `check` with `--jobs 3`, no cache: 51 executed, 0 cache reads, 74 min. It reproduced the committed file byte for byte.
-20. **Generation 3 (fresh).** The opt-in `ATM_RELOCATION_FULL=1` test in full discovery asserts 51 executed and no cache hits (result below).
+20. **Generation 3 (deferred).** The opt-in `ATM_RELOCATION_FULL=1` test repeats generation 2's fresh, cache-free `build()` on the same implementation and inputs. It was started once inside a combined discovery, reached the test after 620 passing tests and was stopped by the session's 2-hour background limit before finishing. It is **not counted as passed** and is deferred to the PR #10 closeout (see *Deferred verification*).
 21. **Historical regression.** All passed on the corrective tree:
     - static U-Boot check;
     - 27 static, 9 runtime and 5 contract source pins;
@@ -81,7 +81,7 @@ This section supersedes items 3, 9 and the validation table of part 3 below wher
     - The cause of the silent unbacked read inside Unicorn.
 26. **Scope kept.** There is no dlmalloc reconstruction, LMB, `main_loop` execution or Linux. No firmware binary is committed.
 27. **Next experiment entry point.** Call `replay(FW, release, scenario, 'I', sha256)`, then `release_for_continuation(policy)` with the six requirements, then install a policy on `rt.h`.
-28. **Readiness.** The corrective work is complete for review in draft PR #10. Merge readiness is the reviewer's decision.
+28. **Readiness.** The corrective work is complete for review in draft PR #10. The verifications listed under *Deferred verification* remain for the closeout. Merge readiness is the reviewer's decision.
 
 ### Corrective validation
 
@@ -90,11 +90,19 @@ This section supersedes items 3, 9 and the validation table of part 3 below wher
 | Firmware-free discovery at the start | `7e53319` | 675 | 627 | 0 | 0 | 48 |
 | Firmware-free discovery (local, Python 3.13.18) | `4afc7dd` + documentation | 729 | 675 | 0 | 0 | 54 |
 | GitHub Actions `offline-validation` (Python 3.11, no firmware) | `4afc7dd` | 729 | 675 | 0 | 0 | 54 |
-| Full discovery: five images, sources, loader windows, `ATM_RELOCATION_FULL=1` | `4afc7dd` + documentation | in progress | | | | |
+| Full discovery: five images, sources, loader windows, host tools (31 min) | `4afc7dd` + documentation | 729 | 728 | 0 | 0 | 1 (opt-in full regeneration, deferred) |
+| Earlier combined attempt with `ATM_RELOCATION_FULL=1` | `4afc7dd` | stopped at the 2-hour limit inside the regeneration test | 620 before the stop | 0 | 0 | — (incomplete; not counted) |
 | Firmware-backed `tests.test_uboot_relocation` alone | `4afc7dd` | 67 | 66 | 0 | 0 | 1 (opt-in full regeneration) |
 | Historical modules (12 modules, all inputs) | `4afc7dd` | 311 | 311 | 0 | 0 | 0 |
 
-The 54 firmware-free skips are optional-input gates: firmware, sources, loader windows, host tools and the opt-in regeneration.
+The 54 firmware-free skips are optional-input gates: firmware, sources, loader windows, host tools and the opt-in regeneration. Documentation-only commits after `4afc7dd` change no tool, test or evidence file, so these results apply to the final head. GitHub Actions passed on `4afc7dd` and `ec64b7b`.
+
+### Deferred verification
+
+These are deferred to the PR #10 closeout. Each repeats a completed verification on the same implementation fingerprint and inputs, and none has been claimed as passed:
+
+1. `ATM_RELOCATION_FULL=1 python -m unittest tests.test_uboot_relocation.FirmwareBacked.test_regenerate_evidence`, about 75 minutes with 3 workers. Equivalent coverage was completed by generation 2: a fresh `check`, 51 executed with 0 cache reads, byte for byte. The test additionally asserts `stats == {executed: 51}`, which is the same report `check` printed.
+2. A further comprehensive regeneration, and the PR #9 520-run DRAM matrix and 35-scenario unified chain replays. These were not rerun on the corrective tree, because the corrections do not touch `tools/uboot_startup.py`, the DRAM or boot-chain tools, or their evidence. Their tests passed within the 729-test all-inputs discovery and the 311-test historical-module run.
 
 ### Commands
 
