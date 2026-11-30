@@ -92,7 +92,28 @@ Not established, and needed by the allocator reconstruction:
 
 ## Results
 
-Recorded in [the handoff](pr10-research-progress.md#corrective-review-of-part-3) with the exact commands.
+| Result | Format 1 (`7e53319`) | Format 2 (corrected) |
+|---|---|---|
+| Reference runs reaching `main_loop` (checkpoint I) | 10 | 10 |
+| Relocation records executed / mismatches | 65,996 / 0 | 65,996 / 0 |
+| December copy: iterations, extra bytes, BSS stores | 82,098, 4, 75,518 | unchanged |
+| March family copy: iterations, extra bytes, BSS stores | 82,154, 0, 75,517 | unchanged |
+| Runtime schedule | 28 slots, slot 27 enters `main_loop` | unchanged |
+| Allocator calls per reference run | 122–137 (nested `malloc` counted) | 113–127 outer requests plus 9–10 nested |
+| Request high-water marks | e.g. Koriki SD2 `0x0f2c9c40` | unchanged |
+| Control outcomes | 25 runs | unchanged; plus `relocation-copy-bound` → `unexpected-relocation-write` (committed) |
+| Scenarios | 50 | 51 |
+| Evidence SHA-256 | `4a531df1…` | `05a085fcc73bf9f27c01a1aaa98d0108dafdaafc009c65a172cf81ba84f3036f` |
+
+`tools/relocation_compare.py` compared the format 1 and format 2 documents. Execution evidence is identical on all 50 historical scenarios: outcome, PC, address, blocks, executed bytes and the block trace at every checkpoint. Every difference is a declared kind: 74 `checkpoint-identity`, 48 `corrected-classification` (reference format 2) and 26 `corrected-instrumentation` (allocator call counts). None are `execution-behavior` or `unexpected`.
+
+Reproduction runs:
+
+- **Generation 1.** 51 results were executed by the final implementation, assembled through a resumed cache: 47 cache hits from a fresh write-mode run with the same fingerprint, plus 4 freshly executed. This run is not counted as a fresh reproduction.
+- **Generation 2.** `check --jobs 3` with no cache reads. All 51 were executed afresh and reproduced the committed file byte for byte (74 minutes).
+- **Generation 3.** The opt-in full-regeneration test, recorded with the test totals in [the handoff](pr10-research-progress.md#corrective-validation).
+
+Commands and per-configuration test totals are in [the handoff](pr10-research-progress.md#corrective-review-of-part-3).
 
 ## Remaining limitations
 

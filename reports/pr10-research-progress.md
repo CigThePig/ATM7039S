@@ -1,5 +1,116 @@
 # PR #10 research progress
 
+## Corrective review of part 3
+
+Starting revision `7e53319a88f7ea672cf312f66ce7565ae7009d28` (reviewed head); PR #9 merge baseline `9b5c34b3e2526c7729d6a2ee9cabced5e400f3a3`. Implementation revision `26e3e67`, evidence revision `4afc7dd`; the final revision is the PR head (`git rev-parse HEAD`). Software emulation, public source and synthetic fixtures only; no hardware interaction. [Corrective report](uboot-relocation-corrective-review.md) · [Relocation report](uboot-relocation-reconstruction.md) · [Evidence](../evidence/firmware/uboot-relocation.json)
+
+This section supersedes items 3, 9 and the validation table of part 3 below where they differ. The established execution results are unchanged.
+
+### Corrective handoff
+
+1. **Issue ledger.** All six reported issues were confirmed and resolved, alongside three further corrections (`RELOC-CORR-006`–`008`) and six smaller defects found during the audit. [Ledger](uboot-relocation-corrective-review.md#issue-resolution-ledger)
+2. **Verifier (issue 1).** Interval logic lives in `tools/intervals.py` (half-open intervals, with wrap, reversal and negative-size rejection). Reference format 2 uses a bounded sparse paged memory with per-byte knowledge, closed-form loop counts and pre-allocation limits (`NotPredictable`: `host-resource-bound`, `non-terminating-loop`, `address-space-wrap`). Guards are corrected for both sides and `crosses-32-bit-boundary` and `target_region` are added. Predictions for every reference run are unchanged.
+3. **Allocator (issue 2).** `calloc`→`malloc` nested calls now carry `depth`/`nested_in` and are excluded from `calls`. Reference runs make 113–127 outer requests (Koriki SD2: 126, of which 10 are nested). All rows and pending returns are recorded. The heap request high-water marks are unchanged. `heap_ownership` reports an overlapping reservation, not a live-allocation collision. The framebuffer `[0x0fc00000, 0x0fd2c000)` and the kinfo store at `0x0fb00300` are listed inside the arena.
+4. **Checkpoint identity (issue 3).** Checkpoint format 2 binds:
+   - full pending DMA and allocator identities;
+   - the SD card, SD host, PMIC and DMA snapshots;
+   - mappings, loader oracle state and observer state;
+   - trace format 2 digests.
+
+   The scenario identity no longer includes the stopping boundary. A stopping boundary yields the machine before any post-checkpoint injection. A 17-mutation firmware test shows that every bound field changes the identity.
+5. **Replay.** `replay()` never rewrites a field. It checks the record digest, the expected identity and `verify_live_state` (a recomputation from the live machine).
+6. **Continuation.** After a run the runtime is sealed. `continuation_contract()` lists the inactive guards, and `release_for_continuation(policy)` requires all six `continuation_requirements` before it unseals.
+7. **State inventory.** `tools/runtime_state_inventory.py` classifies every live attribute, and tests fail on any unclassified attribute. TLB, cache, predictor, exclusive monitor and HYP banks cannot be captured and are listed in `UNAVAILABLE`.
+8. **Cache (issue 4).** `tools/experiment_cache.py` uses schema 2, content addressing and a full manifest:
+   - The manifest covers the release image SHA-256, the scenario definition, the formats, the startup evidence, the source pins, the hypotheses, the dependencies and the import-closure implementation fingerprint.
+   - Admission is staged. Legacy `RELEASE__SCENARIO.json` files are never read.
+   - `check` never reads a cache. Cache statistics go only to `--report`, never into evidence.
+   - `build()` refuses to write evidence containing `harness-internal-error`.
+9. **Terminal records (issue 5).**
+   - Reserved terminal fields are protected, and the unexpected-write site reports `store_pc`, the width and `access_state` (committed, partially-committed or not-committed).
+   - The first stop is kept and later stops go to `subsequent_stops`.
+   - Exceptions raised in hooks become `harness-internal-error`.
+   - The new control `relocation-copy-bound` exercises the path: `unexpected-relocation-write`, committed.
+10. **Test counts (issue 6).** Counts are reported per configuration and revision (below), never merged across configurations.
+11. **Memory bounds audit.**
+    - Writes and DMA are split at region boundaries.
+    - Block ends are checked against relocated text.
+    - An edge read hook catches reads that cross capacity.
+    - DMA is validated at completion (`dma-out-of-bounds`, not committed).
+    - The firmware-only silent unbacked read with SCTLR.M set reproduces and stays guarded by explicit bounds.
+12. **Trace integrity.** Trace format 2 records separate CPU and DMA write traces with 64-bit values. The MMIO trace records the operation, a known flag, the value and a rule digest.
+13. **Reference invariants at G.** These are enforced for reference runs: BSS store count, vector targets, extra-word clearing, relocation-table preservation and pointer tables.
+14. **Peripheral provenance.** Sub-word MMIO reads of word models and unmodeled SD application commands are explicit unmodeled boundaries. `reset_hypotheses` records the register-global scope, value, source, effect, uncertainty and consuming sites.
+15. **Preserved results.** The following are identical in both regenerations:
+    - all 10 references reach `main_loop`;
+    - 65,996 records with 0 mismatches;
+    - December: copy 82,098 iterations, 4 extra bytes, 75,518 BSS stores;
+    - March family: copy 82,154 iterations, 0 extra bytes, 75,517 BSS stores;
+    - the 28-slot schedule;
+    - control outcomes, capacity outcomes and request high-water marks.
+16. **Format 1 vs format 2 comparison.** `tools/relocation_compare.py` finds identical execution evidence on all 50 historical scenarios: outcome, PC, blocks, executed bytes and block traces at every checkpoint. Every difference is declared:
+    - 74 checkpoint-identity differences;
+    - 48 corrected reference classifications or formats;
+    - 26 corrected allocator counts.
+
+    There is one added scenario (`relocation-copy-bound`).
+17. **Evidence.** Evidence format 2, checkpoint format 2, trace format 2 and reference format 2; 51 experiments; SHA-256 `05a085fcc73bf9f27c01a1aaa98d0108dafdaafc009c65a172cf81ba84f3036f`. Format 1 identities are kept in `format_history`.
+18. **Generation 1.** All 51 results were executed by the final implementation (identical fingerprint). 47 were executed into a write-mode cache and 4 more on resume (cache report: 47 hit, 4 executed). These hits are not counted as a fresh run.
+19. **Generation 2 (fresh).** `check` with `--jobs 3`, no cache: 51 executed, 0 cache reads, 74 min. It reproduced the committed file byte for byte.
+20. **Generation 3 (fresh).** The opt-in `ATM_RELOCATION_FULL=1` test in full discovery asserts 51 executed and no cache hits (result below).
+21. **Historical regression.** All passed on the corrective tree:
+    - static U-Boot check;
+    - 27 static, 9 runtime and 5 contract source pins;
+    - contract replay `--check` (16 cases, 1,350 checks) and validate;
+    - contract semantics (240 runs);
+    - research validate and `generate --check`;
+    - 311 historical-module tests (startup, DRAM, boot chain, ADFU, DDR timing, contract, capture).
+22. **CI.** Revision `26e3e67` (code before evidence) failed `offline-validation` as expected: the format-2 committed-evidence tests ran against the format-1 file. Revision `4afc7dd` passed all three jobs.
+23. **Unicorn semantics pinned by tests.**
+    - A code-hook stop prevents the instruction.
+    - A write-hook stop still commits the store.
+    - A crossing store partially commits before faulting.
+    - Hook exceptions propagate out of `emu_start`.
+24. **Not established (allocator).** Lifetimes and `free`/`realloc`/`memalign`; chunk headers and `mem_malloc_brk`; bins; other entry points; collision with later allocations or LMB; metadata state at I. [List](uboot-relocation-corrective-review.md#allocator-evidence-established-and-not-established)
+25. **Unchanged limitations.**
+    - 59 reset-value and 5 PMIC hypotheses.
+    - Immediate model timing.
+    - The PMIC error path at `0xb01600d4`.
+    - HYP path.
+    - Physical cache/TLB behavior.
+    - The cause of the silent unbacked read inside Unicorn.
+26. **Scope kept.** There is no dlmalloc reconstruction, LMB, `main_loop` execution or Linux. No firmware binary is committed.
+27. **Next experiment entry point.** Call `replay(FW, release, scenario, 'I', sha256)`, then `release_for_continuation(policy)` with the six requirements, then install a policy on `rt.h`.
+28. **Readiness.** The corrective work is complete for review in draft PR #10. Merge readiness is the reviewer's decision.
+
+### Corrective validation
+
+| Configuration | Revision | Run | Passed | Failed | Errors | Skipped |
+|---|---|---|---|---|---|---|
+| Firmware-free discovery at the start | `7e53319` | 675 | 627 | 0 | 0 | 48 |
+| Firmware-free discovery (local, Python 3.13.18) | `4afc7dd` + documentation | 729 | 675 | 0 | 0 | 54 |
+| GitHub Actions `offline-validation` (Python 3.11, no firmware) | `4afc7dd` | 729 | 675 | 0 | 0 | 54 |
+| Full discovery: five images, sources, loader windows, `ATM_RELOCATION_FULL=1` | `4afc7dd` + documentation | in progress | | | | |
+| Firmware-backed `tests.test_uboot_relocation` alone | `4afc7dd` | 67 | 66 | 0 | 0 | 1 (opt-in full regeneration) |
+| Historical modules (12 modules, all inputs) | `4afc7dd` | 311 | 311 | 0 | 0 | 0 |
+
+The 54 firmware-free skips are optional-input gates: firmware, sources, loader windows, host tools and the opt-in regeneration.
+
+### Commands
+
+```sh
+FW=/path/to/firmware SRC=/path/to/sources LOADERS=/path/to/loader-windows
+python tools/uboot_relocation.py --firmware-dir $FW --jobs 3 check --report report.json   # fresh, no cache reads
+python tools/uboot_relocation.py --firmware-dir $FW --jobs 3 evidence --cache DIR          # fresh, store results
+python tools/uboot_relocation.py --firmware-dir $FW --jobs 3 evidence --cache DIR --resume --report r.json
+python tools/relocation_compare.py OLD.json evidence/firmware/uboot-relocation.json
+env -u ATM_FIRMWARE_DIR python -m unittest discover -s tests
+ATM_FIRMWARE_DIR=$FW ATM_SOURCES_DIR=$SRC ATM7039S_STOCK_LOADERS=$LOADERS ATM_RELOCATION_FULL=1 \
+  ATM_RELOCATION_JOBS=3 python -m unittest discover -s tests -v
+```
+
+A resumed build is a convenience. Only `check` or the full-regeneration test demonstrates fresh reproduction.
+
 ## Part 3: continuous relocation and runtime initialization
 
 Starting revision `dd47d1ecbf66f10821584e362d10cdb90573f7ef`; PR #9 merge baseline `9b5c34b3e2526c7729d6a2ee9cabced5e400f3a3`. The final implementation revision is the PR head; run `git rev-parse HEAD` on the checked-out branch. Validation and workflow results are recorded below. Offline only: firmware images, public source and software models; no hardware interaction.
@@ -21,7 +132,7 @@ Starting revision `dd47d1ecbf66f10821584e362d10cdb90573f7ef`; PR #9 merge baseli
 
 1. **Identities.** The five expanded images were acquired with the manifest and verified by size and SHA-256. The four U-Boot payloads have prefixes `64c1f45fe80f`, `abafdff1c280`, `e0fdd70d5e6f` (stock 230309 and Koriki) and `f71fa81758d9`. Related source: 27 static pins plus nine new vendor runtime pins at `rg35xx-cfw/u-boot_s500@0a557e37`.
 2. **Corrections.** The startup budget control's classification is fixed by versioned correction `STARTUP-CLASS-001`. The static label "jump-table" for runtime slot 20 is superseded: that slot performs display enable, and slot 21 sets the jump table.
-3. **Checkpoint identity.** The historical startup identity omits banked registers and SPSRs, most CP15 registers, the written-MMIO set, GPIO timing/sample state, the PMIC log, loader bookkeeping and pending model events. `extended_state` binds them as a versioned extension, and `replay_checkpoint` verifies it optionally. Checkpoints C–I (format 1) bind predecessor, startup B, firmware, scenario, machine and extended digests, trace digests, GD/BD, region map, model state and injections. [Details](uboot-relocation-reconstruction.md#corrections-and-checkpoint-identity)
+3. **Checkpoint identity.** The historical startup identity omits banked registers and SPSRs, most CP15 registers, the written-MMIO set, GPIO timing/sample state, the PMIC log, loader bookkeeping and pending model events. `extended_state` binds them as a versioned extension, and `replay_checkpoint` verifies it optionally. Checkpoints C–I (format 1; superseded by format 2 in the [corrective review](#corrective-review-of-part-3)) bind predecessor, startup B, firmware, scenario, machine and extended digests, trace digests, GD/BD, region map, model state and injections. [Details](uboot-relocation-reconstruction.md#corrections-and-checkpoint-identity)
 4. **Policy transition.** At B the tool validates the identity and the independently derived handoff. It deletes the startup code and DRAM hooks by recorded handle and installs relocation-aware execution, write, read and bound policies on the same loader.
 5. **Relocation.**
    - Copy: 82,098 iterations (December, `0xa0590` bytes, 4 extra) or 82,154 (March family, `0xa0750`, 0 extra).
@@ -31,7 +142,7 @@ Starting revision `dd47d1ecbf66f10821584e362d10cdb90573f7ef`; PR #9 merge baseli
 6. **Continuation and CPU state.** `bx lr` enters `0x0ff086cc`. VBAR becomes `0x0ff05000`, followed by ICIALLU/DSB/ISB. The BSS clear makes 75,517 or 75,518 zero stores with exact coverage. Slot 2 writes the page table at `0x0fff0000`, sets TTBR0 and DACR, and enables the MMU and D-cache. The HYP limitation is unchanged.
 7. **Pointers.** All relocated values point inside the monitor. All 28 runtime, 35 early and 7 vector table entries match. 17 unrelocated linked-like words are candidates only. One real retained source reference was found: `gd->env_addr` (`0x0507901f`), read 3,322 times in slot 14. The original image must stay live through slot 14.
 8. **Runtime schedule.** Slots 0–26 return zero and slot 27 enters `main_loop`, identically ordered on every release and medium. The [per-slot table](uboot-relocation-reconstruction.md#board_init_r-and-the-runtime-schedule) gives the effects.
-9. **Heap and allocations.** The original `mem_malloc_init` clears all `0x2040000` bytes. 122–137 `malloc`/`calloc` calls are observed before I, with the first 24 recorded. The display framebuffer (`0x0fc00000`) and kinfo (`0x0fb00000`) lie inside the reserved arena (`heap_ownership`).
+9. **Heap and allocations.** The original `mem_malloc_init` clears all `0x2040000` bytes. 122–137 `malloc`/`calloc` entries are observed before I (format 1 counted each `calloc`'s nested `malloc` as a call; corrected to 113–127 outer requests, all rows recorded, in the [corrective review](#corrective-review-of-part-3)). The display framebuffer (`0x0fc00000`) and kinfo (`0x0fb00000`) lie inside the reserved arena (`heap_ownership`).
 10. **Stack.** The SVC stack reaches 262,944 bytes (SD2) or 263,244 bytes (SD0) below SP in slot 14, into unreserved RAM.
 11. **Hardware dependencies.** Inherited UART, timer and GPIO rules; register file; I2C1+ATC2603C; SDHC card in the boot slot and no card in the other; DMA channel 0; SPS DS ack; NoC page; 59 reset hypotheses at recorded sites; five PMIC hypotheses. [Table](uboot-relocation-reconstruction.md#peripheral-dependencies)
 12. **Storage and environment.** Card enumeration and reads from the verified image only, with no write requested. Both environment copies are rejected and the default environment is used. Boot mode is 0, "emmc boot" (SD2) or "sd boot" (SD0). The logo is read from FAT.
