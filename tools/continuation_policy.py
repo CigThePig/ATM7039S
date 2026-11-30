@@ -25,15 +25,16 @@ Capabilities (``uboot_relocation.CONTINUATION_REQUIREMENTS``):
 
 execution-bounds     block hook: blocks must start and end inside permitted executable ranges; stale execution of
                      the original linked image and blocks crossing a range end stop; optional stop addresses stop
-                     before the block executes (it is not counted); a block budget bounds the continuation.
+                     before the block executes; a block budget bounds the continuation. A stopped block executes no
+                     instruction and is reported as ``rejected_block``, never counted or traced.
 memory-read-bounds   read hooks over every gap in the permitted read set (not only the RAM top), plus edge hooks for
                      reads that start inside a permitted range and cross its end. Required because Unicorn 2.1.4
                      does not always call the unmapped handler for unbacked reads once firmware sets SCTLR.M.
 memory-write-bounds  write hook over [0, 2**31): stores ending beyond modeled RAM or inside a prohibited range stop,
                      with the committed / partially-committed / not-committed state (Unicorn commits a mapped store
                      before a write hook can stop it).
-dma-commit           pending DMA from the live models is validated (destination interval inside RAM) and committed in
-                     queue order at the start of the next block, before any instruction of that block executes.
+dma-commit           pending DMA from the live models is validated (destination interval inside RAM and outside every
+                     prohibited write range, as for CPU stores) and committed in queue order at the start of the next block, before any instruction of that block executes.
 mmio-dispatch        the inherited loader MMIO/unmapped callbacks must still route to this runtime (``h.runtime``);
                      NoC page hooks are re-installed to the runtime's live dispatch; a guard whose state is not
                      ``active`` stops on any callback (no silent routing through an inactive observer).
@@ -201,24 +202,30 @@ class ContinuationGuard:
             else:
                 self.probe_log.append('continuation-boundary')
             return
-        if not probe:
-            self.blocks += 1
-            self.bytes += size
-            self.rt.block_trace.update(struct.pack('<II', address, size))
-            if self.blocks > self.policy.budget:
-                self.stop('continuation-budget', uc, budget=self.policy.budget)
-                return
-        for lo, hi in self.executable:
-            if lo <= address < hi:
-                if address + size > hi:
-                    self.stop('unexpected-execution-target', uc, address=address, block_size=size,
-                              detail='basic block crosses the end of a permitted executable range')
-                return
-        if self.stale[0] <= address < self.stale[1]:
-            self.stop('stale-linked-execution', uc, address=address,
-                      detail='execution returned to the original linked image')
+        # Every check runs before the block is accounted: a rejected block is stopped before any of its
+        # instructions execute (emu_stop in a block hook), so it is reported as ``rejected_block`` and never enters
+        # ``blocks``, ``bytes`` or the cumulative block trace. Those therefore count executed blocks only.
+        rejected = dict(rejected_block=dict(address=address, size=size))
+        permitted = next(((lo, hi) for lo, hi in self.executable if lo <= address < hi), None)
+        if permitted is None:
+            if self.stale[0] <= address < self.stale[1]:
+                self.stop('stale-linked-execution', uc, address=address, **rejected,
+                          detail='execution returned to the original linked image')
+            else:
+                self.stop('unexpected-execution-target', uc, address=address, **rejected)
             return
-        self.stop('unexpected-execution-target', uc, address=address)
+        if address + size > permitted[1]:
+            self.stop('unexpected-execution-target', uc, address=address, block_size=size, **rejected,
+                      detail='basic block crosses the end of a permitted executable range')
+            return
+        if probe:
+            return
+        if self.blocks >= self.policy.budget:
+            self.stop('continuation-budget', uc, budget=self.policy.budget, **rejected)
+            return
+        self.blocks += 1
+        self.bytes += size
+        self.rt.block_trace.update(struct.pack('<II', address, size))
 
     def on_stop_code(self, uc, address, size, user):
         """Code hook at each stop address: stops before the instruction executes (block hook did not count it)."""
@@ -290,20 +297,33 @@ class ContinuationGuard:
             return
         self.rt.mmio_write(uc, access, address, size, value, user)
 
+    def dma_violation(self, target, data):
+        """None if the transfer may be committed, else the outcome: DMA obeys the same bounds as CPU stores
+        (modeled RAM and every prohibited write range)."""
+        if not isinstance(data, (bytes, bytearray)) or not data or not iv.covers(0, self.capacity, target, len(data)):
+            return 'dma-out-of-bounds'
+        for lo, hi in self.prohibited:
+            if target < hi and target + len(data) > lo:
+                return 'dma-prohibited-write'
+        return None
+
     def dma_valid(self, target, data):
-        return isinstance(data, (bytes, bytearray)) and len(data) > 0 and iv.covers(0, self.capacity, target, len(data))
+        return self.dma_violation(target, data) is None
 
     def commit_dma(self, probe_queue=None):
         """dma-commit: validate every pending transfer, then commit in order; an invalid one stops uncommitted."""
         queue = self.rt.pending_dma if probe_queue is None else probe_queue
         while queue:
             target, data = queue[0]
-            if not self.dma_valid(target, data):
+            violation = self.dma_violation(target, data)
+            if violation is not None:
                 if probe_queue is not None:
-                    self.probe_log.append('dma-out-of-bounds')
+                    self.probe_log.append(violation)
                     return
-                self.stop('dma-out-of-bounds', destination=target, length=len(data), access_state='not-committed',
-                          detail='pending DMA destination leaves modeled RAM; the transfer is not written')
+                detail = ('pending DMA destination leaves modeled RAM' if violation == 'dma-out-of-bounds' else
+                          'pending DMA destination overlaps a prohibited write range')
+                self.stop(violation, destination=target, length=len(data), access_state='not-committed',
+                          detail=detail + '; the transfer is not written')
                 return
             queue.pop(0)
             if probe_queue is not None:
@@ -433,6 +453,8 @@ class ContinuationGuard:
             expect('read ending at the RAM top', lambda: self.on_edge_read(PROBE, 0, cap - 4, 4, 0, None), False)
         expect('CPU exception', lambda: self.on_interrupt(PROBE, 4, None), True)
         expect('DMA beyond RAM', lambda: self.commit_dma([(cap - 0x100, b'\0' * 0x200)]), True)
+        for lo, hi in self.prohibited:
+            expect('DMA into a prohibited range', lambda lo=lo: self.commit_dma([(max(0, lo - 8), b'\0' * 16)]), True)
         self.probe_log = []
         self.commit_dma([(0x1000, b'a'), (0x2000, b'b')])
         if self.probe_log != [('dma-commit', 0x1000), ('dma-commit', 0x2000)]:

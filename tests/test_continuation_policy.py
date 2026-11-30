@@ -334,6 +334,48 @@ class Enforcement(unittest.TestCase):
         self.assertEqual((guard.terminal['outcome'], guard.terminal['access_state']), ('dma-out-of-bounds', 'not-committed'))
         self.assertEqual(len(rt.pending_dma), 1)
 
+    def test_13b_dma_into_a_prohibited_range_is_refused_like_a_cpu_store(self):
+        """Review issue 1: DMA obeys prohibited write ranges, not only the RAM bounds."""
+        def pending(rt):
+            rt.h.uc.mem_write(0x3000, b'\x11' * 32)
+            rt.pending_dma.append((0x2ff8, b'D' * 16))           # overlaps [0x3000, 0x3100) by 8 bytes
+        rt, guard = self.guarded([NOP, B_SELF], pending, prohibited_writes=((0x3000, 0x3100),))
+        self.assertEqual((guard.terminal['outcome'], guard.terminal['access_state']),
+                         ('dma-prohibited-write', 'not-committed'))
+        self.assertEqual(bytes(rt.h.uc.mem_read(0x2ff8, 40)), b'\0' * 8 + b'\x11' * 32)   # nothing written
+        self.assertEqual((guard.dma_commits, len(rt.pending_dma)), (0, 1))
+        # Adjacent but non-overlapping DMA is still committed.
+        rt, guard = self.guarded([NOP, B_SELF], lambda rt: rt.pending_dma.append((0x2ff0, b'E' * 16)),
+                                 prohibited_writes=((0x3000, 0x3100),), stop_at=(TEXT + 4,))
+        self.assertEqual((guard.terminal['outcome'], guard.dma_commits), ('continuation-boundary', 1))
+
+    def test_13c_a_guard_whose_dma_check_ignores_prohibited_ranges_fails_its_probe(self):
+        original = cp.ContinuationGuard.dma_violation
+
+        def weakened(self, target, data):
+            return None if cp.iv.covers(0, self.capacity, target, len(data)) else 'dma-out-of-bounds'
+        cp.ContinuationGuard.dma_violation = weakened
+        try:
+            rt = SyntheticRuntime(arm(NOP))
+            with self.assertRaisesRegex(reloc.BoundaryError, 'probe failed'):
+                rt.release_for_continuation(policy(prohibited_writes=((0x3000, 0x3100),)))
+        finally:
+            cp.ContinuationGuard.dma_violation = original
+
+    def test_rejected_block_is_not_counted_or_traced(self):
+        """Review issue 5: blocks and the cumulative trace count executed blocks only."""
+        rt = SyntheticRuntime(arm(BX_R1))
+        rt.h.uc.reg_write(arm_const.UC_ARM_REG_R1, 0x4000)
+        rt.checkpoints['command-loop-entry'].update(rt.state_identity()[0])
+        expected = rt.block_trace.copy()
+        guard = rt.release_for_continuation(policy())
+        guard.run()
+        expected.update(struct.pack('<II', TEXT, 4))             # only the executed bx block
+        self.assertEqual((guard.terminal['outcome'], guard.blocks, guard.bytes),
+                         ('unexpected-execution-target', 1, 4))
+        self.assertEqual(guard.terminal['rejected_block']['address'], 0x4000)
+        self.assertEqual(rt.block_trace.hexdigest(), expected.hexdigest())
+
     def test_15_unknown_mmio_access(self):
         rt, guard = self.guarded([LDR_R2_R1, B_SELF], lambda rt: rt.h.uc.reg_write(arm_const.UC_ARM_REG_R1, MMIO + 0x40))
         self.assertEqual(guard.terminal['outcome'], 'unmodeled-mmio-read')
@@ -363,7 +405,9 @@ class Enforcement(unittest.TestCase):
 
     def test_budget_terminates(self):
         rt, guard = self.guarded([B_SELF], budget=50)
-        self.assertEqual((guard.terminal['outcome'], guard.blocks), ('continuation-budget', 51))
+        # Exactly ``budget`` blocks execute; the next one is stopped before executing and is not counted.
+        self.assertEqual((guard.terminal['outcome'], guard.blocks), ('continuation-budget', 50))
+        self.assertEqual(guard.terminal['rejected_block'], dict(address=TEXT, size=4))
 
     def test_trace_continuity_uses_format_2_encodings(self):
         rt = SyntheticRuntime(arm(STR_R2_R1, NOP, B_SELF))

@@ -1381,7 +1381,17 @@ class Runtime:
         h = self.h
         if address in startup.UART_TX:
             self.console.append(value & 0xff)
-        dev = next((d for d in self.devices if d.owns(address)), None)
+        # Look up the containing word too, so a sub-word store inside a model's register reaches the width check
+        # instead of falling through to the generic register file.
+        dev = next((d for d in self.devices if d.owns(address) or d.owns(address & ~3)), None)
+        if dev is not None and (size != 4 or address & 3):
+            # Same rule as mmio_read: the device models hold 32-bit registers, so a byte, halfword or unaligned
+            # store is an unmodeled boundary, never reinterpreted as a full register write. Unicorn has already
+            # committed the store to the MMIO backing; the model is not updated.
+            self._mmio_log('write', address, size, value, 'sub-word access to a word-register model')
+            self.stop('unmodeled-peripheral', address=address, width=size, access='write', model_updated=False,
+                      detail=f'{type(dev).__name__} models 32-bit register writes only')
+            return
         try:
             if isinstance(dev, models.OwlSdHost):
                 dev.write(address, value, self.dma)

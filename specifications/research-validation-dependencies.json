@@ -794,8 +794,13 @@
   "historical_obligations": [
     {
       "id": "pr9-sd2-dram-520",
-      "description": "520-run SD0/SD2 DRAM comparison",
-      "command": "ATM_FIRMWARE_DIR=FW python -m unittest -v tests.test_sd2_dram_analysis.FirmwareBackedTests.test_byte_exact_regeneration",
+      "description": "520-run SD0/SD2 DRAM comparison, byte-exact",
+      "tests": [
+        "tests.test_sd2_dram_analysis.FirmwareBackedTests.test_byte_exact_regeneration"
+      ],
+      "inputs": [
+        "FW"
+      ],
       "components": [
         "early-boot",
         "firmware-inputs"
@@ -803,8 +808,13 @@
     },
     {
       "id": "pr9-unified-chain-35",
-      "description": "35-scenario unified boot-chain reconstruction",
-      "command": "ATM_FIRMWARE_DIR=FW python -m unittest -v tests.test_unified_boot_chain.FirmwareBacked.test_byte_exact_reproduction",
+      "description": "35-scenario unified boot-chain reconstruction, byte-exact",
+      "tests": [
+        "tests.test_unified_boot_chain.FirmwareBacked.test_byte_exact_reproduction"
+      ],
+      "inputs": [
+        "FW"
+      ],
       "components": [
         "early-boot",
         "firmware-inputs"
@@ -812,38 +822,113 @@
     },
     {
       "id": "contract-replay-16",
-      "description": "Bootloader contract ordered traces (16 cases)",
-      "command": "ATM7039S_STOCK_LOADERS=LOADERS python tools/bootloader_contract.py replay --check",
+      "description": "Bootloader contract ordered traces (16 cases), byte-exact",
+      "tests": [
+        "tests.test_bootloader_contract.FirmwareBackedContractTests.test_replay_is_byte_identical"
+      ],
+      "inputs": [
+        "FW"
+      ],
       "components": [
         "early-boot"
       ]
     },
     {
       "id": "dram-selector-240",
-      "description": "240-case DRAM selector and capacity evidence",
-      "command": "ATM7039S_STOCK_LOADERS=LOADERS python tools/contract_semantics.py check",
+      "description": "240-case DRAM selector and capacity evidence, byte-exact",
+      "tests": [
+        "tests.test_contract_semantics.FirmwareBackedSemantics.test_selector_matrix_reproduces"
+      ],
+      "inputs": [
+        "FW"
+      ],
       "components": [
         "early-boot"
       ]
     },
     {
-      "id": "uboot-static",
-      "description": "U-Boot static reconstruction evidence and 27 source pins",
-      "command": "python tools/uboot_analysis.py check FW && python tools/uboot_analysis.py sources SRC",
+      "id": "ddr-timing",
+      "description": "DDR timing evidence regeneration from the stock loaders",
+      "tests": [
+        "tests.test_ddr_timing.TestAgainstRealLoaders.test_regenerate_matches_evidence"
+      ],
+      "inputs": [
+        "LOADERS"
+      ],
+      "components": [
+        "early-boot"
+      ]
+    },
+    {
+      "id": "dram-complete-loaders",
+      "description": "DRAM caller evidence against the stock loaders",
+      "tests": [
+        "tests.test_dram_complete.TestFirmwareBacked.test_boot_chain_derives_ram_size",
+        "tests.test_dram_complete.TestFirmwareBacked.test_mode1_model_sampled",
+        "tests.test_dram_complete.TestFirmwareBacked.test_quick_sections_regenerate"
+      ],
+      "inputs": [
+        "LOADERS"
+      ],
+      "components": [
+        "early-boot"
+      ]
+    },
+    {
+      "id": "uboot-static-evidence",
+      "description": "U-Boot static reconstruction evidence",
+      "tests": [
+        "tests.test_uboot_analysis.FirmwareBacked.test_exact_evidence_and_identities"
+      ],
+      "inputs": [
+        "FW"
+      ],
       "components": [
         "static-analysis",
         "firmware-inputs"
       ]
     },
     {
+      "id": "source-pins",
+      "description": "27 static, 5 contract and ADFU source pins",
+      "tests": [
+        "tests.test_uboot_analysis.PinnedSources.test_all_source_files_reproduce",
+        "tests.test_contract_semantics.PinnedSources.test_pinned_files_match",
+        "tests.test_adfu_analysis.FirmwareBacked.test_full_regeneration"
+      ],
+      "inputs": [
+        "SRC"
+      ],
+      "components": [
+        "static-analysis",
+        "early-boot"
+      ]
+    },
+    {
       "id": "uboot-startup-41",
-      "description": "41-scenario U-Boot startup evidence",
-      "command": "python tools/uboot_startup.py --firmware-dir FW check",
+      "description": "41-scenario U-Boot startup evidence regeneration",
+      "tests": [
+        "tests.test_uboot_startup.FirmwareBacked.test_regenerate_evidence"
+      ],
+      "inputs": [
+        "FW"
+      ],
       "components": [
         "uboot-startup",
         "early-boot",
         "static-analysis",
         "firmware-inputs"
+      ]
+    },
+    {
+      "id": "runtime-source-pins",
+      "description": "9 vendor runtime-model source pins",
+      "command": "python tools/uboot_relocation.py sources SRC",
+      "inputs": [
+        "SRC"
+      ],
+      "components": [
+        "runtime-peripheral-models"
       ]
     }
   ],
@@ -854,5 +939,9 @@
     "evidence/firmware/unified-boot-chain.json": "e46d79de4690d4f6241286f94dfb0918c3eca672d36fc9bba640f30103fa2428",
     "evidence/firmware/sd2-dram-comparison.json": "308676a9612bd87eab92e8d5382e18e2500b06f39af1ac6b32532b806868e5a9"
   },
-  "evidence_digests_note": "Committed-evidence integrity (quick level). Update an entry only together with a deliberate, documented evidence regeneration."
+  "evidence_digests_note": "Committed-evidence integrity (quick level). Update an entry only together with a deliberate, documented evidence regeneration.",
+  "skips_covered_by": {
+    "tests.test_uboot_relocation.FirmwareBacked.test_regenerate_evidence": "full_relocation_campaign"
+  },
+  "obligations_note": "An obligation is completed only when every named test executed and passed in this invocation (not skipped). An obligation with only a command is never marked completed by validate_research.py; run the command and record it. skips_covered_by names skipped tests whose identical code, inputs and assertions a completed campaign executes."
 }

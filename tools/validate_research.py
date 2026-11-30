@@ -22,6 +22,13 @@ campaign directory; ``--campaign DIR --resume`` reuses only results bound to the
 fingerprint and input manifest, and the report separates executions of this invocation from earlier ones.
 
 Timing, memory and host data go to the report only (``--report``), never into evidence or identities.
+
+Results are three-valued, in the report (``executed_checks_passed``, ``required_checks_complete``, ``outstanding``)
+and in the exit status: 0 ``passed`` (every executed and every required check completed), 1 ``failed`` (an executed
+check failed), 3 ``incomplete`` (every executed check passed, but required checks remain outstanding: historical
+obligations whose tests did not execute, and at the full level every skipped test not covered by the campaign).
+A campaign is bound to the committed relocation evidence it compares against; if that file changes, stored
+verdicts are rejected and re-executed.
 """
 import argparse
 import ast
@@ -463,6 +470,9 @@ class Campaign:
         return hashlib.sha256(experiment.encode()).hexdigest()[:24]
 
     def load(self, experiment):
+        """A completed result, or None and why. A verdict is reused only if it was compared against the committed
+        evidence this campaign is bound to (``identity['expected_evidence_sha256']``); otherwise the experiment is
+        executed and compared again."""
         path = self.results_dir / f'{self._name(experiment)}.json'
         if not path.exists():
             return None, ('interrupted' if path.with_suffix('.running').exists() else 'unstarted')
@@ -472,6 +482,9 @@ class Campaign:
             return None, 'rejected-corrupt'
         if row.get('campaign') != self.key or row.get('experiment') != experiment:
             return None, 'rejected-identity'
+        expected = self.identity.get('expected_evidence_sha256')
+        if expected is None or row.get('compared_against') != expected:
+            return None, 'rejected-stale-comparison'
         return row, 'completed'
 
     def start(self, experiment):
@@ -490,17 +503,31 @@ class Campaign:
             out.write(json.dumps(record, sort_keys=True) + '\n')
 
 
+def committed_evidence_sha256():
+    """SHA-256 of the committed relocation evidence that verdicts are compared against."""
+    import uboot_relocation as reloc
+    return hashlib.sha256(reloc.EVIDENCE.read_bytes()).hexdigest()
+
+
 def _run_experiment(task):
-    """Worker: one fresh experiment in its own process (results compared with committed evidence)."""
-    firmware, row, keep_result = task
+    """Worker: one fresh experiment in its own process (results compared with committed evidence).
+
+    The comparison uses the exact committed bytes whose digest the campaign is bound to; if the file changed
+    after planning, the experiment is an error rather than a verdict against unknown evidence."""
+    firmware, row, keep_result, expected_evidence = task
     import uboot_relocation as reloc
     start_wall, start_cpu = time.perf_counter(), time.process_time()
     try:
+        data = reloc.EVIDENCE.read_bytes()
+        compared_against = hashlib.sha256(data).hexdigest()
+        if compared_against != expected_evidence:
+            raise RuntimeError(f'committed evidence changed during the campaign ({compared_against[:12]}, '
+                               f'planned {expected_evidence[:12]})')
         scenario = reloc.with_through(row['scenario'], row['through'])
         result = json.loads(reloc.static.serial(reloc.observe_scenario(firmware, row['release'], scenario)))
-        verdict = reloc.compare_with_committed(row['release'], row['scenario'], result)
+        verdict = reloc.compare_with_committed(row['release'], row['scenario'], result, json.loads(data))
         record = dict(status=verdict['status'], verdict=verdict, outcome=result['terminal']['outcome'],
-                      blocks=result.get('blocks'))
+                      blocks=result.get('blocks'), compared_against=compared_against)
         if keep_result:
             record['result'] = result
     except Exception as error:   # report, never mask: a harness error is a failed experiment
@@ -514,8 +541,11 @@ def _run_experiment(task):
 def run_experiments(rows, firmware, jobs, campaign, keep_results=False, out=sys.stderr):
     """Execute rows (longest first) in isolated worker processes; reuse completed campaign results."""
     status, records, todo = {}, {}, []
+    campaign.rejected = {}
     for row in rows:
         existing, state = campaign.load(row['id'])
+        if state.startswith('rejected'):
+            campaign.rejected[row['id']] = state
         if existing is not None:
             records[row['id']] = dict(existing, provenance=f'fresh execution in campaign invocation '
                                                            f'{existing["invocation"]} (reused, not re-executed now)')
@@ -527,7 +557,7 @@ def run_experiments(rows, firmware, jobs, campaign, keep_results=False, out=sys.
         import multiprocessing
         for row in todo:
             campaign.start(row['id'])
-        tasks = [(firmware, row, keep_results) for row in todo]
+        tasks = [(firmware, row, keep_results, campaign.identity['expected_evidence_sha256']) for row in todo]
         pool = None
         if jobs > 1 and 'fork' in multiprocessing.get_all_start_methods():
             # One task per worker process: each experiment gets a fresh process and Unicorn instance.
@@ -581,10 +611,66 @@ def _unittest_child(modules):
     runner = unittest.TextTestRunner(stream=sys.stderr, verbosity=1)
     result = runner.run(suite)
     skipped = Counter(reason for _, reason in result.skipped)
+    failed_ids = sorted('tests.' + t.id() if not t.id().startswith('tests.') else t.id()
+                        for t, _ in result.failures + result.errors)
+    skipped_ids = sorted(['tests.' + t.id() if not t.id().startswith('tests.') else t.id(), reason]
+                         for t, reason in result.skipped)
     print(json.dumps(dict(unittest=dict(run=result.testsRun, failures=len(result.failures), errors=len(result.errors),
                                         skipped=len(result.skipped), skip_reasons=dict(skipped.most_common(12)),
-                                        failed=[str(t) for t, _ in result.failures + result.errors][:20]))))
+                                        failed=[str(t) for t, _ in result.failures + result.errors][:20],
+                                        failed_ids=failed_ids, skipped_ids=skipped_ids,
+                                        executed_ids=sorted(_ids(suite) - {i for i, _ in skipped_ids})))))
     sys.exit(0 if result.wasSuccessful() else 1)
+
+
+def _ids(suite):
+    import unittest
+    out = set()
+    for item in suite:
+        if isinstance(item, unittest.TestSuite):
+            out |= _ids(item)
+        else:
+            tid = item.id()
+            out.add(tid if tid.startswith('tests.') or tid.startswith('unittest.') else 'tests.' + tid)
+    return out
+
+
+def completion(p, spec, report, campaign_complete):
+    """Required checks: executed and passed, or outstanding (with the reason and how to discharge it).
+
+    A historical obligation is completed only when every test it names executed and passed in this invocation.
+    At the full level, every skipped test is also an outstanding required check unless ``skips_covered_by``
+    names a check this invocation completed (the full relocation campaign)."""
+    tests = report.get('tests') or {}
+    executed, failed = set(tests.get('executed_ids', ())), set(tests.get('failed_ids', ()))
+    skipped = dict((i, r) for i, r in tests.get('skipped_ids', ()))
+    rows, outstanding = [], []
+    for ob in p['historical']:
+        names = ob.get('tests') or []
+        if names and all(n in executed and n not in failed for n in names):
+            rows.append(dict(id=ob['id'], status='completed', evidence='tests executed and passed: ' + ', '.join(names)))
+            continue
+        if names:
+            why = '; '.join(f'{n}: ' + ('failed' if n in failed else skipped.get(n, 'not executed in this invocation'))
+                            for n in names if not (n in executed and n not in failed))
+        else:
+            why = 'command-only obligation; this tool does not execute it'
+        row = dict(id=ob['id'], status='outstanding', reason=why, needs=ob.get('inputs', []),
+                   discharge=ob.get('command') or 'run with the inputs it needs: ' + ', '.join(names))
+        rows.append(row)
+        outstanding.append(dict(kind='historical-obligation', **row))
+    claimed = {n for ob in p['historical'] for n in ob.get('tests') or []}
+    covered = spec.get('skips_covered_by', {})
+    if p['level'] == 'full':
+        for tid, reason in sorted(skipped.items()):
+            if tid in claimed:
+                continue
+            if covered.get(tid) == 'full_relocation_campaign' and campaign_complete:
+                rows.append(dict(id=tid, status='covered', evidence='the full relocation campaign executed the same '
+                                                                     'code, inputs and assertions afresh'))
+                continue
+            outstanding.append(dict(kind='skipped-test', id=tid, reason=reason))
+    return rows, outstanding
 
 
 def run_command(cmd):
@@ -644,7 +730,9 @@ def describe(p, jobs, res):
     if p.get('full_relocation_campaign'):
         lines.append('  relocation evidence: reassembled from the campaign results and compared byte for byte')
     for ob in p['historical']:
-        lines.append(f"  historical obligation {ob['id']}: {ob['description']} -- {ob['reason']}")
+        how = ('tests ' + ', '.join(ob['tests'])) if ob.get('tests') else ob.get('command', '')
+        lines.append(f"  required historical check {ob['id']}: {ob['description']} -- {ob['reason']}; "
+                     f"needs {', '.join(ob.get('inputs', [])) or '-'}; discharged by {how}")
     for note in p['notes']:
         lines.append('  note: ' + note)
     return '\n'.join(lines)
@@ -728,8 +816,11 @@ def main(argv=None):
             failed.append('startup check')
     if p['experiments']:
         identity_fp, manifests = manifest_identity(p['experiments'])
+        # The committed evidence the verdicts are compared against is part of the identity: if it changes, a
+        # campaign cannot be resumed and every stored verdict is rejected (review issue 2).
         identity = dict(fingerprint=identity_fp['sha256'], manifests=manifests,
-                        full=bool(p.get('full_relocation_campaign')))
+                        full=bool(p.get('full_relocation_campaign')),
+                        expected_evidence_sha256=committed_evidence_sha256())
         directory = args.campaign or Path(tempfile.mkdtemp(prefix='atm-campaign-'))
         campaign = Campaign(directory, identity, resume=args.resume)
         print(f'campaign {directory} (invocation {campaign.invocation})', flush=True)
@@ -743,6 +834,8 @@ def main(argv=None):
                                      outcomes=dict(counts), executed_this_invocation=origin.get('executed', 0),
                                      reused_from_earlier_invocations=origin.get('reused', 0),
                                      interrupted_before=sum(1 for s in status.values() if s == 'interrupted'),
+                                     rejected_and_re_executed=dict(sorted(campaign.rejected.items())),
+                                     compared_against=campaign.identity['expected_evidence_sha256'],
                                      cache_reads=0,
                                      rows={k: {kk: vv for kk, vv in v.items() if kk != 'result'}
                                            for k, v in sorted(records.items())})
@@ -767,19 +860,27 @@ def main(argv=None):
                   f"({report['relocation_evidence']['provenance']})", flush=True)
             if not same:
                 failed.append('relocation evidence')
-    if p['historical']:
-        report['historical'] = []
-        for ob in p['historical']:
-            report['historical'].append(dict(ob, status='not run by this tool (listed obligation)'))
-        print(f"historical obligations listed, not run: {len(p['historical'])} (commands in the plan)", flush=True)
+    campaign_complete = bool(p.get('full_relocation_campaign')) and \
+        (report.get('relocation_evidence') or {}).get('identical') is True
+    report['required_checks'], outstanding = completion(p, spec, report, campaign_complete)
+    for row in report['required_checks']:
+        print(f"required check {row['id']}: {row['status']}" +
+              (f" ({row['reason']})" if row.get('reason') else ''), flush=True)
     report['elapsed_seconds'] = round(time.time() - started, 1)
     report['failed'] = failed
-    report['status'] = 'failed' if failed else 'passed'
-    print(f"{p['level']} validation {report['status']} in {report['elapsed_seconds']}s" +
+    report['outstanding'] = outstanding
+    # Three distinct results (review issue 3): never read "passed" as "complete" unless both flags say so.
+    report['executed_checks_passed'] = not failed
+    report['required_checks_complete'] = not failed and not outstanding
+    report['status'] = 'failed' if failed else ('incomplete' if outstanding else 'passed')
+    summary = {'failed': 'FAILED: executed checks failed',
+               'incomplete': f'INCOMPLETE: all executed checks passed; {len(outstanding)} required check(s) outstanding',
+               'passed': 'passed: every executed and required check completed'}[report['status']]
+    print(f"{p['level']} validation {summary} ({report['elapsed_seconds']}s)" +
           (f": {failed[:8]}" if failed else ''), flush=True)
     if args.report:
         args.report.write_text(json.dumps(report, indent=1, sort_keys=True, default=str) + '\n')
-    return 1 if failed else 0
+    return {'failed': 1, 'incomplete': 3, 'passed': 0}[report['status']]
 
 
 if __name__ == '__main__':

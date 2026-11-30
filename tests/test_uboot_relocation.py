@@ -534,6 +534,33 @@ def bare_runtime(**attributes):
     return rt
 
 
+class MmioWriteWidth(unittest.TestCase):
+    """Review issue 4: writes to word-register models get the same width and alignment rule as reads."""
+
+    def runtime(self):
+        import hashlib
+        from collections import Counter
+        sps = models.SpsPowerGate()
+        rt = bare_runtime(devices=[sps], sps=sps, mmio_rows=Counter(), mmio_first={}, mmio_trace=hashlib.sha256(),
+                          active=None, console=bytearray(), phase='relocated')
+        return rt, sps
+
+    def test_sub_word_and_unaligned_writes_stop_without_updating_the_model(self):
+        for address, size in ((0xb01b0100, 2), (0xb01b0100, 1), (0xb01b0101, 1), (0xb01b0102, 2)):
+            with self.subTest(address=hex(address), size=size):
+                rt, sps = self.runtime()
+                rt.mmio_write(rt.h.uc, None, address, size, 0x200, None)
+                self.assertEqual((rt.terminal['outcome'], rt.terminal['model_updated']), ('unmodeled-peripheral', False))
+                self.assertEqual((sps.value, sps.writes), (0, []))
+                self.assertEqual(rt.h.uc.stops, 1)
+
+    def test_word_write_still_reaches_the_model(self):
+        rt, sps = self.runtime()
+        rt.mmio_write(rt.h.uc, None, 0xb01b0100, 4, 1 << 9, None)
+        self.assertIsNone(rt.terminal)
+        self.assertEqual(sps.value, (1 << 9) | (1 << 13))         # power bit set, acknowledge follows
+
+
 class TerminalRecords(unittest.TestCase):
     def test_reserved_fields_cannot_be_overwritten_and_details_survive(self):
         rt = bare_runtime()

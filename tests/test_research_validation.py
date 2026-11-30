@@ -169,14 +169,14 @@ class Planning(unittest.TestCase):
 class CampaignJournal(unittest.TestCase):
     def setUp(self):
         self.dir = Path(tempfile.mkdtemp())
-        self.identity = dict(fingerprint='f' * 64, manifests={'a/b': '1'}, full=False)
+        self.identity = dict(fingerprint='f' * 64, manifests={'a/b': '1'}, full=False, expected_evidence_sha256='a' * 64)
 
     def test_completed_results_are_reused_only_by_an_identical_campaign(self):
         c = vr.Campaign(self.dir, self.identity)
         self.assertEqual(c.load('a/b'), (None, 'unstarted'))
         c.start('a/b')
         self.assertEqual(c.load('a/b'), (None, 'interrupted'))
-        c.finish('a/b', dict(status='reproduced'))
+        c.finish('a/b', dict(status='reproduced', compared_against='a' * 64))
         row, state = c.load('a/b')
         self.assertEqual((row['status'], row['invocation'], state), ('reproduced', 0, 'completed'))
         c.log(dict(invocation=0))
@@ -197,11 +197,88 @@ class CampaignJournal(unittest.TestCase):
 
     def test_run_experiments_reuses_and_labels_provenance(self):
         c = vr.Campaign(self.dir, self.identity)
-        c.finish('a/b', dict(status='reproduced', wall_seconds=1.0))
+        c.finish('a/b', dict(status='reproduced', wall_seconds=1.0, compared_against='a' * 64))
         rows = [dict(id='a/b', release='a', scenario='b', through=None)]
         records, status = vr.run_experiments(rows, 'FW', 1, c, out=open('/dev/null', 'w'))
         self.assertEqual(status, {'a/b': 'reused'})
         self.assertIn('reused, not re-executed', records['a/b']['provenance'])
+
+    def test_a_verdict_compared_against_other_evidence_is_rejected_and_re_executed(self):
+        """Review issue 2: a stored verdict is reused only against the committed evidence it was compared with."""
+        c = vr.Campaign(self.dir, self.identity)
+        c.finish('a/b', dict(status='reproduced', compared_against='b' * 64))      # compared with other evidence
+        self.assertEqual(c.load('a/b'), (None, 'rejected-stale-comparison'))
+        c.finish('a/b', dict(status='reproduced'))                                  # no binding recorded at all
+        self.assertEqual(c.load('a/b'), (None, 'rejected-stale-comparison'))
+        calls = []
+
+        def fake(task):
+            calls.append(task)
+            return task[1]['id'], dict(status='mismatch', compared_against=task[3], wall_seconds=0.1)
+        original, vr._run_experiment = vr._run_experiment, fake
+        try:
+            records, status = vr.run_experiments([dict(id='a/b', release='a', scenario='b', through=None)], 'FW', 1,
+                                                 c, out=open('/dev/null', 'w'))
+        finally:
+            vr._run_experiment = original
+        self.assertEqual((status, records['a/b']['status'], len(calls)), ({'a/b': 'executed'}, 'mismatch', 1))
+        self.assertEqual(calls[0][3], 'a' * 64)                     # the worker is told which evidence to expect
+        self.assertEqual(c.rejected, {'a/b': 'rejected-stale-comparison'})
+
+    def test_changed_committed_evidence_changes_the_campaign_identity(self):
+        vr.Campaign(self.dir, self.identity)
+        with self.assertRaises(SystemExit):
+            vr.Campaign(self.dir, dict(self.identity, expected_evidence_sha256='c' * 64), resume=True)
+
+    def test_the_planned_identity_includes_the_committed_evidence_digest(self):
+        import hashlib
+        import uboot_relocation as reloc
+        self.assertEqual(vr.committed_evidence_sha256(), hashlib.sha256(reloc.EVIDENCE.read_bytes()).hexdigest())
+
+
+class Completion(unittest.TestCase):
+    """Review issue 3: 'all executed checks passed' is distinguished from 'all required checks completed'."""
+
+    def plan(self):
+        return vr.plan(args('full'), SPEC)
+
+    def report(self, executed=(), skipped=(), failed=()):
+        return dict(tests=dict(executed_ids=list(executed), skipped_ids=[list(x) for x in skipped],
+                               failed_ids=list(failed)))
+
+    def test_obligations_complete_only_when_every_named_test_executed_and_passed(self):
+        p = self.plan()
+        by_id = {ob['id']: ob for ob in p['historical']}
+        dram = by_id['pr9-sd2-dram-520']['tests'][0]
+        rows, outstanding = vr.completion(p, SPEC, self.report(executed=[dram]), campaign_complete=True)
+        status = {r['id']: r['status'] for r in rows}
+        self.assertEqual(status['pr9-sd2-dram-520'], 'completed')
+        self.assertEqual(status['runtime-source-pins'], 'outstanding')          # command-only: never assumed
+        self.assertIn('ddr-timing', {o['id'] for o in outstanding})
+        rows, _ = vr.completion(p, SPEC, self.report(executed=[dram], failed=[dram]), campaign_complete=True)
+        self.assertEqual({r['id']: r['status'] for r in rows}['pr9-sd2-dram-520'], 'outstanding')
+
+    def test_full_level_skips_are_outstanding_unless_covered_by_the_completed_campaign(self):
+        p = self.plan()
+        regen = 'tests.test_uboot_relocation.FirmwareBacked.test_regenerate_evidence'
+        skipped = [(regen, 'opt-in'), ('tests.test_capture_shells.ShellcheckTests.test_shellcheck_clean', 'no tool')]
+        _, outstanding = vr.completion(p, SPEC, self.report(skipped=skipped), campaign_complete=True)
+        ids = {o['id'] for o in outstanding if o['kind'] == 'skipped-test'}
+        self.assertEqual(ids, {'tests.test_capture_shells.ShellcheckTests.test_shellcheck_clean'})
+        _, outstanding = vr.completion(p, SPEC, self.report(skipped=skipped), campaign_complete=False)
+        self.assertIn(regen, {o['id'] for o in outstanding})
+
+    def test_every_obligation_names_a_test_or_a_command(self):
+        tests = set()
+        import unittest
+        sys.path.insert(0, str(vr.ROOT))
+        for ob in SPEC['historical_obligations']:
+            with self.subTest(obligation=ob['id']):
+                self.assertTrue(ob.get('tests') or ob.get('command'))
+                for name in ob.get('tests', ()):
+                    module, cls, method = name.rsplit('.', 2)
+                    suite = unittest.defaultTestLoader.loadTestsFromName(f'{module}.{cls}')
+                    self.assertIn(name, vr._ids(suite))
 
 
 if __name__ == '__main__':
