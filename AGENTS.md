@@ -1,5 +1,23 @@
 # Instructions for agents working on ATM7039S
 
+## Purpose: functional-first development
+
+The goal of the project is a modern, open Linux-based system on the original ATM7039S-based Anbernic RG35XX, eventually replacing unnecessary proprietary boot components and improving on the manufacturer's implementation. Reverse engineering exists to enable independent, reliable and improved software. **Comprehensive reconstruction of proprietary firmware is not an objective in itself.** The foundational research phase closed with PR #10; start from [reports/modern-linux-bringup-readiness.md](reports/modern-linux-bringup-readiness.md), the implementation summary in [docs/bootloader-initialization-contract.md](docs/bootloader-initialization-contract.md#0-implementation-summary-pr-10-closeout) and the [optimization register](docs/optimization-opportunities.md).
+
+**Prioritize work.** Classify each proposed investigation before starting it:
+
+* **Essential:** removes an implementation blocker or addresses a material safety or reliability concern. Do it.
+* **Useful:** reduces a meaningful engineering risk or enables a plausible optimization. Do it selectively, when the cost is proportionate.
+* **Optional:** improves completeness without advancing implementation. Record it as a deferred item; do not perform it automatically.
+
+**Scope discipline.** New discoveries do not expand the current assignment. If an unknown is not needed for the current functional milestone, identify the exact blocking operation, decide whether it matters for the modern Linux or independent-bootloader path, try one narrowly scoped resolution with existing evidence, and otherwise document and defer it. Do not turn a corrective review into unrelated research, and do not build new infrastructure for one nonessential unknown.
+
+**Experimental discipline.** Use representative experiments during development (for boot-chain work: Koriki v1.0 SD2 at the modeled 256 MiB); widen coverage only for a concrete question. Use existing tooling before designing new tooling. Prefer a physical observation when it is safe, authorized and more informative than emulation. Keep observations, assumptions and conclusions distinguishable; never report synthetic or emulated behaviour as physical validation; preserve historical evidence; do not weaken evidence standards to go faster.
+
+**Optimization discipline.** Record opportunities in [docs/optimization-opportunities.md](docs/optimization-opportunities.md). Claim an improvement only against a measured working baseline. Correctness and hardware safety come before speculative performance; clock, voltage and DRAM-timing changes need separately authorized physical validation.
+
+## Validation and evidence method
+
 Read [docs/research-validation-workflow.md](docs/research-validation-workflow.md) once. It is the standing validation method. In short:
 
 1. **Plan first.** Run `python tools/validate_research.py <level> --dry-run` before anything expensive. Do not run the full 51-scenario matrix during development.
@@ -10,6 +28,6 @@ Read [docs/research-validation-workflow.md](docs/research-validation-workflow.md
 6. **Continuing past a checkpoint.** Call `replay(...)`, then `rt.release_for_continuation(continuation_policy.ContinuationPolicy(...))`, then `guard.run()`, then `rt.end_continuation()`. Use `checkpoint_branch.branch` to try several continuations from one replay.
 7. **New code must be claimed.** Every new tool file or executor symbol must belong to a component in the dependency specification (a test enforces this for `tools/` and the executor modules).
 8. **Performance claims.** Measure with `tools/benchmark_research.py` on the same workload before and after, and require `identical_result: true`. Keep timing out of evidence and identities.
-9. **Scope and safety.** Do not interact with hardware, and do not commit firmware, memory snapshots or restricted material (see [CONTRIBUTING.md](CONTRIBUTING.md)). Report skipped or deferred validation as skipped or deferred.
+9. **Scope and safety.** Agents do not interact with hardware; physical tests are performed by the project owner under an approved plan on a spare microSD card, never on the known-good card and never with intentional internal-storage writes (see [reports/spare-card-risk.md](reports/spare-card-risk.md)). Do not commit firmware, memory snapshots or restricted material (see [CONTRIBUTING.md](CONTRIBUTING.md)). Report skipped or deferred validation as skipped or deferred.
 
-Current handoff: [reports/pr10-research-progress.md](reports/pr10-research-progress.md).
+Closed research phase: [reports/pr10-closeout.md](reports/pr10-closeout.md) (PR #10) · next implementation handoff: [reports/modern-linux-bringup-readiness.md](reports/modern-linux-bringup-readiness.md) · historical handoff: [reports/pr10-research-progress.md](reports/pr10-research-progress.md).

@@ -19,7 +19,7 @@ Continuing past the command-loop boundary (or any runtime checkpoint) goes throu
 
 A cold outcome must include valid returns, the actual `0xb4065440` branch and exactly 16 produced AFI bytes. Resume and recovery have their own terminal states. A failed diagnostic can continue when firmware reaches the cold branch.
 
-The Koriki SD2 fixups leave a final FDT totalsize of `0x7080` and a DTB self-reservation of `0x7000`, both at `0x03800000`. The shrink helper records the self-reservation. The later initrd branch expands the totalsize by `0x80` and requests that larger interval in LMB. The static startup reference now describes the reservation inputs and formulas. The live placement and collision questions still depend on original startup and full `bootm` state. [U-Boot runtime reference](uboot-runtime-reference.md) · [Initialization contract](bootloader-initialization-contract.md#15-arm-linux-handoff)
+The Koriki SD2 fixups leave a final FDT totalsize of `0x7080` and a DTB self-reservation of `0x7000`, both at `0x03800000`. The shrink helper records the self-reservation. The later initrd branch expands the totalsize by `0x80` and requests that larger interval in LMB. The static startup reference now describes the reservation inputs and formulas. PR #10 closeout: the live placement is now executed continuously from checkpoint I to the Linux entry. The LMB reserves the full `0x7080`, and the uncovered 0x80 bytes of the self-reservation are untouched padding (BOOT-048). [U-Boot runtime reference](uboot-runtime-reference.md) · [Initialization contract](bootloader-initialization-contract.md#15-arm-linux-handoff)
 
 ## State envelope
 

@@ -1,5 +1,7 @@
 # PR #10 research progress
 
+> **Closed.** The PR #10 closeout (review corrections A1–A6, the continuation to the Linux entry, the implementation contract and the final validation) is reported in [pr10-closeout.md](pr10-closeout.md). The planned Parts 5–7 below were superseded by that assignment. The sections below are the historical record.
+
 ## Part 4: runtime memory ownership, allocator reconstruction and reservation safety
 
 Starting revision `c20de2c57e19c7a8d95f3d74687f620c77629a2a` (equal to the last reviewed head); PR #9 merge baseline `9b5c34b3e2526c7729d6a2ee9cabced5e400f3a3`. Implementation and evidence commit `98333d2`; the final revision is the PR head (`git rev-parse HEAD`). Software emulation of original instructions, static analysis, pinned public source and synthetic fixtures only; no hardware interaction. [Report](uboot-memory-ownership-reconstruction.md) · [Memory layout](../docs/boot-memory-layout.md)

@@ -73,6 +73,8 @@ python tools/validate_research.py full --campaign ~/campaigns/pr10 --resume --re
 
 The report separates `executed_this_invocation` from `reused_from_earlier_invocations`. A campaign with a different identity is refused. Results are never mixed across implementations.
 
+The Part 4 memory campaign (`uboot_memory.py campaign`, format 3) follows the same rule per record. Each record stores the SHA-256 of its canonical result and is verified on load. Stage-2 records (stress, main loop) bind the digest of the stage-1 result they consumed, so a re-executed, edited or corrupted dependency invalidates its dependents. Malformed, incomplete, mismatched or failure records are executed again.
+
 ## 7. Read cache and campaign provenance
 
 | Label | Meaning |

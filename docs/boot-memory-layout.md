@@ -35,7 +35,7 @@ Intervals are half-open `[start, end)`. *Lifetime* is the first boundary where t
 
 ## Relationships the verifier reports
 
-`tools/boot_memory_validation.py` classifies every overlapping pair and every observed access. For all ten references it finds no malformed region, and every observed display store and DMA write it is given is `owned`. Authorization is established over the complete interval, by a live writer region or by live regions of the same owner. A DMA transfer never authorizes itself: it must fit inside a buffer established independently (live object, stack at or above SP, relocated BSS).
+`tools/boot_memory_validation.py` (format 2) classifies every overlapping pair and every observed access. For all ten references it finds no malformed region. Every observed display store is `owned`. Every DMA write is `contained-requester-unresolved`: it lies entirely inside a buffer that is live at the commit (a live object, the stack at or above SP, or the relocated BSS), but the driver call that requested the transfer is not identified. Containment and liveness therefore do not establish that the requester owns the buffer, because a misdirected transfer into another component's live buffer would pass both. Authorization is established over the complete interval, by a live writer region or by live regions of the same owner (or a declared delegate). A DMA transfer never authorizes itself. Format 2 also checks that a parent's lifetime covers its children's, that no operation is a parent and that an access's owner matches its writer region's owner.
 
 | Relationship | Class | Meaning |
 |---|---|---|
@@ -43,7 +43,7 @@ Intervals are half-open `[start, end)`. *Lifetime* is the first boundary where t
 | Arena above the break ∩ kinfo structure, active framebuffer | `potential-allocator-reachability` | The allocator can hand this memory out (demonstrated synthetically) |
 | Framebuffer carve-out ∩ relocated image, BSS, page table | `overlapping-reservation` | The kernel-facing 4 MiB carve-out covers U-Boot itself; U-Boot writes only the first `0x12c000` bytes |
 | Heap objects reusing freed addresses | `temporally-valid-reuse` | Lifetimes are ordered by allocator event sequence |
-| SD DMA into heap objects, stack buffers and BSS | `intentional-containment` or `owned` | Destination inside a live buffer that the requesting code owns |
+| SD DMA into heap objects, stack buffers and BSS | `intentional-containment`; access `contained-requester-unresolved` | Destination inside a buffer live at the commit; requester ownership not established |
 
 ## Capacity and display sensitivity
 
@@ -58,3 +58,12 @@ Intervals are half-open `[start, end)`. *Lifetime* is the first boundary where t
 ## LMB at `bootm` (continued from I)
 
 `bootm_start` calls `lmb_init(&images.lmb)` (`images + 0xc4`, relocated BSS), `lmb_add(lmb, bootm_low, bootm_size)`, `arch_lmb_reserve` and the empty weak `board_lmb_reserve`. On Koriki SD2 the table is then `memory = {[0, 0x10000000)}` and `reserved = {[0x0debd4b8, 0x10000000)}`, i.e. `[SP − 0x1000, end of DRAM bank 0)`. Everything below the `bootm` stack pointer, including the loaded `uImage` at `0x7fc0` and ramdisk at `0x01ffffc0`, is unreserved. Heap, kinfo, framebuffer, monitor and page table are reserved only because they lie above SP.
+
+## Continuation to the Linux entry (PR #10 closeout)
+
+`tools/uboot_handoff.py` continues the same verified checkpoint I through the command loop and the whole of `bootm` to the first kernel instruction (Koriki SD2, 256 MiB; 3,642,606 blocks; no intercepted routine). [Evidence](../evidence/firmware/uboot-linux-handoff.json)
+
+* Every command-loop access is checked against a declaration that is independent of the run: the PR #9 environment model's load addresses and the card's file sizes and digests. `uEnv.txt`, `uImage`, `ramdisk.img` and `kernel.dtb` are covered completely by DMA (whole sectors) plus CPU copies of the tails. Kernel and initrd bytes equal the files. The DT is edited in place, and its growth stays in the declared window. There are no unexplained stores below the arena, no unexpected DMA and no guard violation.
+* At the entry the LMB reserves `[0x8000, +0x548e20)` (kernel), `[0x2000000, +0x3a43b1)` (initrd), `[0x3800000, +0x7080)` (DT) and `[0x0debd4b8, 0x10000000)`. The heap still reconciles with the carried-forward history (no finding).
+* The DT's own `/memreserve/` covers `0x7000` of the `0x7080`-byte blob. The uncovered `[0x03807000, 0x03807080)` holds no data: the written data ends at `+0x6e8f` and the page was never touched. This is an undersized reservation of padding, not an overlap or a corrupting write. A replacement must reserve the final size.
+* Placement requirements for future bootloaders: [contract §0.4](bootloader-initialization-contract.md#04-safe-placement-requirements-256-mib).
