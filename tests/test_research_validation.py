@@ -236,6 +236,19 @@ class CampaignJournal(unittest.TestCase):
         self.assertEqual(vr.committed_evidence_sha256(), hashlib.sha256(reloc.EVIDENCE.read_bytes()).hexdigest())
 
 
+class TestLoading(unittest.TestCase):
+    def test_discover_and_module_modes_load_the_same_test_ids(self):
+        """The full level's discover mode (regression: it failed to load because tests/ is not a package)."""
+        discovered = vr._ids(vr.load_suite(['discover']))
+        self.assertGreater(len(discovered), 700)
+        self.assertFalse([i for i in discovered if 'FailedTest' in i or i.startswith('unittest.')])
+        module = vr._ids(vr.load_suite(['tests.test_unified_boot_chain']))
+        self.assertTrue(module and module <= discovered)
+        for ob in SPEC['historical_obligations']:
+            for name in ob.get('tests', ()):
+                self.assertIn(name, discovered)
+
+
 class Completion(unittest.TestCase):
     """Review issue 3: 'all executed checks passed' is distinguished from 'all required checks completed'."""
 

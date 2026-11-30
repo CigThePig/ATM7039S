@@ -599,15 +599,23 @@ def run_tests(modules, env_extra=None, firmware=None):
     return result
 
 
-def _unittest_child(modules):
+def load_suite(modules):
+    """The suite ``python -m unittest`` would build from the repository root. ``tests/`` is not a package, so
+    discovery starts there (as ``discover -s tests``) while the root stays importable for ``tests.*`` imports."""
     import unittest
-    sys.path.insert(0, str(ROOT))          # as `python -m unittest` from the root: modules import `tests.*`
+    for path in (str(ROOT), str(ROOT / 'tests')):
+        if path not in sys.path:
+            sys.path.insert(0, path)
     loader = unittest.defaultTestLoader
     if modules == ['discover']:
-        suite = loader.discover(str(ROOT / 'tests'), top_level_dir=str(ROOT))
-    else:
-        suite = unittest.TestSuite(loader.loadTestsFromName(m if m.startswith('tests.') else 'tests.' + m)
-                                   for m in modules)
+        return loader.discover(str(ROOT / 'tests'))
+    return unittest.TestSuite(loader.loadTestsFromName(m if m.startswith('tests.') else 'tests.' + m)
+                              for m in modules)
+
+
+def _unittest_child(modules):
+    import unittest
+    suite = load_suite(modules)
     runner = unittest.TextTestRunner(stream=sys.stderr, verbosity=1)
     result = runner.run(suite)
     skipped = Counter(reason for _, reason in result.skipped)
