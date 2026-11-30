@@ -190,6 +190,11 @@ PMIC_HYPOTHESES = {
     0x40: ('ATC2603C_PMU_BATVADC', 0, 'battery ADC: zero voltage'),
     0x42: ('ATC2603C_PMU_WALLVADC', 0, 'wall adapter ADC: zero voltage'),
 }
+# Synthetic sensitivity experiments only (tools/hypothesis_audit.py): alternative values for declared hypotheses.
+# Empty in every reference and control run. A non-empty override is recorded as an injection, so checkpoint
+# identities of a sensitivity run can never equal reference identities.
+HYPOTHESIS_OVERRIDES = {}
+PMIC_OVERRIDES = {}
 HYPOTHESIS_SCOPE = ('register-global: value 0 answers any read of this word before the firmware stores to it; '
                     'consuming sites are observed and listed, not enforced')
 
@@ -809,7 +814,12 @@ class Runtime:
                    2: models.OwlSdHost(2, 0xb0238000, models.BackedSdCard(disk, disk.size) if slot == 2 else None)}
         if self.scenario.control == 'stalled-peripheral':
             self.injections.append(dict(reason='I2C1 command-complete status withheld (stall control)'))
-        self.pmic = models.Atc260xPmic(h.pmic, hypotheses={k: v[1] for k, v in PMIC_HYPOTHESES.items()})
+        self.pmic = models.Atc260xPmic(h.pmic, hypotheses={k: PMIC_OVERRIDES.get(k, v[1])
+                                                           for k, v in PMIC_HYPOTHESES.items()})
+        if HYPOTHESIS_OVERRIDES or PMIC_OVERRIDES:
+            self.injections.append(dict(reason='synthetic sensitivity: alternative values for declared hypotheses',
+                                        reset={hex(k): v for k, v in sorted(HYPOTHESIS_OVERRIDES.items())},
+                                        pmic={hex(k): v for k, v in sorted(PMIC_OVERRIDES.items())}))
         self.i2c = models.OwlI2C(PMIC_BUS, {0x65: self.pmic})
         self.sps = models.SpsPowerGate()
         self.devices = [self.i2c, self.dma, self.sps, *self.sd.values()]
@@ -1350,7 +1360,7 @@ class Runtime:
             elif size == 4 and word in h.written_mmio:
                 value, rule = h.regs.get(word), 'firmware-written register file'
             elif size == 4 and word in RESET_HYPOTHESES:
-                value, rule = 0, 'declared reset hypothesis ' + RESET_HYPOTHESES[word][0]
+                value, rule = HYPOTHESIS_OVERRIDES.get(word, 0), 'declared reset hypothesis ' + RESET_HYPOTHESES[word][0]
                 self.hypothesis_uses.setdefault(word, set()).add(self.linked(h.reg('pc')))
             else:
                 self._mmio_log('read', address, size, None, 'unmodeled register read')

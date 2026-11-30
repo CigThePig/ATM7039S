@@ -353,7 +353,9 @@ def plan(args, spec):
     explicit = any(getattr(args, k, None) for k in ('release', 'family', 'medium', 'capacity', 'scenario', 'group',
                                                     'experiment'))
     if explicit:
-        rows = select(args.release, args.family, args.medium, args.capacity, args.scenario, args.group, args.through)
+        criteria = any(getattr(args, k, None) for k in ('release', 'family', 'medium', 'capacity', 'scenario', 'group'))
+        rows = select(args.release, args.family, args.medium, args.capacity, args.scenario, args.group,
+                      args.through) if criteria else []
         rows += [parse_experiment(e) for e in args.experiment or ()]
         p['experiments'] = [dict(r, reason='explicit selection') for r in rows]
     elif args.through and p['experiments']:

@@ -31,13 +31,11 @@ block hook prevents that block from executing, pinned by a test).
 """
 import ctypes
 import mmap
-import weakref
 
 from unicorn import UC_PROT_ALL
 
 THRESHOLD = 64            # newly mapped single pages that trigger the next coalesce
 PAGE = 0x1000
-_REGISTRY = weakref.WeakKeyDictionary()
 
 
 class Backing:
@@ -47,7 +45,7 @@ class Backing:
         self.uc, self.limit = uc, limit
         self.mm = mmap.mmap(-1, limit)                 # zero-filled lazily by the host kernel
         self.ptr = ctypes.addressof(ctypes.c_char.from_buffer(self.mm))
-        uc._atm_dram_backing = self.mm                 # keep host memory alive as long as the Uc
+        uc._atm_dram_backing = self                    # backing (and its host memory) lives as long as the Uc
         self.ours = {}                                 # begin -> end (inclusive) of host-backed regions
         self.absorbed = []                             # original (begin, end, perms) rows now inside ours
         self.fresh = 0
@@ -96,16 +94,17 @@ class Backing:
 
 def attach(loader):
     """Create (once) the backing for a loader's Uc. Returns it."""
-    backing = _REGISTRY.get(loader.uc)
+    backing = get(loader.uc)
     if backing is None:
-        backing = _REGISTRY[loader.uc] = Backing(loader.uc, loader.flat_limit)
+        backing = Backing(loader.uc, loader.flat_limit)
     return backing
 
 
 def get(uc):
-    return _REGISTRY.get(uc)
+    """The backing attached to ``uc`` (stored on the Uc object, so it cannot be separated from it)."""
+    return getattr(uc, '_atm_dram_backing', None)
 
 
 def canonical_regions(uc):
-    backing = _REGISTRY.get(uc)
+    backing = get(uc)
     return sorted(uc.mem_regions()) if backing is None else backing.canonical_regions()

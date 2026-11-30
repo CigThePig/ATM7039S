@@ -6,6 +6,7 @@ and exercise each peripheral model. Evidence tests check the committed
 structured evidence. Firmware-backed tests replay live checkpoints and tamper
 with live state.
 """
+import contextlib
 import json
 import os
 from pathlib import Path
@@ -884,6 +885,42 @@ class CommittedFormat2(unittest.TestCase):
                     self.assertIn(key, row)
 
 
+class SharedCheckpoint:
+    """One replayed live checkpoint shared by tests that only inspect it or mutate and revert it.
+
+    Replay already verifies the record digest, the committed identity and the live state. Every use verifies the
+    live machine against the record again afterwards; a use that leaves it different discards the fixture (the
+    next use replays afresh) and fails that test with the name of the contaminating test, so one failure cannot
+    silently change what later tests inspect. Tests that continue execution use their own replay."""
+
+    def __init__(self, reloc, release, scenario, checkpoint, sha256):
+        self.reloc, self.args = reloc, (FW, release, scenario, checkpoint, sha256)
+        self.stack = self.value = None
+        self.replays = 0
+
+    @contextlib.contextmanager
+    def __call__(self, test):
+        if self.value is None:
+            self.stack = contextlib.ExitStack()
+            self.value = self.stack.enter_context(self.reloc.replay(*self.args))
+            self.replays += 1
+        rt, record = self.value
+        rt.verify_live_state(record)
+        try:
+            yield self.value
+        finally:
+            try:
+                rt.verify_live_state(record)
+            except self.reloc.BoundaryError as error:
+                self.close()
+                raise AssertionError(f'{test.id()} left the shared checkpoint modified: {error}') from error
+
+    def close(self):
+        if self.stack is not None:
+            self.stack.close()
+        self.stack = self.value = None
+
+
 @unittest.skipUnless(FW, 'set ATM_FIRMWARE_DIR to the five pinned images')
 class FirmwareBacked(unittest.TestCase):
     @classmethod
@@ -891,6 +928,12 @@ class FirmwareBacked(unittest.TestCase):
         import uboot_relocation as reloc
         cls.reloc = reloc
         cls.doc = json.loads(EVIDENCE.read_bytes()) if EVIDENCE.exists() else None
+        sha = cls.doc['releases']['koriki-v1.0']['scenarios']['sd2-reference']['checkpoints']['relocation-entry']['sha256']
+        cls.shared_c = SharedCheckpoint(reloc, 'koriki-v1.0', 'sd2-reference', 'relocation-entry', sha)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.shared_c.close()
 
     def identity(self, release, checkpoint, scenario='sd2-reference'):
         return self.doc['releases'][release]['scenarios'][scenario]['checkpoints'][checkpoint]['sha256']
@@ -921,8 +964,7 @@ class FirmwareBacked(unittest.TestCase):
             result = reloc.observe(FW, 'koriki-v1.0', name)
             self.assertEqual(result['terminal']['outcome'], outcome)
             self.assertEqual(result['terminal']['stage'], 'policy-transition')
-        with reloc.replay(FW, 'koriki-v1.0', 'sd2-reference', 'relocation-entry',
-                          self.identity('koriki-v1.0', 'relocation-entry')) as (rt, record):
+        with self.shared_c(self) as (rt, record):
             import uboot_startup as startup
             forged = dict(record, parent='0' * 64)
             self.assertNotEqual(startup.checkpoint_sha256(forged), record['sha256'])
@@ -933,8 +975,7 @@ class FirmwareBacked(unittest.TestCase):
         reloc = self.reloc
         import boot_chain as boot
         import uboot_startup as startup
-        with reloc.replay(FW, 'koriki-v1.0', 'sd2-reference', 'relocation-entry',
-                          self.identity('koriki-v1.0', 'relocation-entry')) as (rt, record):
+        with self.shared_c(self) as (rt, record):
             h, uc = rt.h, rt.h.uc
             cpsr = h.reg('cpsr')
 
@@ -993,8 +1034,7 @@ class FirmwareBacked(unittest.TestCase):
 
     def test_observation_does_not_modify_the_machine(self):
         reloc = self.reloc
-        with reloc.replay(FW, 'koriki-v1.0', 'sd2-reference', 'relocation-entry',
-                          self.identity('koriki-v1.0', 'relocation-entry')) as (rt, record):
+        with self.shared_c(self) as (rt, record):
             cpu = reloc.cpu_state(rt.h, banked=True)
             first = rt.state_identity()[0]
             rt.continuation_contract()
@@ -1005,14 +1045,14 @@ class FirmwareBacked(unittest.TestCase):
     def test_every_live_attribute_is_classified(self):
         import runtime_state_inventory as inv
         reloc = self.reloc
-        with reloc.replay(FW, 'koriki-v1.0', 'sd2-reference', 'relocation-entry',
-                          self.identity('koriki-v1.0', 'relocation-entry')) as (rt, record):
+        with self.shared_c(self) as (rt, record):
             for obj, table in ((rt.h, inv.LOADER), (rt.h.gpio, inv.GPIO), (rt.h.pmic, inv.LOADER_PMIC),
                                (rt, inv.RUNTIME), (rt.sd[2], inv.SD_HOST), (rt.sd[2].card, inv.SD_CARD)):
                 with self.subTest(table=type(obj).__name__):
                     self.assertEqual(inv.unclassified(obj, table), [])
 
     def test_sealed_runtime_refuses_execution_until_a_complete_policy_is_installed(self):
+        import continuation_policy as cp
         reloc = self.reloc
         with reloc.replay(FW, 'koriki-v1.0', 'sd2-reference', 'relocated-bss-cleared',
                           self.identity('koriki-v1.0', 'relocated-bss-cleared')) as (rt, record):
@@ -1024,29 +1064,78 @@ class FirmwareBacked(unittest.TestCase):
             self.assertEqual((rt.h.reg('pc'), rt.sealed['attempts']), (pc, 1))
             rt.verify_live_state(record)
 
-            class Partial:
-                provides = ('execution-bounds',)
-
-                def install(self, runtime):
-                    raise AssertionError('must not be installed')
-            with self.assertRaisesRegex(reloc.BoundaryError, 'lacks'):
-                rt.release_for_continuation(Partial())
-
-            class Complete:
+            class Declares:      # the format-2 test's placeholder: declared names, no enforcement
                 provides = reloc.CONTINUATION_REQUIREMENTS
 
                 def install(self, runtime):
                     return ['policy-handle']
-            self.assertEqual(rt.release_for_continuation(Complete()), ['policy-handle'])
-            self.assertTrue(rt.sealed['released'])
+            with self.assertRaisesRegex(reloc.BoundaryError, 'not a ContinuationPolicy'):
+                rt.release_for_continuation(Declares())
+            with self.assertRaisesRegex(reloc.BoundaryError, 'lacks'):
+                rt.release_for_continuation(cp.ContinuationPolicy(provides=('execution-bounds',)))
+            r7 = rt.h.reg('r7')
+            rt.h.setreg('r7', r7 ^ 1)
+            with self.assertRaisesRegex(reloc.BoundaryError, 'differs from checkpoint'):
+                rt.release_for_continuation(cp.ContinuationPolicy())
+            rt.h.setreg('r7', r7)
+            self.assertIn('handle', rt.sealed)
+            rt.verify_live_state(record)
+
+    def guarded_g_to_h(self, release):
+        """Continue a replayed checkpoint G under the guard until H; compare with the committed H record."""
+        import continuation_policy as cp
+        reloc = self.reloc
+        run = self.doc['releases'][release]['scenarios']['sd2-reference']['checkpoints']
+        h_record = run['board-init-r-entry']
+        with reloc.replay(FW, release, 'sd2-reference', 'relocated-bss-cleared',
+                          run['relocated-bss-cleared']['sha256']) as (rt, record):
+            stop = rt._checkpoint_pc('board-init-r-entry')
+            guard = rt.release_for_continuation(cp.ContinuationPolicy(stop_at=(stop,), budget=1000))
+            self.assertEqual(guard.state, 'active')
+            self.assertTrue(rt.continuation_contract()['safe_to_execute'])
+            terminal = guard.run()
+            self.assertEqual((terminal['outcome'], terminal['pc']), ('continuation-boundary', stop))
+            machine = rt.st.machine()
+            observed = dict(blocks=rt.blocks + guard.blocks, executed_bytes=rt.bytes + guard.bytes,
+                            block_trace_sha256=rt.block_trace.hexdigest(),
+                            cpu_write_trace_sha256=rt.write_trace.hexdigest(),
+                            dma_write_trace_sha256=rt.dma_trace.hexdigest(),
+                            mmio_trace_sha256=rt.mmio_trace.hexdigest(),
+                            machine_sha256=reloc.sd2.digest(machine))
+            self.assertEqual(observed, {k: h_record[k] for k in observed})
+            summary = rt.end_continuation()
+            self.assertEqual(summary['state'], 'removed')
+            self.assertFalse(rt.continuation_contract()['safe_to_execute'])
+            pc = rt.h.reg('pc')
+            rt.h.uc.emu_start(pc, 0xffffffff, count=10)
+            self.assertEqual(rt.h.reg('pc'), pc)           # resealed
+
+    def test_guarded_continuation_from_G_reproduces_checkpoint_H_march_family(self):
+        """Original instructions under the guard reach H with H's committed machine and trace digests."""
+        self.guarded_g_to_h('koriki-v1.0')
+
+    def test_guarded_continuation_from_G_reproduces_checkpoint_H_december_family(self):
+        self.guarded_g_to_h('stock-221203')
 
     def test_command_loop_checkpoint_replays_and_matches_the_live_machine(self):
+        """Replay I, then a bounded original-instruction continuation into main_loop under the guard."""
+        import continuation_policy as cp
         reloc = self.reloc
         with reloc.replay(FW, 'koriki-v1.0', 'sd2-reference', 'command-loop-entry',
                           self.identity('koriki-v1.0', 'command-loop-entry')) as (rt, record):
             self.assertEqual(rt.h.reg('pc'), rt.rt(rt.r['main_loop']))
             self.assertEqual(record['pending']['dma'], [])
             self.assertEqual(rt.active['index'], 27)
+            self.assertEqual(reloc.cp15(rt.h)['sctlr'] & 1, 1)        # MMU on: the read-bound case matters here
+            guard = rt.release_for_continuation(cp.ContinuationPolicy(budget=20_000))
+            terminal = guard.run()
+            # main_loop polls the console: the first unmodeled dependency or the budget ends it, never silently.
+            self.assertIn(terminal['outcome'], ('continuation-budget', 'unmodeled-mmio-read', 'unmodeled-peripheral',
+                                                'unexpected-execution-target', 'out-of-bounds-access'))
+            self.assertGreater(guard.blocks, 0)
+            self.assertNotIn(terminal['outcome'], ('harness-internal-error', 'emulator-fault'))
+            self.last_command_loop_terminal = terminal
+            rt.end_continuation()
 
     def test_startup_extended_replay_matches_the_relocation_inheritance(self):
         import uboot_startup as startup

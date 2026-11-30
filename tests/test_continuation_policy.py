@@ -272,6 +272,23 @@ class Enforcement(unittest.TestCase):
                 self.assertEqual(guard.terminal['outcome'], 'out-of-bounds-access')
                 self.assertEqual(guard.terminal['address'], address)
 
+    def test_10b_read_of_a_page_mapped_beyond_capacity_is_still_out_of_bounds(self):
+        """Minimal reproduction of Part 3's 'silent unbacked read' (reports/uboot-runtime-continuation-corrections.md):
+        the early DRAM stage leaves one page mapped just beyond the declared capacity, so a read there succeeds
+        without any unmapped callback, with or without the MMU. Only an explicit read bound reports it."""
+        def setup(rt):
+            rt.h.uc.mem_map(CAPACITY, 0x1000)
+            rt.h.uc.reg_write(arm_const.UC_ARM_REG_R1, CAPACITY + 0x100)
+        rt, guard = self.guarded([LDR_R2_R1, B_SELF], setup)
+        self.assertEqual((guard.terminal['outcome'], guard.terminal['access'], rt.unmapped_calls),
+                         ('out-of-bounds-access', 'read', 0))
+        rt = SyntheticRuntime(arm(LDR_R2_R1, B_SELF))
+        setup(rt)
+        rt.checkpoints['command-loop-entry'].update(rt.state_identity()[0])
+        guard = rt.release_for_continuation(policy(read_bounds=False, investigation=True, stop_at=(TEXT + 4,)))
+        guard.run(10)
+        self.assertEqual((guard.terminal['outcome'], rt.unmapped_calls), ('continuation-boundary', 0))   # silent
+
     def test_11_write_outside_modeled_ram(self):
         rt, guard = self.guarded([STR_R2_R1, B_SELF], lambda rt: rt.h.uc.reg_write(arm_const.UC_ARM_REG_R1, CAPACITY + 8))
         self.assertEqual((guard.terminal['outcome'], guard.terminal['access']), ('out-of-bounds-access', 'write'))

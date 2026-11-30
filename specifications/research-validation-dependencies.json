@@ -187,10 +187,12 @@
           "Coverage",
           "Coverage.*",
           "RuntimeLoader",
+          "RuntimeLoader.runtime",
           "RuntimeLoader.__init__",
           "RuntimeLoader._code",
           "RuntimeLoader._unmapped",
           "RuntimeExecution",
+          "RuntimeExecution.*",
           "Release",
           "Release.*",
           "Runtime",
@@ -370,7 +372,9 @@
           "RuntimeLoader._mmio_write",
           "Runtime._mmio_log",
           "Runtime.mmio_read",
-          "Runtime.mmio_write"
+          "Runtime.mmio_write",
+          "HYPOTHESIS_OVERRIDES",
+          "PMIC_OVERRIDES"
         ],
         "tools/uboot_runtime_models.py": [
           "<imports>",
@@ -593,7 +597,11 @@
       "paths": [
         "tools/validate_research.py",
         "tools/benchmark_research.py",
-        "specifications/research-validation-dependencies.json"
+        "specifications/research-validation-dependencies.json",
+        "tools/hypothesis_audit.py",
+        "tools/unicorn_read_anomaly.py",
+        "evidence/firmware/hypothesis-audit.json",
+        "evidence/firmware/unicorn-read-anomaly.json"
       ],
       "impact": "tooling",
       "downstream": [],
