@@ -10,10 +10,10 @@ Starting revision `ab56c35cfb674d0078217f5d6ee259991ffb258e`; PR #9 merge baseli
 
 - **The caller supplies configuration only.** A `ContinuationPolicy` gives executable ranges, stop addresses, a block budget, prohibited write ranges and optional observers. Enforcement always comes from the `ContinuationGuard` that the runtime constructs. Objects that are not `ContinuationPolicy` instances are refused, so declared capability names alone release nothing.
 - **The guard creates every hook itself** with `Uc.hook_add` and keeps the handles. A caller cannot return or substitute handles.
-  - **execution-bounds:** a block hook. Each block must start and end inside a permitted range. Returning to the original linked image stops as `stale-linked-execution`. Stop addresses end the run before the instruction executes, and the budget bounds it.
+  - **execution-bounds:** a block hook. Each block must start and end inside a permitted range. Returning to the original linked image stops as `stale-linked-execution`. Stop addresses end the run before the instruction executes, and the budget bounds it. **Review fix:** every check now runs before a block is accounted. A rejected block executes no instruction, is reported as `rejected_block`, and never enters `blocks`, `bytes` or the trace; the budget therefore admits exactly `budget` executed blocks.
   - **memory-read-bounds:** read hooks over every gap in the permitted read set, plus edge hooks for reads that cross a range end. The permitted set is modeled RAM, the mapped regions above the DRAM window, and declared extras.
   - **memory-write-bounds:** a write hook over `[0, 2^31)` that reports the committed, partially-committed or not-committed state.
-  - **dma-commit:** pending model DMA is validated and committed in queue order at the next block start, before any instruction of that block.
+  - **dma-commit:** pending model DMA is validated and committed in queue order at the next block start, before any instruction of that block. **Review fix:** a DMA destination must also lie outside every prohibited write range, the same rule as CPU stores (`dma-prohibited-write`, not committed). The behavioural probe checks this whenever prohibited ranges are declared.
   - **mmio-dispatch:** the guard verifies that `h.runtime` routes to this runtime, that the three inherited callbacks are the `RuntimeLoader` methods and are still registered, and it reinstalls the NoC page hooks to the live models. An inactive guard stops on any callback.
   - **exception-trap:** an interrupt hook that records CPSR, SPSR, LR, DFSR/DFAR and IFSR/IFAR.
 - **Behavioural probe.** Before the seal is removed, every enforcing callback is called in probe mode with violating and permitted synthetic arguments. Probe mode only records; it never touches the emulator. The release is refused unless each callback behaves as specified, so a subclass that weakens a check fails here.
@@ -79,7 +79,8 @@ The guard keeps an equal or stronger set after release. Its read bounds cover ev
 | Unaligned and page-crossing accesses in range | Lazy mapping of the next page | `test_12` |
 | Multiword loads/stores | Unicorn reports each word; every word passes the hooks | `test_12` |
 | Top of the 32-bit space | Gap hooks extend to `2^32`; the relocation reference rejects wrap (`crosses-32-bit-boundary`) | `test_10`; `ReferenceMemory` |
-| DMA destination intervals | `iv.covers(0, capacity, …)` at queue and at commit | `test_13_14` |
+| DMA destination intervals | `iv.covers(0, capacity, …)` at queue and at commit; under the guard also every prohibited write range | `test_13_14`, `test_13b`, `test_13c` |
+| Sub-word or unaligned MMIO writes to word-register models | Refused as `unmodeled-peripheral` with `model_updated: false`, the same rule as reads (the containing word is matched, so a byte store inside a model register cannot bypass it) | `MmioWriteWidth` |
 | Unexpected mapped regions | Identity binds the canonical mapping list; mutation test | `test_checkpoint_identity_binds_relevant_live_state` |
 | Fetch outside executable ranges | Block hook; unmapped fetch handler | `test_09`, `test_09b` |
 | Accesses after MMU enablement | Probes on the replayed I (§3) | `unicorn-read-anomaly.json` |
@@ -160,6 +161,25 @@ The value is classified by where it flows: a comparison or flag-setting instruct
 | PMIC `BATVADC` full-scale | The "battery may not exist" warning disappears; reaches `main_loop` with about 8,200 fewer blocks |
 
 **Interpretation.** The hypotheses that matter for later research are HDMI hot-plug (display ownership, allocation count and placement) and the wall-adapter ADC (boot path selection). Both decide which code runs before `main_loop`. The physical values remain unknown. A read-only capture of `HDMI_CR` and the ATC2603C ADC registers on the original device would retire the two most consequential hypotheses.
+
+## 4b. Review findings after Part 3B (all confirmed and fixed)
+
+| # | Finding | Verified | Fix | Regression test (fails on the previous code) |
+|---|---|---|---|---|
+| 1 | Guard DMA ignored prohibited write ranges | Yes: `dma_valid` checked only RAM bounds | DMA obeys the same prohibited ranges as CPU stores; probed at release | `test_13b`, `test_13c` |
+| 2 | Resumed campaigns could keep verdicts compared against older committed evidence | Yes: identity bound code and inputs, not the expected evidence | Campaign identity includes the committed evidence SHA-256; each verdict records `compared_against`; mismatches are rejected and re-executed; a worker refuses evidence that changed after planning | `CampaignJournal` (3 tests) |
+| 3 | `full` could report success with required checks outstanding | Yes | `executed_checks_passed`, `required_checks_complete`, `outstanding`; status `passed`/`incomplete`/`failed`, exit 0/3/1. Obligations name their discharging tests and are completed only when those executed and passed | `Completion` (3 tests) |
+| 4 | Sub-word or unaligned writes reached word-register models | Yes. No committed run makes such a write (all 51 `accesses` lists checked), so evidence cannot change | Same width and alignment rule as reads, containing-word lookup | `MmioWriteWidth` |
+| 5 | Guard counted and traced a block before rejecting it | Yes | Checks before accounting; `rejected_block` reported separately | `test_rejected_block_is_not_counted_or_traced`, `test_budget_terminates` |
+
+**The reference observer's convention, unchanged.** Finding 5 concerned the new guard. The Part 3 reference observer (`Runtime._block`) has a fixed format 2 convention, which stays as committed:
+
+- A block stopped by the instruction budget is counted in `blocks` but not in the block trace.
+- A block stopped as an unexpected or stale execution target is counted and traced.
+
+In both cases the block's instructions do not execute. For terminal-stopped controls, `blocks` therefore means blocks *dispatched*, not blocks executed. Changing that would change committed identities, so it is documented rather than altered.
+
+**Reporting correction.** The firmware-backed discovery at `fe9f3d3` executed and passed the contract replay (`test_replay_is_byte_identical`, 16 cases) and the 240-run selector matrix (`test_selector_matrix_reproduces`). The handoff had listed both as not run. They are now mapped to their tests, so the runner computes their status.
 
 ## 5. Checkpoint identity
 

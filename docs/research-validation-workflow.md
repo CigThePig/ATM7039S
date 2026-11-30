@@ -120,6 +120,22 @@ Run it once, after the implementation is stable. Do not repeat an identical full
 
 ## 13. Report incomplete validation
 
+Every run states one of three results, in the report and the exit status:
+
+| Status | Exit | Meaning |
+|---|---|---|
+| `passed` | 0 | Every executed check passed and every required check completed |
+| `incomplete` | 3 | Every executed check passed, but required checks are outstanding (`outstanding` lists each with its reason and how to discharge it) |
+| `failed` | 1 | An executed check failed |
+
+Required checks:
+
+- **Historical obligations.** Each names the tests that discharge it, and counts as completed only when those tests executed and passed in the same invocation. Command-only obligations are never assumed complete.
+- **Skipped tests at the `full` level.** These are outstanding unless `skips_covered_by` names a check that completed, such as the relocation campaign covering `ATM_RELOCATION_FULL=1`.
+
+Read `required_checks_complete`, not only `executed_checks_passed`.
+
+
 - State what ran, at which level, on which revision, with counts from the report.
 - List everything selected but not run as an obligation, with its command.
 - A skipped or deferred test is reported as skipped or deferred, never as passed.
