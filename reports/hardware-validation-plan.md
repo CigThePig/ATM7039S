@@ -1,6 +1,6 @@
 # Future non-destructive validation plan
 
-> V3 has been executed once (OBS-001, 2026-11-27; [report](v3-first-hardware-capture.md), [retrospective](v3-session-retrospective.md)). V1, V2 and V4–V7 have not. A ranked proposal for what to ask next is in [next-hardware-research.md](next-hardware-research.md); it authorizes nothing.
+> V3 has been executed once (OBS-001, 2026-11-27; [report](v3-first-hardware-capture.md), [retrospective](v3-session-retrospective.md)). V1, V2 and V4–V7 have not. V8 and V9 were executed once each on 2026-12-01 (OBS-002 and OBS-003). A ranked proposal for what to ask next is in [next-hardware-research.md](next-hardware-research.md); it authorizes nothing.
 
 The owner's working GarlicOS card and failing factory card are excluded. Do not image, repair, repartition or stress either one. None of these procedures is authorization to modify hardware, launch services, write registers, change clocks/voltages or boot an experimental image. Every actual test requires a separate concrete approval. A software read may still have hardware side effects; direct MMIO is not treated as inherently safe.
 
@@ -78,3 +78,10 @@ V3 keeps its meaning: one read-only runtime capture on a spare Koriki v1.0 card.
 | Preflight | Manual hash and `sfvd` checks | `tools/v3_preflight.py` for the package, image, prepared card and mandatory raw card checks before first boot and after preparation |
 
 New offline findings that change what V3 can see: the release kernel uses `/chosen` bootargs unchanged and has no `/proc/config.gz` or `/sys/firmware/fdt` (FW-018); the DTB memory description and the invisibility of `/memreserve/` (FW-019); every-boot `fsck.vfat -a` of `SHARE` and a read-write `/boot` (FW-020); role-based MMC naming (STOR-002); the SimpleMenu launch chain (UI-003); and contradiction **C-BOOTSLOT** on which controller holds the boot card, which V3 decides.
+
+## PR #11 completed bare-metal experiments (2026-12-01)
+
+- **V8 / OBS-002:** first framebuffer-only diagnostic, owner-operated spare Koriki card, original boot chain and verified payload. Expected picture displayed; long-press shutdown failed. [Procedure and observations](../baremetal/physical/2026-12-01/README.md).
+- **V9 / OBS-003:** diag-2 allowlisted acquisition and optical export with reviewed PMIC termination sequence, owner-operated spare card. Complete capture, automatic power-off reported and original card restored. [Procedure](../baremetal/diag/README.md) · [results and limits](../baremetal/physical/2026-12-01/diag2-results.md).
+
+These historical experiments are narrowly scoped exceptions to the original plan, not authorization for a repeat or arbitrary reads/writes. All original restrictions remain in force for other experiments.

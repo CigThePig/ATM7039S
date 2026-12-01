@@ -8,7 +8,17 @@ Edit register definitions only in `registers/canonical/hardware.json` or improve
 
 Hardware-derived findings need an observation record in `evidence/observations.json` (schema in `evidence/schemas/observations.schema.json`), produced with a known version of `device/capture.sh` or another documented procedure. They also need explicit permission, procedure, equipment, artifacts, firmware identity and observed result. No live MMIO writes, power changes, boot modifications or SD-card experiments are authorized by this repository. The owner's failing factory card and working GarlicOS card are excluded from experimentation.
 
-Do not contribute firmware binaries, libraries, ROM dumps, copied manuals or disassembly with uncertain redistribution rights. Link and provide extraction instructions instead. Keep third-party notices when importing licensed source; this initial release deliberately imports no driver source.
+## Publication of physical research evidence
+
+The default is open, reproducible research. Targeted memory snapshots, register captures, captured device trees, diagnostic payload outputs, and original measurement archives may be published when approved by the project owner after proportionate review. Preserve the actual bytes and their hashes wherever practical; derived summaries do not replace the originals.
+
+- Record the capture procedure, firmware/build identity, address ranges, sizes, SHA-256 hashes and any redactions or omissions. Distinguish physical observations from reconstructed or emulated data.
+- Inspect for credentials, private identifiers, unrelated personal data, private keys and other secrets. Do not publish those, even if captured incidentally. Avoid unrestricted RAM/storage dumps.
+- Identify any vendor-derived material and its known or uncertain license. Small targeted captures necessary to document hardware behavior may be included with owner approval; this does not grant a license to third-party content or establish that redistribution is lawful. Prefer links/extraction instructions for complete proprietary firmware, libraries, ROM dumps, copied manuals or unrelated executable content. Retain applicable notices and respect third-party rights.
+- Publish research evidence as such, not as a redistributable stock firmware package. Keep original private copies of any redacted evidence, with the original and published hashes recorded separately.
+- Report privacy, licensing or attribution concerns via the repository's issue/contact channels; review credible reports promptly and remove or revise affected material where appropriate. Removal from the current branch does not erase copies, forks or Git history; escalate history cleanup when necessary.
+
+Publication approval is separate from authorization for physical experiments and does not relax the hardware safety rules.
 
 Before submitting:
 

@@ -1,0 +1,33 @@
+{
+  "format_version": 1,
+  "capture": {
+    "manifest_sha256": "3e4f72b63741a49a8576c07291fc1edd5b902193c6830dae5b1f3ac691c1992f",
+    "manifest_kind": "SHA-256 of payload build manifest supplied in the diag-2 results archive",
+    "capture_id": "55db8f55",
+    "build_id": "d2-7433e5718b802",
+    "inventory_tag": "b1762eb2",
+    "raw_capture_sha256": "03f683c6528e67f447c0a4ec1aa1e7d4624e443e4ddb47e2dbfb25bdeaebb1cb",
+    "archive_sha256": "54c4a176100aa875ff7e6cca50ac56a95e7fcaf670bc17a2137d04162848cfa2",
+    "collect_report_sha256": "b8b3e38a93f49fb1e460c91f5946db602685e7df47294845bbd786c3a3a51221",
+    "decoder_verified": true,
+    "record_count": 667,
+    "comparison_counts": {
+      "exact-match": 196,
+      "expected-dynamic": 55,
+      "model-limitation": 385,
+      "unexpected-discrepancy": 26
+    },
+    "comparison_counts_corrected": {
+      "exact-match": 179,
+      "expected-dynamic": 55,
+      "model-limitation": 402,
+      "unexpected-discrepancy": 26
+    },
+    "comparison_counts_note": "comparison_counts are the historical values from the operator-run comparator. comparison_counts_corrected compare the same unchanged capture with baremetal/diag/expected-capture-tested.json (fresh firmware-backed replay of the tested build with corrected host code): 17 PMIC rows whose registers the PR #10 PMIC model does not hold had matched invented zeros and are now model limitations. The 26 differences are unchanged.",
+    "payload_image_sha256": "6c0ffd94d184a08ae4f371bbdff78cf281ea43634fa070bdab00a8f76af2865f",
+    "files": []
+  },
+  "report": "baremetal/physical/2026-12-01/diag2-results.md",
+  "publication": "Owner explicitly approved publication of the exact original diag-2 binary capture and all five targeted memory regions under the revised evidence policy. Third-party licensing status is not established; original ZIP and photograph remain owner-held.",
+  "raw_capture_path": "baremetal/physical/2026-12-01/raw/capture.bin"
+}

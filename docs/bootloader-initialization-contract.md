@@ -8,6 +8,10 @@ This section is the practical starting point for development. The sections after
 
 Evidence classes: *phys* physically observed (OBS-001); *exec* executed original instructions under the declared emulation models; *static* static firmware instructions; *src* source correspondence; *anal* analytically derived; *hyp* hypothetical or unresolved.
 
+### PR #11 physical handoff addendum (2026-12-01)
+
+[Physical results](../baremetal/physical/2026-12-01/diag2-results.md) support the emulated stock handoff on one original RG35XX: R0–R12 match, R0=0, R1=0, R2=0x03800000, CPSR=0x600001d3, SCTLR=0x00c5087a, VBAR=0x0ff05000; the live AFI, INI and kinfo match their reference hashes. The inherited framebuffer at 0x0fc00000 displays both custom payloads. The PMIC long-press reset is enabled with an 8 s threshold; direct power-off succeeded per operator attestation. Four sampled DMA channel start registers were zero after entry. The final DTB contains allenS500=1 and differs in hash; the boot-code blob differs too. The 26 unexpected scalar differences (CMU, GPIO, DDR/DMM, display, I2C) are preserved, not assumed to be corrected. Final PHY state does not establish the training sequence or safe register writes. All tables below retain their original PR #10 evidence scope unless specifically updated.
+
 ### 0.1 Requirement classification
 
 | Operation | Classification | What a replacement must do | Evidence |
@@ -29,7 +33,7 @@ Evidence classes: *phys* physically observed (OBS-001); *exec* executed original
 | Payload loading and validation | LX, POLICY | Load kernel, initrd and DT with integrity checks and overflow-safe placement | exec (handoff) |
 | Linux device-tree preparation | LX, POLICY | `/memory`, `/chosen` (bootargs, initrd bounds), reservations covering the **final** DT size and initrd | exec (handoff), anal |
 | ARM Linux handoff | LX | See §0.3 | exec (handoff), src (booting.rst) |
-| Watchdog | COND | No write to the watchdog block (`0xb0020600`) appears among the 186 MMIO words written from cold boot to the Linux entry; a replacement must not leave one armed without a kernel driver | exec (fallback-recorded MMIO), hyp for ROM state |
+| Watchdog | COND | No write to the watchdog block (`0xb0020600`) appears among the 186 MMIO words written from cold boot to the Linux entry; a replacement must not leave one armed without a kernel driver. The diag-2 physical capture records watchdog control and reset status zero after handoff on one unit | exec (fallback-recorded MMIO), hyp for ROM state |
 | Interrupt state | LX | CPU IRQ/FIQ masked at entry. The GIC CPU-interface (`0xb0020100`, `0xb0020104`) and distributor control (`0xb0021000`) words are written before Linux; the kernel's GIC driver re-initializes them | exec |
 | DMA state | LX | Quiesce DMA-capable devices before entry; model shows no pending DMA at the entry | exec (modeled), PHYS |
 

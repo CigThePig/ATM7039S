@@ -1,0 +1,5407 @@
+{
+ "acceptance": {
+  "classification": "emulated original-firmware acceptance of the diag-2 image (not a hardware observation)",
+  "cp15": {
+   "actlr": 0,
+   "contextidr": 0,
+   "cpacr": 0,
+   "dacr": 4294967295,
+   "dfar": 0,
+   "dfsr": 0,
+   "ifar": 0,
+   "ifsr": 0,
+   "midr": 1093648625,
+   "nmrr": 0,
+   "prrr": 0,
+   "sctlr": 12912762,
+   "ttbcr": 0,
+   "ttbr0": 268369920,
+   "ttbr1": 0,
+   "vbar": 267407360
+  },
+  "cpu": {
+   "banked": {
+    "abt": {
+     "lr": 0,
+     "sp": 0,
+     "spsr": 0
+    },
+    "fiq": {
+     "lr": 0,
+     "r10": 0,
+     "r11": 0,
+     "r12": 0,
+     "r8": 0,
+     "r9": 0,
+     "sp": 233566028,
+     "spsr": 0
+    },
+    "irq": {
+     "lr": 0,
+     "sp": 233570124,
+     "spsr": 0
+    },
+    "svc": {
+     "lr": 267421784,
+     "sp": 233563248,
+     "spsr": 0
+    },
+    "und": {
+     "lr": 0,
+     "sp": 0,
+     "spsr": 0
+    },
+    "usr": {
+     "lr": 0,
+     "sp": 0
+    }
+   },
+   "cpsr": 1610613203,
+   "lr": 267421784,
+   "pc": 32768,
+   "r0": 0,
+   "r1": 0,
+   "r10": 244091716,
+   "r11": 267421920,
+   "r12": 12,
+   "r2": 58720256,
+   "r3": 28111,
+   "r4": 0,
+   "r5": 268066048,
+   "r6": 32768,
+   "r7": 0,
+   "r8": 0,
+   "r9": 233590536,
+   "sp": 233563248,
+   "spsr": 0
+  },
+  "guard": {
+   "violations": 0
+  },
+  "image_in_memory_matches": true,
+  "image_sha256": "6c0ffd94d184a08ae4f371bbdff78cf281ea43634fa070bdab00a8f76af2865f",
+  "layout": {
+   "chain_clusters": 1353,
+   "cluster_bytes": 4096,
+   "first_cluster": 591144,
+   "original_size": 5541472,
+   "patched_sectors": [
+    28689,
+    4757824,
+    4757825,
+    4757826,
+    4757827,
+    4757828,
+    4757829,
+    4757830,
+    4757831,
+    4757832,
+    4757833,
+    4757834,
+    4757835,
+    4757836,
+    4757837,
+    4757838,
+    4757839,
+    4757840,
+    4757841,
+    4757842,
+    4757843,
+    4757844,
+    4757845,
+    4757846,
+    4757847,
+    4757848,
+    4757849,
+    4757850,
+    4757851,
+    4757852,
+    4757853,
+    4757854,
+    4757855,
+    4757856,
+    4757857,
+    4757858,
+    4757859,
+    4757860,
+    4757861,
+    4757862,
+    4757863,
+    4757864,
+    4757865,
+    4757866,
+    4757867,
+    4757868,
+    4757869,
+    4757870,
+    4757871,
+    4757872,
+    4757873,
+    4757874,
+    4757875,
+    4757876,
+    4757877,
+    4757878,
+    4757879,
+    4757880,
+    4757881,
+    4757882,
+    4757883,
+    4757884,
+    4757885,
+    4757886,
+    4757887,
+    4757888,
+    4757889,
+    4757890,
+    4757891,
+    4757892,
+    4757893,
+    4757894,
+    4757895,
+    4757896,
+    4757897,
+    4757898,
+    4757899,
+    4757900,
+    4757901,
+    4757902,
+    4757903,
+    4757904,
+    4757905,
+    4757906,
+    4757907,
+    4757908,
+    4757909,
+    4757910,
+    4757911,
+    4757912,
+    4757913,
+    4757914,
+    4757915,
+    4757916,
+    4757917,
+    4757918,
+    4757919,
+    4757920,
+    4757921,
+    4757922,
+    4757923,
+    4757924,
+    4757925,
+    4757926,
+    4757927,
+    4757928,
+    4757929,
+    4757930,
+    4757931,
+    4757932,
+    4757933,
+    4757934,
+    4757935,
+    4757936,
+    4757937,
+    4757938,
+    4757939,
+    4757940,
+    4757941,
+    4757942,
+    4757943,
+    4757944,
+    4757945,
+    4757946,
+    4757947,
+    4757948,
+    4757949,
+    4757950,
+    4757951,
+    4757952,
+    4757953,
+    4757954,
+    4757955,
+    4757956,
+    4757957
+   ],
+   "replaced_size": 68536
+  },
+  "mmio_write_events": [
+   {
+    "address": 2953994248,
+    "count": 1608,
+    "linked_pc": 84043272,
+    "purpose": "console TX",
+    "rule": "register file",
+    "width": 4
+   },
+   {
+    "address": 2955116544,
+    "count": 33,
+    "linked_pc": 84034792,
+    "purpose": "SD2 read-only backing model",
+    "rule": "OwlSdHost model",
+    "width": 4
+   },
+   {
+    "address": 2955116548,
+    "count": 78,
+    "linked_pc": 84035404,
+    "purpose": "SD2 read-only backing model",
+    "rule": "OwlSdHost model",
+    "width": 4
+   },
+   {
+    "address": 2955116556,
+    "count": 78,
+    "linked_pc": 84034748,
+    "purpose": "SD2 read-only backing model",
+    "rule": "OwlSdHost model",
+    "width": 4
+   },
+   {
+    "address": 2955116560,
+    "count": 78,
+    "linked_pc": 84034732,
+    "purpose": "SD2 read-only backing model",
+    "rule": "OwlSdHost model",
+    "width": 4
+   },
+   {
+    "address": 2955116588,
+    "count": 33,
+    "linked_pc": 84034804,
+    "purpose": "SD2 read-only backing model",
+    "rule": "OwlSdHost model",
+    "width": 4
+   },
+   {
+    "address": 2955116592,
+    "count": 33,
+    "linked_pc": 84034816,
+    "purpose": "SD2 read-only backing model",
+    "rule": "OwlSdHost model",
+    "width": 4
+   },
+   {
+    "address": 2955116596,
+    "count": 33,
+    "linked_pc": 84034844,
+    "purpose": "SD2 read-only backing model",
+    "rule": "OwlSdHost model",
+    "width": 4
+   },
+   {
+    "address": 2955280640,
+    "count": 33,
+    "linked_pc": 84035000,
+    "purpose": "modeled MMC FIFO-to-RAM DMA",
+    "rule": "OwlDma model",
+    "width": 4
+   },
+   {
+    "address": 2955280644,
+    "count": 33,
+    "linked_pc": 84035012,
+    "purpose": "modeled MMC FIFO-to-RAM DMA",
+    "rule": "OwlDma model",
+    "width": 4
+   },
+   {
+    "address": 2955280648,
+    "count": 2,
+    "linked_pc": 84035028,
+    "purpose": "modeled MMC FIFO-to-RAM DMA",
+    "rule": "OwlDma model",
+    "width": 4
+   },
+   {
+    "address": 2955280648,
+    "count": 31,
+    "linked_pc": 84035044,
+    "purpose": "modeled MMC FIFO-to-RAM DMA",
+    "rule": "OwlDma model",
+    "width": 4
+   },
+   {
+    "address": 2955280652,
+    "count": 33,
+    "linked_pc": 84035352,
+    "purpose": "modeled MMC FIFO-to-RAM DMA",
+    "rule": "OwlDma model",
+    "width": 4
+   },
+   {
+    "address": 2955280656,
+    "count": 33,
+    "linked_pc": 84035364,
+    "purpose": "modeled MMC FIFO-to-RAM DMA",
+    "rule": "OwlDma model",
+    "width": 4
+   },
+   {
+    "address": 2955280676,
+    "count": 33,
+    "linked_pc": 84033664,
+    "purpose": "modeled MMC FIFO-to-RAM DMA",
+    "rule": "OwlDma model",
+    "width": 4
+   },
+   {
+    "address": 2955280676,
+    "count": 33,
+    "linked_pc": 84034868,
+    "purpose": "modeled MMC FIFO-to-RAM DMA",
+    "rule": "OwlDma model",
+    "width": 4
+   },
+   {
+    "address": 2955280676,
+    "count": 33,
+    "linked_pc": 84035388,
+    "purpose": "modeled MMC FIFO-to-RAM DMA",
+    "rule": "OwlDma model",
+    "width": 4
+   }
+  ],
+  "mmio_written_during_continuation": [
+   2953994248,
+   2955116544,
+   2955116548,
+   2955116556,
+   2955116560,
+   2955116588,
+   2955116592,
+   2955116596,
+   2955280640,
+   2955280644,
+   2955280648,
+   2955280652,
+   2955280656,
+   2955280676
+  ],
+  "overlay": {
+   "base": "replay-verified koriki-v1.0 image",
+   "overlay_sectors": 135,
+   "overlay_sha256": "d4c35a24cd9cd5fb33846ef8deb38f45ddce5c18225874b0ed7b2892a1323600"
+  },
+  "reached_payload_entry": true,
+  "start_checkpoint": {
+   "fresh_replay": true,
+   "name": "command-loop-entry",
+   "sha256": "8f0259c6f8fe0e15258a4aac5f1f807b0b6376fdc6a75826ba64f614690de716"
+  },
+  "terminal": {
+   "blocks": 1732875,
+   "linked_pc": 32768,
+   "outcome": "continuation-boundary",
+   "pc": 32768
+  },
+  "unexpected_mmio_writes": [],
+  "unmodelled_ram_zero_filled": [
+   [
+    58748928,
+    128
+   ]
+  ]
+ },
+ "acceptance_console_tail": "-2 full\r\n   Image Type:   ARM Linux Kernel Image (uncompressed)\r\n   Data Size:    68472 Bytes = 66.9 KiB\r\n   Load Address: 00008000\r\n   Entry Point:  00008000\r\n   Verifying Checksum ... OK\r\n## Loading init Ramdisk from Legacy Image at 01ffffc0 ...\r\n   Image Name:   \r\n   Image Type:   ARM Linux RAMDisk Image (uncompressed)\r\n   Data Size:    3818417 Bytes = 3.6 MiB\r\n   Load Address: 00000000\r\n   Entry Point:  00000000\r\n   Verifying Checksum ... OK\r\n## Flattened Device Tree blob at 03800000\r\n   Booting using the fdt blob at 0x3800000\r\n   XIP Kernel Image ... OK\r\n   Using Device Tree in place at 03800000, end 03809dce\r\nowl_boot_fdt_setup <NULL>\r\nERROR: v7_dcache_inval_range - start address is not aligned - 0x0e8c9760\r\nERROR: v7_dcache_inval_range - stop address is not aligned - 0x0e8c9960\r\nERROR: v7_dcache_inval_range - start address is not aligned - 0x0e8c9760\r\nERROR: v7_dcache_inval_range - stop address is not aligned - 0x0e8c9960\r\nread_mi_head, line 433, magic 0x0, length 0, item num 0\r\nread Head null\r\nread SN failed\r\ncmdline: console=ttyS3 earlyprintk clk_ignore_unused selinux=0 init=/init   androidboot.dvfslevel=0x705x androidboot.bootdev=sd boot_dev=sd2\r\n\r\nStarting kernel ...\r\n\r\n",
+ "blobs": [
+  {
+   "address": 58720256,
+   "crc32_ok": true,
+   "id": "ram.dtb",
+   "index": 597,
+   "length": 28800,
+   "sha256": "978a127dead4b161a2f87a534904bd9b0872071d03314533edcfeb7ac7c93628",
+   "status": "ok"
+  },
+  {
+   "address": 263192576,
+   "crc32_ok": true,
+   "id": "ram.kinfo",
+   "index": 598,
+   "length": 904,
+   "sha256": "cc401ce5099578287fd15c062a92893754851bdb7ca3c1fe742bbff85e2281c2",
+   "status": "ok"
+  },
+  {
+   "address": 3020292864,
+   "crc32_ok": true,
+   "id": "ram.afi",
+   "index": 599,
+   "length": 16,
+   "sha256": "ef803793a40d4eb8266f8c67f875b11df38e7682e316be408cef241276c23574",
+   "status": "ok"
+  },
+  {
+   "address": 3020301312,
+   "crc32_ok": true,
+   "id": "ram.ini",
+   "index": 600,
+   "length": 1024,
+   "sha256": "4e9333fa11ac50ebdb725c454311e30b8798be03532358c476419ea297606247",
+   "status": "ok"
+  },
+  {
+   "address": 3020311552,
+   "crc32_ok": true,
+   "id": "ram.bootcode",
+   "index": 601,
+   "length": 128,
+   "sha256": "b63c97e7340e6fac314475f4b75de2b34282caaf00754b968f2f328d5496ae83",
+   "status": "ok"
+  }
+ ],
+ "boundary_blob_sha256": {
+  "afi": "ef803793a40d4eb8266f8c67f875b11df38e7682e316be408cef241276c23574",
+  "bootcode": "b63c97e7340e6fac314475f4b75de2b34282caaf00754b968f2f328d5496ae83",
+  "dtb": "978a127dead4b161a2f87a534904bd9b0872071d03314533edcfeb7ac7c93628",
+  "ini": "4e9333fa11ac50ebdb725c454311e30b8798be03532358c476419ea297606247",
+  "kinfo": "cc401ce5099578287fd15c062a92893754851bdb7ca3c1fe742bbff85e2281c2"
+ },
+ "build_id": "d2-7433e5718b802",
+ "build_scope": "physically tested build d2-7433e5718b802 (OBS-003), corrected host code",
+ "classification": "EXPECTED (emulated) capture - not a physical observation",
+ "dtb": {
+  "chosen": {
+   "bootargs": "console=ttyS3 earlyprintk clk_ignore_unused selinux=0 init=/init   androidboot.dvfslevel=0x705x androidboot.bootdev=sd boot_dev=sd2",
+   "linux,initrd-end": "023a43b1",
+   "linux,initrd-start": "02000000"
+  },
+  "compatible": "actions,gs705a\u0000actions,atm7059a",
+  "memory": {
+   "/memory": {
+    "device_type": "6d656d6f727900",
+    "reg": "0000000010000000"
+   }
+  },
+  "nodes": 203,
+  "reservations": [
+   [
+    58720256,
+    28672
+   ],
+   [
+    33554432,
+    3818417
+   ]
+  ],
+  "sha256": "978a127dead4b161a2f87a534904bd9b0872071d03314533edcfeb7ac7c93628",
+  "totalsize": 28800,
+  "version": 17
+ },
+ "emulation": {
+  "capture_sha256_note": "differs between runs only through the capture id/timestamps",
+  "error": null,
+  "outcome": "halted",
+  "pmic_writes": [],
+  "unmodelled_cp15": [
+   "cp15.a9_power",
+   "cp15.actlr",
+   "cp15.adfsr",
+   "cp15.aidr",
+   "cp15.aifsr",
+   "cp15.cbar",
+   "cp15.ccsidr",
+   "cp15.clidr",
+   "cp15.contextidr",
+   "cp15.cpacr",
+   "cp15.csselr",
+   "cp15.ctr",
+   "cp15.dfar",
+   "cp15.dfsr",
+   "cp15.id_afr0",
+   "cp15.id_dfr0",
+   "cp15.id_isar0",
+   "cp15.id_isar1",
+   "cp15.id_isar2",
+   "cp15.id_isar3",
+   "cp15.id_isar4",
+   "cp15.id_isar5",
+   "cp15.id_mmfr0",
+   "cp15.id_mmfr1",
+   "cp15.id_mmfr2",
+   "cp15.id_mmfr3",
+   "cp15.id_pfr0",
+   "cp15.id_pfr1",
+   "cp15.ifar",
+   "cp15.ifsr",
+   "cp15.isr",
+   "cp15.isr_after",
+   "cp15.midr",
+   "cp15.mpidr",
+   "cp15.mvbar",
+   "cp15.nmrr",
+   "cp15.nsacr",
+   "cp15.par",
+   "cp15.pmcr",
+   "cp15.prrr",
+   "cp15.revidr",
+   "cp15.scr",
+   "cp15.sder",
+   "cp15.tcmtr",
+   "cp15.tlbtr",
+   "cp15.tpidrprw",
+   "cp15.tpidruro",
+   "cp15.tpidrurw",
+   "cp15.ttbcr",
+   "cp15.ttbr1"
+  ],
+  "unmodelled_mmio": [
+   "0xb0022000",
+   "0xb0022004",
+   "0xb0022100",
+   "0xb0022104",
+   "0xb0022108",
+   "0xb002210c",
+   "0xb002221c",
+   "0xb0022c00",
+   "0xb0022c04",
+   "0xb0022f40",
+   "0xb0022f60",
+   "0xb0022f80",
+   "0xb012600c",
+   "0xb0160014",
+   "0xb0160018",
+   "0xb0160020",
+   "0xb0160028",
+   "0xb016002c",
+   "0xb0160034",
+   "0xb0160040",
+   "0xb0160044",
+   "0xb0160054",
+   "0xb016005c",
+   "0xb0160060",
+   "0xb0160064",
+   "0xb0160068",
+   "0xb016006c",
+   "0xb016007c",
+   "0xb0160080",
+   "0xb0160088",
+   "0xb016008c",
+   "0xb0160090",
+   "0xb016009c",
+   "0xb01600b4",
+   "0xb01600b8",
+   "0xb01600bc",
+   "0xb01600c0",
+   "0xb01600d4",
+   "0xb0168000",
+   "0xb0168004",
+   "0xb0168014",
+   "0xb0168018",
+   "0xb016801c",
+   "0xb0174008",
+   "0xb01b0030",
+   "0xb01b0034",
+   "0xb01b0038",
+   "0xb01b0060",
+   "0xb01b0070",
+   "0xb01b0074",
+   "0xb01b0078",
+   "0xb01b0080",
+   "0xb01b0088",
+   "0xb01b00e0",
+   "0xb01b0100",
+   "0xb01b0104",
+   "0xb01b0108",
+   "0xb01b010c",
+   "0xb01b0110",
+   "0xb01b0114",
+   "0xb01b0120",
+   "0xb01b0124",
+   "0xb01b0128",
+   "0xb01c0008",
+   "0xb01c0048",
+   "0xb01c004c",
+   "0xb01c02c0",
+   "0xb01c8000",
+   "0xb01c800c",
+   "0xb01c8010",
+   "0xb01c8180",
+   "0xb01c8188",
+   "0xb01c818c",
+   "0xb01c81c0",
+   "0xb01c81c4",
+   "0xb01c81c8",
+   "0xb01c81cc",
+   "0xb01c81d0",
+   "0xb01c81d4",
+   "0xb01c8200",
+   "0xb01c8204",
+   "0xb01c8208",
+   "0xb01c820c",
+   "0xb01c8210",
+   "0xb01c8214",
+   "0xb01c8244",
+   "0xb01c8248",
+   "0xb01c824c",
+   "0xb01c8250",
+   "0xb01c8254",
+   "0xb01c8284",
+   "0xb01c8288",
+   "0xb01c828c",
+   "0xb01c8290",
+   "0xb01c8294",
+   "0xb0238000",
+   "0xb0238004",
+   "0xb0238008",
+   "0xb023800c",
+   "0xb0238010",
+   "0xb023802c",
+   "0xb0238030",
+   "0xb0238034",
+   "0xb0260100",
+   "0xb0260104",
+   "0xb0260108",
+   "0xb026010c",
+   "0xb0260110",
+   "0xb0260118",
+   "0xb0260124",
+   "0xb0260140",
+   "0xb0260144",
+   "0xb0260200",
+   "0xb0260204",
+   "0xb0260208",
+   "0xb026020c",
+   "0xb0260210",
+   "0xb0260218",
+   "0xb0260224",
+   "0xb0260240",
+   "0xb0260244",
+   "0xb0260300",
+   "0xb0260304",
+   "0xb0260308",
+   "0xb026030c",
+   "0xb0260310",
+   "0xb0260318",
+   "0xb0260324",
+   "0xb0260340",
+   "0xb0260344",
+   "0xb0260400",
+   "0xb0260404",
+   "0xb0260408",
+   "0xb026040c",
+   "0xb0260410",
+   "0xb0260418",
+   "0xb0260424",
+   "0xb0260440",
+   "0xb0260444"
+  ],
+  "unmodelled_pmic": [
+   "0x02",
+   "0x04",
+   "0x05",
+   "0x06",
+   "0x07",
+   "0x08",
+   "0x09",
+   "0x0a",
+   "0x0b",
+   "0x0c",
+   "0x0d",
+   "0x0e",
+   "0x0f",
+   "0x1a",
+   "0x1b",
+   "0x1c",
+   "0x1d",
+   "0x21",
+   "0x22",
+   "0x25",
+   "0x26",
+   "0x27",
+   "0x28",
+   "0x3b",
+   "0x3d",
+   "0x41",
+   "0x44",
+   "0x4c",
+   "0x5d",
+   "0x5e",
+   "0x5f",
+   "0x60",
+   "0x61",
+   "0x62"
+  ],
+  "violations": []
+ },
+ "flags": [
+  "complete",
+  "timer-verified",
+  "pmic-attempted",
+  "pmic-identity-ok",
+  "vectors-installed",
+  "fdt-valid",
+  "checkpoint-a-reached"
+ ],
+ "format_history": [
+  {
+   "build_id": "d2-7433e5718b802",
+   "git_commit": "a905fae3aacd95f3d4c012ec647b9881c55972c6",
+   "reason": "The isolated emulator did not restore supplied banked registers (banked.fiq.sp/irq.sp were 0); unmodelled PMIC registers were labelled as model values (17 physical zeros counted as exact matches: 196 exact became 179); the continuation MMIO delta was an incomplete address set.",
+   "sha256": "c3e9c8b7e0fdceda387de89f94b8fafd07e12e8eaaf8a5aa459cbbbc3267a25d"
+  }
+ ],
+ "inventory_tag": "b1762eb2",
+ "method": "baremetal/diag/handoff.py: original U-Boot under the PR #10 models to the diag-2 entry, then the diag-2 payload in emulate.py against that state",
+ "profile": "full",
+ "records": [
+  {
+   "id": "entry.r0",
+   "provenance": "emulated CPU state at the boundary (original U-Boot instructions)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "entry.r1",
+   "provenance": "emulated CPU state at the boundary (original U-Boot instructions)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "entry.r2",
+   "provenance": "emulated CPU state at the boundary (original U-Boot instructions)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x03800000"
+  },
+  {
+   "id": "entry.r3",
+   "provenance": "emulated CPU state at the boundary (original U-Boot instructions)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00006dcf"
+  },
+  {
+   "id": "entry.r4",
+   "provenance": "emulated CPU state at the boundary (original U-Boot instructions)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "entry.r5",
+   "provenance": "emulated CPU state at the boundary (original U-Boot instructions)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x0ffa5d00"
+  },
+  {
+   "id": "entry.r6",
+   "provenance": "emulated CPU state at the boundary (original U-Boot instructions)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00008000"
+  },
+  {
+   "id": "entry.r7",
+   "provenance": "emulated CPU state at the boundary (original U-Boot instructions)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "entry.r8",
+   "provenance": "emulated CPU state at the boundary (original U-Boot instructions)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "entry.r9",
+   "provenance": "emulated CPU state at the boundary (original U-Boot instructions)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x0dec4f08"
+  },
+  {
+   "id": "entry.r10",
+   "provenance": "emulated CPU state at the boundary (original U-Boot instructions)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x0e8c8b44"
+  },
+  {
+   "id": "entry.r11",
+   "provenance": "emulated CPU state at the boundary (original U-Boot instructions)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x0ff088e0"
+  },
+  {
+   "id": "entry.r12",
+   "provenance": "emulated CPU state at the boundary (original U-Boot instructions)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x0000000c"
+  },
+  {
+   "id": "entry.sp",
+   "provenance": "emulated CPU state at the boundary (original U-Boot instructions)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x0debe470"
+  },
+  {
+   "id": "entry.lr",
+   "provenance": "emulated CPU state at the boundary (original U-Boot instructions)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x0ff08858"
+  },
+  {
+   "id": "entry.cpsr",
+   "provenance": "emulated CPU state at the boundary (original U-Boot instructions)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x600001d3"
+  },
+  {
+   "id": "entry.spsr",
+   "provenance": "emulated CPU state at the boundary (original U-Boot instructions)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "entry.pc",
+   "provenance": "emulated CPU state at the boundary (original U-Boot instructions)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00008000"
+  },
+  {
+   "id": "banked.fiq.r8",
+   "provenance": "emulated CPU state at the boundary (original U-Boot instructions)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "banked.fiq.r9",
+   "provenance": "emulated CPU state at the boundary (original U-Boot instructions)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "banked.fiq.r10",
+   "provenance": "emulated CPU state at the boundary (original U-Boot instructions)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "banked.fiq.r11",
+   "provenance": "emulated CPU state at the boundary (original U-Boot instructions)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "banked.fiq.r12",
+   "provenance": "emulated CPU state at the boundary (original U-Boot instructions)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "banked.fiq.sp",
+   "provenance": "emulated CPU state at the boundary (original U-Boot instructions)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x0debef4c"
+  },
+  {
+   "id": "banked.fiq.lr",
+   "provenance": "emulated CPU state at the boundary (original U-Boot instructions)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "banked.fiq.spsr",
+   "provenance": "emulated CPU state at the boundary (original U-Boot instructions)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "banked.irq.sp",
+   "provenance": "emulated CPU state at the boundary (original U-Boot instructions)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x0debff4c"
+  },
+  {
+   "id": "banked.irq.lr",
+   "provenance": "emulated CPU state at the boundary (original U-Boot instructions)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "banked.irq.spsr",
+   "provenance": "emulated CPU state at the boundary (original U-Boot instructions)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "banked.abt.sp",
+   "provenance": "emulated CPU state at the boundary (original U-Boot instructions)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "banked.abt.lr",
+   "provenance": "emulated CPU state at the boundary (original U-Boot instructions)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "banked.abt.spsr",
+   "provenance": "emulated CPU state at the boundary (original U-Boot instructions)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "banked.und.sp",
+   "provenance": "emulated CPU state at the boundary (original U-Boot instructions)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "banked.und.lr",
+   "provenance": "emulated CPU state at the boundary (original U-Boot instructions)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "banked.und.spsr",
+   "provenance": "emulated CPU state at the boundary (original U-Boot instructions)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cp15.midr",
+   "provenance": "UNMODELLED (emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cp15.ctr",
+   "provenance": "UNMODELLED (emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cp15.tcmtr",
+   "provenance": "UNMODELLED (emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cp15.tlbtr",
+   "provenance": "UNMODELLED (emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cp15.mpidr",
+   "provenance": "UNMODELLED (emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cp15.revidr",
+   "provenance": "UNMODELLED (emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cp15.id_pfr0",
+   "provenance": "UNMODELLED (emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cp15.id_pfr1",
+   "provenance": "UNMODELLED (emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cp15.id_dfr0",
+   "provenance": "UNMODELLED (emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cp15.id_afr0",
+   "provenance": "UNMODELLED (emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cp15.id_mmfr0",
+   "provenance": "UNMODELLED (emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cp15.id_mmfr1",
+   "provenance": "UNMODELLED (emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cp15.id_mmfr2",
+   "provenance": "UNMODELLED (emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cp15.id_mmfr3",
+   "provenance": "UNMODELLED (emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cp15.id_isar0",
+   "provenance": "UNMODELLED (emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cp15.id_isar1",
+   "provenance": "UNMODELLED (emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cp15.id_isar2",
+   "provenance": "UNMODELLED (emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cp15.id_isar3",
+   "provenance": "UNMODELLED (emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cp15.id_isar4",
+   "provenance": "UNMODELLED (emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cp15.id_isar5",
+   "provenance": "UNMODELLED (emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cp15.ccsidr",
+   "provenance": "UNMODELLED (emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cp15.clidr",
+   "provenance": "UNMODELLED (emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cp15.aidr",
+   "provenance": "UNMODELLED (emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cp15.csselr",
+   "provenance": "UNMODELLED (emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cp15.sctlr",
+   "provenance": "runtime model CP15 value",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00c5087a"
+  },
+  {
+   "id": "cp15.actlr",
+   "provenance": "UNMODELLED (emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cp15.cpacr",
+   "provenance": "UNMODELLED (emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cp15.ttbr0",
+   "provenance": "runtime model CP15 value",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x0fff0000"
+  },
+  {
+   "id": "cp15.ttbr1",
+   "provenance": "UNMODELLED (emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cp15.ttbcr",
+   "provenance": "UNMODELLED (emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cp15.dacr",
+   "provenance": "runtime model CP15 value",
+   "sample": 0,
+   "status": "ok",
+   "value": "0xffffffff"
+  },
+  {
+   "id": "cp15.dfsr",
+   "provenance": "UNMODELLED (emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cp15.ifsr",
+   "provenance": "UNMODELLED (emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cp15.adfsr",
+   "provenance": "UNMODELLED (emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cp15.aifsr",
+   "provenance": "UNMODELLED (emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cp15.dfar",
+   "provenance": "UNMODELLED (emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cp15.ifar",
+   "provenance": "UNMODELLED (emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cp15.par",
+   "provenance": "UNMODELLED (emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cp15.pmcr",
+   "provenance": "UNMODELLED (emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cp15.prrr",
+   "provenance": "UNMODELLED (emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cp15.nmrr",
+   "provenance": "UNMODELLED (emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cp15.vbar",
+   "provenance": "runtime model CP15 value",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x0ff05000"
+  },
+  {
+   "id": "cp15.isr",
+   "provenance": "UNMODELLED (emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cp15.contextidr",
+   "provenance": "UNMODELLED (emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cp15.tpidrurw",
+   "provenance": "UNMODELLED (emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cp15.tpidruro",
+   "provenance": "UNMODELLED (emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cp15.tpidrprw",
+   "provenance": "UNMODELLED (emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cp15.cbar",
+   "provenance": "UNMODELLED (emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cp15.a9_power",
+   "provenance": "UNMODELLED (emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cp15.scr",
+   "provenance": "UNMODELLED (emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cp15.sder",
+   "provenance": "UNMODELLED (emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cp15.nsacr",
+   "provenance": "UNMODELLED (emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cp15.mvbar",
+   "provenance": "UNMODELLED (emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "ram.dtb",
+   "provenance": "emulated memory at the boundary",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00007080"
+  },
+  {
+   "id": "ram.kinfo",
+   "provenance": "emulated memory at the boundary",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000388"
+  },
+  {
+   "id": "ram.afi",
+   "provenance": "emulated memory at the boundary",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000010"
+  },
+  {
+   "id": "ram.ini",
+   "provenance": "emulated memory at the boundary",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000400"
+  },
+  {
+   "id": "ram.bootcode",
+   "provenance": "emulated memory at the boundary",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000080"
+  },
+  {
+   "id": "scu.ctrl",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "scu.config",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "scu.power",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "scu.filter_start",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "scu.filter_end",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "scu.sac",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "scu.nsac",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicc.ctlr",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicc.pmr",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicc.bpr",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicc.rpr",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicc.hppir",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicc.abpr",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicc.iidr",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.ctlr",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.typer",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.iidr",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.icpidr2",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.ppi_status",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.igroupr0",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.igroupr1",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.igroupr2",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.igroupr3",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.igroupr4",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.igroupr5",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.igroupr6",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.igroupr7",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.isenabler0",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.isenabler1",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.isenabler2",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.isenabler3",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.isenabler4",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.isenabler5",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.isenabler6",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.isenabler7",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.ispendr0",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.ispendr1",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.ispendr2",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.ispendr3",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.ispendr4",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.ispendr5",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.ispendr6",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.ispendr7",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.isactiver0",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.isactiver1",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.isactiver2",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.isactiver3",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.isactiver4",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.isactiver5",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.isactiver6",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.isactiver7",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.ipriorityr0",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.ipriorityr1",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.ipriorityr2",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.ipriorityr3",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.ipriorityr4",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.ipriorityr5",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.ipriorityr6",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.ipriorityr7",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.ipriorityr8",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.ipriorityr9",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.ipriorityr10",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.ipriorityr11",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.ipriorityr12",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.ipriorityr13",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.ipriorityr14",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.ipriorityr15",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.ipriorityr16",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.ipriorityr17",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.ipriorityr18",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.ipriorityr19",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.ipriorityr20",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.ipriorityr21",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.ipriorityr22",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.ipriorityr23",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.ipriorityr24",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.ipriorityr25",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.ipriorityr26",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.ipriorityr27",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.ipriorityr28",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.ipriorityr29",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.ipriorityr30",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.ipriorityr31",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.ipriorityr32",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.ipriorityr33",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.ipriorityr34",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.ipriorityr35",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.ipriorityr36",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.ipriorityr37",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.ipriorityr38",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.ipriorityr39",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.ipriorityr40",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.ipriorityr41",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.ipriorityr42",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.ipriorityr43",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.ipriorityr44",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.ipriorityr45",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.ipriorityr46",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.ipriorityr47",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.ipriorityr48",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.ipriorityr49",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.ipriorityr50",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.ipriorityr51",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.ipriorityr52",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.ipriorityr53",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.ipriorityr54",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.ipriorityr55",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.itargetsr0",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.itargetsr1",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.itargetsr2",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.itargetsr3",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.itargetsr4",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.itargetsr5",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.itargetsr6",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.itargetsr7",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.itargetsr8",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.itargetsr9",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.itargetsr10",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.itargetsr11",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.itargetsr12",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.itargetsr13",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.itargetsr14",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.itargetsr15",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.itargetsr16",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.itargetsr17",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.itargetsr18",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.itargetsr19",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.itargetsr20",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.itargetsr21",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.itargetsr22",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.itargetsr23",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.itargetsr24",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.itargetsr25",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.itargetsr26",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.itargetsr27",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.itargetsr28",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.itargetsr29",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.itargetsr30",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.itargetsr31",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.itargetsr32",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.itargetsr33",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.itargetsr34",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.itargetsr35",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.itargetsr36",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.itargetsr37",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.itargetsr38",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.itargetsr39",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.itargetsr40",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.itargetsr41",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.itargetsr42",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.itargetsr43",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.itargetsr44",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.itargetsr45",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.itargetsr46",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.itargetsr47",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.itargetsr48",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.itargetsr49",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.itargetsr50",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.itargetsr51",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.itargetsr52",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.itargetsr53",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.itargetsr54",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.itargetsr55",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.icfgr0",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.icfgr1",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.icfgr2",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.icfgr3",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.icfgr4",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.icfgr5",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.icfgr6",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.icfgr7",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.icfgr8",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.icfgr9",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.icfgr10",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.icfgr11",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.icfgr12",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.icfgr13",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.spi_status0",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.spi_status1",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.spi_status2",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.spi_status3",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.spi_status4",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.spi_status5",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gicd.spi_status6",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gtimer.cnt_lo",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gtimer.cnt_hi",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gtimer.ctrl",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gtimer.isr",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gtimer.cmp_lo",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gtimer.cmp_hi",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gtimer.autoinc",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "twd.load",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "twd.counter",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "twd.ctrl",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "twd.isr",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "timer.2hz0_ctl",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "timer.2hz1_ctl",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "timer.t0_ctl",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000005"
+  },
+  {
+   "id": "timer.t0_cmp",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "timer.t0_val",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x06e0d0c0"
+  },
+  {
+   "id": "timer.t0_val",
+   "provenance": "runtime model register word",
+   "sample": 1,
+   "status": "ok",
+   "value": "0x06ef76c0"
+  },
+  {
+   "id": "timer.t0_val",
+   "provenance": "runtime model register word",
+   "sample": 2,
+   "status": "ok",
+   "value": "0x06fe1cc0"
+  },
+  {
+   "id": "timer.t1_ctl",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "timer.t1_cmp",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "timer.t1_val",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "timer.t1_val",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 1,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "wdt.load",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "wdt.counter",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "wdt.ctrl",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "wdt.isr",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "wdt.rsr",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "skipped-gate",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cmu.corepll",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000332"
+  },
+  {
+   "id": "cmu.devpll",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00001164"
+  },
+  {
+   "id": "cmu.ddrpll",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000327"
+  },
+  {
+   "id": "cmu.nandpll",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000118"
+  },
+  {
+   "id": "cmu.displaypll",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000164"
+  },
+  {
+   "id": "cmu.audiopll",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cmu.tvoutpll",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cmu.busclk",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x1c710002"
+  },
+  {
+   "id": "cmu.sensorclk",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cmu.lcdclk",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00001103"
+  },
+  {
+   "id": "cmu.dsiclk",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cmu.csiclk",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cmu.declk",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00001052"
+  },
+  {
+   "id": "cmu.bispclk",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cmu.busclk1",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x0002e004"
+  },
+  {
+   "id": "cmu.vdeclk",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cmu.vceclk",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cmu.nandcclk",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000002"
+  },
+  {
+   "id": "cmu.sd0clk",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x0000010c"
+  },
+  {
+   "id": "cmu.sd1clk",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cmu.sd2clk",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000005"
+  },
+  {
+   "id": "cmu.uart0clk",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cmu.uart1clk",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cmu.uart2clk",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cmu.pwm4clk",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cmu.pwm5clk",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cmu.pwm0clk",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00001012"
+  },
+  {
+   "id": "cmu.pwm1clk",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00001000"
+  },
+  {
+   "id": "cmu.pwm2clk",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00001000"
+  },
+  {
+   "id": "cmu.pwm3clk",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cmu.usbpll",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cmu.ethernetpll",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000001"
+  },
+  {
+   "id": "cmu.cvbspll",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cmu.lensclk",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cmu.gpu3dclk",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cmu.corectl",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cmu.devclken0",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x000413aa"
+  },
+  {
+   "id": "cmu.devclken1",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x1b888009"
+  },
+  {
+   "id": "cmu.devrst0",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000795"
+  },
+  {
+   "id": "cmu.devrst1",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00008006"
+  },
+  {
+   "id": "cmu.uart3clk",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000019"
+  },
+  {
+   "id": "cmu.uart4clk",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cmu.uart5clk",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cmu.uart6clk",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cmu.ssclk",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cmu.digitaldebug",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x8000002d"
+  },
+  {
+   "id": "cmu.analogdebug",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "sps.pg_ctl",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "sps.rst_ctl",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "sps.ldo_ctl",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "sps.bdg_ctl",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "sps.temp_ctl",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "sps.pg_ctl1",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "sps.pwr_awk_msk",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "sps.pwr_awk_src",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "sps.pwr_ctl",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gpio.chip_rev",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gpio.a_outen",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x80e60000"
+  },
+  {
+   "id": "gpio.a_inen",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gpio.a_dat",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x80460000"
+  },
+  {
+   "id": "gpio.b_outen",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000018"
+  },
+  {
+   "id": "gpio.b_inen",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gpio.b_dat",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000018"
+  },
+  {
+   "id": "gpio.c_outen",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x8001c040"
+  },
+  {
+   "id": "gpio.c_inen",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gpio.c_dat",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00014000"
+  },
+  {
+   "id": "gpio.d_outen",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x03000000"
+  },
+  {
+   "id": "gpio.d_inen",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gpio.d_dat",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x01000000"
+  },
+  {
+   "id": "gpio.e_outen",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gpio.e_inen",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gpio.e_dat",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gpio.mfp_ctl0",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x02000000"
+  },
+  {
+   "id": "gpio.mfp_ctl1",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x60413c60"
+  },
+  {
+   "id": "gpio.mfp_ctl2",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x500b4002"
+  },
+  {
+   "id": "gpio.mfp_ctl3",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00100008"
+  },
+  {
+   "id": "gpio.pad_pullctl0",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gpio.pad_pullctl1",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x0203e000"
+  },
+  {
+   "id": "gpio.pad_pullctl2",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000604"
+  },
+  {
+   "id": "gpio.pad_st0",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gpio.pad_st1",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gpio.pad_ctl",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gpio.pad_drv0",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gpio.pad_drv1",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00cf0000"
+  },
+  {
+   "id": "gpio.pad_drv2",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "gpio.debug_sel",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000010"
+  },
+  {
+   "id": "gpio.debug_oen0",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x20000000"
+  },
+  {
+   "id": "gpio.ddr_margin",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x000003ff"
+  },
+  {
+   "id": "ddr.upctl_000",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000700"
+  },
+  {
+   "id": "ddr.upctl_004",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000002"
+  },
+  {
+   "id": "ddr.upctl_008",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "ddr.upctl_040",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x80100001"
+  },
+  {
+   "id": "ddr.upctl_044",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000001"
+  },
+  {
+   "id": "ddr.upctl_048",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "ddr.upctl_04c",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "ddr.upctl_050",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000001"
+  },
+  {
+   "id": "ddr.upctl_07c",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000100"
+  },
+  {
+   "id": "ddr.upctl_080",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00068029"
+  },
+  {
+   "id": "ddr.upctl_084",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000001"
+  },
+  {
+   "id": "ddr.upctl_0c0",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x000000ea"
+  },
+  {
+   "id": "ddr.upctl_0c4",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x000000c8"
+  },
+  {
+   "id": "ddr.upctl_0c8",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x000001f4"
+  },
+  {
+   "id": "ddr.upctl_0cc",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000017"
+  },
+  {
+   "id": "ddr.upctl_0d0",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x0007004e"
+  },
+  {
+   "id": "ddr.upctl_0d4",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000004"
+  },
+  {
+   "id": "ddr.upctl_0d8",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x000000a4"
+  },
+  {
+   "id": "ddr.upctl_0dc",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000008"
+  },
+  {
+   "id": "ddr.upctl_0e0",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000008"
+  },
+  {
+   "id": "ddr.upctl_0e4",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "ddr.upctl_0e8",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000008"
+  },
+  {
+   "id": "ddr.upctl_0ec",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000006"
+  },
+  {
+   "id": "ddr.upctl_0f0",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000012"
+  },
+  {
+   "id": "ddr.upctl_0f4",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x0000001a"
+  },
+  {
+   "id": "ddr.upctl_0f8",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000008"
+  },
+  {
+   "id": "ddr.upctl_0fc",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000005"
+  },
+  {
+   "id": "ddr.upctl_100",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000004"
+  },
+  {
+   "id": "ddr.upctl_104",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000008"
+  },
+  {
+   "id": "ddr.upctl_108",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000004"
+  },
+  {
+   "id": "ddr.upctl_10c",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000200"
+  },
+  {
+   "id": "ddr.upctl_110",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000004"
+  },
+  {
+   "id": "ddr.upctl_114",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x0000000c"
+  },
+  {
+   "id": "ddr.upctl_118",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000040"
+  },
+  {
+   "id": "ddr.upctl_11c",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00007210"
+  },
+  {
+   "id": "ddr.upctl_120",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000001"
+  },
+  {
+   "id": "ddr.upctl_124",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000005"
+  },
+  {
+   "id": "ddr.upctl_128",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000005"
+  },
+  {
+   "id": "ddr.upctl_12c",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000003"
+  },
+  {
+   "id": "ddr.upctl_130",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x0000000c"
+  },
+  {
+   "id": "ddr.upctl_134",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000046"
+  },
+  {
+   "id": "ddr.upctl_138",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000200"
+  },
+  {
+   "id": "ddr.upctl_13c",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000002"
+  },
+  {
+   "id": "ddr.upctl_140",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000004"
+  },
+  {
+   "id": "ddr.upctl_144",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "ddr.upctl_148",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000e42"
+  },
+  {
+   "id": "ddr.upctl_180",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "ddr.upctl_240",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000002"
+  },
+  {
+   "id": "ddr.upctl_244",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000a0a"
+  },
+  {
+   "id": "ddr.upctl_24c",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000001"
+  },
+  {
+   "id": "ddr.upctl_250",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "ddr.upctl_254",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000002"
+  },
+  {
+   "id": "ddr.upctl_260",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000003"
+  },
+  {
+   "id": "ddr.upctl_264",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x0000000a"
+  },
+  {
+   "id": "ddr.upctl_270",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000001"
+  },
+  {
+   "id": "ddr.upctl_280",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000004"
+  },
+  {
+   "id": "ddr.upctl_284",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x0000000a"
+  },
+  {
+   "id": "ddr.upctl_288",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000008"
+  },
+  {
+   "id": "ddr.upctl_2c0",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "ddr.upctl_2c4",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000007"
+  },
+  {
+   "id": "ddr.publ_000",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "ddr.publ_004",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000081"
+  },
+  {
+   "id": "ddr.publ_008",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x01842e02"
+  },
+  {
+   "id": "ddr.publ_00c",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "ddr.publ_010",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "ddr.publ_014",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x40000000"
+  },
+  {
+   "id": "ddr.publ_018",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x002a5766"
+  },
+  {
+   "id": "ddr.publ_01c",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x05439210"
+  },
+  {
+   "id": "ddr.publ_020",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x03a96da0"
+  },
+  {
+   "id": "ddr.publ_024",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x0bc03812"
+  },
+  {
+   "id": "ddr.publ_028",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000911"
+  },
+  {
+   "id": "ddr.publ_02c",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0xf2001807"
+  },
+  {
+   "id": "ddr.publ_030",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x0000000b"
+  },
+  {
+   "id": "ddr.publ_034",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x34b28890"
+  },
+  {
+   "id": "ddr.publ_038",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00a400c0"
+  },
+  {
+   "id": "ddr.publ_03c",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x10023200"
+  },
+  {
+   "id": "ddr.publ_040",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00001140"
+  },
+  {
+   "id": "ddr.publ_044",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000006"
+  },
+  {
+   "id": "ddr.publ_048",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000248"
+  },
+  {
+   "id": "ddr.publ_050",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00210021"
+  },
+  {
+   "id": "ddr.publ_054",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x20000000"
+  },
+  {
+   "id": "ddr.publ_180",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "ddr.publ_184",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x0000004c"
+  },
+  {
+   "id": "ddr.publ_188",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "ddr.publ_18c",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "ddr.publ_1c0",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "ddr.publ_1c4",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "ddr.publ_1c8",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "ddr.publ_1cc",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "ddr.publ_1d0",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "ddr.publ_1d4",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "ddr.publ_200",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "ddr.publ_204",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "ddr.publ_208",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "ddr.publ_20c",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "ddr.publ_210",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "ddr.publ_214",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "ddr.publ_240",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "ddr.publ_244",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "ddr.publ_248",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "ddr.publ_24c",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "ddr.publ_250",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "ddr.publ_254",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "ddr.publ_280",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "ddr.publ_284",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "ddr.publ_288",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "ddr.publ_28c",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "ddr.publ_290",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "ddr.publ_294",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "ddr.dmm_00",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x48000004"
+  },
+  {
+   "id": "ddr.dmm_04",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x0818f808"
+  },
+  {
+   "id": "ddr.dmm_0c",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x0000f801"
+  },
+  {
+   "id": "ddr.dmm_10",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0xf8010000"
+  },
+  {
+   "id": "ddr.dmm_24",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000002"
+  },
+  {
+   "id": "ddr.dmm_28",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x0000202c"
+  },
+  {
+   "id": "ddr.dmm_64",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "ddr.dmm_68",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00003180"
+  },
+  {
+   "id": "ddr.dmm_80",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000598"
+  },
+  {
+   "id": "ddr.dmm_88",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000001"
+  },
+  {
+   "id": "lcd.r000",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000081"
+  },
+  {
+   "id": "lcd.r004",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x01df027f"
+  },
+  {
+   "id": "lcd.r00c",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00002ae0"
+  },
+  {
+   "id": "lcd.r010",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x01d04c0f"
+  },
+  {
+   "id": "lcd.r014",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x0010100e"
+  },
+  {
+   "id": "lcd.r018",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x0066ff33"
+  },
+  {
+   "id": "de.r000c",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x001f0000"
+  },
+  {
+   "id": "de.r0100",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x30100000"
+  },
+  {
+   "id": "de.r0124",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x01df027f"
+  },
+  {
+   "id": "de.r0250",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "de.r0400",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x28000001"
+  },
+  {
+   "id": "de.r0404",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x01df027f"
+  },
+  {
+   "id": "de.r0408",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x01df027f"
+  },
+  {
+   "id": "de.r040c",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x20002000"
+  },
+  {
+   "id": "de.r0410",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00400000"
+  },
+  {
+   "id": "de.r0414",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0xfc3e07ff"
+  },
+  {
+   "id": "de.r0418",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0xfa3810fe"
+  },
+  {
+   "id": "de.r041c",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0xf9301bfc"
+  },
+  {
+   "id": "de.r0420",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0xfa2626fa"
+  },
+  {
+   "id": "de.r0424",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0xfc1b30f9"
+  },
+  {
+   "id": "de.r0428",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0xfe1038fa"
+  },
+  {
+   "id": "de.r042c",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0xff073efc"
+  },
+  {
+   "id": "de.r0430",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x0fc00000"
+  },
+  {
+   "id": "de.r0448",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000140"
+  },
+  {
+   "id": "de.r0454",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "de.r0458",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x000000ff"
+  },
+  {
+   "id": "de.r0464",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000001"
+  },
+  {
+   "id": "de.r1000",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000003"
+  },
+  {
+   "id": "sd2.sd_en",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "sd2.sd_ctl",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "sd2.sd_state",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "sd2.sd_cmd",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "sd2.sd_arg",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "sd2.sd_blk_size",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "sd2.sd_blk_num",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "sd2.sd_buf_size",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "dma.ch0_mode",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "dma.ch0_src",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "dma.ch0_dst",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "dma.ch0_frame_len",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "dma.ch0_frame_cnt",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "dma.ch0_remain_cnt",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "dma.ch0_start",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "dma.ch0_int_ctl",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "dma.ch0_int_status",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "dma.ch1_mode",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "dma.ch1_src",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "dma.ch1_dst",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "dma.ch1_frame_len",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "dma.ch1_frame_cnt",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "dma.ch1_remain_cnt",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "dma.ch1_start",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "dma.ch1_int_ctl",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "dma.ch1_int_status",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "dma.ch2_mode",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "dma.ch2_src",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "dma.ch2_dst",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "dma.ch2_frame_len",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "dma.ch2_frame_cnt",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "dma.ch2_remain_cnt",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "dma.ch2_start",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "dma.ch2_int_ctl",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "dma.ch2_int_status",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "dma.ch3_mode",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "dma.ch3_src",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "dma.ch3_dst",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "dma.ch3_frame_len",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "dma.ch3_frame_cnt",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "dma.ch3_remain_cnt",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "dma.ch3_start",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "dma.ch3_int_ctl",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "dma.ch3_int_status",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "uart3.ctl",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00008003"
+  },
+  {
+   "id": "uart3.stat",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "i2c1.ctl",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000080"
+  },
+  {
+   "id": "i2c1.clkdiv",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000010"
+  },
+  {
+   "id": "i2c1.stat",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "i2c1.cmd",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00008c03"
+  },
+  {
+   "id": "i2c1.fifoctl",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "i2c1.fifostat",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "i2c1.datcnt",
+   "provenance": "runtime model register word",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "l2c.cache_id",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "l2c.cache_type",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "l2c.ctrl",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "l2c.aux_ctrl",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "l2c.tag_ram_ctrl",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "l2c.data_ram_ctrl",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "l2c.raw_int",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "l2c.filter_start",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "l2c.filter_end",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "l2c.debug_ctrl",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "l2c.prefetch_ctrl",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "l2c.power_ctrl",
+   "provenance": "UNMODELLED (no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "pmic.saddr",
+   "provenance": "runtime PMIC model (loader/U-Boot writes and declared hypotheses)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x000000ca"
+  },
+  {
+   "id": "pmic.chip_ver",
+   "provenance": "runtime PMIC model (loader/U-Boot writes and declared hypotheses)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000001"
+  },
+  {
+   "id": "pmic.sys_ctl0",
+   "provenance": "runtime PMIC model (loader/U-Boot writes and declared hypotheses)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x0000e0c0"
+  },
+  {
+   "id": "pmic.sys_ctl1",
+   "provenance": "runtime PMIC model (loader/U-Boot writes and declared hypotheses)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "pmic.sys_ctl2",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "pmic.sys_ctl3",
+   "provenance": "runtime PMIC model (loader/U-Boot writes and declared hypotheses)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "pmic.sys_ctl4",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "pmic.sys_ctl5",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "pmic.sys_ctl6",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "pmic.sys_ctl7",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "pmic.sys_ctl8",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "pmic.sys_ctl9",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "pmic.bat_ctl0",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "pmic.bat_ctl1",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "pmic.vbus_ctl0",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "pmic.vbus_ctl1",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "pmic.wall_ctl0",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "pmic.wall_ctl1",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "pmic.dc1_ctl0",
+   "provenance": "runtime PMIC model (loader/U-Boot writes and declared hypotheses)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x0000e84e"
+  },
+  {
+   "id": "pmic.dc1_ctl1",
+   "provenance": "runtime PMIC model (loader/U-Boot writes and declared hypotheses)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x000088cc"
+  },
+  {
+   "id": "pmic.dc1_ctl2",
+   "provenance": "runtime PMIC model (loader/U-Boot writes and declared hypotheses)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x0000334b"
+  },
+  {
+   "id": "pmic.dc2_ctl0",
+   "provenance": "runtime PMIC model (loader/U-Boot writes and declared hypotheses)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x000089ca"
+  },
+  {
+   "id": "pmic.dc2_ctl1",
+   "provenance": "runtime PMIC model (loader/U-Boot writes and declared hypotheses)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x0000e8ce"
+  },
+  {
+   "id": "pmic.dc2_ctl2",
+   "provenance": "runtime PMIC model (loader/U-Boot writes and declared hypotheses)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x0000334b"
+  },
+  {
+   "id": "pmic.dc3_ctl0",
+   "provenance": "runtime PMIC model (loader/U-Boot writes and declared hypotheses)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00008cca"
+  },
+  {
+   "id": "pmic.dc3_ctl1",
+   "provenance": "runtime PMIC model (loader/U-Boot writes and declared hypotheses)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x0000e14c"
+  },
+  {
+   "id": "pmic.dc3_ctl2",
+   "provenance": "runtime PMIC model (loader/U-Boot writes and declared hypotheses)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x0000338a"
+  },
+  {
+   "id": "pmic.dc4_ctl0",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "pmic.dc4_ctl1",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "pmic.dc5_ctl0",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "pmic.dc5_ctl1",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "pmic.ldo1_ctl",
+   "provenance": "runtime PMIC model (loader/U-Boot writes and declared hypotheses)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00004000"
+  },
+  {
+   "id": "pmic.ldo2_ctl",
+   "provenance": "runtime PMIC model (loader/U-Boot writes and declared hypotheses)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x0000a000"
+  },
+  {
+   "id": "pmic.ldo3_ctl",
+   "provenance": "runtime PMIC model (loader/U-Boot writes and declared hypotheses)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00006000"
+  },
+  {
+   "id": "pmic.ldo4_ctl",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "pmic.ldo5_ctl",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "pmic.ldo6_ctl",
+   "provenance": "runtime PMIC model (loader/U-Boot writes and declared hypotheses)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00008000"
+  },
+  {
+   "id": "pmic.ldo7_ctl",
+   "provenance": "runtime PMIC model (loader/U-Boot writes and declared hypotheses)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00006000"
+  },
+  {
+   "id": "pmic.ldo8_ctl",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "pmic.ldo9_ctl",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "pmic.ldo10_ctl",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "pmic.ldo11_ctl",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "pmic.switch_ctl",
+   "provenance": "runtime PMIC model (loader/U-Boot writes and declared hypotheses)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000008"
+  },
+  {
+   "id": "pmic.uv_status",
+   "provenance": "runtime PMIC model (loader/U-Boot writes and declared hypotheses)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "pmic.charger_ctl0",
+   "provenance": "runtime PMIC model (loader/U-Boot writes and declared hypotheses)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "pmic.charger_ctl1",
+   "provenance": "runtime PMIC model (loader/U-Boot writes and declared hypotheses)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "pmic.charger_ctl2",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "pmic.apds_ctl",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "pmic.batvadc",
+   "provenance": "runtime PMIC model (loader/U-Boot writes and declared hypotheses)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "pmic.batiadc",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "pmic.wallvadc",
+   "provenance": "runtime PMIC model (loader/U-Boot writes and declared hypotheses)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "pmic.vbusvadc",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "pmic.ictempadc",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "pmic.bdg_ctl",
+   "provenance": "runtime PMIC model (loader/U-Boot writes and declared hypotheses)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000800"
+  },
+  {
+   "id": "pmic.fw_use0",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "pmic.fw_use1",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "pmic.fw_use2",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "pmic.fw_use3",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "pmic.fw_use4",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "pmic.abnormal_status",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  },
+  {
+   "id": "cp15.isr_after",
+   "provenance": "UNMODELLED (emulator returned 0; no prediction)",
+   "sample": 0,
+   "status": "ok",
+   "value": "0x00000000"
+  }
+ ],
+ "result": "PASS",
+ "schema_version": 1
+}

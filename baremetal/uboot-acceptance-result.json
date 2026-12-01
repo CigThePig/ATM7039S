@@ -1,0 +1,271 @@
+{
+ "classification": "emulated original-firmware acceptance check (not a hardware observation)",
+ "console": "boot from emmc card ...\r\nreading uEnv.txt\r\n121 bytes read in 0 ms\r\nLoaded environment from uEnv.txt\r\nRunning uenvcmd ...\r\nreading boot.scr\r\n** Unable to read file boot.scr **\r\nreading uImage\r\n292 bytes read in 0 ms\r\nreading ramdisk.img\r\n3818481 bytes read in 1 ms (3.6 GiB/s)\r\nreading kernel.dtb\r\n28111 bytes read in 0 ms\r\n## Booting kernel from Legacy Image at 00007fc0 ...\r\n   Image Name:   ATM7039S fb-diag 1\r\n   Image Type:   ARM Linux Kernel Image (uncompressed)\r\n   Data Size:    228 Bytes = 228 Bytes\r\n   Load Address: 00008000\r\n   Entry Point:  00008000\r\n   Verifying Checksum ... OK\r\n## Loading init Ramdisk from Legacy Image at 01ffffc0 ...\r\n   Image Name:   \r\n   Image Type:   ARM Linux RAMDisk Image (uncompressed)\r\n   Data Size:    3818417 Bytes = 3.6 MiB\r\n   Load Address: 00000000\r\n   Entry Point:  00000000\r\n   Verifying Checksum ... OK\r\n## Flattened Device Tree blob at 03800000\r\n   Booting using the fdt blob at 0x3800000\r\n   XIP Kernel Image ... OK\r\n   Using Device Tree in place at 03800000, end 03809dce\r\nowl_boot_fdt_setup <NULL>\r\nERROR: v7_dcache_inval_range - start address is not aligned - 0x0e8c9760\r\nERROR: v7_dcache_inval_range - stop address is not aligned - 0x0e8c9960\r\nERROR: v7_dcache_inval_range - start address is not aligned - 0x0e8c9760\r\nERROR: v7_dcache_inval_range - stop address is not aligned - 0x0e8c9960\r\nread_mi_head, line 433, magic 0x0, length 0, item num 0\r\nread Head null\r\nread SN failed\r\ncmdline: console=ttyS3 earlyprintk clk_ignore_unused selinux=0 init=/init   androidboot.dvfslevel=0x705x androidboot.bootdev=sd boot_dev=sd2\r\n\r\nStarting kernel ...\r\n\r\n",
+ "cpu": {
+  "abort_masked": true,
+  "cpsr": 1610613203,
+  "dcache": false,
+  "fiq_masked": true,
+  "icache": false,
+  "irq_masked": true,
+  "mmu": false,
+  "mode": 19,
+  "pc": 32768,
+  "r0": 0,
+  "r1": 0,
+  "r2": 58720256,
+  "sctlr": 12912762,
+  "thumb": false
+ },
+ "display_registers_at_I": {
+  "0xb0290000": "0x48000004",
+  "0xb0290004": "0x0818f808",
+  "0xb029000c": "0x0000f801",
+  "0xb0290010": "0xf8010000",
+  "0xb0290024": "0x00000002",
+  "0xb0290028": "0x0000202c",
+  "0xb0290064": "0x00000000",
+  "0xb0290068": "0x00003180",
+  "0xb0290080": "0x00000598",
+  "0xb0290088": "0x00000001",
+  "0xb02a0000": "0x00000081",
+  "0xb02a0004": "0x01df027f",
+  "0xb02a000c": "0x00002ae0",
+  "0xb02a0010": "0x01d04c0f",
+  "0xb02a0014": "0x0010100e",
+  "0xb02a0018": "0x0066ff33",
+  "0xb02e000c": "0x001f0000",
+  "0xb02e0100": "0x30100000",
+  "0xb02e0124": "0x01df027f",
+  "0xb02e0250": "0x00000000",
+  "0xb02e0400": "0x28000001",
+  "0xb02e0404": "0x01df027f",
+  "0xb02e0408": "0x01df027f",
+  "0xb02e040c": "0x20002000",
+  "0xb02e0410": "0x00400000",
+  "0xb02e0414": "0xfc3e07ff",
+  "0xb02e0418": "0xfa3810fe",
+  "0xb02e041c": "0xf9301bfc",
+  "0xb02e0420": "0xfa2626fa",
+  "0xb02e0424": "0xfc1b30f9",
+  "0xb02e0428": "0xfe1038fa",
+  "0xb02e042c": "0xff073efc",
+  "0xb02e0430": "0x0fc00000",
+  "0xb02e0448": "0x00000140",
+  "0xb02e0454": "0x00000000",
+  "0xb02e0458": "0x000000ff",
+  "0xb02e0464": "0x00000001",
+  "0xb02e1000": "0x00000003"
+ },
+ "format_history": [
+  {
+   "git_commit": "a905fae3aacd95f3d4c012ec647b9881c55972c6",
+   "reason": "mmio_written_during_continuation was a cumulative address-set difference: it omitted repeated and model-dispatched writes (UART TX, SD2, DMA), so its empty list never meant zero MMIO writes. All other fields are unchanged by the fresh replay.",
+   "sha256": "ea2d759ad4207a66ff5416e47a337ace9c64344131219b0c9b44270fa191bc47",
+   "superseded": "2026-12-01 fresh checkpoint-I replay with continuation MMIO event accounting"
+  }
+ ],
+ "framebuffer_stores_during_continuation": 0,
+ "guard": {
+  "state": "removed",
+  "violations": 0
+ },
+ "image_in_memory_matches": true,
+ "mmio_write_events": [
+  {
+   "address": 2953994248,
+   "count": 1603,
+   "linked_pc": 84043272,
+   "purpose": "console TX",
+   "rule": "register file",
+   "width": 4
+  },
+  {
+   "address": 2955116544,
+   "count": 31,
+   "linked_pc": 84034792,
+   "purpose": "SD2 read-only backing model",
+   "rule": "OwlSdHost model",
+   "width": 4
+  },
+  {
+   "address": 2955116548,
+   "count": 72,
+   "linked_pc": 84035404,
+   "purpose": "SD2 read-only backing model",
+   "rule": "OwlSdHost model",
+   "width": 4
+  },
+  {
+   "address": 2955116556,
+   "count": 72,
+   "linked_pc": 84034748,
+   "purpose": "SD2 read-only backing model",
+   "rule": "OwlSdHost model",
+   "width": 4
+  },
+  {
+   "address": 2955116560,
+   "count": 72,
+   "linked_pc": 84034732,
+   "purpose": "SD2 read-only backing model",
+   "rule": "OwlSdHost model",
+   "width": 4
+  },
+  {
+   "address": 2955116588,
+   "count": 31,
+   "linked_pc": 84034804,
+   "purpose": "SD2 read-only backing model",
+   "rule": "OwlSdHost model",
+   "width": 4
+  },
+  {
+   "address": 2955116592,
+   "count": 31,
+   "linked_pc": 84034816,
+   "purpose": "SD2 read-only backing model",
+   "rule": "OwlSdHost model",
+   "width": 4
+  },
+  {
+   "address": 2955116596,
+   "count": 31,
+   "linked_pc": 84034844,
+   "purpose": "SD2 read-only backing model",
+   "rule": "OwlSdHost model",
+   "width": 4
+  },
+  {
+   "address": 2955280640,
+   "count": 31,
+   "linked_pc": 84035000,
+   "purpose": "modeled MMC FIFO-to-RAM DMA",
+   "rule": "OwlDma model",
+   "width": 4
+  },
+  {
+   "address": 2955280644,
+   "count": 31,
+   "linked_pc": 84035012,
+   "purpose": "modeled MMC FIFO-to-RAM DMA",
+   "rule": "OwlDma model",
+   "width": 4
+  },
+  {
+   "address": 2955280648,
+   "count": 2,
+   "linked_pc": 84035028,
+   "purpose": "modeled MMC FIFO-to-RAM DMA",
+   "rule": "OwlDma model",
+   "width": 4
+  },
+  {
+   "address": 2955280648,
+   "count": 29,
+   "linked_pc": 84035044,
+   "purpose": "modeled MMC FIFO-to-RAM DMA",
+   "rule": "OwlDma model",
+   "width": 4
+  },
+  {
+   "address": 2955280652,
+   "count": 31,
+   "linked_pc": 84035352,
+   "purpose": "modeled MMC FIFO-to-RAM DMA",
+   "rule": "OwlDma model",
+   "width": 4
+  },
+  {
+   "address": 2955280656,
+   "count": 31,
+   "linked_pc": 84035364,
+   "purpose": "modeled MMC FIFO-to-RAM DMA",
+   "rule": "OwlDma model",
+   "width": 4
+  },
+  {
+   "address": 2955280676,
+   "count": 31,
+   "linked_pc": 84033664,
+   "purpose": "modeled MMC FIFO-to-RAM DMA",
+   "rule": "OwlDma model",
+   "width": 4
+  },
+  {
+   "address": 2955280676,
+   "count": 31,
+   "linked_pc": 84034868,
+   "purpose": "modeled MMC FIFO-to-RAM DMA",
+   "rule": "OwlDma model",
+   "width": 4
+  },
+  {
+   "address": 2955280676,
+   "count": 31,
+   "linked_pc": 84035388,
+   "purpose": "modeled MMC FIFO-to-RAM DMA",
+   "rule": "OwlDma model",
+   "width": 4
+  }
+ ],
+ "mmio_written_during_continuation": [
+  2953994248,
+  2955116544,
+  2955116548,
+  2955116556,
+  2955116560,
+  2955116588,
+  2955116592,
+  2955116596,
+  2955280640,
+  2955280644,
+  2955280648,
+  2955280652,
+  2955280656,
+  2955280676
+ ],
+ "note": "Emulated original-firmware run under the declared PR #10 models; not a hardware observation and not committed firmware evidence. The payload itself is not executed here (see baremetal/emulate.py).",
+ "reached_payload_entry": true,
+ "registers_holding_framebuffer_base": [
+  "0xb02e0430"
+ ],
+ "release": "koriki-v1.0",
+ "scenario": "sd2-reference",
+ "start_checkpoint": {
+  "fresh_replay": true,
+  "live_state_verified": true,
+  "name": "command-loop-entry",
+  "sha256": "8f0259c6f8fe0e15258a4aac5f1f807b0b6376fdc6a75826ba64f614690de716"
+ },
+ "substitution": {
+  "card_file": "/uImage",
+  "image_sha256": "47afebfd94a2a8abef70a8729d383af97897c89938df7847ff34ae64bd1bb6f9",
+  "image_size": 292,
+  "layout": {
+   "chain_clusters": 1353,
+   "cluster_bytes": 4096,
+   "first_cluster": 591144,
+   "original_size": 5541472,
+   "patched_sectors": [
+    28689,
+    4757824
+   ],
+   "replaced_size": 292
+  },
+  "overlay_identity": {
+   "base": "replay-verified koriki-v1.0 image",
+   "overlay_sectors": 2,
+   "overlay_sha256": "1aa7a13d7186e01ea1b7e881b6c97eaf93f0a0f7e30d73203dc44bd7c3917b22"
+  },
+  "patched_sector_reads": 6
+ },
+ "terminal": {
+  "blocks": 1708504,
+  "linked_pc": 32768,
+  "outcome": "continuation-boundary",
+  "pc": 32768
+ },
+ "tool": "baremetal/uboot_accept.py",
+ "unexpected_mmio_writes": []
+}

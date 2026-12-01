@@ -1,0 +1,103 @@
+{
+  "backup": {
+    "path": "[redacted local directory]/uImage.koriki-v1.0",
+    "sha256": "1b792401ae06904c85441a07f7e3b7fe32e80aef2a85211ef529fefee461f174"
+  },
+  "baseline": {
+    "image_sha256": "d5bd300740884d80faee2fd3ae70d91f86e6a316610c56efc0e1f7545539d6ae",
+    "release": "koriki-v1.0"
+  },
+  "boot_files": [
+    {
+      "file": "uImage",
+      "sha256": "1b792401ae06904c85441a07f7e3b7fe32e80aef2a85211ef529fefee461f174",
+      "state": "original",
+      "status": "PASS"
+    },
+    {
+      "detail": "equals the catalogued Koriki v1.0 file",
+      "file": "ramdisk.img",
+      "sha256": "a64bfd03833d7b748dc4ef8121c3c8245c244993c3fccb97880cfa889ff788a9",
+      "status": "PASS"
+    },
+    {
+      "detail": "equals the catalogued Koriki v1.0 file",
+      "file": "kernel.dtb",
+      "sha256": "ad4b8b4dd98fbb95bde8854ff0bd9c2e870c3c0c21f27be0122c741f36686f0f",
+      "status": "PASS"
+    },
+    {
+      "detail": "equals the catalogued Koriki v1.0 file",
+      "file": "uEnv.txt",
+      "sha256": "1dd2ae2422c8d611a5e3fe3960fc5a37f050152f49bf5ec5160dc989a1297d4a",
+      "status": "PASS"
+    },
+    {
+      "detail": "absent, as in Koriki v1.0",
+      "file": "boot.scr",
+      "status": "PASS"
+    }
+  ],
+  "card": {
+    "bus": "USB",
+    "id": "windows-disk-2",
+    "is_system": false,
+    "model": "Generic- USB3.0 CRW   -SD",
+    "partitions": [
+      {
+        "fs": "FAT32",
+        "has_letter": true,
+        "label": "BATOCERA",
+        "number": 1,
+        "offset": 8388608,
+        "readable": true,
+        "size": 3221225472
+      },
+      {
+        "fs": null,
+        "has_letter": true,
+        "label": null,
+        "number": 2,
+        "offset": 3229614080,
+        "readable": false,
+        "size": 536870912
+      },
+      {
+        "fs": "FAT32",
+        "has_letter": true,
+        "label": "SHARE",
+        "number": 3,
+        "offset": 3766484992,
+        "readable": true,
+        "size": 58768490496
+      }
+    ],
+    "size": 62534975488
+  },
+  "card_uimage_after": "47afebfd94a2a8abef70a8729d383af97897c89938df7847ff34ae64bd1bb6f9",
+  "computer": "Windows-10-10.0.19045-SP0",
+  "diagnostic_image_sha256": "47afebfd94a2a8abef70a8729d383af97897c89938df7847ff34ae64bd1bb6f9",
+  "image_source": "[redacted local directory]/bare-metal-payload.zip",
+  "kind": "prepare",
+  "raw_checks": [
+    {
+      "detail": "early-region.bin on the card equals the catalogue",
+      "file": "card-raw:early-region.bin",
+      "status": "PASS"
+    },
+    {
+      "detail": "u-boot.uimage on the card equals the catalogue",
+      "file": "card-raw:u-boot.uimage",
+      "status": "PASS"
+    },
+    {
+      "detail": "SFVD marker on the card: present",
+      "file": "card-raw:sfvd",
+      "status": "PASS"
+    }
+  ],
+  "result": "prepared: /uImage replaced by the diagnostic image",
+  "time": "2026-12-01T02:03:18-05:00",
+  "tool": "baremetal/card.py",
+  "tool_version": 1
+}
