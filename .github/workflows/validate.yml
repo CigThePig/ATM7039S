@@ -86,6 +86,8 @@ jobs:
           $out = cmd /c "ATM7039S-BareMetal.cmd check < NUL" 2>&1 | Out-String
           Write-Host $out
           if ($out -notmatch 'No spare Koriki card was found') { throw "unexpected launcher output" }
+          # The launcher's refusal exits 1 by design; the check above is the assertion.
+          exit 0
       # Packaging and start-up exactly as the operator runs it: project-local venv, no administrator rights.
       - name: Launcher creates its environment and passes the self-test (non-admin, path with spaces)
         shell: pwsh
