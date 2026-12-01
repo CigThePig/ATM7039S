@@ -224,3 +224,27 @@ class MaintenanceStop(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class BenchmarkComparison(unittest.TestCase):
+    """Review finding: repeated samples are all used; a single baseline sample never stands for the workload."""
+
+    @staticmethod
+    def report(*samples):
+        return dict(host={}, measurements=[dict(workload='w', wall_seconds=w, cpu_seconds=w, peak_rss_mib=100,
+                                                result=dict(digest=d)) for w, d in samples])
+
+    def test_repeats_compared_with_themselves_show_no_change(self):
+        import benchmark_research as br
+        r = self.report((10.0, 'a'), (20.0, 'a'))
+        row = br.compare(r, r)['rows']
+        self.assertEqual(len(row), 1)
+        self.assertEqual((row[0]['wall_speedup'], row[0]['before_samples'], row[0]['after_samples']), (1.0, 2, 2))
+        self.assertTrue(row[0]['identical_result'])
+
+    def test_any_differing_digest_among_samples_is_not_identical(self):
+        import benchmark_research as br
+        before, after = self.report((10.0, 'a'), (10.0, 'b')), self.report((5.0, 'a'))
+        row = br.compare(before, after)['rows'][0]
+        self.assertFalse(row['identical_result'])           # an earlier baseline digest differs
+        self.assertEqual(row['wall_speedup'], 2.0)

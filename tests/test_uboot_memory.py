@@ -159,6 +159,25 @@ class CampaignRecords(unittest.TestCase):
                 self.assertEqual(j[7], row)                                             # dependency passed on
                 self.assertEqual(j[6], mem.job_identity(j[0], j[2], j[3], None, dep))  # bound to the result digest
 
+    def test_nested_branch_failures_are_failure_records(self):
+        """Review finding: a failed process branch inside a suite must not be admitted on resume."""
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'suite.json'
+            ident = '1' * 64
+            for kind, result in (
+                    ('stress', dict(experiments=[dict(experiment='a', completed=True),
+                                                 dict(experiment='b', error='child killed')])),
+                    ('lmb', dict(release='r', result=dict(error='RuntimeError: x', traceback='...')))):
+                job = mem._job(kind, 'r', 's', None)
+                mem._write_atomic(path, json.dumps(dict(campaign_format=mem.CAMPAIGN_FORMAT, identity=ident, job=job,
+                                                        result=result, result_sha256=mem.result_digest(result))))
+                self.assertEqual(mem.load_record(path, ident, job)[1], 'failure-record', kind)
+            ok = dict(experiments=[dict(experiment='a', completed=True)])
+            job = mem._job('stress', 'r', 's', None)
+            mem._write_atomic(path, json.dumps(dict(campaign_format=mem.CAMPAIGN_FORMAT, identity=ident, job=job,
+                                                    result=ok, result_sha256=mem.result_digest(ok))))
+            self.assertEqual(mem.load_record(path, ident, job)[1], 'accepted')
+
     def test_dependents_are_invalidated_by_a_changed_dependency(self):
         """A3: a stage-2 record stays bound to the stage-1 result it consumed. Re-executing or modifying stage 1 with
         a different (still validly recorded) result changes the stage-2 identities, so the old stage-2 records are

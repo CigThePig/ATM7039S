@@ -258,6 +258,24 @@ class ChildRunner(unittest.TestCase):
         self.assertEqual(len(result['executed_ids']) + len(result['skipped_ids']), result['run'])
         self.assertTrue(all(i.startswith('tests.test_kallsyms.') for i in result['executed_ids']))
 
+    def test_firmware_free_runs_suppress_the_loader_input(self):
+        """Review finding: quick/smoke tests must not pick up ATM7039S_STOCK_LOADERS from the environment."""
+        from unittest import mock
+        seen = []
+
+        def fake(cmd, cwd=None, env=None, capture_output=None, text=None):
+            seen.append(dict(env))
+            return mock.Mock(stdout='{"unittest": {"run": 0}}', stderr='', returncode=0)
+        with mock.patch.dict(vr.os.environ, {'ATM7039S_STOCK_LOADERS': '/loaders', 'ATM_FIRMWARE_DIR': '/fw'}), \
+                mock.patch.object(vr.subprocess, 'run', fake):
+            vr.run_tests(['tests.test_ddr_timing'])
+            vr.run_tests(['tests.test_ddr_timing'], firmware='/fw')
+            vr.run_tests(['tests.test_ddr_timing'], env_extra={'ATM7039S_STOCK_LOADERS': '/explicit'})
+        self.assertNotIn('ATM7039S_STOCK_LOADERS', seen[0])
+        self.assertNotIn('ATM_FIRMWARE_DIR', seen[0])
+        self.assertEqual((seen[1]['ATM7039S_STOCK_LOADERS'], seen[1]['ATM_FIRMWARE_DIR']), ('/loaders', '/fw'))
+        self.assertEqual(seen[2]['ATM7039S_STOCK_LOADERS'], '/explicit')
+
     def test_a_class_level_skip_never_counts_as_execution(self):
         """Review finding: setUpClass raising SkipTest is reported against a placeholder, never against the class's
         tests. They must not appear as executed, so the dram-complete-loaders obligation stays outstanding."""

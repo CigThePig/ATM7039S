@@ -741,6 +741,16 @@ def result_digest(result):
 RECORD_KEYS = {'campaign_format', 'identity', 'job', 'result', 'result_sha256'}
 
 
+def nested_failure(result):
+    """True when a suite result contains a failed process branch: ``stress_suite`` records a failed experiment as
+    an ``experiments[]`` row with ``error``; ``lmb_suite`` records it as ``result.error``."""
+    rows = result.get('experiments')
+    if isinstance(rows, list) and any(not isinstance(r, dict) or 'error' in r for r in rows):
+        return True
+    inner = result.get('result')
+    return isinstance(inner, dict) and 'error' in inner
+
+
 def load_record(path, identity, job=None):
     """``(result, reason)``: the stored result if the record is complete, bound to ``identity``, describes ``job``
     (kind, release, scenario, extra) when given, is not a failure record and its result matches its own digest.
@@ -762,7 +772,7 @@ def load_record(path, identity, job=None):
         return None, 'job-mismatch'
     if not isinstance(doc['result'], dict):
         return None, 'malformed-result'
-    if 'error' in doc['result']:
+    if 'error' in doc['result'] or nested_failure(doc['result']):
         return None, 'failure-record'
     if doc['result_sha256'] != result_digest(doc['result']):
         return None, 'result-digest-mismatch'

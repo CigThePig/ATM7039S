@@ -239,19 +239,31 @@ def host():
 
 
 def compare(before, after):
-    """Pair workloads by name; report wall/CPU ratios and whether results (digests) are identical."""
-    a = {row['workload']: row for row in before['measurements']}
+    """Pair workloads by name over *all* their samples (``--repeat``): report median wall/CPU/RSS before and after,
+    the sample counts, and ``identical_result`` only when every sample on both sides has the same result digest."""
+    from statistics import median
+
+    def samples(report):
+        out = {}
+        for row in report['measurements']:
+            out.setdefault(row['workload'], []).append(row)
+        return out
+    a, b = samples(before), samples(after)
     rows = []
-    for row in after['measurements']:
-        old = a.get(row['workload'])
-        if not old or 'error' in old or 'error' in row:
+    for name, new in b.items():
+        old = a.get(name)
+        if not old or any('error' in r for r in old + new):
             continue
-        rows.append(dict(workload=row['workload'], before_wall=old['wall_seconds'], after_wall=row['wall_seconds'],
-                         wall_speedup=round(old['wall_seconds'] / row['wall_seconds'], 2) if row['wall_seconds'] else None,
-                         before_cpu=old['cpu_seconds'], after_cpu=row['cpu_seconds'],
-                         before_rss=old['peak_rss_mib'], after_rss=row['peak_rss_mib'],
-                         identical_result=old['result'] == row['result'],
-                         profiled=old.get('profiled') or row.get('profiled')))
+        wall_a, wall_b = median(r['wall_seconds'] for r in old), median(r['wall_seconds'] for r in new)
+        digests = {repr(r['result']) for r in old + new}
+        rows.append(dict(workload=name, before_samples=len(old), after_samples=len(new),
+                         before_wall=wall_a, after_wall=wall_b,
+                         wall_speedup=round(wall_a / wall_b, 2) if wall_b else None,
+                         before_cpu=median(r['cpu_seconds'] for r in old),
+                         after_cpu=median(r['cpu_seconds'] for r in new),
+                         before_rss=max(r['peak_rss_mib'] for r in old), after_rss=max(r['peak_rss_mib'] for r in new),
+                         identical_result=len(digests) == 1,
+                         profiled=any(r.get('profiled') for r in old + new)))
     return dict(before_host=before.get('host'), after_host=after.get('host'), rows=rows)
 
 

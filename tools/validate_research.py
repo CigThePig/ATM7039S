@@ -585,11 +585,15 @@ def run_experiments(rows, firmware, jobs, campaign, keep_results=False, out=sys.
 # ------------------------------------------------------------------ tests and commands
 def run_tests(modules, env_extra=None, firmware=None):
     """Run unittest modules in a subprocess and return counts (a JSON line from the child)."""
-    env = dict(os.environ, **(env_extra or {}))
+    env = dict(os.environ)
     if firmware:
         env['ATM_FIRMWARE_DIR'] = str(firmware)
     else:
+        # Firmware-free levels (quick, smoke tests) suppress every firmware-derived input, including the extracted
+        # stock loaders that enable the DDR/DRAM regeneration tests. Explicit env_extra still applies.
         env.pop('ATM_FIRMWARE_DIR', None)
+        env.pop('ATM7039S_STOCK_LOADERS', None)
+    env.update(env_extra or {})
     start = time.perf_counter()
     proc = subprocess.run([sys.executable, str(Path(__file__)), '_unittest', *modules], cwd=ROOT, env=env,
                           capture_output=True, text=True)
