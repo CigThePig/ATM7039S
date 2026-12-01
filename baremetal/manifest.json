@@ -1,0 +1,127 @@
+{
+ "disassembly": [
+  "0x8000: cpsid aif",
+  "0x8004: movw r4, #0",
+  "0x8008: movt r4, #0xfc0",
+  "0x800c: movw r6, #0xffff",
+  "0x8010: movt r6, #0xffff",
+  "0x8014: movw r7, #0",
+  "0x8018: movt r7, #0xff00",
+  "0x801c: movw r8, #0",
+  "0x8020: movt r8, #0xffff",
+  "0x8024: movw sb, #0xff00",
+  "0x8028: movt sb, #0xff00",
+  "0x802c: movw sl, #0xff",
+  "0x8030: movt sl, #0xff00",
+  "0x8034: mov fp, #0xa00",
+  "0x8038: mov r1, #0",
+  "0x803c: mla r5, r1, fp, r4",
+  "0x8040: mov r2, #0",
+  "0x8044: mov r3, r6",
+  "0x8048: cmp r2, #8",
+  "0x804c: blo #0x80c0",
+  "0x8050: cmp r2, #0x278",
+  "0x8054: bhs #0x80c0",
+  "0x8058: cmp r1, #8",
+  "0x805c: blo #0x80c0",
+  "0x8060: cmp r1, #0x1d8",
+  "0x8064: bhs #0x80c0",
+  "0x8068: sub r0, r2, #0x10",
+  "0x806c: cmp r0, #0x30",
+  "0x8070: bhs #0x8080",
+  "0x8074: sub r0, r1, #0x10",
+  "0x8078: cmp r0, #0x30",
+  "0x807c: blo #0x80c0",
+  "0x8080: sub r0, r2, #0xe0",
+  "0x8084: cmp r0, #0xc0",
+  "0x8088: bhs #0x80a8",
+  "0x808c: sub ip, r1, #0x90",
+  "0x8090: cmp ip, #0xc0",
+  "0x8094: bhs #0x80a8",
+  "0x8098: eor r0, r0, ip",
+  "0x809c: tst r0, #0x20",
+  "0x80a0: moveq r3, r7",
+  "0x80a4: b #0x80c0",
+  "0x80a8: mov r3, r8",
+  "0x80ac: cmp r2, #0xd5",
+  "0x80b0: blo #0x80c0",
+  "0x80b4: mov r3, sb",
+  "0x80b8: cmp r2, #0x1ac",
+  "0x80bc: movhs r3, sl",
+  "0x80c0: str r3, [r5], #4",
+  "0x80c4: add r2, r2, #1",
+  "0x80c8: cmp r2, #0x280",
+  "0x80cc: blo #0x8044",
+  "0x80d0: add r1, r1, #1",
+  "0x80d4: cmp r1, #0x1e0",
+  "0x80d8: blo #0x803c",
+  "0x80dc: dsb sy",
+  "0x80e0: b #0x80e0"
+ ],
+ "identity": {
+  "baseline": {
+   "release": "koriki-v1.0",
+   "replaced_card_file": "/uImage",
+   "replaced_file_sha256": "1b792401ae06904c85441a07f7e3b7fe32e80aef2a85211ef529fefee461f174",
+   "replaced_file_size": 5541472
+  },
+  "entry": "0x8000",
+  "executable_extent": [
+   "0x8000",
+   "0x80e4"
+  ],
+  "expected_pattern": "8-pixel white border; white 48x48 orientation square at the top-left (x,y 16..63); red | green | blue vertical bands split at x=213 and x=428; centred 192x192 black/white checkerboard of 32-pixel squares at x 224..415, y 144..335, top-left square black",
+  "expected_pattern_png_sha256": "72479db42e4751d29d720f440ad740c94b9b0ff3d56f23edeb5659434619bf25",
+  "framebuffer": {
+   "assumed_word_layout": "0xAARRGGBB, alpha 0xff",
+   "base": "0xfc00000",
+   "bytes_per_pixel": 4,
+   "end": "0xfd2c000",
+   "height": 480,
+   "stride": 2560,
+   "width": 640
+  },
+  "image": {
+   "card_name": "uImage",
+   "file": "fb_diag.uimg",
+   "header": {
+    "arch": "arm (2)",
+    "compression": "none (0)",
+    "data_crc": "0x79c4dcaf",
+    "entry": "0x8000",
+    "header_crc": "0xad6d6456",
+    "load": "0x8000",
+    "magic": "0x27051956",
+    "name": "ATM7039S fb-diag 1",
+    "os": "linux (5)",
+    "size": 228,
+    "time": 0,
+    "type": "kernel (2)"
+   },
+   "load_address_on_card_path": "0x7fc0",
+   "sha256": "47afebfd94a2a8abef70a8729d383af97897c89938df7847ff34ae64bd1bb6f9",
+   "size": 292
+  },
+  "instructions": 57,
+  "load": "0x8000",
+  "payload": {
+   "file": "fb_diag.bin",
+   "sha256": "6e16c578e904cb6ed3985dd3c106964c7398bd65af4ecbf9871532c7f6a8b696",
+   "size": 228
+  },
+  "source_sha256": {
+   "fb_diag.ld": "d48f1632e35d58d775f7555c5ce385a5206c7c200f0d10aa07c6ec570206e490",
+   "fb_diag.s": "f9e7fc2b7e815222566669cfb53900eeba87dbd0fd35d16625b333a53b6de706"
+  },
+  "terminal_address": "0x80e0"
+ },
+ "note": "Committed identity of the reviewed payload. build.py must reproduce it exactly; the operator tool accepts only an image with this SHA-256.",
+ "reference_build": {
+  "toolchain": "llvm",
+  "tools": {
+   "ld.lld": "Ubuntu LLD 18.1.3 (compatible with GNU linkers)",
+   "llvm-mc": "Ubuntu LLVM version 18.1.3",
+   "llvm-objcopy": "llvm-objcopy, compatible with GNU objcopy"
+  }
+ }
+}

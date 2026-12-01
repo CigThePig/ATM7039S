@@ -643,6 +643,22 @@
       "experiments": [],
       "ledger_checks": true
     },
+    "bare-metal-payload": {
+      "description": "PR #11 part 1: independently written framebuffer diagnostic payload (source, build and legacy-image packaging, isolated execution harness, emulated U-Boot acceptance harness, spare-card operator tool). Reads committed evidence and the replay API; changes no firmware execution infrastructure or evidence",
+      "paths": [
+        "baremetal/*",
+        "baremetal/**",
+        "ATM7039S-BareMetal.cmd",
+        "tests/test_baremetal_payload.py"
+      ],
+      "impact": "tooling",
+      "downstream": [],
+      "tests": [
+        "tests.test_baremetal_payload"
+      ],
+      "experiments": [],
+      "note": "baremetal/uboot_accept.py is a local firmware-backed check (fresh replay of checkpoint I, then the stock command loop with /uImage replaced); its result is recorded in reports/bare-metal-first-payload.md, not as committed firmware evidence"
+    },
     "capture-and-lab": {
       "description": "Physical capture tooling, operator lab and V3 preflight (no emulation)",
       "paths": [

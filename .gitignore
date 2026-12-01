@@ -19,3 +19,5 @@ atm-capture-*/
 # Lab (private local data, environment)
 lab-data/
 .venv-lab/
+baremetal/out/
+baremetal/card-data/

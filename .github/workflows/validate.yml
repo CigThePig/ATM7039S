@@ -13,6 +13,8 @@ jobs:
       - run: python -m pip install -r requirements-dev.txt -r requirements-firmware.txt
       # Shell portability checks for device/capture.sh (tests/test_capture_shells.py).
       - run: sudo apt-get install -y --no-install-recommends busybox dash
+      # LLVM assembler/linker for the bare-metal payload (baremetal/build.py; tests.test_baremetal_payload).
+      - run: sudo apt-get install -y --no-install-recommends llvm lld
       - run: python -m pip install shellcheck-py==0.10.0.1
       - run: python -m unittest discover -s tests -v
       # Tiered validation, quick level: compile check, committed-evidence digests and ledger checks (the unit tests
@@ -30,6 +32,21 @@ jobs:
         with:
           name: technical-reference-html
           path: site/
+      # PR #11: rebuild the diagnostic payload, require the committed identity, execute it in isolation and
+      # publish the image the operator tool accepts (it verifies the SHA-256 against baremetal/manifest.json).
+      - run: python baremetal/build.py
+      - run: python baremetal/emulate.py baremetal/out/fb_diag.bin
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bare-metal-payload
+          path: |
+            baremetal/out/fb_diag.uimg
+            baremetal/out/fb_diag.bin
+            baremetal/out/fb_diag.elf
+            baremetal/out/fb_diag.dis
+            baremetal/out/fb_diag.map
+            baremetal/out/build-manifest.json
+            baremetal/out/expected-pattern.png
 
   # Keep browser coverage independent of the research job. Playwright 1.51
   # supports Ubuntu 24.04, not the Ubuntu 26.04 ubuntu-latest image.
@@ -58,6 +75,14 @@ jobs:
       - run: python -m unittest discover -s tests -p test_v3_rootfs_review.py -v
       # Lab: state machine, downloads, simulated Windows storage and a simulated V3 session (not hardware tests).
       - run: python -m unittest discover -s tests -p test_lab.py -v
+      # Bare-metal operator tool on Windows paths (simulated card; the toolchain-dependent tests skip here).
+      - run: python -m unittest discover -s tests -p test_baremetal_payload.py -v
+      - name: Bare-metal launcher runs without administrator rights and refuses when no spare card is present
+        shell: pwsh
+        run: |
+          $out = cmd /c "ATM7039S-BareMetal.cmd check < NUL" 2>&1 | Out-String
+          Write-Host $out
+          if ($out -notmatch 'No spare Koriki card was found') { throw "unexpected launcher output" }
       # Packaging and start-up exactly as the operator runs it: project-local venv, no administrator rights.
       - name: Launcher creates its environment and passes the self-test (non-admin, path with spaces)
         shell: pwsh
