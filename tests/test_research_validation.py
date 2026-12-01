@@ -350,6 +350,25 @@ class Completion(unittest.TestCase):
             closure = vr.closure(SPEC, {comp})
             self.assertTrue({'memory-ownership', 'linux-handoff'} <= closure, comp)
 
+    def test_obligations_selected_by_a_change_have_their_tests_selected(self):
+        """Review finding: every required obligation's test module must be in the same plan, or the plan can
+        never complete. Checked for each component's own change."""
+        for name, comp in SPEC['components'].items():
+            p = vr.plan(args('targeted', component=[name]), SPEC)
+            selected = set(p['tests'])
+            for ob in p['historical']:
+                for test in ob.get('tests') or ():
+                    module = '.'.join(test.split('.')[:2])
+                    self.assertIn(module, selected, (name, ob['id'], test))
+
+    def test_through_applies_to_named_experiments(self):
+        """Review finding: --through stops explicitly named experiments as well; '@checkpoint' in a name wins."""
+        p = vr.plan(args('targeted', experiment=['koriki-v1.0/sd2-reference', 'stock-221203/sd2-reference@board-init-r-entry'],
+                         through='relocated-bss-cleared'), SPEC)
+        stops = {f"{e['release']}/{e['scenario']}": e['through'] for e in p['experiments']}
+        self.assertEqual(stops['koriki-v1.0/sd2-reference'], 'relocated-bss-cleared')
+        self.assertEqual(stops['stock-221203/sd2-reference'], 'board-init-r-entry')
+
     def test_shared_test_fixtures_select_their_consuming_tests(self):
         """Review finding: a helper or fixture change must select the suites that use it (or escalate)."""
         for path in ('tests/capture_fixture.py', 'tests/lab_fixture.py', 'tests/target_busybox.py',

@@ -357,6 +357,14 @@ def plan(args, spec):
         if level == 'full' or set(ob['components']) & comps:
             p['historical'].append(dict(ob, reason='full verification' if level == 'full' else
                                         'depends on ' + ', '.join(sorted(set(ob['components']) & comps))))
+    if p['tests'] != ['discover']:
+        # A required obligation completes only when its tests run in this invocation, so their modules are
+        # always part of the plan (otherwise the plan could never complete).
+        for ob in p['historical']:
+            for test in ob.get('tests') or ():
+                module = '.'.join(test.split('.')[:2])
+                if module not in p['tests']:
+                    p['tests'].append(module)
     if level == 'smoke':
         p['experiments'] = [dict(r, reason='smoke set') for r in experiment_set(spec, 'smoke')]
     explicit = any(getattr(args, k, None) for k in ('release', 'family', 'medium', 'capacity', 'scenario', 'group',
@@ -365,7 +373,8 @@ def plan(args, spec):
         criteria = any(getattr(args, k, None) for k in ('release', 'family', 'medium', 'capacity', 'scenario', 'group'))
         rows = select(args.release, args.family, args.medium, args.capacity, args.scenario, args.group,
                       args.through) if criteria else []
-        rows += [parse_experiment(e) for e in args.experiment or ()]
+        # --through applies to named experiments too; an explicit '@checkpoint' in the name wins.
+        rows += [dict(r, through=r['through'] or args.through) for r in map(parse_experiment, args.experiment or ())]
         p['experiments'] = [dict(r, reason='explicit selection') for r in rows]
     elif args.through and p['experiments']:
         p['experiments'] = [dict(r, through=args.through) for r in p['experiments']]

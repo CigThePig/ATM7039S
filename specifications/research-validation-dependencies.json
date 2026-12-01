@@ -561,7 +561,9 @@
         ]
       },
       "impact": "tooling",
-      "downstream": [],
+      "downstream": [
+        "memory-ownership"
+      ],
       "tests": [
         "tests.test_continuation_policy",
         "tests.test_uboot_relocation"
