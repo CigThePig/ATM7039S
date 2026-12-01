@@ -9,8 +9,9 @@ Local only: needs the pinned Koriki v1.0 image (tools/acquire_firmware.py). Meth
 1. Fresh verified replay of Koriki v1.0 SD2 (256 MiB) to checkpoint I (``uboot_relocation.replay``).
 2. Standard ``ContinuationGuard`` with a stop at the legacy Linux entry 0x8000 (the method of
    baremetal/uboot_accept.py and baremetal/diag/handoff.py). The card is overlaid read-only: ``/uImage`` is
-   replaced by ``--image`` and, in ``candidate`` mode, ``/kernel.dtb`` by ``--dtb``. Every other byte, the
-   environment, ``ramdisk.img`` and all firmware instructions are the original ones. Nothing is replaced in the
+   replaced by ``--image`` and, in ``candidate`` mode, ``/kernel.dtb`` by ``--dtb`` (optionally ``/uEnv.txt`` by
+   ``--uenv`` and ``/ramdisk.img`` by ``--ramdisk``). Every other byte, the rest of the environment and all
+   firmware instructions are the original ones. Nothing is replaced in the
    firmware and no loop is skipped.
 3. At the entry the final DTB at R2 is read from emulated memory and decoded by ``tools/fdt_tool.py`` (an
    implementation independent of the diag-2 host code). Candidate mode checks the acceptance properties of
@@ -41,7 +42,7 @@ ENTRY = 0x8000
 UIMAGE_ADDRESS = 0x7FC0
 DTB_ADDRESS = 0x03800000
 RELEASE, SCENARIO = 'koriki-v1.0', 'sd2-reference'
-UIMAGE_NAME, DTB_NAME, UENV_NAME = b'UIMAGE     ', b'KERNEL  DTB', b'UENV    TXT'
+UIMAGE_NAME, DTB_NAME, UENV_NAME, RAMDISK_NAME = b'UIMAGE     ', b'KERNEL  DTB', b'UENV    TXT', b'RAMDISK IMG'
 
 
 def watched_registers():
@@ -83,7 +84,7 @@ def _rows(counter, watched):
     return out
 
 
-def run(directory, image, dtb=None, uenv=None, budget=80_000_000, progress=print):
+def run(directory, image, dtb=None, uenv=None, ramdisk=None, budget=80_000_000, progress=print):
     import continuation_policy as cpolicy
     import uboot_accept as ua
     import uboot_memory as mem
@@ -109,7 +110,7 @@ def run(directory, image, dtb=None, uenv=None, budget=80_000_000, progress=print
         # Files are overlaid cumulatively: each one is located through the previous overlays, so a shared
         # root-directory sector carries every size change. Data sectors of different files never coincide.
         patches, layouts = {}, []
-        for name, data in ((UIMAGE_NAME, image), (DTB_NAME, dtb), (UENV_NAME, uenv)):
+        for name, data in ((UIMAGE_NAME, image), (DTB_NAME, dtb), (UENV_NAME, uenv), (RAMDISK_NAME, ramdisk)):
             if data is None:
                 continue
             view = ua.Overlay(card.disk, dict(patches))
@@ -230,6 +231,7 @@ def main(argv=None):
     ap.add_argument('--image', type=Path, required=True, help='legacy kernel uImage to put at /uImage')
     ap.add_argument('--dtb', type=Path, help='candidate DTB to put at /kernel.dtb (candidate mode)')
     ap.add_argument('--uenv', type=Path, help='uEnv.txt to put at /uEnv.txt (candidate mode; default: original)')
+    ap.add_argument('--ramdisk', type=Path, help='legacy RAM-disk uImage to put at /ramdisk.img (default: original)')
     ap.add_argument('--out', type=Path)
     ap.add_argument('--dtb-out', type=Path, help='write the emulated final DTB here (local analysis only; never commit)')
     a = ap.parse_args(argv)
@@ -238,7 +240,8 @@ def main(argv=None):
     if a.mode == 'candidate' and dtb is None:
         ap.error('candidate mode needs --dtb')
     uenv = a.uenv.read_bytes() if a.uenv else None
-    result, final = run(a.firmware_dir, image, dtb, uenv)
+    ramdisk = a.ramdisk.read_bytes() if a.ramdisk else None
+    result, final = run(a.firmware_dir, image, dtb, uenv, ramdisk)
     result['mode'] = a.mode
     result['image_sha256'] = hashlib.sha256(image).hexdigest()
     if a.mode == 'candidate':

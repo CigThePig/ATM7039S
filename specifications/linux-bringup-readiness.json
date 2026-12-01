@@ -1,0 +1,53 @@
+{
+ "schema_version": 1,
+ "id": "atm7039s-linux-bringup-readiness",
+ "status": "PR #12 part 1 assessment. Offline; no physical run is authorized by it.",
+ "classes": ["ready", "ready-with-restrictions", "part2-adaptation", "part3-instrumentation", "separate-physical-verification", "blocks-physical-execution", "deferred-subsystem-pr", "bootloader-primarily"],
+ "blocker_kinds": {
+  "write_or_compile": "prevents writing or compiling the kernel",
+  "firmware_acceptance": "prevents firmware-backed (emulated) acceptance testing",
+  "physical_approval": "prevents approving a physical run",
+  "physical_milestone": "prevents reaching a specific physical milestone"
+ },
+ "answers": {
+  "can_we_begin_building": "Yes. Nothing blocks writing or compiling the kernel. The source revision, configuration fragment (Kconfig-resolved), DTS (compiled and policy-checked), command line and memory rules are specified.",
+  "kernel_and_configuration": "Linux v6.12 (adc218676eef25575469234709c2d87185ca223a), ARCH=arm, ARCH_MULTI_V7 + ARCH_ACTIONS, uniprocessor (CONFIG_SMP off), zImage (gzip) in a legacy uImage at 0x8000, initramfs-only root: linux/config/atm7039s-bringup.config, checked by tools/linux_kconfig_check.py",
+  "device_tree": "linux/dts/atm7039s-rg35xx.dts: memory, 4 CPUs without enable-method, GIC, Owl timer (fixed 24 MHz hosc), no-map framebuffer reservation, kinfo reservation, /chosen simple-framebuffer; nothing else. Checked by tools/linux_dt_check.py; accepted by emulated original U-Boot",
+  "timer_and_interrupts": "Upstream irq-gic (Secure, Group 0 as IRQ) and timer-owl (T0 clocksource, T1 clock event on SPI 11). Fallback: ARM global timer only after its clock rate is established",
+  "untouched_hardware": "DDR controller/PHY/DMM, CMU clocks/PLLs/gates/resets, SPS power domains, GPIO/pinmux, display engine/LCD registers, PL310, SCU, global/private timers, watchdogs, I2C/PMIC, MMC, DMA, UART, USB, audio, GPU (specifications/linux-hardware-access-policy.json)",
+  "reserved_memory": "framebuffer [0x0fc00000, 0x0fd2c000) no-map (permanent while scanout); kinfo [0x0fb00000, 0x0fc00000) reserved for the first experiment; DTB and initrd are reserved by the kernel itself; U-Boot's former memory is reclaimed",
+  "framebuffer_exposure": "simple-framebuffer under /chosen with memory-region to the no-map reservation, a8r8g8b8 640x480 stride 2560, simplefb + fbcon, no DRM, console=tty0 from uEnv.txt",
+  "pre_console_failures": "Part 3 framebuffer markers CP0-CP4 written by physical stores (MMU off) or through a pre-arranged mapping; later checkpoints inferred from the on-screen log; panic=0 keeps the last screen",
+  "discrepancies_that_matter": "None blocks the first boot. Relevant: de.r0100/de.r0400 (confirm the inherited scanout and 32-bit format), i2c1.cmd/datcnt (I2C1 idle after a completed read: a precondition for the reviewed power-down), cmu.devclken0/devrst0 (a future clock/reset driver must not assume the modelled state), gpio.c_outen/c_inen (GPIOC6 strap)",
+  "deferred_uncertainties": "absolute timer frequency, all-DMA-master quiescence, PL310/SMP enablement, CMU/reset reset values (Boot-ROM state), DDR ACIOCR/DMM readback semantics, SD2 clock negotiation, debug-mux readback, model corrections (strap input, reset seeds, self-clearing triggers, expectation export)",
+  "part2_must_implement": "reproducible kernel (pinned source and LLVM toolchain), BusyBox (or equivalent) static initramfs, legacy uImage packaging for kernel and ramdisk, DTB build, artifact manifest with hashes, validators (kconfig check on the real .config, memory layout with real sizes, DT check, firmware-backed U-Boot acceptance with the real uImage/ramdisk/DTB), and an emulated decompressor smoke test if feasible",
+  "part3_must_implement": "framebuffer checkpoint markers CP0-CP4, userspace diagnostic and optical export (CP10), reviewed userspace PMIC power-down, a resolution or explicit acceptance of the early-hang recovery gap (PB-1), operator guide and prepare/restore/collect tooling",
+  "before_first_physical_experiment": "PB-1 early-hang recovery without powered card removal; review of the userspace power-down; owner approval of a test plan on the spare card; Part 2/3 artifacts passing all offline validators"
+ },
+ "items": [
+  {"id": "R-entry", "item": "ARM entry contract", "class": "ready", "evidence": "evidence/linux/arm-entry-compliance.json"},
+  {"id": "R-dt", "item": "Minimal device tree", "class": "ready-with-restrictions", "evidence": "tools/linux_dt_check.py PASS; emulated U-Boot acceptance ACCEPTED", "restriction": "proposed compatibles actions,atm7039s and actions,atm7039s-timer are experimental, not upstream bindings"},
+  {"id": "R-config", "item": "Kernel configuration", "class": "ready", "evidence": "tools/linux_kconfig_check.py resolve PASS against v6.12 Kconfig"},
+  {"id": "R-gic", "item": "Interrupt controller", "class": "ready", "evidence": "evidence/linux/subsystem-compatibility.json gic"},
+  {"id": "R-timer", "item": "Owl timer at nominal 24 MHz", "class": "ready-with-restrictions", "restriction": "frequency nominal; verify in Part 3/4", "evidence": "subsystem-compatibility owl-timer"},
+  {"id": "R-fb", "item": "simplefb/fbcon on the inherited framebuffer", "class": "ready-with-restrictions", "restriction": "alpha interpretation inferred from PR #11 pixels; fbcon clears the screen", "evidence": "subsystem-compatibility simple-framebuffer"},
+  {"id": "R-mem", "item": "Memory placement", "class": "part2-adaptation", "evidence": "tools/linux_memory_layout.py PASS with planning estimates", "action": "rerun with real artifacts"},
+  {"id": "R-initramfs", "item": "Initramfs content and packaging", "class": "part2-adaptation", "evidence": "specifications/linux-bringup-contract.json boot_path"},
+  {"id": "R-markers", "item": "Pre-console checkpoint markers", "class": "part3-instrumentation", "evidence": "specifications/linux-boot-checkpoints.json"},
+  {"id": "R-diag", "item": "Userspace diagnostic and optical export", "class": "part3-instrumentation"},
+  {"id": "R-poweroff", "item": "Reviewed userspace PMIC power-down", "class": "part3-instrumentation", "note": "review_required in the hardware-access policy"},
+  {"id": "PB-1", "item": "Early-hang recovery without powered card removal", "class": "blocks-physical-execution", "blocker_kind": "physical_approval", "evidence": "specifications/linux-boot-checkpoints.json termination.recovery"},
+  {"id": "R-timer-rate", "item": "Absolute timer frequency", "class": "separate-physical-verification", "blocker_kind": "physical_milestone"},
+  {"id": "R-dma", "item": "Quiescence of all DMA masters at handoff", "class": "separate-physical-verification", "note": "sampled masters idle; display scanout handled by reservation"},
+  {"id": "R-l2-smp", "item": "PL310 enable, SMP", "class": "deferred-subsystem-pr"},
+  {"id": "R-drivers", "item": "CMU, reset, pinctrl, MMC, DMA, UART, I2C/PMIC, display, audio, USB", "class": "deferred-subsystem-pr"},
+  {"id": "R-model", "item": "Model corrections: GPIOC6 strap input, reset seeds, self-clearing triggers, expectation export of device-model registers", "class": "bootloader-primarily", "note": "versioned evidence change; does not affect the Linux design"},
+  {"id": "R-dram", "item": "DDR ACIOCR/DMM semantics, DX2/DX3 reset value", "class": "bootloader-primarily"}
+ ],
+ "blockers_by_kind": {
+  "write_or_compile": [],
+  "firmware_acceptance": [],
+  "physical_approval": ["PB-1", "userspace power-down review", "owner-approved test plan"],
+  "physical_milestone": ["R-timer-rate (correct timekeeping)", "R-dma (residual DMA risk)"]
+ }
+}

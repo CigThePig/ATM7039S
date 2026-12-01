@@ -67,3 +67,7 @@ Intervals are half-open `[start, end)`. *Lifetime* is the first boundary where t
 * At the entry the LMB reserves `[0x8000, +0x548e20)` (kernel), `[0x2000000, +0x3a43b1)` (initrd), `[0x3800000, +0x7080)` (DT) and `[0x0debd4b8, 0x10000000)`. The heap still reconciles with the carried-forward history (no finding).
 * The DT's own `/memreserve/` covers `0x7000` of the `0x7080`-byte blob. The uncovered `[0x03807000, 0x03807080)` holds no data: the written data ends at `+0x6e8f` and the page was never touched. This is an undersized reservation of padding, not an overlap or a corrupting write. A replacement must reserve the final size.
 * Placement requirements for future bootloaders: [contract §0.4](bootloader-initialization-contract.md#04-safe-placement-requirements-256-mib).
+
+## First modern Linux boot (PR #12 part 1)
+
+Ownership after the jump to a modern kernel (framebuffer no-map, kinfo reserved, U-Boot memory reclaimed, decompressor phases) is specified in [linux-memory-layout.json](../specifications/linux-memory-layout.json) and checked by `tools/linux_memory_layout.py`. The physical capture confirms the framebuffer base `0x0fc00000` (DE VIDEO0 BA0) and the 256 MiB `/memory` node.

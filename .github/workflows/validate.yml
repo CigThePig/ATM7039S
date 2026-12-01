@@ -7,6 +7,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # PR #12: tools/physical_evidence.py verifies the tested diag-2 revision and the historical expectation
+          # from Git history (git show), so the full history is needed.
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
@@ -15,11 +19,19 @@ jobs:
       - run: sudo apt-get install -y --no-install-recommends busybox dash
       # LLVM assembler/linker for the bare-metal payload (baremetal/build.py; tests.test_baremetal_payload).
       - run: sudo apt-get install -y --no-install-recommends llvm lld
+      # dtc for the PR #12 candidate device tree (tests.test_linux_bringup, tools/linux_dt_check.py).
+      - run: sudo apt-get install -y --no-install-recommends device-tree-compiler
       - run: python -m pip install shellcheck-py==0.10.0.1
       - run: python -m unittest discover -s tests -v
       # Tiered validation, quick level: compile check, committed-evidence digests and ledger checks (the unit tests
       # ran above). Firmware-backed levels are local and explicitly opted in (docs/research-validation-workflow.md).
       - run: python tools/validate_research.py quick --no-tests --report quick-validation.json
+      # PR #12 part 1: independent physical-evidence validation, generated reconciliation evidence, Linux DT and
+      # memory-layout policy checks (offline; the firmware-backed U-Boot acceptance is local only).
+      - run: python tools/physical_evidence.py validate
+      - run: python tools/physical_evidence.py generate --check
+      - run: python tools/linux_dt_check.py
+      - run: python tools/linux_memory_layout.py validate
       - name: Lab launcher self-test (fresh venv, as the operator runs it)
         run: ./start-lab.sh selftest | tee selftest.txt && grep -q 'selftest OK' selftest.txt
       - run: python tools/research.py validate
@@ -155,3 +167,24 @@ jobs:
         shell: pwsh
         run: python -c "import sys; sys.path.insert(0,'tools'); from v3lab import disks; d=disks.collect(); print(len(d),'disks'); print(disks.public_view(disks.identify(d))['status'])"
 
+
+  # PR #12 part 1: resolve the first-experiment Kconfig fragment against the pinned Linux v6.12 source (no kernel
+  # is compiled) and check it against linux/config/kconfig-policy.json.
+  linux-kconfig:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: sudo apt-get install -y --no-install-recommends clang-18 lld-18 llvm-18 flex bison make bc device-tree-compiler
+      - run: sudo ln -sf /usr/bin/clang-18 /usr/local/bin/clang && sudo ln -sf /usr/bin/ld.lld-18 /usr/local/bin/ld.lld && for t in llvm-ar llvm-nm llvm-objcopy llvm-objdump llvm-readelf llvm-strip; do sudo ln -sf /usr/bin/$t-18 /usr/local/bin/$t; done
+      - name: Fetch the exact pinned Linux revision
+        run: |
+          git init -q "$RUNNER_TEMP/linux"
+          git -C "$RUNNER_TEMP/linux" fetch -q --depth 1 https://github.com/torvalds/linux adc218676eef25575469234709c2d87185ca223a
+          git -C "$RUNNER_TEMP/linux" checkout -q FETCH_HEAD
+      - run: python tools/linux_kconfig_check.py resolve --linux-src "$RUNNER_TEMP/linux" --build-dir "$RUNNER_TEMP/kcfg"
+      - run: ATM7039S_LINUX_SRC="$RUNNER_TEMP/linux" python -m unittest tests.test_linux_bringup -v

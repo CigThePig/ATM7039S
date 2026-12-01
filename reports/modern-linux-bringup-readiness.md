@@ -4,6 +4,8 @@ Prepared in the PR #10 closeout. The proposed next assignment is **PR #11: Exper
 
 **Decision: ready to begin implementation, with explicitly identified preliminary requirements (§6).** No essential prerequisite is missing. The main preliminary requirement is an observable diagnostic channel on the spare card before the first kernel attempt: UART access is unverified.
 
+> **PR #12 part 1 update (offline):** the physical PR #11 evidence is reconciled and the first experiment is specified in [pr12-linux-implementation-foundation.md](pr12-linux-implementation-foundation.md) (configuration, DTS, memory rules, hardware-access policy, checkpoints). Superseded here: the diagnostic channel is the inherited framebuffer (§6.1 option c, simplefb + fbcon, `console=tty0`); the 31.9 MiB combined budget (§3) is replaced by per-phase decompressor rules (`tools/linux_memory_layout.py`); r1 = 0 is confirmed harmless for a DT boot (§4); the first kernel is uniprocessor with no clock, pinctrl, UART or MMC driver (§7.2 is narrowed accordingly). New physical-execution blocker: early-hang recovery without powered card removal (PB-1).
+
 ## 1. Target
 
 | Item | Value | Evidence |

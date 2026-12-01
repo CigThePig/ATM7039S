@@ -823,6 +823,32 @@
         "continuation"
       ],
       "note": "One representative scenario only. Regeneration (fresh H->I lifetimes + handoff, about 4.5 min) is the pr10-linux-handoff obligation."
+    },
+    "linux-bringup": {
+      "description": "PR #12 part 1: independent validation of the PR #11 physical evidence (capture parser, provenance and comparison reproduction), reconciliation of the physical differences and memory regions, FDT parsing/diffing, and the first modern Linux foundation (DTS, Kconfig fragment and policy, memory-layout/DT/Kconfig validators, firmware-backed U-Boot DTB acceptance, timer-wrap reference). Reads committed evidence and the replay API; changes no firmware execution infrastructure or reference evidence",
+      "paths": [
+        "tools/physical_evidence.py",
+        "tools/physical_reconciliation.py",
+        "tools/fdt_tool.py",
+        "tools/linux_uboot_acceptance.py",
+        "tools/linux_memory_layout.py",
+        "tools/linux_dt_check.py",
+        "tools/linux_kconfig_check.py",
+        "tools/timer_wrap.py",
+        "linux/*",
+        "linux/**",
+        "evidence/hardware/*",
+        "evidence/linux/*",
+        "specifications/linux-*.json",
+        "tests/test_linux_bringup.py"
+      ],
+      "impact": "tooling",
+      "downstream": [],
+      "tests": [
+        "tests.test_linux_bringup"
+      ],
+      "experiments": [],
+      "note": "tools/linux_uboot_acceptance.py is a local firmware-backed run (fresh replay of checkpoint I, the stock command loop with /uImage, /kernel.dtb and /uEnv.txt overlaid, stop at the kernel entry); its committed summary is evidence/hardware/firmware-attribution.json (no firmware bytes). tools/linux_kconfig_check.py resolve needs a pinned Linux source checkout; tests skip it when absent and report the skip"
     }
   },
   "quick_tests": [
@@ -852,7 +878,8 @@
     "tests.test_uboot_lmb",
     "tests.test_boot_memory_validation",
     "tests.test_uboot_memory",
-    "tests.test_uboot_handoff"
+    "tests.test_uboot_handoff",
+    "tests.test_linux_bringup"
   ],
   "quick_excluded": {
     "tests.test_runtime_capture": "about 55 s; selected by capture-and-lab and by ci",
