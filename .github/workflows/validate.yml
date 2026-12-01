@@ -80,6 +80,9 @@ jobs:
       - name: Bare-metal launcher runs without administrator rights and refuses when no spare card is present
         shell: pwsh
         run: |
+          $dest = Join-Path $env:RUNNER_TEMP 'ATM7039S BareMetal ü'
+          Copy-Item -Recurse -Path $PWD -Destination $dest
+          Set-Location $dest
           $out = cmd /c "ATM7039S-BareMetal.cmd check < NUL" 2>&1 | Out-String
           Write-Host $out
           if ($out -notmatch 'No spare Koriki card was found') { throw "unexpected launcher output" }
