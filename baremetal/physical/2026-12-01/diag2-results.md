@@ -8,7 +8,7 @@
 - Image SHA-256: `6c0ffd94d184a08ae4f371bbdff78cf281ea43634fa070bdab00a8f76af2865f`.
 - Operator's original ZIP: `ATM7039S-diag2-results-20261201-043921.zip`, SHA-256 `54c4a176100aa875ff7e6cca50ac56a95e7fcaf670bc17a2137d04162848cfa2`. Archive CRC check passed.
 - Final raw capture: 39,052 bytes, SHA-256 `03f683c6528e67f447c0a4ec1aa1e7d4624e443e4ddb47e2dbfb25bdeaebb1cb`; capture ID `55db8f55`. Independently checked against collect report. Optical manifest hash is a distinct protocol integrity value, not the full raw file hash.
-- Original raw capture, vendor-derived memory blobs, ZIP and video are kept by the operator; do not commit memory snapshots under AGENTS.md. The video was not supplied. The first experiment's photograph has SHA-256 `8417db5d3a9130510f16e3bf281aed7ade76a02f42bd583f92afd6f3b4122921` and remains owner-held.
+- With explicit owner approval under the revised publication policy, the [complete original binary capture](raw/capture.bin) and all five exact extracted memory regions are public. Their Git blob identities were independently matched against the operator-supplied ZIP. The ZIP itself remains owner-held, and the video was not supplied. The captures include vendor-derived structures; their third-party licensing status is not established and no new license is asserted. They are narrowly scoped research observations, not a firmware distribution. The first experiment's photograph has SHA-256 `8417db5d3a9130510f16e3bf281aed7ade76a02f42bd583f92afd6f3b4122921` and remains owner-held.
 - Public artifacts: [all 667 observed record values](diag2-register-values.txt) (662 indexed initial readings plus five repeat samples; C2 entries are lengths, not memory bytes); [prepare](diag2-prepare.json), [restore](diag2-restore.json), [optical decode report](diag2-decode-report.json), [discrepancy register](diag2-discrepancies.tsv). Values correspond to the reviewed `baremetal/diag/measurements.json` inventory at the tested revision; all status=ok. Scalar export SHA-256 `3f054eb0d249cadd0938aeed43b7d8558a4a90b2191efe3f440b174e20915070`, independently matched by Git blob SHA `47d045b073c9457ccca31ebd2b3f17b8c9d8812d`. The public logs are normalized JSON, not byte-identical originals.
 
 ## Physical observation
@@ -34,11 +34,11 @@ The supplied comparator classified 662 inventory rows: 196 exact, 55 expected-dy
 
 | Blob | Length | Physical SHA-256 | Model hash match |
 |---|---:|---|---|
-| DTB | 28800 | a39c03520068d425069a376e62040b397b4b190d1645db75c23558b2dc9d2783 | no |
-| kinfo | 904 | cc401ce5099578287fd15c062a92893754851bdb7ca3c1fe742bbff85e2281c2 | yes |
-| AFI | 16 | ef803793a40d4eb8266f8c67f875b11df38e7682e316be408cef241276c23574 | yes |
-| INI | 1024 | 4e9333fa11ac50ebdb725c454311e30b8798be03532358c476419ea297606247 | yes |
-| Boot-code | 128 | 7da005abe5b1fcc17cb5306d7f3e46a74522d49404fa8218f24441637ff82f91 | no |
+| [DTB](raw/ram-dtb.bin) | 28800 | a39c03520068d425069a376e62040b397b4b190d1645db75c23558b2dc9d2783 | no |
+| [kinfo](raw/ram-kinfo.bin) | 904 | cc401ce5099578287fd15c062a92893754851bdb7ca3c1fe742bbff85e2281c2 | yes |
+| [AFI](raw/ram-afi.bin) | 16 | ef803793a40d4eb8266f8c67f875b11df38e7682e316be408cef241276c23574 | yes |
+| [INI](raw/ram-ini.bin) | 1024 | 4e9333fa11ac50ebdb725c454311e30b8798be03532358c476419ea297606247 | yes |
+| [Boot-code](raw/ram-bootcode.bin) | 128 | 7da005abe5b1fcc17cb5306d7f3e46a74522d49404fa8218f24441637ff82f91 | no |
 
 ## Follow-up and merge boundary
 
