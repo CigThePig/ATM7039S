@@ -1,0 +1,58 @@
+{
+ "schema_version": 1,
+ "id": "atm7039s-linux-hardware-access-policy",
+ "status": "PR #12 part 1: policy for the FIRST modern Linux experiment only. Derived offline from upstream Linux v6.12 driver source, the vendor kernel and OBS-003. Not a statement that any listed write is physically safe beyond the evidence cited.",
+ "principle": "Linux may write only to hardware it must own to run (CPU, GIC, one timer block) and to RAM it owns. Every other block keeps the state the original boot chain left. Enforcement is structural: the device tree describes no other block and the kernel configuration builds no driver for it (tools/linux_dt_check.py, tools/linux_kconfig_check.py).",
+ "device_tree": {
+  "allowed_compatibles": ["anbernic,rg35xx-atm7039s", "actions,atm7039s", "arm,cortex-a9", "fixed-clock", "simple-bus", "arm,cortex-a9-gic", "actions,atm7039s-timer", "actions,s500-timer", "simple-framebuffer"],
+  "forbidden_compatibles": ["actions,s500-cmu", "actions,s500-pinctrl", "actions,s500-sps", "actions,s500-sirq", "actions,s500-uart", "actions,owl-uart", "actions,s500-i2c", "actions,owl-i2c", "actions,s500-mmc", "actions,owl-mmc", "actions,s500-dma", "actions,s900-dma", "actions,atc2603c", "arm,pl310-cache", "arm,cortex-a9-scu", "arm,cortex-a9-twd-timer", "arm,cortex-a9-twd-wdt", "arm,cortex-a9-global-timer", "arm,cortex-a9-pmu", "actions,s500"],
+  "permitted_mmio": [
+   {"id": "gic-cpu-interface", "start": "0xb0020100", "end": "0xb0020200"},
+   {"id": "gic-distributor", "start": "0xb0021000", "end": "0xb0022000"},
+   {"id": "owl-timer", "start": "0xb0168000", "end": "0xb0168024"}
+  ]
+ },
+ "framebuffer": {"base": "0x0fc00000", "size": "0x0012c000", "width": 640, "height": 480, "stride": 2560, "format": "a8r8g8b8"},
+ "permitted_blocks": [
+  {"block": "CPU core (CP15, VFP/NEON)", "driver": "arch/arm (proc-v7.S __v7_setup, vfpmodule.c)",
+   "writes": ["SCTLR (MMU, caches, alignment, high vectors)", "TTBR0/TTBR1/TTBCR/DACR/PRRR/NMRR", "CPACR (cp10/cp11 for VFP)", "FPEXC", "TLB/cache/branch-predictor maintenance"],
+   "not_written": ["ACTLR (the SMP/FW bits are set only in an SMP kernel: ALT_SMP is empty with CONFIG_SMP=n)", "SCR/NSACR (Secure state is kept; no monitor call is made)", "VBAR (high vectors via SCTLR.V)"],
+   "evidence": "Linux v6.12 arch/arm/mm/proc-v7.S, arch/arm/include/asm/assembler.h ALT_SMP; OBS-003 entry CP15 state"},
+  {"block": "GIC distributor and CPU interface", "driver": "drivers/irqchip/irq-gic.c (gic_dist_init, gic_cpu_init)",
+   "writes": ["GICD_CTLR disable/enable", "ICFGR (trigger types)", "IPRIORITYR", "ITARGETSR (CPU0)", "ICENABLER/ICACTIVER for every SPI", "GICC_PMR = 0xf0", "GICC_CTLR enable (bypass bits preserved)"],
+   "justification": "Architectural ARM GIC (CBAR 0xb0020000, GICD_IIDR 0x0102043b, 96 lines, OBS-003). Re-initialising the interrupt controller is part of every Linux boot; the inherited configuration (GICD_CTLR 1, GICC_CTLR 3) is replaced. Linux runs Secure: all interrupts stay Group 0 and are signalled as IRQ because GICC_CTLR.FIQEn is not set.",
+   "evidence": "evidence/linux/subsystem-compatibility.json gic"},
+  {"block": "Actions timer T0/T1 (0xb0168008..0xb0168020)", "driver": "drivers/clocksource/timer-owl.c",
+   "writes": ["T0_CTL/T0_VAL/T0_CMP reset then T0_CTL EN (free-running clocksource)", "T1_CTL/T1_VAL/T1_CMP (clock event, interrupt SPI 11)"],
+   "not_written": ["2HZ0_CTL (+0x00)", "2HZ1_CTL (+0x20)", "CMU_DEVCLKEN1 bit 27 (timer gate, inherited on)"],
+   "justification": "Same register usage as the vendor kernel that ran on this unit (mach-owl/timer-owl.c). T0 was the inherited U-Boot timer and has no other user after the jump; T1 was idle (OBS-003).",
+   "evidence": "evidence/linux/subsystem-compatibility.json owl-timer"},
+  {"block": "RAM owned by Linux", "driver": "memblock/page allocator", "writes": ["all RAM except /reserved-memory and the DTB/initrd until released"],
+   "evidence": "specifications/linux-memory-layout.json"},
+  {"block": "Inherited framebuffer [0x0fc00000, 0x0fd2c000)", "driver": "drivers/video/fbdev/simplefb.c + fbcon",
+   "writes": ["pixel data only (CPU stores through an ioremap_wc mapping)"],
+   "not_written": ["any display-engine or LCD register", "display clocks, PLLs, regulators, backlight, panel GPIOs"],
+   "evidence": "evidence/linux/subsystem-compatibility.json simple-framebuffer"}
+ ],
+ "untouched_blocks": [
+  {"block": "DDR controller, PHY, DMM (0xb01c0000, 0xb01c8000, 0xb0290000)", "reason": "DRAM timing and training must not change; no driver exists"},
+  {"block": "CMU clock/PLL/gate/reset registers (0xb0160000)", "reason": "no clock-controller or reset node; CPU/DDR/display/timer clocks keep inherited values; clk_ignore_unused has nothing to act on"},
+  {"block": "SPS power gates (0xb01b0100)", "reason": "no power-domain node; CONFIG_OWL_PM_DOMAINS off"},
+  {"block": "GPIO/pinmux/pads (0xb01b0000)", "reason": "no pinctrl/gpio node; strap and panel pins keep inherited state"},
+  {"block": "Display engine and LCD controller (0xb02e0000, 0xb02a0000)", "reason": "scanout persists as configured by U-Boot; simplefb never touches registers"},
+  {"block": "PL310 L2 cache (0xb0022000)", "reason": "inherited disabled (ctrl 0); no DT node and the generic DT machine has no L2C aux values, so l2x0_of_init is never called"},
+  {"block": "SCU (0xb0020000)", "reason": "inherited disabled (ctrl 0); UP kernel never enables it"},
+  {"block": "Global timer, private timer, TWD watchdog", "reason": "not described; inherited stopped"},
+  {"block": "I2C controllers and the ATC2603C PMIC", "reason": "CONFIG_I2C off; no regulator, charger, voltage or power-key change"},
+  {"block": "SD/MMC controllers and DMA controller", "reason": "no driver; inherited SD2 state stays idle; no storage access from Linux"},
+  {"block": "UARTs, USB, audio, GPU, video codecs, HDMI, thermal sensor, watchdogs", "reason": "no driver"}
+ ],
+ "review_required": [
+  {"operation": "CONFIG_DEVMEM=y (/dev/mem)", "why": "lets the Part 3 userspace diagnostic read registers and perform the reviewed PMIC power-down; any use must be a reviewed, allowlisted access list like baremetal/diag/measurements.json"},
+  {"operation": "Userspace PMIC power-down through I2C1 (PR #11 C5 sequence)", "why": "the preconditions PR #11 relied on (I2C1 clock on, controller idle, no other bus master) are preserved by this configuration, but the execution environment differs (MMU, scheduling); needs Part 3 review and separate physical approval"},
+  {"operation": "Enabling PL310 with the vendor-proven latencies", "why": "performance only; changes cache behaviour; later step"},
+  {"operation": "SMP bring-up", "why": "needs SCU enable, ACTLR.SMP, secondary entry and power-domain handling"}
+ ],
+ "excluded_first_experiment": ["DDR timing or training changes", "CPU or DDR frequency changes", "regulator voltage changes", "charger configuration", "thermal protection changes", "panel power sequencing", "GPIO or pin multiplexing changes", "power-domain changes", "PMIC writes from kernel drivers", "storage access", "SMP", "suspend/resume", "DVFS"],
+ "exceptions": []
+}

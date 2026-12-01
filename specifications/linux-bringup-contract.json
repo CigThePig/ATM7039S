@@ -1,0 +1,100 @@
+{
+ "schema_version": 1,
+ "id": "atm7039s-linux-bringup-contract",
+ "status": "PR #12 part 1 specification: offline-derived, NOT physically validated. No Linux kernel has run on the target.",
+ "target": {
+  "device": "Original Anbernic RG35XX (2022-2023), Actions ATM7039S. Not the Allwinner H700 RG35XX models.",
+  "cpu": "4x ARM Cortex-A9 r4p1 (MIDR 0x414fc091, OBS-003), VFPv3/NEON; only CPU0 is used",
+  "memory": "256 MiB DRAM at [0x00000000, 0x10000000) (U-Boot /memory fixup, OBS-003 DTB)",
+  "physical_evidence": "OBS-003 (diag-2, capture 55db8f55, build d2-7433e5718b802), one handheld, board revision unrecorded"
+ },
+ "sources": {
+  "linux": {
+   "repository": "https://github.com/torvalds/linux",
+   "revision": "adc218676eef25575469234709c2d87185ca223a",
+   "describe": "v6.12",
+   "makefile_version": "6.12.0",
+   "evidence": "evidence/sources.json id 'linux'; full revision verified by git fetch of the exact object (PR #12 part 1)"
+  },
+  "vendor_kernel": {
+   "repository": "https://github.com/rg35xx-cfw/s500_kernel",
+   "revision": "81cc77b59250341b9abe90ed4188cde7b7aa1eeb",
+   "use": "source correspondence only (timer, L2, DE, clock/reset bit maps); nothing imported"
+  },
+  "toolchain": {
+   "reference": "LLVM/Clang 18.1.x with ld.lld (ARCH=arm LLVM=1), the toolchain that reproduced the PR #11 payloads bit for bit",
+   "kconfig_resolution": "make O=<dir> ARCH=arm LLVM=1 KCONFIG_ALLCONFIG=linux/config/atm7039s-bringup.config allnoconfig",
+   "dtc": "dtc 1.7.0 (Ubuntu device-tree-compiler 1.7.0-2build1); the DTS uses no C preprocessor",
+   "part2_must_record": ["clang --version", "ld.lld --version", "dtc --version", "mkimage or the repository uImage writer version", "host OS"]
+  }
+ },
+ "boot_path": {
+  "chain": "Boot ROM -> original loader (DRAM init) -> app.bin -> original U-Boot 2015.04 (unchanged) -> bootm 0x7fc0 0x1ffffc0 0x03800000",
+  "medium": "spare Koriki v1.0 microSD in TF1 (SD2 controller); only the four boot-partition files below are replaced by the Part 4 operator tool",
+  "files": {
+   "/uImage": "legacy uImage, -A arm -O linux -T kernel -C none -a 0x8000 -e 0x8000, payload = zImage (header CRC and data CRC checked by U-Boot)",
+   "/ramdisk.img": "legacy uImage -T ramdisk -C none, payload = gzip-compressed newc cpio (the complete initial root filesystem)",
+   "/kernel.dtb": "linux/dts/atm7039s-rg35xx.dts compiled with dtc; U-Boot edits it in place (<= 0x3000 growth)",
+   "/uEnv.txt": "linux/boot/uEnv.txt (bootargs and uenvcmd are the only supported customization hooks)"
+  },
+  "fit_images": "not used: never observed on this U-Boot",
+  "shim": "none. The observed handoff meets the ARM Linux boot protocol for a DT kernel (evidence/linux/arm-entry-compliance.json); a shim has no demonstrated purpose for the first experiment"
+ },
+ "kernel_image": {
+  "format": "zImage (CONFIG_KERNEL_GZIP) wrapped in a legacy uImage with load = entry = 0x8000",
+  "text_offset": "0x8000 (ARM default; AUTO_ZRELADDR derives 0x00008000 from PC & 0xf8000000 + TEXT_OFFSET)",
+  "appended_dtb": "disabled (CONFIG_ARM_APPENDED_DTB=n); the DT comes from U-Boot in R2",
+  "placement_validation": "tools/linux_memory_layout.py validate --zimage ZIMAGE --initrd RAMDISK_PAYLOAD --dtb DTB (specifications/linux-memory-layout.json)"
+ },
+ "entry_state_expected": {
+  "pc": "0x00008000",
+  "r0": "0x00000000",
+  "r1": "0x00000000 (no machine number; irrelevant because R2 holds a valid FDT)",
+  "r2": "0x03800000 (FDT; 64-bit aligned; inside lowmem; above the decompressor workspace, checked by tools/linux_memory_layout.py)",
+  "cpsr": "0x600001d3 (SVC, A/I/F masked, ARM state)",
+  "sctlr": "0x00c5087a (MMU off, D-cache off, I-cache off, alignment check on, branch prediction on)",
+  "security": "Secure state (SCR = 0x00000000), no monitor in use",
+  "source": "OBS-003 physical capture (payload entry; SCTLR/SCR sampled before the payload changed any CP15 register)"
+ },
+ "device_tree": {
+  "source": "linux/dts/atm7039s-rg35xx.dts (+ atm7039s.dtsi)",
+  "validator": "tools/linux_dt_check.py",
+  "described": ["/memory", "/cpus (4x cortex-a9, no enable-method)", "/reserved-memory (framebuffer no-map, kinfo)", "GIC", "Actions timer (T0/T1)", "24 MHz fixed hosc", "/chosen/framebuffer (simple-framebuffer)"],
+  "deliberately_absent": ["CMU clock controller", "reset controller", "pinctrl/GPIO", "SPS power domains", "PL310 L2 cache", "SCU", "TWD/private timer", "global timer", "PMU", "UART", "I2C/PMIC", "MMC", "DMA", "display engine / LCD", "USB", "audio", "GPU", "thermal", "watchdog"]
+ },
+ "kernel_configuration": {
+  "fragment": "linux/config/atm7039s-bringup.config",
+  "policy": "linux/config/kconfig-policy.json",
+  "checker": "tools/linux_kconfig_check.py"
+ },
+ "command_line": {
+  "delivered_by": "uEnv.txt 'bootargs'; U-Boot owl_boot_fdt_setup rebuilds /chosen/bootargs as 'console=ttyS3 <uEnv bootargs> androidboot.dvfslevel=0x705x [allenS500=1] androidboot.bootdev=sd boot_dev=sd2'",
+  "uenv_bootargs": "console=tty0 clk_ignore_unused rdinit=/init loglevel=8 panic=0",
+  "rationale": {
+   "console=tty0": "U-Boot prepends console=ttyS3, which no 6.12 driver provides (owl-uart names ttyOWLn and is disabled). With any console= present, only named consoles are enabled; tty0 must therefore be named, and as the last console= it becomes /dev/console",
+   "clk_ignore_unused": "kept from the stock arguments; with no clock-controller node it has nothing to act on, and it remains harmless if a later step adds one",
+   "rdinit=/init": "the initramfs init program (the default, stated explicitly)",
+   "loglevel=8": "every kernel message reaches fbcon",
+   "panic=0": "never reboot on panic: a reboot loop would hide the failure screen and re-run the experiment (see specifications/linux-boot-checkpoints.json termination)"
+  },
+  "inherited_tokens": {
+   "console=ttyS3": "registered as a preferred console that never appears; harmless",
+   "androidboot.dvfslevel=0x705x, androidboot.bootdev=sd": "contain '.': treated as unknown module parameters; not passed to init",
+   "allenS500=1, boot_dev=sd2": "unknown 'name=value' parameters are passed to init as environment variables; harmless. allenS500=1 is a board-strap marker (GPIOC6 high), not an S500 equivalence statement",
+   "earlyprintk": "absent with the proposed uEnv.txt; would be ignored without CONFIG_DEBUG_LL"
+  }
+ },
+ "uboot_acceptance": {
+  "tool": "tools/linux_uboot_acceptance.py candidate --image UIMAGE --dtb DTB --uenv linux/boot/uEnv.txt",
+  "memory_reg_hex": "0000000010000000",
+  "required_bootargs": ["console=tty0", "clk_ignore_unused", "rdinit=/init", "panic=0"],
+  "final_console": "console=tty0",
+  "initrd_start": "0x02000000",
+  "allowed_uboot_changes": ["/chosen:bootargs", "/chosen:linux,initrd-start", "/chosen:linux,initrd-end", "/memory:reg", "/memreserve/"],
+  "note": "Acceptance of the DTB by emulated original firmware is not a Linux boot."
+ },
+ "hardware_access_policy": "specifications/linux-hardware-access-policy.json",
+ "memory_layout": "specifications/linux-memory-layout.json",
+ "checkpoints": "specifications/linux-boot-checkpoints.json",
+ "readiness": "specifications/linux-bringup-readiness.json"
+}

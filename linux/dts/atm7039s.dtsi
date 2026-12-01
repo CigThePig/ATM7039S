@@ -1,0 +1,95 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * Actions ATM7039S (original Anbernic RG35XX) - minimal SoC description for the first modern Linux
+ * experiment (ATM7039S PR #12 part 1). Development foundation only: NOT physically validated.
+ *
+ * Plain dtc input (no C preprocessor), so it compiles with dtc alone:
+ *   interrupt specifier = <type number flags>, type 0 = SPI, 1 = PPI; flags 4 = level-high.
+ *
+ * Only blocks the first boot needs are described, and only with drivers whose register writes are reviewed in
+ * specifications/linux-hardware-access-policy.json. Everything else (CMU, reset, pinctrl, SPS power domains,
+ * DMA, MMC, UART, I2C/PMIC, display engine, PL310, SCU, TWD, global timer, PMU) is deliberately absent, so no
+ * driver can probe it. Evidence for each value: evidence/linux/subsystem-compatibility.json.
+ */
+
+/ {
+	compatible = "actions,atm7039s";
+	interrupt-parent = <&gic>;
+	#address-cells = <1>;
+	#size-cells = <1>;
+
+	cpus {
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		/*
+		 * Physical topology: four Cortex-A9 r4p1 cores (SCU_CONFIG 0x5503 -> CPU number field 3, OBS-003;
+		 * four processors in OBS-001 /proc/cpuinfo). All four are described truthfully. The kernel is built
+		 * without CONFIG_SMP, so only the boot CPU (MPIDR 0x80000000 -> reg 0) runs; no enable-method is given,
+		 * so no secondary-CPU start mechanism exists in this description.
+		 */
+		cpu0: cpu@0 {
+			device_type = "cpu";
+			compatible = "arm,cortex-a9";
+			reg = <0x0>;
+		};
+		cpu1: cpu@1 {
+			device_type = "cpu";
+			compatible = "arm,cortex-a9";
+			reg = <0x1>;
+		};
+		cpu2: cpu@2 {
+			device_type = "cpu";
+			compatible = "arm,cortex-a9";
+			reg = <0x2>;
+		};
+		cpu3: cpu@3 {
+			device_type = "cpu";
+			compatible = "arm,cortex-a9";
+			reg = <0x3>;
+		};
+	};
+
+	/*
+	 * 24 MHz high-frequency oscillator. NOMINAL, source-derived (vendor timer-owl.c hardcodes 24000000; loader
+	 * delay constant 24 ticks/us; UART divisor formula). The absolute rate has not been physically measured.
+	 */
+	hosc: hosc {
+		compatible = "fixed-clock";
+		clock-frequency = <24000000>;
+		#clock-cells = <0>;
+	};
+
+	soc {
+		compatible = "simple-bus";
+		#address-cells = <1>;
+		#size-cells = <1>;
+		ranges;
+
+		/* PERIPHBASE 0xb0020000 (physical CBAR). Distributor +0x1000, CPU interface +0x100 (A9 MPCore TRM). */
+		gic: interrupt-controller@b0021000 {
+			compatible = "arm,cortex-a9-gic";
+			reg = <0xb0021000 0x1000>,
+			      <0xb0020100 0x100>;
+			interrupt-controller;
+			#interrupt-cells = <3>;
+		};
+
+		/*
+		 * Actions timer block. T0 (+0x08) free-running clocksource, T1 (+0x14) clock event on SPI 11: the
+		 * scheme of the vendor kernel that ran on this unit (mach-owl/timer-owl.c, OBS-001) and of upstream
+		 * drivers/clocksource/timer-owl.c. "actions,atm7039s-timer" is a proposed, undocumented compatible;
+		 * "actions,s500-timer" binds the upstream driver (register layout identical to the vendor
+		 * regs_map-atm7039.h TIMER_2HZ block; justification in evidence/linux/subsystem-compatibility.json).
+		 * The block clock gate (CMU_DEVCLKEN1 bit 27) is inherited enabled; Linux has no clock-controller
+		 * here, so it cannot change it.
+		 */
+		timer: timer@b0168000 {
+			compatible = "actions,atm7039s-timer", "actions,s500-timer";
+			reg = <0xb0168000 0x24>;
+			interrupts = <0 8 4>, <0 9 4>, <0 10 4>, <0 11 4>;
+			interrupt-names = "2hz0", "2hz1", "timer0", "timer1";
+			clocks = <&hosc>;
+		};
+	};
+};

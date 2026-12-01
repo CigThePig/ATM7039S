@@ -1,0 +1,354 @@
+{
+ "schema_version": 1,
+ "id": "atm7039s-linux-memory-layout",
+ "status": "PR #12 part 1: offline-derived ownership model for the first modern Linux boot through the original U-Boot (256 MiB). Not physically validated. Checked by tools/linux_memory_layout.py.",
+ "ram": {
+  "start": "0x00000000",
+  "end": "0x10000000",
+  "evidence": "U-Boot /memory fixup in the physical DTB (OBS-003): reg = <0x0 0x10000000>"
+ },
+ "phases": {
+  "load": "U-Boot command loop: fatload of uImage, ramdisk.img, kernel.dtb; U-Boot code, heap and stack are live",
+  "entry": "first instruction at 0x8000 (bootm done); U-Boot memory is dead, images are in place",
+  "relocate": "decompressor page directory set up at 0x4000; the zImage copies itself to the workspace above the future decompressed image",
+  "inflate": "relocated decompressor (workspace, stack, malloc) writes the decompressed kernel at 0x8000; the original zImage copy is dead",
+  "kernel_early": "decompressed kernel from head.S to paging_init: BSS cleared; DTB and initrd must still be intact",
+  "kernel_running": "after memblock/buddy setup: only reservations and kernel-owned memory are protected"
+ },
+ "regions": [
+  {
+   "id": "low-page",
+   "start": "0x00000000",
+   "end": "0x00004000",
+   "owner": "Linux",
+   "kind": "ram",
+   "live": [
+    "kernel_running"
+   ],
+   "linux_policy": "normal",
+   "evidence": "ARM kernel uses high vectors (SCTLR.V set by __v7_setup); nothing inherited lives here"
+  },
+  {
+   "id": "page-directory",
+   "start": "0x00004000",
+   "end": "0x00008000",
+   "owner": "Linux (decompressor, then swapper_pg_dir)",
+   "kind": "kernel",
+   "live": [
+    "relocate",
+    "inflate",
+    "kernel_early",
+    "kernel_running"
+   ],
+   "linux_policy": "kernel-managed",
+   "evidence": "compressed/head.S __setup_mmu: r3 = r4 - 16384; arch/arm/kernel/head.S: swapper_pg_dir = KERNEL_RAM_VADDR - PG_DIR_SIZE"
+  },
+  {
+   "id": "kernel-uimage-header",
+   "start": "0x00007fc0",
+   "end": "0x00008000",
+   "owner": "U-Boot bootm (legacy header)",
+   "kind": "transient",
+   "live": [
+    "load"
+   ],
+   "linux_policy": "dead-at-entry",
+   "evidence": "bootm 0x7fc0: header verified before the jump; inside the page directory, which is written only after entry"
+  },
+  {
+   "id": "zimage",
+   "start": "0x00008000",
+   "end": "dynamic: 0x8000 + zimage_size",
+   "owner": "decompressor (executes in place)",
+   "kind": "transient",
+   "live": [
+    "load",
+    "entry",
+    "relocate"
+   ],
+   "linux_policy": "dead-after-relocation",
+   "evidence": "U-Boot 'XIP Kernel Image' (load == data address); compressed/head.S always relocates itself when r4 = 0x8000"
+  },
+  {
+   "id": "kernel-image",
+   "start": "0x00008000",
+   "end": "dynamic: 0x8000 + inflated_size",
+   "owner": "Linux kernel text and data (decompressed image)",
+   "kind": "kernel",
+   "live": [
+    "inflate",
+    "kernel_early",
+    "kernel_running"
+   ],
+   "linux_policy": "kernel-managed",
+   "evidence": "the inflated size word appended to the compressed data (read by get_inflated_image_size)"
+  },
+  {
+   "id": "kernel-bss",
+   "start": "dynamic: 0x8000 + inflated_size",
+   "end": "dynamic: 0x8000 + inflated_size + kernel_bss_size",
+   "owner": "Linux kernel BSS (cleared by __mmap_switched)",
+   "kind": "kernel",
+   "live": [
+    "kernel_early",
+    "kernel_running"
+   ],
+   "linux_policy": "kernel-managed",
+   "evidence": "zImage table _kernel_bss_size; the decompressor workspace may lie here because BSS is only cleared after decompression"
+  },
+  {
+   "id": "decompressor-workspace",
+   "start": "dynamic: align_up(0x8000 + inflated_size + reloc_code_allowance, 256)",
+   "end": "dynamic: start + zimage_size + decompressor_bss_stack_allowance + malloc_size",
+   "owner": "relocated decompressor",
+   "kind": "transient",
+   "live": [
+    "relocate",
+    "inflate"
+   ],
+   "linux_policy": "dead-after-decompression",
+   "evidence": "compressed/head.S 'Relocate ourselves past the end of the decompressed kernel'; MALLOC_SIZE 65536 above the stack"
+  },
+  {
+   "id": "ramdisk-uimage-header",
+   "start": "0x01ffffc0",
+   "end": "0x02000000",
+   "owner": "U-Boot bootm (legacy header)",
+   "kind": "transient",
+   "live": [
+    "load"
+   ],
+   "linux_policy": "dead-at-entry",
+   "evidence": "bootm ramdisk argument 0x1ffffc0; Koriki uEnv/env load address"
+  },
+  {
+   "id": "initrd",
+   "start": "0x02000000",
+   "end": "dynamic: 0x02000000 + initrd_size",
+   "owner": "Linux initramfs unpacker",
+   "kind": "boot-image",
+   "live": [
+    "load",
+    "entry",
+    "relocate",
+    "inflate",
+    "kernel_early"
+   ],
+   "linux_policy": "reserved-by-kernel-until-unpacked",
+   "evidence": "U-Boot publishes linux,initrd-start/-end and a /memreserve/ (OBS-003 DTB); arm_memblock_init reserves and free_initrd_mem releases it"
+  },
+  {
+   "id": "dtb",
+   "start": "0x03800000",
+   "end": "dynamic: 0x03800000 + dtb_size + uboot_fdt_growth",
+   "owner": "Linux (FDT, unflattened in place)",
+   "kind": "boot-image",
+   "live": [
+    "load",
+    "entry",
+    "relocate",
+    "inflate",
+    "kernel_early",
+    "kernel_running"
+   ],
+   "linux_policy": "reserved-by-kernel",
+   "evidence": "bootm fdt 0x03800000; 'Using Device Tree in place'; growth <= 0x3000 (PR #10 handoff); early_init_fdt_reserve_self reserves the whole blob, so U-Boot's undersized /memreserve/ of padding is harmless"
+  },
+  {
+   "id": "uboot-runtime",
+   "start": "0x0debd4b8",
+   "end": "0x0fb00000",
+   "owner": "original U-Boot stack, GD/BD, heap, splash buffer",
+   "kind": "inherited",
+   "live": [
+    "load"
+   ],
+   "linux_policy": "normal",
+   "evidence": "docs/boot-memory-layout.md (LMB reserved [SP-0x1000, end)); no continuing owner after the jump: CPU interrupts masked, no DMA started by U-Boot after the last load (PR #10 handoff evidence), four sampled DMA channels idle (OBS-003)"
+  },
+  {
+   "id": "kinfo",
+   "start": "0x0fb00000",
+   "end": "0x0fc00000",
+   "owner": "vendor kernel_reserve_info carve-out (written by U-Boot)",
+   "kind": "inherited-data",
+   "live": [
+    "load",
+    "entry",
+    "relocate",
+    "inflate",
+    "kernel_early",
+    "kernel_running"
+   ],
+   "linux_policy": "reserve",
+   "evidence": "physical kinfo bytes equal the model (OBS-003); no modern consumer and no known DMA reader. Reserved (mapped) in the first experiment only to keep the record readable for diagnostics; reclaim candidate"
+  },
+  {
+   "id": "framebuffer",
+   "start": "0x0fc00000",
+   "end": "0x0fd2c000",
+   "owner": "display engine scanout (DMA master not driven by Linux)",
+   "kind": "dma-active",
+   "live": [
+    "load",
+    "entry",
+    "relocate",
+    "inflate",
+    "kernel_early",
+    "kernel_running"
+   ],
+   "linux_policy": "reserve-no-map",
+   "evidence": "DE VIDEO0 BA0 = 0x0fc00000 (OBS-003); 640 x 480 x 4, stride 2560; scanout persisted through PR #11 payloads (OBS-002/003)"
+  },
+  {
+   "id": "fb-carveout-rest",
+   "start": "0x0fd2c000",
+   "end": "0x0ff05000",
+   "owner": "unused part of the vendor 4 MiB framebuffer carve-out",
+   "kind": "inherited",
+   "live": [],
+   "linux_policy": "normal",
+   "evidence": "U-Boot writes only the first 0x12c000 bytes (PR #10 display-memory evidence); DE scanout reads only BA0..BA0+stride*height"
+  },
+  {
+   "id": "uboot-image",
+   "start": "0x0ff05000",
+   "end": "0x0fff0000",
+   "owner": "relocated U-Boot text/data/bss (VBAR 0x0ff05000 at entry)",
+   "kind": "inherited",
+   "live": [
+    "load"
+   ],
+   "linux_policy": "normal",
+   "evidence": "dead after the jump: exceptions masked at entry, Linux uses high vectors and never returns to U-Boot; no secure monitor (MVBAR holds no valid vector table, SCR = 0)"
+  },
+  {
+   "id": "uboot-page-table",
+   "start": "0x0fff0000",
+   "end": "0x0fff4000",
+   "owner": "U-Boot TTBR0 (MMU off at entry)",
+   "kind": "inherited",
+   "live": [
+    "load"
+   ],
+   "linux_policy": "normal",
+   "evidence": "TTBR0 = 0x0fff0000, SCTLR.M = 0 at entry (OBS-003)"
+  },
+  {
+   "id": "top",
+   "start": "0x0fff4000",
+   "end": "0x10000000",
+   "owner": "none",
+   "kind": "ram",
+   "live": [],
+   "linux_policy": "normal",
+   "evidence": "no inherited writer found"
+  }
+ ],
+ "diagnostic_region_candidate": {
+  "id": "diag-marker",
+  "start": "0x0fd2c000",
+  "end": "0x0fd3c000",
+  "status": "candidate for Part 3, NOT present in the DTS: a 64 KiB area directly after the framebuffer for pre-console checkpoint records (no-map reservation would be required)",
+  "must_not_overlap": [
+   "framebuffer",
+   "kinfo",
+   "kernel-image",
+   "initrd",
+   "dtb",
+   "decompressor-workspace"
+  ]
+ },
+ "parameters": {
+  "uboot_fdt_growth": {
+   "value": "0x3000",
+   "evidence": "CONFIG_SYS_FDT_PAD as observed: PR #10 DT growth window"
+  },
+  "malloc_size": {
+   "value": "0x10000",
+   "evidence": "arch/arm/boot/compressed/Makefile MALLOC_SIZE := 65536 (also read from the zImage table when an artifact is given)"
+  },
+  "reloc_code_allowance": {
+   "value": "0x1000",
+   "evidence": "head.S adds (reloc_code_end - restart + 256) & ~255; bounded here by 4 KiB, conservative"
+  },
+  "decompressor_bss_stack_allowance": {
+   "value": "0x10000",
+   "evidence": "decompressor .bss + 4 KiB .stack; conservative 64 KiB bound until Part 2 measures compressed/vmlinux"
+  },
+  "estimates_without_artifacts": {
+   "zimage_size": {
+    "value": "0x00500000",
+    "evidence": "planning estimate (5 MiB); Part 2 must replace with the real file"
+   },
+   "inflated_size": {
+    "value": "0x00a00000",
+    "evidence": "planning estimate (10 MiB)"
+   },
+   "kernel_bss_size": {
+    "value": "0x00100000",
+    "evidence": "planning estimate (1 MiB)"
+   },
+   "initrd_size": {
+    "value": "0x00400000",
+    "evidence": "planning estimate (4 MiB); Koriki's ramdisk is 0x3a43b1"
+   },
+   "dtb_size": {
+    "value": "0x00001000",
+    "evidence": "candidate DTB is < 4 KiB"
+   }
+  }
+ },
+ "constraints": [
+  {
+   "id": "C1-kernel-below-ramdisk-header",
+   "formula": "0x8000 + inflated_size + kernel_bss_size <= initrd start (0x02000000)",
+   "why": "kernel BSS must not overlap the initrd (Linux otherwise disables the initrd)"
+  },
+  {
+   "id": "C2-workspace-below-ramdisk",
+   "formula": "decompressor-workspace.end <= 0x02000000",
+   "why": "the relocated decompressor must not overwrite the initrd payload before the kernel reserves it"
+  },
+  {
+   "id": "C3-initrd-below-dtb",
+   "formula": "0x02000000 + initrd_size <= 0x03800000",
+   "why": "U-Boot loads both; overlap corrupts one of them"
+  },
+  {
+   "id": "C4-dtb-growth",
+   "formula": "0x03800000 + dtb_size + uboot_fdt_growth <= 0x0debd4b8",
+   "why": "in-place FDT growth must stay in free RAM and below U-Boot's LMB reservation"
+  },
+  {
+   "id": "C5-images-below-inherited",
+   "formula": "every boot image and decompressor region ends <= 0x0fb00000",
+   "why": "kinfo and framebuffer are preserved"
+  },
+  {
+   "id": "C6-page-alignment",
+   "formula": "reserve and reserve-no-map regions are 4 KiB aligned",
+   "why": "memblock reservations and no-map work in pages"
+  },
+  {
+   "id": "C7-dtb-alignment",
+   "formula": "dtb start % 8 == 0",
+   "why": "Documentation/arch/arm/booting.rst: 64-bit aligned"
+  },
+  {
+   "id": "C8-reservation-coverage",
+   "formula": "every region with linux_policy reserve / reserve-no-map is covered by a /reserved-memory child (no-map where required) of the compiled DTB",
+   "why": "an uncovered region would be handed to the allocator"
+  },
+  {
+   "id": "C9-no-overlap-per-phase",
+   "formula": "regions live in the same phase do not overlap",
+   "why": "simultaneous owners would corrupt each other"
+  },
+  {
+   "id": "C10-in-ram",
+   "formula": "every region lies in [ram.start, ram.end) without 32-bit overflow",
+   "why": "addresses beyond DRAM are not memory"
+  }
+ ]
+}

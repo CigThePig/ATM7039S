@@ -1,0 +1,88 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * Original Anbernic RG35XX (2022-2023, Actions ATM7039S) - candidate board description for the first modern
+ * Linux experiment (ATM7039S PR #12 part 1). NOT the Allwinner H700 RG35XX models.
+ *
+ * Development foundation, not a physically validated device tree. Loaded by the unmodified original U-Boot as
+ * /kernel.dtb at 0x03800000; U-Boot then rewrites /memory, /chosen bootargs and initrd bounds and the
+ * memory-reservation map (checked by tools/linux_uboot_acceptance.py candidate).
+ *
+ * Compile: dtc -I dts -O dtb -o atm7039s-rg35xx.dtb linux/dts/atm7039s-rg35xx.dts
+ * Validate: python tools/linux_dt_check.py
+ */
+
+/dts-v1/;
+
+/include/ "atm7039s.dtsi"
+
+/ {
+	model = "Anbernic RG35XX (original, Actions ATM7039S) - experimental";
+	compatible = "anbernic,rg35xx-atm7039s", "actions,atm7039s";
+
+	/*
+	 * Named exactly "/memory": the original U-Boot's fdt_fixup_memory looks up that path and would add a second
+	 * node next to "/memory@0". U-Boot rewrites reg from its DRAM size (256 MiB on this unit).
+	 */
+	memory {
+		device_type = "memory";
+		reg = <0x00000000 0x10000000>;
+	};
+
+	reserved-memory {
+		#address-cells = <1>;
+		#size-cells = <1>;
+		ranges;
+
+		/*
+		 * Active scanout buffer programmed by the original U-Boot: DE VIDEO0 BA0 = 0x0fc00000 (physical,
+		 * OBS-003), 640 x 480, stride 2560 -> [0x0fc00000, 0x0fd2c000). The display engine keeps reading it
+		 * (a DMA master Linux does not drive), so it is permanently reserved and kept out of the linear map
+		 * (no-map): simplefb maps it with ioremap_wc, which ARM refuses for linear-mapped RAM.
+		 */
+		fb_inherited: framebuffer@fc00000 {
+			reg = <0x0fc00000 0x0012c000>;
+			no-map;
+		};
+
+		/*
+		 * Vendor kernel_reserve_info (kinfo) carve-out written by U-Boot, [0x0fb00000, 0x0fc00000). No modern
+		 * driver reads it and no hardware DMA master is known to use it. Reserved (but mapped) for the first
+		 * experiment only, to keep the inherited boot record readable by Part 3 diagnostics; see
+		 * specifications/linux-memory-layout.json (reclaim candidate after the first boot).
+		 */
+		kinfo_inherited: kinfo@fb00000 {
+			reg = <0x0fb00000 0x00100000>;
+		};
+	};
+
+	chosen {
+		#address-cells = <1>;
+		#size-cells = <1>;
+		ranges;
+
+		/*
+		 * The original U-Boot replaces this with "console=ttyS3 <uEnv bootargs> androidboot.dvfslevel=0x705x
+		 * [allenS500=1] androidboot.bootdev=sd boot_dev=sd2"; the effective arguments come from uEnv.txt
+		 * (linux/boot/bootargs.txt). This value is used only if no fixup happens.
+		 */
+		bootargs = "console=tty0 clk_ignore_unused rdinit=/init";
+
+		/*
+		 * Inherited framebuffer (Documentation/devicetree/bindings/display/simple-framebuffer.yaml). Under
+		 * /chosen so of_platform_default_populate_init() creates the simple-framebuffer device. a8r8g8b8:
+		 * DE VIDEO0 format field 1 (vendor de_atm7059.c: ARGB/XRGB 32-bit) and every pixel PR #11 showed
+		 * correctly carried 0xff in d[31:24]; simplefb then writes opaque alpha into fbcon colours.
+		 * No clocks/regulators/power-domains: Linux must not manage display resources it did not set up.
+		 */
+		framebuffer0: framebuffer@fc00000 {
+			compatible = "simple-framebuffer";
+			reg = <0x0fc00000 0x0012c000>;
+			memory-region = <&fb_inherited>;
+			width = <640>;
+			height = <480>;
+			stride = <2560>;
+			format = "a8r8g8b8";
+			status = "okay";
+		};
+	};
+};
