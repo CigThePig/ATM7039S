@@ -2,6 +2,98 @@
 
 This specification covers the original Anbernic RG35XX and five hash-pinned firmware images. It describes the stock initialization sequence, the state its consumers use, and the prerequisites for independently authored stages. The [machine-readable contract](../evidence/firmware/bootloader-initialization-contract.json) contains stable operation, register, dependency, and uncertainty identifiers. The [operation reference](bootloader-operation-reference.md) and [ordered trace](../evidence/firmware/boot-initialization-trace.json) give instruction locations, widths, values, model rules, and stage boundaries.
 
+## 0. Implementation summary (PR #10 closeout)
+
+This section is the practical starting point for development. The sections after it keep the detailed research. Classifications use these terms: **HW** mandatory hardware initialization; **LX** mandatory Linux entry requirement; **ORIG** required only while the original firmware is retained; **COND** conditional board or hardware dependency; **POLICY** replaceable software policy; **DIAG** optional diagnostic; **OPT** optimization opportunity ([register](optimization-opportunities.md)); **PHYS** unresolved physical hardware requirement. A routine is not mandatory merely because the original firmware executes it.
+
+Evidence classes: *phys* physically observed (OBS-001); *exec* executed original instructions under the declared emulation models; *static* static firmware instructions; *src* source correspondence; *anal* analytically derived; *hyp* hypothetical or unresolved.
+
+### 0.1 Requirement classification
+
+| Operation | Classification | What a replacement must do | Evidence |
+|---|---|---|---|
+| Boot ROM entry (block 0 at `0xb4060000`, A32) | HW, PHYS | Provide a ROM-acceptable first stage; entry state, ROM checks and inherited SP/CPSR/CP15 are unmeasured | exec, static; ROM contract hyp |
+| SRAM ownership and stack | HW, PHYS | Own a private SRAM stack and data area; do not rely on ROM workspace until the ROM extent is known | exec (§3) |
+| Timer 0 (`timer_init`), delays | HW | Initialize a time base before any timed wait | exec (CLK-007) |
+| UART3 115200 (`uart_init`) | DIAG, PHYS | Optional early console; pads and voltage of an external connection are **unverified** | exec (UART-004), phys only for the kernel console ttyS3 |
+| Clock and reset (CMU gates, DEVPLL, DDRPLL) | HW | Program the clocks the next consumer needs; values are the stock ones under synthetic responses | exec, src |
+| PMIC (ATC2603C over I2C) configuration | HW, PHYS | Required before DRAM on the stock path; electrical effects are unmeasured, so copy only the stock writes | exec under synthetic PMIC |
+| DRAM configuration and training (DDR3, 468 MHz, stock record) | HW, PHYS, OPT | Required; reproduce the stock sequence and timing formulas; training outcome is modeled | exec, static, anal (§8–§10) |
+| Memory capacity determination | HW, POLICY | Derive and validate capacity; publish it to the kernel through `/memory` | exec (240-run selector matrix) |
+| Memory test and diagnostics | DIAG | Optional; stock behaviour on failure is weak (§16) | exec |
+| SD controller and storage read | HW, COND | Needed to load the next stage; slot/controller mapping SD2 = `0xb0238000` (OBS-001) | exec, phys |
+| AFI block and `bootloader.ini` write-back | ORIG | Needed only by the vendor U-Boot; omit with a new second stage. The SFVD write-back path must never run on a test card | exec, static |
+| app.bin (CHIPID exchange, SFVD policy, U-Boot target passing) | ORIG, POLICY | Needed only while the vendor U-Boot is used through it; possible pad/clock side effects are listed in §12 | exec, static |
+| U-Boot runtime memory ownership | ORIG | Only while the vendor U-Boot runs: carve-outs, stack, retained `gd->env_addr` | exec (Part 4) |
+| Display carve-outs (kinfo, framebuffer) | COND, OPT | Only for the vendor kernel / splash; a modern kernel uses its own reservations | exec (Part 4) |
+| Payload loading and validation | LX, POLICY | Load kernel, initrd and DT with integrity checks and overflow-safe placement | exec (handoff) |
+| Linux device-tree preparation | LX, POLICY | `/memory`, `/chosen` (bootargs, initrd bounds), reservations covering the **final** DT size and initrd | exec (handoff), anal |
+| ARM Linux handoff | LX | See §0.3 | exec (handoff), src (booting.rst) |
+| Watchdog | COND | No write to the watchdog block (`0xb0020600`) appears among the 186 MMIO words written from cold boot to the Linux entry; a replacement must not leave one armed without a kernel driver | exec (fallback-recorded MMIO), hyp for ROM state |
+| Interrupt state | LX | CPU IRQ/FIQ masked at entry. The GIC CPU-interface (`0xb0020100`, `0xb0020104`) and distributor control (`0xb0021000`) words are written before Linux; the kernel's GIC driver re-initializes them | exec |
+| DMA state | LX | Quiesce DMA-capable devices before entry; model shows no pending DMA at the entry | exec (modeled), PHYS |
+
+### 0.2 Hardware state inherited by Linux on the stock chain
+
+The MMIO words named here come from the handoff evidence `boundary.mmio_written_ever`: the 186 words written through the loader/runtime MMIO handlers from cold boot to the Linux entry. Devices served by dedicated models (the SD controller, for example) are not listed there, so absence from that list proves nothing for them.
+
+
+| Area | State at the Linux entry | Evidence class |
+|---|---|---|
+| DRAM | Initialized and trained by the loader; 256 MiB published (`/memory reg = <0 0x10000000>`) | exec (modeled training), phys (OBS-001 256 MiB) |
+| CPU | Core 0 only, A32 SVC, IRQ/FIQ/abort masked, MMU, D-cache and I-cache off, branch prediction on (SCTLR `0x00c5087a`), VBAR at relocated U-Boot | exec |
+| Secondary cores | Not started by the bootloader; the vendor kernel starts three more (OBS-001) | phys, hyp for reset state |
+| Clock controllers | Loader-set CPU/DEV/DDR PLLs and gates; U-Boot changes some gates for MMC and display | exec under synthetic responses |
+| Reset controllers | Deasserted for the blocks the loader and U-Boot use (timer, UART3, SD, DDR) | exec |
+| Interrupt controller | GIC CPU-interface control/priority-mask and distributor control written before Linux (values in the trace); CPU interrupts masked | exec |
+| Timers | Timer 0 running (loader); U-Boot uses it | exec |
+| UART and pin mux | UART3 enabled at 115200 without pin-mux writes by the loader; kernel console ttyS3 | exec, phys (cmdline) |
+| SD controller | SD2 controller left configured after the last read; no transfer pending (modeled) | exec (model), PHYS |
+| Power domains | Whatever the ROM, loader and U-Boot enabled; not individually established | hyp |
+| Display | U-Boot splash: framebuffer at `0x0fc00000` (640×480×4), kinfo at `0x0fb00000`; scanout state unmodeled (no HDMI) | exec, hyp |
+| PMIC and regulators | Loader configuration through I2C1 (`0xb0174000`) under synthetic responses | exec (model), PHYS |
+
+### 0.3 Linux entry contract
+
+| Requirement | Upstream ARM Linux (`Documentation/arch/arm/booting.rst` at the pinned revision `adc21867`) | Observed stock handoff (Koriki SD2, continuous execution from checkpoint I) |
+|---|---|---|
+| Entry | Jump to the first kernel instruction, ARM state even for a Thumb-2 kernel | `pc = 0x8000`, A32 |
+| r0 / r1 / r2 | r0 = 0; r1 = machine type, all ones recommended for DT-only; r2 = physical DTB address | 0 / 0 / `0x03800000` (r1 = 0 is permitted but not the DT-only recommendation) |
+| Mode | SVC (or HYP on virtualization-capable CPUs; Cortex-A9 has none) | SVC |
+| Interrupts | All IRQs and FIQs disabled | IRQ, FIQ and asynchronous aborts masked |
+| MMU / caches | MMU off, D-cache off, I-cache either | All off (after `cleanup_before_linux` flush) |
+| DTB | 64-bit aligned, outside the decompressor's reach, inside low memory; suggested just above 128 MiB | `0x03800000`, totalsize `0x7080`, outside the decompression workspace (ends ≈ `0x01060b34`) |
+| zImage | In the first 128 MiB; above 32 MiB avoids a relocation | Used in place at `0x8000` (relocates itself; OPT-009) |
+| initramfs | Outside the decompressor's reach, inside low memory | `[0x02000000, 0x023a43b1)`, in `/chosen` and `/memreserve/` |
+| DMA | Quiesce all DMA-capable devices | No pending DMA in the model; physical controller state unverified |
+| Memory description | Pass the size and location of RAM | `/memory = [0, 256 MiB)` |
+
+The legacy behaviour is a working reference, not a specification for a modern kernel: a modern DT-only kernel should receive r1 = `0xffffffff`, a DT that reserves its own final size, and a zImage placed to avoid relocation.
+
+### 0.4 Safe placement requirements (256 MiB)
+
+From the continuous handoff run ([evidence](../evidence/firmware/uboot-linux-handoff.json), `placement`):
+
+| Range | Use | Requirement |
+|---|---|---|
+| `[0x00004000, 0x00008000)` | Linux initial page table (`TEXT_OFFSET` 0x8000) | Keep free of payloads (anal) |
+| `[0x00007fc0, 0x00550e20)` | uImage container (64-byte header + zImage) | Loaded file; kernel entry `0x8000` (exec) |
+| `[0x00008000, ≈0x01060b34)` | Decompressed kernel `0xaffd14` bytes plus self-relocated decompressor and headroom | Nothing else may live here at entry (anal, upper bound) |
+| `[0x01ffffc0, 0x023a43b1)` | initrd container; payload from `0x02000000` | Reserve the payload exactly; publish in `/chosen` (exec) |
+| `[0x03800000, 0x03807080)` | Final DT | Reserve the final size, rounded to 4 KiB (`0x8000`); stock reserves only `0x7000` (exec, OPT-001) |
+| `[0x0fb00000, 0x0fc00000)` and `[0x0fc00000, 0x10000000)` | kinfo and framebuffer carve-outs (vendor kernel) | Only if the kernel consumes them (exec, OPT-003) |
+| U-Boot stack, heap, relocated image above `0x0debd4b8` | Live only until the jump | Free for Linux after entry (the kernel never returns) |
+
+Distinguish the quantities: kernel file size 5,541,472 bytes (container) → payload 5,541,408 bytes (zImage) → decompressed 11,533,588 bytes → workspace ≈ 16.4 MiB from `0x8000` (temporary). The initrd file is 3,818,481 bytes, its payload 3,818,417 bytes; the kernel frees it after unpacking (OBS-001: 3728 KiB). The DT file is 28,111 bytes, grows in place to 28,800 bytes (data ends at 28,303); its stock reservation is 28,672 bytes.
+
+### 0.5 Two development paths
+
+**Path 1 — modern Linux on the existing bootloader.** Keep ROM → loader → app.bin → vendor U-Boot 2015.04 unchanged on a spare card. The loader reads `uEnv.txt` from FAT partition 1, then `uImage` (legacy uImage, uncompressed type, load = entry = `0x8000`, CRC-checked), `ramdisk.img` (legacy RAM-disk uImage) and `kernel.dtb`, and runs `bootm 0x7fc0 0x1ffffc0 0x03800000`. Constraints: legacy uImage container only (no FIT observed); in-place placement (`initrd_high`/`fdt_high` = `0xffffffff`); kernel ≤ the space below the initrd (≈ 31.9 MiB container, minus decompression workspace); the vendor `owl_boot_fdt_setup` rewrites `bootargs` (console=ttyS3, `androidboot.*`, `boot_dev=`) and `image_setup_libfdt` rewrites `/memory`, `/chosen` and the reservation map in the supplied DT; DT growth ≤ `0x3000`. Conflicts with modern conventions: r1 = 0 instead of all ones, DT self-reservation smaller than the blob, inherited vendor clock/pin state, vendor bootargs appended. The uEnv.txt `bootargs`/`uenvcmd` are the supported customization hooks.
+
+**Path 2 — independent bootloader.** Minimum Boot ROM contract (§2), private SRAM stack (§3), timer and optional UART (§4–5), PMIC writes (§6), DRAM init with the stock record and timing formulas (§8–§10), SD read of a defined layout (§14), payload placement per §0.4, and the entry contract §0.3. Outstanding physical dependencies: ROM entry state and acceptance checks, PMIC electrical effects, real DRAM training results, SD electrical/clock state, UART pad access.
+
+The paths are independent: path 1 tests kernel compatibility without risking the early boot; path 2 replaces the proprietary chain progressively, starting with the components whose duties are fully established (U-Boot, then app.bin, then the loader).
+
 ## 1. Scope and evidence
 
 The source research baseline is verified PR #9 head `c525a28bd4fb1b758e5a784075e3c6a0a91d9edc`. Its tree matches the initial local research checkout byte for byte. The common bootloader instruction region is identified by SHA-256 `6b17b88c92e4d9f90f3f123e4a340b692d001bada4f78f24889481b73adf6ea9`. Whole-image hashes, config values, and downstream component hashes are in the structured contract and the [acquisition manifest](../evidence/firmware/acquisitions.json).
@@ -311,7 +403,7 @@ app.bin saves its incoming target at `0xb4060018`, enters masked SVC mode using 
 
 The live trace reaches U-Boot with a verified image, exact AFI, transferred pin-mux word and CPU snapshot. Subsequent consumers are bounded invocations in reconstructed contexts. The runtime startup, relocated globals and full reservation state have not been executed continuously.
 
-A targeted reading of the pinned Koriki payload anchors these static startup facts. They apply to the audited image hash only.
+A targeted reading of the pinned Koriki payload anchors these static startup facts. They apply to the audited image hash only. The [static U-Boot runtime reference](uboot-runtime-reference.md) extends that audit to all five releases and identifies the reservation formulas and structure footprints. The opt-in PR #10 continuation verifies the pre-relocation formulas against the original dispatcher and live AFI on all five pinned releases under synthetic hardware models. [Continuous U-Boot startup](../reports/uboot-pre-relocation-reconstruction.md) The relocation stage continues the same machine through the original copy, all relocation records, BSS clear and the runtime schedule to the command loop. It also identifies the retained `gd->env_addr` reference into the original image that a replacement bootloader must either preserve or relocate. [Continuous relocation and runtime](../reports/uboot-relocation-reconstruction.md)
 
 | Site | Static behavior | Outstanding compatibility requirement |
 |---|---|---|
@@ -322,6 +414,19 @@ A targeted reading of the pinned Koriki payload anchors these static startup fac
 | `0x05003f84` and AFI getters | In the bounded invocation the exact AFI is read and `gd+0x34` receives RAM size | Fixed helper addresses for GD/SP and modeled board data are test fixtures. Verify their real allocation and the embedded U-Boot DT lifecycle |
 
 The remaining bounded calls exercise boot flags, early MMC registration, part of environment initialization, FDT fixups and cleanup with the embedded DT, selected inputs and stubs. Runtime board initialization, reservations and the complete relocation path remain explicit compatibility blockers. A separately designed second stage needs an agreed entry mode and stack ownership, supported image type, versioned boot source/board/memory parameters, and reservations for still-live regions. It can use that interface without the proprietary AFI, INI or app.bin once all relevant compatibility duties are addressed. [Startup landmarks](../evidence/firmware/boot-initialization-trace.json) · [Bounded consumer methods](boot-chain-emulation.md)
+
+### 13a. Runtime memory ownership (PR #10 Part 4)
+
+The original runtime's memory obligations are now instruction-backed for the ten reference runs. They are listed in the [layout reference](boot-memory-layout.md) and [report](../reports/uboot-memory-ownership-reconstruction.md). A compatible second stage that hands over to the same kernel must account for the following:
+
+| Obligation | Original behaviour | Requirement for a replacement |
+|---|---|---|
+| Display carve-outs | kinfo at `ram_size − 5 MiB` (1 MiB) and framebuffer at `DMM size − 4 MiB` (4 MiB, 640×480×4 active), written by U-Boot | Place and preserve them where the kernel expects them. Keep them out of any allocator. The original allocator does not exclude them (synthetic calls reach, clear and trim them). |
+| 128 MiB boards | Framebuffer address uses a 256 MiB floor and is outside RAM | Derive both carve-outs from the validated RAM size |
+| Default environment | `gd->env_addr` still points into the original image at I | Do not reuse the original image while that pointer can be dereferenced |
+| Stack | Up to ~257 KiB of SVC stack in environment init (two 128 KiB DMA buffers) | Reserve stack space for it, or avoid on-stack DMA buffers |
+| Allocator requests | `sbrk` zeroes before its range check; `calloc` has no overflow check; `calloc` trusts that the arena beyond the old top is zero | Do not inherit these behaviours |
+| LMB at `bootm` | `memory [0, top)`, `reserved [SP − 4 KiB, top)`; empty board hook. At the Linux entry it also reserves the kernel `[0x8000, +0x548e20)`, initrd `[0x2000000, +0x3a43b1)` and FDT `[0x3800000, +0x7080)` | Payload placement is analysed in §0.4 (continuous run to the Linux entry, PR #10 closeout) |
 
 ## 14. Storage and executable policy
 
@@ -346,13 +451,13 @@ Use a valid 8-byte-aligned FDT in accessible low memory, outside the decompresso
 
 | Property | Koriki SD2 reference |
 |---|---|
-| Executed jump | First-instruction boundary at `0x8000`; r0=0, r1=0, r2=`0x03800000` |
+| Executed jump | First-instruction boundary at `0x8000`; r0=0, r1=0, r2=`0x03800000`. PR #10 closeout: reproduced by **continuous** original execution from checkpoint I through the command loop and `bootm` (3,642,606 blocks, no intercepted routine); every listed property matches except the GPIOC6-strap bootargs token ([handoff evidence](../evidence/firmware/uboot-linux-handoff.json)) |
 | CPU state | A32 SVC, IRQ/FIQ masked, MMU and both caches modeled off after actual cleanup path |
 | RAM bank | `[0,0x10000000)` from AFI-derived bounded board data |
 | FDT | `0x03800000`, final totalsize 28800 (`0x7080`). U-Boot reserved `[0x03800000,+0x7000)` before its last fixups, so the reservation does not cover the final 0x80 bytes; reserve the final size in an independent loader |
 | Initrd payload | `[0x02000000,0x023a43b1)`; 64-byte legacy header before payload |
-| Bootargs | OBS-001-matching `console=ttyS3` and `boot_dev=sd2`, with modeled GPIOC6 high and SN absent |
-| Gaps | Physical cache/coherency behavior, actual U-Boot reservation map, zImage self-relocation and execution, SMP/timer/IRQ/DT/storage support for a future kernel |
+| Bootargs | OBS-001-matching `console=ttyS3` and `boot_dev=sd2`, with modeled GPIOC6 high and SN absent. The continuous run's runtime models GPIOC6 low, so its bootargs lack `allenS500=1` (model input, not a firmware difference) |
+| Gaps | Physical cache/coherency behavior, zImage self-relocation and execution, SMP/timer/IRQ/DT/storage support for a future kernel. The actual U-Boot reservation map is now executed (§13a) |
 
 The actual helper invokes FDT fixups with modeled board data and reservations. The cleanup call masks IRQ/FIQ, disables and invalidates instruction state, flushes data state and clears SCTLR.C/M before the transfer. The kernel is intercepted at the first instruction. This is useful as a reference layout and interface. The selected modern kernel requires independent entry, memory, device tree, timer, interrupt controller, MMC and SMP audit. The upstream boot protocol was checked at the exact revision recorded in the source ledger. [Unified kernel handoff](../reports/unified-boot-chain-reconstruction.md#16-linux-entry) · [ARM Linux boot protocol at the pinned upstream revision](https://github.com/torvalds/linux/blob/adc218676eef25575469234709c2d87185ca223a/Documentation/arch/arm/booting.rst)
 

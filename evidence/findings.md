@@ -2051,3 +2051,243 @@ Evidence:
 - [koriki-v1.0-release / evidence/firmware/unified-boot-chain.json, scenarios, stage_graph and obs_001](https://github.com/rg35xx-cfw/Koriki/releases/tag/koriki_rg35xx_v1.0)
 
 Limits: Uses synthetic ROM, PMIC, GPIO, DRAM and CHIPID responses. U-Boot startup, its real relocation and board state, and Hush are modeled boundaries. OBS-001 constrains the kernel-side handoff fields. The kernel was not executed.
+
+## BOOT-030
+
+All five pinned images load A32 startup from 0x05000040. The four distinct payload identities share the checked reservation order and constants. The board and global data footprints are 0x50 and 0xa8 bytes. The runtime malloc arena is 0x2040000 bytes below the relocation destination.
+
+**Confidence:** strongly-supported · **Scope:** release-binary · **Validation:** reproducible-static-analysis
+
+Evidence:
+
+- [koriki-v1.0-release / evidence/firmware/uboot-static-analysis.json, init_f, fields, and reservations](https://github.com/rg35xx-cfw/Koriki/releases/tag/koriki_rg35xx_v1.0)
+
+Limits: Absolute runtime placement, initial peripheral responses and stack high-water mark remain open. Structure fields outside observed accesses are incomplete.
+
+## BOOT-031
+
+The A32 relocation loop copies 8 bytes per iteration and applies ELF32 Rel records of type 23. The December payloads copy 4 bytes past their nominal copy end into the linked BSS overlay. That extra word belongs to the source relocation table and is covered by the later relocated BSS zeroing loop.
+
+**Confidence:** strongly-supported · **Scope:** release-binary · **Validation:** reproducible-static-analysis
+
+Evidence:
+
+- [koriki-v1.0-release / evidence/firmware/uboot-static-analysis.json, bounds and relocations](https://github.com/rg35xx-cfw/Koriki/releases/tag/koriki_rg35xx_v1.0)
+
+Limits: The source and destination ranges, return link and fixups are statically reconstructed. The original relocation transition was not executed.
+
+## BOOT-032
+
+Koriki SD2 retains a 0x7000 DTB self-reservation. The shrink helper writes that entry, then the initrd path adds 0x80 to totalsize and requests the larger LMB reservation before editing initrd properties.
+
+**Confidence:** strongly-supported · **Scope:** release-binary · **Validation:** reproducible-static-analysis
+
+Evidence:
+
+- [koriki-v1.0-release / evidence/firmware/uboot-static-analysis.json, linux and fdt_discrepancy](https://github.com/rg35xx-cfw/Koriki/releases/tag/koriki_rg35xx_v1.0)
+
+Limits: The observed DTB self-reservation and the requested LMB interval are different records. Full runtime LMB state, collision analysis and physical consequences are unresolved.
+
+## BOOT-033
+
+All five pinned U-Boot images execute original CPU startup and all 35 early initializer calls from the live app.bin transfer on both modeled SD0 and SD2 paths. Actual GD, BD, AFI-derived RAM, reservations and copies lead to a reproducible checkpoint before the relocation branch.
+
+**Confidence:** strongly-supported · **Scope:** release-binary · **Validation:** reproducible-emulation
+
+Evidence:
+
+- [koriki-v1.0-release / evidence/firmware/uboot-startup.json, reference matrix and checkpoints](https://github.com/rg35xx-cfw/Koriki/releases/tag/koriki_rg35xx_v1.0)
+
+Limits: Continuous original firmware execution under Unicorn and synthetic ROM, RAM and peripheral models. Physical CPU state, cache behavior and relocation execution remain unverified.
+
+## BOOT-034
+
+The SD0/SD2 loader transfers one sector beyond the minimum legacy-container rounding for all pinned images. The original padded control FDT copy reads 0xd4c bytes beyond that transfer for December and 0xd80 for March-family payloads.
+
+**Confidence:** strongly-supported · **Scope:** release-binary · **Validation:** reproducible-emulation
+
+Evidence:
+
+- [koriki-v1.0-release / evidence/firmware/uboot-startup.json, loaded_bounds, FDT provenance and padding controls](https://github.com/rg35xx-cfw/Koriki/releases/tag/koriki_rg35xx_v1.0)
+
+Limits: Unknown DRAM patterns affect the copied padding hash. The tested tree, allocation and instruction results agree through pre-relocation. Physical RAM contents and later uses remain open.
+
+## BOOT-035
+
+All five pinned U-Boot images execute their original relocation routine from the live pre-relocation checkpoint on both modeled SD0 and SD2 paths. The copy, all 6,596 (December) or 6,602 (March family) R_ARM_RELATIVE records, the relocated return, VBAR update and BSS clear match an independent reference model in all ten reference runs.
+
+**Confidence:** strongly-supported · **Scope:** release-binary · **Validation:** reproducible-emulation
+
+Evidence:
+
+- [koriki-v1.0-release / evidence/firmware/uboot-relocation.json, reference matrix, copy, fixups and bss_result](https://github.com/rg35xx-cfw/Koriki/releases/tag/koriki_rg35xx_v1.0)
+
+Limits: Unicorn executes relocated code coherently. Physical cache, TLB and branch-predictor visibility are not established.
+
+## BOOT-036
+
+The December copy loop transfers 0xa0590 bytes for a 0xa058c nominal span. The extra word is the first relocation record's r_offset, lands at the first relocated BSS word and is cleared by the original BSS loop.
+
+**Confidence:** strongly-supported · **Scope:** release-binary · **Validation:** reproducible-emulation
+
+Evidence:
+
+- [koriki-v1.0-release / evidence/firmware/uboot-relocation.json, stock-221203 and stock-221223 copy and bss_result](https://github.com/rg35xx-cfw/Koriki/releases/tag/koriki_rg35xx_v1.0)
+
+Limits: Emulated memory contents only.
+
+## BOOT-037
+
+After relocation, board_init_r runs the 28-slot runtime schedule. Slots 0-26 return zero and slot 27 first enters main_loop on all ten SD0/SD2 references, under declared I2C/PMIC, SD/DMA, power-gate and reset-hypothesis models. The firmware reads both environment copies from the card, rejects them and uses its default environment.
+
+**Confidence:** strongly-supported · **Scope:** release-binary · **Validation:** reproducible-emulation
+
+Evidence:
+
+- [koriki-v1.0-release / evidence/firmware/uboot-relocation.json, runtime_schedule, storage and peripherals](https://github.com/rg35xx-cfw/Koriki/releases/tag/koriki_rg35xx_v1.0)
+
+Limits: PMIC ADC, HDMI hot-plug and other reset values are hypotheses that steer firmware decisions. The display, SD and PMIC electrical behavior is not validated. No command or boot script is executed.
+
+## BOOT-038
+
+gd->env_addr keeps the linked default_environment address 0x0507901f after relocation because CONFIG_SYS_EXTRA_ENV_RELOC is not set. During environment init the relocated env_get_char reads the default environment text from the original image, so that image interval must remain intact until the slot completes.
+
+**Confidence:** strongly-supported · **Scope:** release-binary · **Validation:** reproducible-emulation
+
+Evidence:
+
+- [koriki-v1.0-release / evidence/firmware/uboot-relocation.json, stale_original_image and the runtime-out-of-bounds control](https://github.com/rg35xx-cfw/Koriki/releases/tag/koriki_rg35xx_v1.0)
+
+Limits: Lifetime established through the command-loop boundary only.
+
+## BOOT-039
+
+The display driver sizes memory from DDR controller register 0xb0290028 with a 256 MiB floor and ignores gd->ram_size. At 256 MiB the framebuffer (0x0fc00000) and kinfo (0x0fb00000) lie inside U-Boot's reserved malloc arena. In the synthetic 128 MiB model the framebuffer memset writes beyond RAM.
+
+**Confidence:** strongly-supported · **Scope:** release-binary · **Validation:** reproducible-emulation
+
+Evidence:
+
+- [koriki-v1.0-release / evidence/firmware/uboot-relocation.json, heap_ownership, peripherals and the 128m scenarios](https://github.com/rg35xx-cfw/Koriki/releases/tag/koriki_rg35xx_v1.0)
+
+Limits: 128 and 512 MiB are synthetic emulator configurations, not confirmed RG35XX parts. This is an overlapping reservation: allocation lifetimes (free, realloc, chunk metadata) are not observed, so no collision with a live allocation is demonstrated. No observed allocation result reached the display interval before main_loop.
+
+## BOOT-040
+
+The runtime SVC stack grows about 257 KiB below the reserved startup SP into memory no startup reservation covers, because the environment-init slot places a 128 KiB read buffer on the stack. The 0x1410-byte exception-stack reservation is not used by it.
+
+**Confidence:** strongly-supported · **Scope:** release-binary · **Validation:** reproducible-emulation
+
+Evidence:
+
+- [koriki-v1.0-release / evidence/firmware/uboot-relocation.json, stack and per-slot stack_low](https://github.com/rg35xx-cfw/Koriki/releases/tag/koriki_rg35xx_v1.0)
+
+Limits: Depth measured at basic-block boundaries through the command-loop boundary under the declared models.
+
+## BOOT-041
+
+All four distinct U-Boot payloads embed the same dlmalloc 2.6.6 (U-Boot 2015.04) allocator: sbrk, mem_malloc_init, malloc_trim, free, malloc with malloc_extend_top inlined, calloc, memalign and realloc have identical address-normalized instruction fingerprints; only literal-pool global addresses differ. valloc, pvalloc, malloc_usable_size, mallinfo, CONFIG_SYS_MALLOC_F and malloc_bin_reloc are not linked.
+
+**Confidence:** strongly-supported · **Scope:** release-binary · **Validation:** reproducible-emulation
+
+Evidence:
+
+- [koriki-v1.0-release / evidence/firmware/uboot-allocator.json, releases and canonical_fingerprints](https://github.com/rg35xx-cfw/Koriki/releases/tag/koriki_rg35xx_v1.0)
+
+Limits: Static structure plus executed calls; source names are correspondences to the pinned common/dlmalloc.c.
+
+## BOOT-042
+
+For all ten release/medium references, every allocator operation from board_init_r to the first main_loop entry was observed through the continuation guard (H to I) and the end state equals the committed checkpoint I (machine and all trace digests). The decoded heap at I passes the independent chunk/bin verifier with no finding and reconciles exactly with the operation history (every in-use chunk is a live object and vice versa). Every non-allocator store, classified over its complete extent, lies in a live object's requested range or above the break; none touched chunk headers, freed memory or padding. The same holds through the command-loop continuation to bootm, with the H to I history carried forward.
+
+**Confidence:** strongly-supported · **Scope:** release-binary · **Validation:** reproducible-emulation
+
+Evidence:
+
+- [koriki-v1.0-release / evidence/firmware/uboot-allocator.json, references](https://github.com/rg35xx-cfw/Koriki/releases/tag/koriki_rg35xx_v1.0)
+
+Limits: Declared models; card contents steer the splash path (10 MiB memalign kept live, 10 MiB temporary malloc freed and trimmed on Koriki and 20231014; absent on the 1 GiB stock images).
+
+## BOOT-043
+
+Display memory is placed independently of the allocator: kinfo = gd->ram_size - (fb_heap_size + kinfo_heap_size) from /reserved/tiny (4 + 1 MiB) and the framebuffer = (DMM 0xb0290028 bits 8..10 + 1) * 256 MiB - fb_heap_size; the U-Boot clear is memset(0x0fc00000, 0, 0x12c000) (640x480x4). Both lie inside the dlmalloc arena above the break. No exclusion mechanism was found in the allocator: the arena bounds, break and bins do not account for them.
+
+**Confidence:** strongly-supported · **Scope:** release-binary · **Validation:** reproducible-emulation
+
+Evidence:
+
+- [koriki-v1.0-release / evidence/firmware/uboot-memory-layout.json, display and references](https://github.com/rg35xx-cfw/Koriki/releases/tag/koriki_rg35xx_v1.0)
+
+Limits: kinfo structure extent (0x388) is from source; the 4 MiB framebuffer reservation also covers the relocated monitor and page table, which only the kernel-facing carve-out claims.
+
+## BOOT-044
+
+Synthetic stress calls of the original allocator from a branch of checkpoint I show the display memory is allocator-reachable: an allocation can end exactly at kinfo and the next top-chunk header is then written at kinfo+4; memalign(1 MiB) returns kinfo itself; calloc over kinfo clears 0x388 bytes of it; a request spanning the framebuffer returns it, calloc of that range returns 564,402 non-zero framebuffer bytes, and freeing it lets malloc_trim memset the active framebuffer to zero. A guard that prohibits the framebuffer stops that memset at its first store.
+
+**Confidence:** strongly-supported · **Scope:** release-binary · **Validation:** reproducible-emulation
+
+Evidence:
+
+- [koriki-v1.0-release / evidence/firmware/uboot-allocator.json, stress](https://github.com/rg35xx-cfw/Koriki/releases/tag/koriki_rg35xx_v1.0)
+
+Limits: Synthetic stress experiments, not ordinary boot: at checkpoint I the break is 18.2 MiB (March family) or 28.2 MiB (December family) below kinfo; the March family's transient slot-19 peak comes within 8.2 MiB.
+
+## BOOT-045
+
+The compiled sbrk zeroes memory before its range check when the increment is negative. A malloc request of 0x7ffffff0 bytes makes malloc_extend_top pass sbrk an increment of 0x80001000, which sbrk treats as negative and memsets from far beyond RAM; the guard stops it at its first out-of-bounds store. Requests with bit 31 set are refused before rounding; calloc does not check the multiplication for overflow.
+
+**Confidence:** strongly-supported · **Scope:** release-binary · **Validation:** reproducible-emulation
+
+Evidence:
+
+- [koriki-v1.0-release / evidence/firmware/uboot-allocator.json, stress request-* and calloc-product-wrap](https://github.com/rg35xx-cfw/Koriki/releases/tag/koriki_rg35xx_v1.0)
+
+Limits: Synthetic inputs; no observed firmware caller makes such requests.
+
+## BOOT-046
+
+Continuing original instructions from checkpoint I reaches bootm LMB set-up on both families: Koriki SD2 reads uEnv.txt, uImage (5,541,472 bytes, DMA to 0x7fc0), ramdisk.img and kernel.dtb before bootm_start; stock 221203 SD2 reaches it after partition-table errors. The live LMB is images+0xc4 in relocated BSS with memory [0, 0x10000000) and one reservation [SP - 0x1000, 0x10000000); board_lmb_reserve is the empty weak default. The analytical lib/lmb.c model agrees with that table and with 9 isolated original-instruction LMB cases per family.
+
+**Confidence:** strongly-supported · **Scope:** release-binary · **Validation:** reproducible-emulation
+
+Evidence:
+
+- [koriki-v1.0-release / evidence/firmware/uboot-lmb.json](https://github.com/rg35xx-cfw/Koriki/releases/tag/koriki_rg35xx_v1.0)
+
+Limits: Declared storage and peripheral models; heap, framebuffer and kinfo are covered only because they lie above SP; nothing below SP is reserved.
+
+## BOOT-047
+
+Continuing original U-Boot instructions from the verified checkpoint I on Koriki v1.0 SD2 (256 MiB model) through the command loop and the whole of bootm, with no intercepted routine, reaches the first kernel instruction at 0x8000 after 3,642,606 blocks with r0=0, r1=0, r2=0x03800000, A32 SVC, IRQ/FIQ/abort masked and SCTLR M/C/I clear. This reproduces the bounded PR #9 handoff (BOOT-017/BOOT-022) in every compared property except the GPIOC6 strap token allenS500=1 and the FDT digest that contains it. At the entry the bootm LMB reserves the kernel [0x8000,+0x548e20), the initrd [0x2000000,+0x3a43b1), the FDT [0x3800000,+0x7080) and [SP-0x1000, 0x10000000); the kernel and initrd bytes equal the card files; no pending DMA; the heap reconciles with the carried-forward allocator history.
+
+**Confidence:** strongly-supported · **Scope:** release-binary · **Validation:** reproducible-emulation
+
+Evidence:
+
+- [koriki-v1.0-release / evidence/firmware/uboot-linux-handoff.json](https://github.com/rg35xx-cfw/Koriki/releases/tag/koriki_rg35xx_v1.0)
+
+Limits: Declared runtime models (GPIOC6 strap read low, immediate DMA, coherent memory, no caches, no HDMI); one representative scenario; decompression and later kernel behaviour are not executed.
+
+## BOOT-048
+
+The 0x7000 FDT self-reservation versus the 0x7080 final totalsize on Koriki SD2 is an undersized reservation of padding only: in the continuous run the blob data (reservation map, struct and strings blocks) ends at offset 0x6e8f, no store touches [0x03807000, 0x03807080) (its page is never mapped), and U-Boot's own LMB reserves the full 0x7080. No overlapping allocation or corrupting write is observed; a future collision could affect only unused bytes inside totalsize. An independent bootloader must reserve the final totalsize (rounded to 4 KiB).
+
+**Confidence:** strongly-supported · **Scope:** release-binary · **Validation:** reproducible-emulation
+
+Evidence:
+
+- [koriki-v1.0-release / evidence/firmware/uboot-linux-handoff.json](https://github.com/rg35xx-cfw/Koriki/releases/tag/koriki_rg35xx_v1.0)
+
+Limits: Emulated execution of one scenario; what a given kernel does with bytes inside totalsize but outside the declared blocks is not tested.
+
+## BOOT-049
+
+On the way to the Linux entry the stock Koriki U-Boot calls v7_dcache_inval_range on a heap DMA buffer that is not cache-line aligned (0x0e8c9760..0x0e8c9960; the vendor serial-number read, which then reports "read SN failed") and prints its own misalignment errors. On cached hardware a partial-line invalidate can discard adjacent dirty data; emulation (coherent memory, no caches) cannot show the effect. A replacement bootloader must align DMA buffers to the cache line.
+
+**Confidence:** strongly-supported · **Scope:** release-binary · **Validation:** reproducible-emulation
+
+Evidence:
+
+- [koriki-v1.0-release / evidence/firmware/uboot-linux-handoff.json](https://github.com/rg35xx-cfw/Koriki/releases/tag/koriki_rg35xx_v1.0)
+
+Limits: Consequence is analytical; no physical observation.

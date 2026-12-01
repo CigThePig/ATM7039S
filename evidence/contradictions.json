@@ -284,5 +284,15 @@
     ],
     "status": "Resolved by instruction reading and execution (PR #9). The labels are stub descriptions recorded in committed stock-boot-chain.json evidence and are left unchanged as history; the stubs mean those routines never execute in boot_chain.loader_main, which is why its boot-path runs cannot show code-dependent pre-DRAM behaviour.",
     "next_validation": "None needed offline."
+  },
+  {
+    "id": "C-UBOOT-FDT-LOAD",
+    "issue": "Minimum container rounding versus sector extent actually transferred before the control FDT copy",
+    "findings": [
+      "BOOT-030",
+      "BOOT-034"
+    ],
+    "status": "Resolved for the pinned loader transfers. The original count uses ceil(payload_size / 512) + 1 and loads an extra sector beyond minimum container rounding. Unknown DRAM still supplies the tail of the copy.",
+    "next_validation": "Check later consumers of the copied padding during post-relocation initialization."
   }
 ]

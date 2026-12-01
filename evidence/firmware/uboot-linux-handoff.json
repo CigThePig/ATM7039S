@@ -1,0 +1,2131 @@
+{
+ "access_check": {
+  "declaration": "evidence/firmware/unified-boot-chain.json boot-files and environment (PR #9 model); stores inside the relocated image and BSS are not classified here (DMA into them is)",
+  "declared_loads": [
+   {
+    "address": 71303168,
+    "content_sha256_at_boundary": "1dd2ae2422c8d611a5e3fe3960fc5a37f050152f49bf5ec5160dc989a1297d4a",
+    "coverage": "complete",
+    "file": "uEnv.txt",
+    "present": true,
+    "sha256": null,
+    "size": 121,
+    "written": [
+     [
+      71303168,
+      71303289
+     ]
+    ]
+   },
+   {
+    "address": 71303168,
+    "coverage": "absent-on-card",
+    "file": "boot.scr",
+    "present": false,
+    "sha256": null,
+    "size": null
+   },
+   {
+    "address": 32704,
+    "content_matches_file": true,
+    "content_sha256_at_boundary": "1b792401ae06904c85441a07f7e3b7fe32e80aef2a85211ef529fefee461f174",
+    "coverage": "complete",
+    "file": "uImage",
+    "present": true,
+    "sha256": "1b792401ae06904c85441a07f7e3b7fe32e80aef2a85211ef529fefee461f174",
+    "size": 5541472,
+    "written": [
+     [
+      32704,
+      5574176
+     ]
+    ]
+   },
+   {
+    "address": 33554368,
+    "content_matches_file": true,
+    "content_sha256_at_boundary": "a64bfd03833d7b748dc4ef8121c3c8245c244993c3fccb97880cfa889ff788a9",
+    "coverage": "complete",
+    "file": "ramdisk.img",
+    "present": true,
+    "sha256": "a64bfd03833d7b748dc4ef8121c3c8245c244993c3fccb97880cfa889ff788a9",
+    "size": 3818481,
+    "written": [
+     [
+      33554368,
+      37372849
+     ]
+    ]
+   },
+   {
+    "address": 58720256,
+    "content_matches_file": false,
+    "content_sha256_at_boundary": "86218a5263ec53d91f3bb3237123993e3e160c024c02606356628158c12ce107",
+    "coverage": "complete",
+    "file": "kernel.dtb",
+    "mutable": true,
+    "present": true,
+    "sha256": "ad4b8b4dd98fbb95bde8854ff0bd9c2e870c3c0c21f27be0122c741f36686f0f",
+    "size": 28111,
+    "written": [
+     [
+      58720256,
+      58748367
+     ]
+    ]
+   },
+   {
+    "address": 58748367,
+    "coverage": "window",
+    "file": "kernel.dtb (in-place growth)",
+    "present": true,
+    "sha256": null,
+    "size": 12288,
+    "window": true,
+    "written": [
+     [
+      58748367,
+      58748559
+     ]
+    ]
+   }
+  ],
+  "guard_violation_count": 0,
+  "guard_violations": [],
+  "unexpected": []
+ },
+ "allocator": {
+  "events": 1553,
+  "live_objects": 302,
+  "objects": 751,
+  "operations": {
+   "free": 432,
+   "malloc": 599,
+   "memalign": 10,
+   "realloc": 510,
+   "sbrk": 2
+  },
+  "outer_operations": {
+   "free": 316,
+   "malloc": 282,
+   "memalign": 10,
+   "realloc": 510
+  },
+  "pending": 0
+ },
+ "arena_writes": {
+  "allocator": {
+   "bytes": 3920,
+   "sites": {},
+   "span_count": 191,
+   "spans": [
+    [
+     233592220,
+     233592224
+    ],
+    [
+     233592236,
+     233592272
+    ],
+    [
+     233592556,
+     233592560
+    ],
+    [
+     233592580,
+     233592584
+    ],
+    [
+     233592604,
+     233592616
+    ],
+    [
+     233592628,
+     233592640
+    ],
+    [
+     233592656,
+     233592672
+    ],
+    [
+     233592772,
+     233592784
+    ],
+    [
+     233592788,
+     233592800
+    ],
+    [
+     233592804,
+     233592816
+    ],
+    [
+     233592820,
+     233592832
+    ],
+    [
+     233592836,
+     233592868
+    ],
+    [
+     233592892,
+     233592904
+    ],
+    [
+     233592924,
+     233592936
+    ],
+    [
+     233592948,
+     233592960
+    ],
+    [
+     233592980,
+     233592992
+    ],
+    [
+     233593044,
+     233593056
+    ],
+    [
+     233593068,
+     233593080
+    ],
+    [
+     233593096,
+     233593112
+    ],
+    [
+     233593116,
+     233593128
+    ],
+    [
+     233593132,
+     233593148
+    ],
+    [
+     233593152,
+     233593168
+    ],
+    [
+     233593176,
+     233593184
+    ],
+    [
+     244086532,
+     244086536
+    ]
+   ],
+   "spans_sha256": "95bbdc473f2c5a3540f85dbb1b2cd2695de085a76338846de984bbc97368308d",
+   "stores": 4706
+  },
+  "bounds": {
+   "by_slot": "complete",
+   "detail_limit": 512,
+   "detail_omitted": 0,
+   "shown_spans": 24,
+   "spans_omitted": {
+    "allocator": 167,
+    "user-live": 176
+   }
+  },
+  "by_slot": [],
+  "detail": [],
+  "user-live": {
+   "bytes": 7116,
+   "sites": {
+    "83906712": 157,
+    "83908152": 132,
+    "83908168": 132,
+    "83908192": 132,
+    "83908208": 132,
+    "83908260": 918,
+    "83909012": 942,
+    "83909032": 942,
+    "83959856": 483,
+    "84163168": 1644,
+    "84163252": 423,
+    "84163964": 542
+   },
+   "span_count": 200,
+   "spans": [
+    [
+     233591480,
+     233591484
+    ],
+    [
+     233592224,
+     233592229
+    ],
+    [
+     233592240,
+     233592268
+    ],
+    [
+     233592536,
+     233592556
+    ],
+    [
+     233592584,
+     233592598
+    ],
+    [
+     233592608,
+     233592628
+    ],
+    [
+     233592632,
+     233592656
+    ],
+    [
+     233592664,
+     233592673
+    ],
+    [
+     233592776,
+     233592780
+    ],
+    [
+     233592792,
+     233592804
+    ],
+    [
+     233592808,
+     233592820
+    ],
+    [
+     233592824,
+     233592833
+    ],
+    [
+     233592864,
+     233592872
+    ],
+    [
+     233592876,
+     233592888
+    ],
+    [
+     233592896,
+     233592904
+    ],
+    [
+     233592908,
+     233592920
+    ],
+    [
+     233592928,
+     233592948
+    ],
+    [
+     233592952,
+     233592960
+    ],
+    [
+     233592964,
+     233592976
+    ],
+    [
+     233592984,
+     233593044
+    ],
+    [
+     233593048,
+     233593068
+    ],
+    [
+     233593072,
+     233593096
+    ],
+    [
+     233593104,
+     233593109
+    ],
+    [
+     233593120,
+     233593125
+    ]
+   ],
+   "spans_sha256": "4c7c1e2bcd5b9d28636c81c3b74ce387edca4faff224201185e06ea3c3e49d0b",
+   "stores": 9647
+  }
+ },
+ "boundary": {
+  "entry": 32768,
+  "fdt": {
+   "address": 58720256,
+   "aligned_extent_4k": 32768,
+   "chosen": {
+    "bootargs": "console=ttyS3 earlyprintk clk_ignore_unused selinux=0 init=/init   androidboot.dvfslevel=0x705x androidboot.bootdev=sd boot_dev=sd2",
+    "linux,initrd-end": [
+     "0x23a43b1"
+    ],
+    "linux,initrd-start": [
+     "0x2000000"
+    ]
+   },
+   "data_end": 28303,
+   "memory": {
+    "device_type": "memory",
+    "reg": [
+     "0x0",
+     "0x10000000"
+    ]
+   },
+   "memreserve": [
+    [
+     58720256,
+     28672
+    ],
+    [
+     33554432,
+     3818417
+    ]
+   ],
+   "sha256": "978a127dead4b161a2f87a534904bd9b0872071d03314533edcfeb7ac7c93628",
+   "strings_block": [
+    24724,
+    28303
+   ],
+   "struct_block": [
+    88,
+    24724
+   ],
+   "totalsize": 28800,
+   "valid": true,
+   "version": 17
+  },
+  "heap": {
+   "brk": 244097024,
+   "findings": [],
+   "live_objects": 302,
+   "reconciliation": []
+  },
+  "initrd_from_chosen": {
+   "end": [
+    "0x23a43b1"
+   ],
+   "start": [
+    "0x2000000"
+   ]
+  },
+  "kernel_header": {
+   "arch": 2,
+   "compression": 0,
+   "entry": 32768,
+   "load": 32768,
+   "magic": 654645590,
+   "name": "Linux-3.10.37",
+   "os": 5,
+   "size": 5541408,
+   "type": 2
+  },
+  "kernel_payload": {
+   "address": 32768,
+   "sha256": "3b4729f2131ba609a903de657d8335eeb6af5c5da2c70c7979dc637a160da164",
+   "size": 5541408,
+   "zimage_magic": true,
+   "zimage_start_end": [
+    0,
+    5541408
+   ]
+  },
+  "lmb": {
+   "address": 268066244,
+   "table": {
+    "memory": {
+     "cnt": 1,
+     "cnt_exceeds_slots": false,
+     "regions": [
+      [
+       0,
+       268435456
+      ]
+     ],
+     "size": 0
+    },
+    "reserved": {
+     "cnt": 4,
+     "cnt_exceeds_slots": false,
+     "regions": [
+      [
+       32768,
+       5541408
+      ],
+      [
+       33554432,
+       3818417
+      ],
+      [
+       58720256,
+       28800
+      ],
+      [
+       233559224,
+       34876232
+      ]
+     ],
+     "size": 0
+    }
+   }
+  },
+  "mmio_written_during_continuation": [],
+  "mmio_written_ever": [
+   2952921344,
+   2952921348,
+   2952925184,
+   2953994240,
+   2953994248,
+   2954166272,
+   2954166276,
+   2954231808,
+   2954231812,
+   2954231816,
+   2954231820,
+   2954231824,
+   2954231836,
+   2954231844,
+   2954231856,
+   2954231864,
+   2954231884,
+   2954231888,
+   2954231896,
+   2954231920,
+   2954231924,
+   2954231928,
+   2954231940,
+   2954231968,
+   2954231972,
+   2954231976,
+   2954231980,
+   2954231984,
+   2954232016,
+   2954264584,
+   2954264588,
+   2954264592,
+   2954313728,
+   2954313732,
+   2954313744,
+   2954313752,
+   2954313764,
+   2954559488,
+   2954559492,
+   2954559496,
+   2954559500,
+   2954559504,
+   2954559508,
+   2954559512,
+   2954559516,
+   2954559520,
+   2954559524,
+   2954559528,
+   2954559532,
+   2954559552,
+   2954559556,
+   2954559560,
+   2954559564,
+   2954559568,
+   2954559572,
+   2954559576,
+   2954559588,
+   2954559592,
+   2954559596,
+   2954559620,
+   2954559632,
+   2954559636,
+   2954559668,
+   2954625024,
+   2954625028,
+   2954625088,
+   2954625092,
+   2954625104,
+   2954625148,
+   2954625152,
+   2954625156,
+   2954625216,
+   2954625220,
+   2954625224,
+   2954625228,
+   2954625232,
+   2954625236,
+   2954625240,
+   2954625244,
+   2954625248,
+   2954625252,
+   2954625256,
+   2954625260,
+   2954625264,
+   2954625268,
+   2954625272,
+   2954625276,
+   2954625280,
+   2954625284,
+   2954625288,
+   2954625292,
+   2954625296,
+   2954625300,
+   2954625304,
+   2954625308,
+   2954625312,
+   2954625316,
+   2954625320,
+   2954625324,
+   2954625328,
+   2954625332,
+   2954625336,
+   2954625340,
+   2954625344,
+   2954625348,
+   2954625352,
+   2954625408,
+   2954625600,
+   2954625604,
+   2954625612,
+   2954625616,
+   2954625620,
+   2954625632,
+   2954625636,
+   2954625648,
+   2954625664,
+   2954625668,
+   2954625672,
+   2954625732,
+   2954625736,
+   2954625744,
+   2954625748,
+   2954625752,
+   2954625776,
+   2954657796,
+   2954657800,
+   2954657812,
+   2954657816,
+   2954657820,
+   2954657824,
+   2954657828,
+   2954657832,
+   2954657836,
+   2954657840,
+   2954657844,
+   2954657848,
+   2954657852,
+   2954657856,
+   2954657860,
+   2954657864,
+   2954657872,
+   2954657876,
+   2954658180,
+   2954658368,
+   2954658432,
+   2955476992,
+   2955476996,
+   2955477004,
+   2955477008,
+   2955477028,
+   2955477032,
+   2955477092,
+   2955477096,
+   2955477120,
+   2955477128,
+   2955542528,
+   2955542532,
+   2955542540,
+   2955542544,
+   2955542548,
+   2955542552,
+   2955673684,
+   2955804684,
+   2955804928,
+   2955804964,
+   2955805264,
+   2955805696,
+   2955805700,
+   2955805704,
+   2955805708,
+   2955805712,
+   2955805716,
+   2955805720,
+   2955805724,
+   2955805728,
+   2955805732,
+   2955805736,
+   2955805740,
+   2955805744,
+   2955805768,
+   2955805780,
+   2955805784,
+   2955805796,
+   2955808768,
+   2956001408,
+   2956001416
+  ],
+  "pending_dma": 0,
+  "ramdisk_file_in_memory_sha256": "a64bfd03833d7b748dc4ef8121c3c8245c244993c3fccb97880cfa889ff788a9",
+  "ramdisk_file_matches": true,
+  "reached_linux_entry": true,
+  "untouched_pages_read": [
+   [
+    58748928,
+    58749056
+   ]
+  ]
+ },
+ "call_counts": {
+  "arch_lmb_reserve": 1,
+  "board_lmb_reserve_weak_default": 1,
+  "fdt_fixups": 1,
+  "fdt_placement": 1,
+  "image_setup_linux": 1,
+  "linux_cleanup": 1,
+  "linux_jump": 1,
+  "lmb_add": 1,
+  "lmb_add_region": 6,
+  "lmb_free": 1,
+  "lmb_init": 1,
+  "lmb_reserve": 5,
+  "ramdisk_placement": 1,
+  "reserve_input_fdt": 1,
+  "shrink": 1,
+  "vendor_fixup": 1
+ },
+ "call_rows_omitted": 0,
+ "calls": [
+  {
+   "args": [
+    268066244,
+    233598784,
+    0,
+    0
+   ],
+   "block": null,
+   "caller": 83918772,
+   "function": "lmb_init",
+   "sp": 233563320
+  },
+  {
+   "args": [
+    268066244,
+    0,
+    268435456,
+    268435456
+   ],
+   "block": null,
+   "caller": 83918800,
+   "function": "lmb_add",
+   "sp": 233563320
+  },
+  {
+   "args": [
+    268066244,
+    0,
+    268435456,
+    268435456
+   ],
+   "block": null,
+   "caller": 83918800,
+   "function": "lmb_add_region",
+   "sp": 233563320
+  },
+  {
+   "args": [
+    268066244,
+    0,
+    268066244,
+    0
+   ],
+   "block": null,
+   "caller": 83918808,
+   "function": "arch_lmb_reserve",
+   "sp": 233563320
+  },
+  {
+   "args": [
+    268066244,
+    233559224,
+    34876232,
+    0
+   ],
+   "block": null,
+   "caller": 83918808,
+   "function": "lmb_reserve",
+   "sp": 233563320
+  },
+  {
+   "args": [
+    268066324,
+    233559224,
+    34876232,
+    0
+   ],
+   "block": null,
+   "caller": 83918808,
+   "function": "lmb_add_region",
+   "sp": 233563320
+  },
+  {
+   "args": [
+    268066244,
+    233559224,
+    268066324,
+    233559224
+   ],
+   "block": null,
+   "caller": 83918816,
+   "function": "board_lmb_reserve_weak_default",
+   "sp": 233563320
+  },
+  {
+   "args": [
+    268066244,
+    32768,
+    5541408,
+    5574176
+   ],
+   "block": null,
+   "caller": 83920512,
+   "function": "lmb_reserve",
+   "sp": 233563320
+  },
+  {
+   "args": [
+    268066324,
+    32768,
+    5541408,
+    5574176
+   ],
+   "block": null,
+   "caller": 83920512,
+   "function": "lmb_add_region",
+   "sp": 233563320
+  },
+  {
+   "args": [
+    268066048,
+    244090864,
+    0,
+    28111
+   ],
+   "block": null,
+   "caller": 83900624,
+   "function": "image_setup_linux",
+   "sp": 233563288
+  },
+  {
+   "args": [
+    268066244,
+    58720256,
+    0,
+    28111
+   ],
+   "block": null,
+   "caller": 83971180,
+   "function": "reserve_input_fdt",
+   "sp": 233563256
+  },
+  {
+   "args": [
+    268066244,
+    33554432,
+    3818417,
+    268066216
+   ],
+   "block": null,
+   "caller": 83971212,
+   "function": "ramdisk_placement",
+   "sp": 233563256
+  },
+  {
+   "args": [
+    268066244,
+    33554432,
+    3818417,
+    37372849
+   ],
+   "block": null,
+   "caller": 83970920,
+   "function": "lmb_reserve",
+   "sp": 233563232
+  },
+  {
+   "args": [
+    268066324,
+    33554432,
+    3818417,
+    37372849
+   ],
+   "block": null,
+   "caller": 83970920,
+   "function": "lmb_add_region",
+   "sp": 233563232
+  },
+  {
+   "args": [
+    268066244,
+    268066208,
+    233563268,
+    33554432
+   ],
+   "block": null,
+   "caller": 83971236,
+   "function": "fdt_placement",
+   "sp": 233563256
+  },
+  {
+   "args": [
+    268066244,
+    58720256,
+    40399,
+    4294967295
+   ],
+   "block": null,
+   "caller": 83972156,
+   "function": "lmb_reserve",
+   "sp": 233563224
+  },
+  {
+   "args": [
+    268066324,
+    58720256,
+    40399,
+    4294967295
+   ],
+   "block": null,
+   "caller": 83972156,
+   "function": "lmb_add_region",
+   "sp": 233563224
+  },
+  {
+   "args": [
+    268066048,
+    58720256,
+    40399,
+    268066244
+   ],
+   "block": null,
+   "caller": 83971284,
+   "function": "fdt_fixups",
+   "sp": 233563256
+  },
+  {
+   "args": [
+    268066244,
+    58720256,
+    40399,
+    268349836
+   ],
+   "block": null,
+   "caller": 83973540,
+   "function": "lmb_free",
+   "sp": 233563232
+  },
+  {
+   "args": [
+    58720256,
+    58720256,
+    34876232,
+    268066244
+   ],
+   "block": null,
+   "caller": 83973548,
+   "function": "shrink",
+   "sp": 233563232
+  },
+  {
+   "args": [
+    268066244,
+    58720256,
+    28800,
+    2154823680
+   ],
+   "block": null,
+   "caller": 83973608,
+   "function": "lmb_reserve",
+   "sp": 233563232
+  },
+  {
+   "args": [
+    268066324,
+    58720256,
+    28800,
+    2154823680
+   ],
+   "block": null,
+   "caller": 83973608,
+   "function": "lmb_add_region",
+   "sp": 233563232
+  },
+  {
+   "args": [
+    58720256,
+    233563176,
+    0,
+    268066244
+   ],
+   "block": null,
+   "caller": 83971264,
+   "function": "vendor_fixup",
+   "sp": 233563256
+  },
+  {
+   "args": [
+    268066048,
+    1024,
+    244091716,
+    268066048
+   ],
+   "block": null,
+   "caller": 83900792,
+   "function": "linux_jump",
+   "sp": 233563272
+  },
+  {
+   "args": [
+    161,
+    10,
+    267564516,
+    1
+   ],
+   "block": null,
+   "caller": 83900520,
+   "function": "linux_cleanup",
+   "sp": 233563248
+  }
+ ],
+ "classification": "reference-continuation",
+ "console": "boot from emmc card ...\r\nreading uEnv.txt\r\n121 bytes read in 0 ms\r\nLoaded environment from uEnv.txt\r\nRunning uenvcmd ...\r\nreading boot.scr\r\n** Unable to read file boot.scr **\r\nreading uImage\r\n5541472 bytes read in 0 ms\r\nreading ramdisk.img\r\n3818481 bytes read in 1 ms (3.6 GiB/s)\r\nreading kernel.dtb\r\n28111 bytes read in 0 ms\r\n## Booting kernel from Legacy Image at 00007fc0 ...\r\n   Image Name:   Linux-3.10.37\r\n   Image Type:   ARM Linux Kernel Image (uncompressed)\r\n   Data Size:    5541408 Bytes = 5.3 MiB\r\n   Load Address: 00008000\r\n   Entry Point:  00008000\r\n   Verifying Checksum ... OK\r\n## Loading init Ramdisk from Legacy Image at 01ffffc0 ...\r\n   Image Name:   \r\n   Image Type:   ARM Linux RAMDisk Image (uncompressed)\r\n   Data Size:    3818417 Bytes = 3.6 MiB\r\n   Load Address: 00000000\r\n   Entry Point:  00000000\r\n   Verifying Checksum ... OK\r\n## Flattened Device Tree blob at 03800000\r\n   Booting using the fdt blob at 0x3800000\r\n   XIP Kernel Image ... OK\r\n   Using Device Tree in place at 03800000, end 03809dce\r\nowl_boot_fdt_setup <NULL>\r\nERROR: v7_dcache_inval_range - start address is not aligned - 0x0e8c9760\r\nERROR: v7_dcache_inval_range - stop address is not aligned - 0x0e8c9960\r\nERROR: v7_dcache_inval_range - start address is not aligned - 0x0e8c9760\r\nERROR: v7_dcache_inval_range - stop address is not aligned - 0x0e8c9960\r\nread_mi_head, line 433, magic 0x0, length 0, item num 0\r\nread Head null\r\nread SN failed\r\ncmdline: console=ttyS3 earlyprintk clk_ignore_unused selinux=0 init=/init   androidboot.dvfslevel=0x705x androidboot.bootdev=sd boot_dev=sd2\r\n\r\nStarting kernel ...\r\n\r\n",
+ "cpu_at_terminal": {
+  "abort_masked": true,
+  "banked": {
+   "abt": {
+    "lr": 0,
+    "sp": 0,
+    "spsr": 0
+   },
+   "fiq": {
+    "lr": 0,
+    "r10": 0,
+    "r11": 0,
+    "r12": 0,
+    "r8": 0,
+    "r9": 0,
+    "sp": 233566028,
+    "spsr": 0
+   },
+   "irq": {
+    "lr": 0,
+    "sp": 233570124,
+    "spsr": 0
+   },
+   "svc": {
+    "lr": 267421784,
+    "sp": 233563248,
+    "spsr": 0
+   },
+   "und": {
+    "lr": 0,
+    "sp": 0,
+    "spsr": 0
+   },
+   "usr": {
+    "lr": 0,
+    "sp": 0
+   }
+  },
+  "branch_prediction": true,
+  "cp15": {
+   "actlr": 0,
+   "contextidr": 0,
+   "cpacr": 0,
+   "dacr": 4294967295,
+   "dfar": 0,
+   "dfsr": 0,
+   "ifar": 0,
+   "ifsr": 0,
+   "midr": 1093648625,
+   "nmrr": 0,
+   "prrr": 0,
+   "sctlr": 12912762,
+   "ttbcr": 0,
+   "ttbr0": 268369920,
+   "ttbr1": 0,
+   "vbar": 267407360
+  },
+  "cpsr": 1610613203,
+  "dcache": false,
+  "fiq_masked": true,
+  "high_vectors": false,
+  "icache": false,
+  "irq_masked": true,
+  "lr": 267421784,
+  "mmu": false,
+  "mode": 19,
+  "pc": 32768,
+  "registers": {
+   "r0": 0,
+   "r1": 0,
+   "r10": 244091716,
+   "r11": 267421920,
+   "r12": 12,
+   "r2": 58720256,
+   "r3": 28111,
+   "r4": 0,
+   "r5": 268066048,
+   "r6": 32768,
+   "r7": 0,
+   "r8": 0,
+   "r9": 233590536
+  },
+  "sctlr": 12912762,
+  "sp": 233563248,
+  "thumb": false
+ },
+ "dma": [
+  {
+   "after_event": 741,
+   "clock": 1484,
+   "destination": 233562496,
+   "destination_class": "svc-stack-at-or-above-sp",
+   "destination_object": null,
+   "end": 233563008,
+   "length": 512,
+   "order": 0,
+   "outstanding_allocator_call": null,
+   "region": "unreserved-below-runtime-stack",
+   "sha256": "35f20661f5c63fc42ea3fd5c5ec4ed2c0edd33cf46b169a9836412ab1b5c1ebf",
+   "slot": null,
+   "sp": 233562320,
+   "violation": null
+  },
+  {
+   "after_event": 742,
+   "clock": 1486,
+   "destination": 233562688,
+   "destination_class": "svc-stack-at-or-above-sp",
+   "destination_object": null,
+   "end": 233563200,
+   "length": 512,
+   "order": 1,
+   "outstanding_allocator_call": null,
+   "region": "unreserved-below-runtime-stack",
+   "sha256": "b7128cd7c4d23ecd10356e0343305baf4834792b6b5d382736dda48ae7cc447a",
+   "slot": null,
+   "sp": 233562528,
+   "violation": null
+  },
+  {
+   "after_event": 746,
+   "clock": 1494,
+   "destination": 244091264,
+   "destination_class": "live-heap-object",
+   "destination_object": 393,
+   "end": 244091776,
+   "length": 512,
+   "order": 2,
+   "outstanding_allocator_call": null,
+   "region": "runtime-heap",
+   "sha256": "b7128cd7c4d23ecd10356e0343305baf4834792b6b5d382736dda48ae7cc447a",
+   "slot": null,
+   "sp": 233560432,
+   "violation": null
+  },
+  {
+   "after_event": 752,
+   "clock": 1506,
+   "destination": 268218624,
+   "destination_class": "relocated-bss",
+   "destination_object": null,
+   "end": 268222720,
+   "length": 4096,
+   "order": 3,
+   "outstanding_allocator_call": null,
+   "region": "relocated-bss",
+   "sha256": "ef53e8e1ef20abc9485ef0dae7c6676e139dbc4e51cad6e04ed571df98c23f34",
+   "slot": null,
+   "sp": 233560456,
+   "violation": null
+  },
+  {
+   "after_event": 752,
+   "clock": 1506,
+   "destination": 233560000,
+   "destination_class": "svc-stack-at-or-above-sp",
+   "destination_object": null,
+   "end": 233560512,
+   "length": 512,
+   "order": 4,
+   "outstanding_allocator_call": null,
+   "region": "unreserved-below-runtime-stack",
+   "sha256": "2edecfe51825350a96b649336635fbbbaea360b3031031adc407e7c5917262d5",
+   "slot": null,
+   "sp": 233559840,
+   "violation": null
+  },
+  {
+   "after_event": 1126,
+   "clock": 2254,
+   "destination": 233562496,
+   "destination_class": "svc-stack-at-or-above-sp",
+   "destination_object": null,
+   "end": 233563008,
+   "length": 512,
+   "order": 5,
+   "outstanding_allocator_call": null,
+   "region": "unreserved-below-runtime-stack",
+   "sha256": "35f20661f5c63fc42ea3fd5c5ec4ed2c0edd33cf46b169a9836412ab1b5c1ebf",
+   "slot": null,
+   "sp": 233562320,
+   "violation": null
+  },
+  {
+   "after_event": 1127,
+   "clock": 2256,
+   "destination": 233562688,
+   "destination_class": "svc-stack-at-or-above-sp",
+   "destination_object": null,
+   "end": 233563200,
+   "length": 512,
+   "order": 6,
+   "outstanding_allocator_call": null,
+   "region": "unreserved-below-runtime-stack",
+   "sha256": "b7128cd7c4d23ecd10356e0343305baf4834792b6b5d382736dda48ae7cc447a",
+   "slot": null,
+   "sp": 233562528,
+   "violation": null
+  },
+  {
+   "after_event": 1131,
+   "clock": 2264,
+   "destination": 244091456,
+   "destination_class": "live-heap-object",
+   "destination_object": 531,
+   "end": 244091968,
+   "length": 512,
+   "order": 7,
+   "outstanding_allocator_call": null,
+   "region": "runtime-heap",
+   "sha256": "b7128cd7c4d23ecd10356e0343305baf4834792b6b5d382736dda48ae7cc447a",
+   "slot": null,
+   "sp": 233560432,
+   "violation": null
+  },
+  {
+   "after_event": 1136,
+   "clock": 2274,
+   "destination": 268218624,
+   "destination_class": "relocated-bss",
+   "destination_object": null,
+   "end": 268222720,
+   "length": 4096,
+   "order": 8,
+   "outstanding_allocator_call": null,
+   "region": "relocated-bss",
+   "sha256": "ef53e8e1ef20abc9485ef0dae7c6676e139dbc4e51cad6e04ed571df98c23f34",
+   "slot": null,
+   "sp": 233560456,
+   "violation": null
+  },
+  {
+   "after_event": 1333,
+   "clock": 2668,
+   "destination": 233562304,
+   "destination_class": "svc-stack-at-or-above-sp",
+   "destination_object": null,
+   "end": 233562816,
+   "length": 512,
+   "order": 9,
+   "outstanding_allocator_call": null,
+   "region": "unreserved-below-runtime-stack",
+   "sha256": "35f20661f5c63fc42ea3fd5c5ec4ed2c0edd33cf46b169a9836412ab1b5c1ebf",
+   "slot": null,
+   "sp": 233562128,
+   "violation": null
+  },
+  {
+   "after_event": 1334,
+   "clock": 2670,
+   "destination": 233562496,
+   "destination_class": "svc-stack-at-or-above-sp",
+   "destination_object": null,
+   "end": 233563008,
+   "length": 512,
+   "order": 10,
+   "outstanding_allocator_call": null,
+   "region": "unreserved-below-runtime-stack",
+   "sha256": "b7128cd7c4d23ecd10356e0343305baf4834792b6b5d382736dda48ae7cc447a",
+   "slot": null,
+   "sp": 233562336,
+   "violation": null
+  },
+  {
+   "after_event": 1338,
+   "clock": 2678,
+   "destination": 244092480,
+   "destination_class": "live-heap-object",
+   "destination_object": 614,
+   "end": 244092992,
+   "length": 512,
+   "order": 11,
+   "outstanding_allocator_call": null,
+   "region": "runtime-heap",
+   "sha256": "b7128cd7c4d23ecd10356e0343305baf4834792b6b5d382736dda48ae7cc447a",
+   "slot": null,
+   "sp": 233560240,
+   "violation": null
+  },
+  {
+   "after_event": 1343,
+   "clock": 2688,
+   "destination": 268218624,
+   "destination_class": "relocated-bss",
+   "destination_object": null,
+   "end": 268222720,
+   "length": 4096,
+   "order": 12,
+   "outstanding_allocator_call": null,
+   "region": "relocated-bss",
+   "sha256": "ef53e8e1ef20abc9485ef0dae7c6676e139dbc4e51cad6e04ed571df98c23f34",
+   "slot": null,
+   "sp": 233560264,
+   "violation": null
+  },
+  {
+   "after_event": 1343,
+   "clock": 2688,
+   "destination": 244092480,
+   "destination_class": "live-heap-object",
+   "destination_object": 615,
+   "end": 244095552,
+   "length": 3072,
+   "order": 13,
+   "outstanding_allocator_call": null,
+   "region": "runtime-heap",
+   "sha256": "d51684155ccfa3d3472800275819d2e64559a0db727aa19d76a5fdc5532cf772",
+   "slot": null,
+   "sp": 233560240,
+   "violation": null
+  },
+  {
+   "after_event": 1343,
+   "clock": 2688,
+   "destination": 244092480,
+   "destination_class": "live-heap-object",
+   "destination_object": 615,
+   "end": 244095552,
+   "length": 3072,
+   "order": 14,
+   "outstanding_allocator_call": null,
+   "region": "runtime-heap",
+   "sha256": "dbde48c1363b5d2f9c7e81435094623e8e46708d2e636b20dbb45c65009078dd",
+   "slot": null,
+   "sp": 233560240,
+   "violation": null
+  },
+  {
+   "after_event": 1343,
+   "clock": 2688,
+   "destination": 244092480,
+   "destination_class": "live-heap-object",
+   "destination_object": 615,
+   "end": 244095552,
+   "length": 3072,
+   "order": 15,
+   "outstanding_allocator_call": null,
+   "region": "runtime-heap",
+   "sha256": "74dc9f479f56ca4ba6e0997917117a687554aa4d0f0f43e7b7315027a98aeb65",
+   "slot": null,
+   "sp": 233560240,
+   "violation": null
+  },
+  {
+   "after_event": 1343,
+   "clock": 2688,
+   "destination": 32704,
+   "destination_class": "expected-payload:uImage",
+   "destination_object": null,
+   "end": 5574080,
+   "length": 5541376,
+   "order": 16,
+   "outstanding_allocator_call": null,
+   "region": "unreserved",
+   "sha256": "13e0ca7128e57ba84accc0ca86b0743db14d87d403107a0464546b7346356547",
+   "slot": null,
+   "sp": 233560224,
+   "violation": null
+  },
+  {
+   "after_event": 1343,
+   "clock": 2688,
+   "destination": 233559808,
+   "destination_class": "svc-stack-at-or-above-sp",
+   "destination_object": null,
+   "end": 233560320,
+   "length": 512,
+   "order": 17,
+   "outstanding_allocator_call": null,
+   "region": "unreserved-below-runtime-stack",
+   "sha256": "f8ceb11025417e6048438392b4afc9f408f4c261ec8a553c46262dab750b26ca",
+   "slot": null,
+   "sp": 233559648,
+   "violation": null
+  },
+  {
+   "after_event": 1471,
+   "clock": 2944,
+   "destination": 233562304,
+   "destination_class": "svc-stack-at-or-above-sp",
+   "destination_object": null,
+   "end": 233562816,
+   "length": 512,
+   "order": 18,
+   "outstanding_allocator_call": null,
+   "region": "unreserved-below-runtime-stack",
+   "sha256": "35f20661f5c63fc42ea3fd5c5ec4ed2c0edd33cf46b169a9836412ab1b5c1ebf",
+   "slot": null,
+   "sp": 233562128,
+   "violation": null
+  },
+  {
+   "after_event": 1472,
+   "clock": 2946,
+   "destination": 233562496,
+   "destination_class": "svc-stack-at-or-above-sp",
+   "destination_object": null,
+   "end": 233563008,
+   "length": 512,
+   "order": 19,
+   "outstanding_allocator_call": null,
+   "region": "unreserved-below-runtime-stack",
+   "sha256": "b7128cd7c4d23ecd10356e0343305baf4834792b6b5d382736dda48ae7cc447a",
+   "slot": null,
+   "sp": 233562336,
+   "violation": null
+  },
+  {
+   "after_event": 1476,
+   "clock": 2954,
+   "destination": 244092480,
+   "destination_class": "live-heap-object",
+   "destination_object": 661,
+   "end": 244092992,
+   "length": 512,
+   "order": 20,
+   "outstanding_allocator_call": null,
+   "region": "runtime-heap",
+   "sha256": "b7128cd7c4d23ecd10356e0343305baf4834792b6b5d382736dda48ae7cc447a",
+   "slot": null,
+   "sp": 233560240,
+   "violation": null
+  },
+  {
+   "after_event": 1481,
+   "clock": 2964,
+   "destination": 268218624,
+   "destination_class": "relocated-bss",
+   "destination_object": null,
+   "end": 268222720,
+   "length": 4096,
+   "order": 21,
+   "outstanding_allocator_call": null,
+   "region": "relocated-bss",
+   "sha256": "ef53e8e1ef20abc9485ef0dae7c6676e139dbc4e51cad6e04ed571df98c23f34",
+   "slot": null,
+   "sp": 233560264,
+   "violation": null
+  },
+  {
+   "after_event": 1481,
+   "clock": 2964,
+   "destination": 244092480,
+   "destination_class": "live-heap-object",
+   "destination_object": 662,
+   "end": 244095552,
+   "length": 3072,
+   "order": 22,
+   "outstanding_allocator_call": null,
+   "region": "runtime-heap",
+   "sha256": "c9edbf57a57bcbdbe15715d8f602a1b0996ce5de28ffdba2ed6e177d23556280",
+   "slot": null,
+   "sp": 233560240,
+   "violation": null
+  },
+  {
+   "after_event": 1481,
+   "clock": 2964,
+   "destination": 244092480,
+   "destination_class": "live-heap-object",
+   "destination_object": 662,
+   "end": 244095552,
+   "length": 3072,
+   "order": 23,
+   "outstanding_allocator_call": null,
+   "region": "runtime-heap",
+   "sha256": "fece492c768bb52d9f44745126dc4361b312c9beb7cc15560ca18bc474dd7f07",
+   "slot": null,
+   "sp": 233560240,
+   "violation": null
+  },
+  {
+   "after_event": 1481,
+   "clock": 2964,
+   "destination": 33554368,
+   "destination_class": "expected-payload:ramdisk.img",
+   "destination_object": null,
+   "end": 37372352,
+   "length": 3817984,
+   "order": 24,
+   "outstanding_allocator_call": null,
+   "region": "unreserved",
+   "sha256": "979874058db781bdae0ea6081b5f6d04d4cc7b6ea9d641c5cfbbcf9685988d3b",
+   "slot": null,
+   "sp": 233560224,
+   "violation": null
+  },
+  {
+   "after_event": 1481,
+   "clock": 2964,
+   "destination": 233559808,
+   "destination_class": "svc-stack-at-or-above-sp",
+   "destination_object": null,
+   "end": 233560320,
+   "length": 512,
+   "order": 25,
+   "outstanding_allocator_call": null,
+   "region": "unreserved-below-runtime-stack",
+   "sha256": "8777240487431fe5f2b219d48d7f8ea8b0d30eaea444249c91d873d259d27aee",
+   "slot": null,
+   "sp": 233559648,
+   "violation": null
+  },
+  {
+   "after_event": 1609,
+   "clock": 3220,
+   "destination": 233562304,
+   "destination_class": "svc-stack-at-or-above-sp",
+   "destination_object": null,
+   "end": 233562816,
+   "length": 512,
+   "order": 26,
+   "outstanding_allocator_call": null,
+   "region": "unreserved-below-runtime-stack",
+   "sha256": "35f20661f5c63fc42ea3fd5c5ec4ed2c0edd33cf46b169a9836412ab1b5c1ebf",
+   "slot": null,
+   "sp": 233562128,
+   "violation": null
+  },
+  {
+   "after_event": 1610,
+   "clock": 3222,
+   "destination": 233562496,
+   "destination_class": "svc-stack-at-or-above-sp",
+   "destination_object": null,
+   "end": 233563008,
+   "length": 512,
+   "order": 27,
+   "outstanding_allocator_call": null,
+   "region": "unreserved-below-runtime-stack",
+   "sha256": "b7128cd7c4d23ecd10356e0343305baf4834792b6b5d382736dda48ae7cc447a",
+   "slot": null,
+   "sp": 233562336,
+   "violation": null
+  },
+  {
+   "after_event": 1614,
+   "clock": 3230,
+   "destination": 244092480,
+   "destination_class": "live-heap-object",
+   "destination_object": 708,
+   "end": 244092992,
+   "length": 512,
+   "order": 28,
+   "outstanding_allocator_call": null,
+   "region": "runtime-heap",
+   "sha256": "b7128cd7c4d23ecd10356e0343305baf4834792b6b5d382736dda48ae7cc447a",
+   "slot": null,
+   "sp": 233560240,
+   "violation": null
+  },
+  {
+   "after_event": 1619,
+   "clock": 3240,
+   "destination": 268218624,
+   "destination_class": "relocated-bss",
+   "destination_object": null,
+   "end": 268222720,
+   "length": 4096,
+   "order": 29,
+   "outstanding_allocator_call": null,
+   "region": "relocated-bss",
+   "sha256": "ef53e8e1ef20abc9485ef0dae7c6676e139dbc4e51cad6e04ed571df98c23f34",
+   "slot": null,
+   "sp": 233560264,
+   "violation": null
+  },
+  {
+   "after_event": 1619,
+   "clock": 3240,
+   "destination": 244092480,
+   "destination_class": "live-heap-object",
+   "destination_object": 709,
+   "end": 244095552,
+   "length": 3072,
+   "order": 30,
+   "outstanding_allocator_call": null,
+   "region": "runtime-heap",
+   "sha256": "74dc9f479f56ca4ba6e0997917117a687554aa4d0f0f43e7b7315027a98aeb65",
+   "slot": null,
+   "sp": 233560240,
+   "violation": null
+  },
+  {
+   "after_event": 1619,
+   "clock": 3240,
+   "destination": 58720256,
+   "destination_class": "expected-payload:kernel.dtb",
+   "destination_object": null,
+   "end": 58747904,
+   "length": 27648,
+   "order": 31,
+   "outstanding_allocator_call": null,
+   "region": "unreserved",
+   "sha256": "ba5e4addfacfec387b3cb909b6b7d8ed6a191765c94273d3dbb99910ccb2237a",
+   "slot": null,
+   "sp": 233560224,
+   "violation": null
+  },
+  {
+   "after_event": 1619,
+   "clock": 3240,
+   "destination": 233559808,
+   "destination_class": "svc-stack-at-or-above-sp",
+   "destination_object": null,
+   "end": 233560320,
+   "length": 512,
+   "order": 32,
+   "outstanding_allocator_call": null,
+   "region": "unreserved-below-runtime-stack",
+   "sha256": "770df7682c5e5c1efe6088f0458d076c155d8b22f162d7afc63f78d6477bf46e",
+   "slot": null,
+   "sp": 233559648,
+   "violation": null
+  },
+  {
+   "after_event": 1731,
+   "clock": 3464,
+   "destination": 244094816,
+   "destination_class": "live-heap-object",
+   "destination_object": 749,
+   "end": 244095328,
+   "length": 512,
+   "order": 33,
+   "outstanding_allocator_call": null,
+   "region": "runtime-heap",
+   "sha256": "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560",
+   "slot": null,
+   "sp": 233562352,
+   "violation": null
+  },
+  {
+   "after_event": 1733,
+   "clock": 3468,
+   "destination": 244094816,
+   "destination_class": "live-heap-object",
+   "destination_object": 750,
+   "end": 244095328,
+   "length": 512,
+   "order": 34,
+   "outstanding_allocator_call": null,
+   "region": "runtime-heap",
+   "sha256": "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560",
+   "slot": null,
+   "sp": 233562352,
+   "violation": null
+  }
+ ],
+ "format": 1,
+ "guard": {
+  "blocks": 3642606,
+  "dma_commits": 35,
+  "executed_bytes": 189001300,
+  "hooks": [],
+  "investigation": false,
+  "maintenance_stops": 2,
+  "policy": "pr10-linux-handoff",
+  "read_bounds": true,
+  "resumed_boundaries": 0,
+  "start_pc": 267426476,
+  "state": "removed",
+  "terminal": {
+   "blocks": 3642606,
+   "linked_pc": 32768,
+   "outcome": "continuation-boundary",
+   "pc": 32768
+  },
+  "violation_count": 0,
+  "violations": []
+ },
+ "h_to_i_lifetimes_sha256": "fbac9072aac7d06e3d42a12c75000337c71ce03f2182c0794cfc6e2d0d563f3b",
+ "model_inputs": "declared runtime models of the replayed checkpoint (uboot-relocation.json LIMITS); no intercepted function, injected state or replacement routine",
+ "placement": {
+  "fdt_gap_untouched_pages": [
+   [
+    58748928,
+    58749056
+   ]
+  ],
+  "fdt_gap_written": false,
+  "fdt_reservation_gap": [
+   58748928,
+   58749056
+  ],
+  "overlaps_between_kernel_workspace_initrd_and_fdt": [],
+  "rows": [
+   {
+    "end": 5574176,
+    "evidence": "firmware-execution",
+    "item": "legacy kernel container (uImage, 64-byte header)",
+    "note": "loaded by fatload to 0x7fc0; used in place (XIP: load = entry = 0x8000)",
+    "size": 5541472,
+    "start": 32704
+   },
+   {
+    "end": 5574176,
+    "evidence": "firmware-execution",
+    "item": "kernel payload (zImage) and entry",
+    "note": "pc = 0x8000; A32; zImage magic present",
+    "size": 5541408,
+    "start": 32768
+   },
+   {
+    "end": 11566356,
+    "evidence": "analytical",
+    "item": "decompressed kernel extent",
+    "note": "bounded gunzip of the payload (PR #9): 0xaffd14 bytes",
+    "size": 11533588,
+    "start": 32768
+   },
+   {
+    "end": 17173300,
+    "evidence": "analytical",
+    "item": "zImage decompression workspace (self-relocated decompressor + stack/malloc)",
+    "note": "zImage at its own decompression address relocates past the decompressed end before decompressing (arch/arm/boot/compressed/head.S); headroom is an upper-bound allowance",
+    "size": 17140532,
+    "start": 32768
+   },
+   {
+    "end": 32768,
+    "evidence": "analytical",
+    "item": "Linux initial page table (swapper_pg_dir)",
+    "note": "TEXT_OFFSET 0x8000 places it 16 KiB below the kernel",
+    "size": 16384,
+    "start": 16384
+   },
+   {
+    "end": 37372849,
+    "evidence": "firmware-execution",
+    "item": "initrd container (legacy RAM disk image)",
+    "note": "used in place (initrd_high = 0xffffffff)",
+    "size": 3818481,
+    "start": 33554368
+   },
+   {
+    "end": 37372849,
+    "evidence": "firmware-execution",
+    "item": "initrd payload (/chosen linux,initrd-start/end)",
+    "note": "also an FDT /memreserve/ entry and an LMB reservation",
+    "size": 3818417,
+    "start": 33554432
+   },
+   {
+    "end": 58749056,
+    "evidence": "firmware-execution",
+    "item": "device tree (final totalsize)",
+    "note": "r2 = 0x3800000; written data ends at +0x6e8f",
+    "size": 28800,
+    "start": 58720256
+   },
+   {
+    "end": 58748928,
+    "evidence": "firmware-execution",
+    "item": "device tree self-reservation (/memreserve/)",
+    "note": "shrink-helper size; does not cover the final +0x80 bytes",
+    "size": 28672,
+    "start": 58720256
+   },
+   {
+    "end": 58760655,
+    "evidence": "firmware-execution",
+    "item": "device tree in-place growth allowance (U-Boot LMB)",
+    "note": "\"Using Device Tree in place ... end\" from the console",
+    "size": 40399,
+    "start": 58720256
+   },
+   {
+    "end": 5574176,
+    "evidence": "firmware-execution",
+    "item": "U-Boot LMB reservation at handoff",
+    "note": "bootm LMB table at the Linux entry",
+    "size": 5541408,
+    "start": 32768
+   },
+   {
+    "end": 37372849,
+    "evidence": "firmware-execution",
+    "item": "U-Boot LMB reservation at handoff",
+    "note": "bootm LMB table at the Linux entry",
+    "size": 3818417,
+    "start": 33554432
+   },
+   {
+    "end": 58749056,
+    "evidence": "firmware-execution",
+    "item": "U-Boot LMB reservation at handoff",
+    "note": "bootm LMB table at the Linux entry",
+    "size": 28800,
+    "start": 58720256
+   },
+   {
+    "end": 268435456,
+    "evidence": "firmware-execution",
+    "item": "U-Boot LMB reservation at handoff",
+    "note": "bootm LMB table at the Linux entry",
+    "size": 34876232,
+    "start": 233559224
+   }
+  ]
+ },
+ "pr9_reconciliation": {
+  "all_equal": false,
+  "comparable": true,
+  "rows": [
+   {
+    "continuous": 32768,
+    "equal": true,
+    "item": "entry pc",
+    "pr9": 32768
+   },
+   {
+    "continuous": 0,
+    "equal": true,
+    "item": "r0",
+    "pr9": 0
+   },
+   {
+    "continuous": 0,
+    "equal": true,
+    "item": "r1",
+    "pr9": 0
+   },
+   {
+    "continuous": 58720256,
+    "equal": true,
+    "item": "r2 (FDT)",
+    "pr9": 58720256
+   },
+   {
+    "continuous": 19,
+    "equal": true,
+    "item": "mode",
+    "pr9": 19
+   },
+   {
+    "continuous": false,
+    "equal": true,
+    "item": "thumb",
+    "pr9": false
+   },
+   {
+    "continuous": true,
+    "equal": true,
+    "item": "irq/fiq masked",
+    "pr9": true
+   },
+   {
+    "continuous": false,
+    "equal": true,
+    "item": "mmu",
+    "pr9": false
+   },
+   {
+    "continuous": false,
+    "equal": true,
+    "item": "dcache",
+    "pr9": false
+   },
+   {
+    "continuous": false,
+    "equal": true,
+    "item": "icache",
+    "pr9": false
+   },
+   {
+    "continuous": 28800,
+    "equal": true,
+    "item": "fdt totalsize",
+    "pr9": 28800
+   },
+   {
+    "continuous": "978a127dead4b161a2f87a534904bd9b0872071d03314533edcfeb7ac7c93628",
+    "equal": false,
+    "item": "fdt sha256",
+    "pr9": "ba497957d6ea02f3fa6cb28b0180102f19a13fa8003bdb3b66a9d3d748a7ad4d"
+   },
+   {
+    "continuous": [
+     [
+      58720256,
+      28672
+     ],
+     [
+      33554432,
+      3818417
+     ]
+    ],
+    "equal": true,
+    "item": "memreserve",
+    "pr9": [
+     [
+      58720256,
+      28672
+     ],
+     [
+      33554432,
+      3818417
+     ]
+    ]
+   },
+   {
+    "continuous": "console=ttyS3 earlyprintk clk_ignore_unused selinux=0 init=/init   androidboot.dvfslevel=0x705x androidboot.bootdev=sd boot_dev=sd2",
+    "equal": false,
+    "item": "/chosen bootargs",
+    "pr9": "console=ttyS3 earlyprintk clk_ignore_unused selinux=0 init=/init   androidboot.dvfslevel=0x705x allenS500=1 androidboot.bootdev=sd boot_dev=sd2"
+   },
+   {
+    "continuous": "0x2000000",
+    "equal": true,
+    "item": "initrd start",
+    "pr9": "0x2000000"
+   },
+   {
+    "continuous": "0x23a43b1",
+    "equal": true,
+    "item": "initrd end",
+    "pr9": "0x23a43b1"
+   },
+   {
+    "continuous": [
+     "0x0",
+     "0x10000000"
+    ],
+    "equal": true,
+    "item": "/memory reg",
+    "pr9": [
+     "0x0",
+     "0x10000000"
+    ]
+   }
+  ]
+ },
+ "release": "koriki-v1.0",
+ "scenario": "sd2-reference",
+ "seeded_history": {
+  "live": 104,
+  "objects": 126
+ },
+ "start_checkpoint": {
+  "name": "command-loop-entry",
+  "sha256": "8f0259c6f8fe0e15258a4aac5f1f807b0b6376fdc6a75826ba64f614690de716"
+ },
+ "terminal": {
+  "blocks": 3642606,
+  "linked_pc": 32768,
+  "outcome": "continuation-boundary",
+  "pc": 32768
+ },
+ "writes_below_arena": {
+  "payload:kernel.dtb": {
+   "bytes": 28091,
+   "spans": [
+    [
+     58720260,
+     58720272
+    ],
+    [
+     58720288,
+     58748367
+    ]
+   ],
+   "stores": 167450
+  },
+  "payload:kernel.dtb (in-place growth)": {
+   "bytes": 192,
+   "spans": [
+    [
+     58748367,
+     58748559
+    ]
+   ],
+   "stores": 523
+  },
+  "payload:ramdisk.img": {
+   "bytes": 497,
+   "spans": [
+    [
+     37372352,
+     37372849
+    ]
+   ],
+   "stores": 125
+  },
+  "payload:uEnv.txt": {
+   "bytes": 121,
+   "spans": [
+    [
+     71303168,
+     71303289
+    ]
+   ],
+   "stores": 31
+  },
+  "payload:uImage": {
+   "bytes": 96,
+   "spans": [
+    [
+     5574080,
+     5574176
+    ]
+   ],
+   "stores": 24
+  },
+  "svc-stack": {
+   "bytes": 4327,
+   "spans": [
+    [
+     233559608,
+     233559696
+    ],
+    [
+     233559700,
+     233559726
+    ],
+    [
+     233559728,
+     233559736
+    ],
+    [
+     233559752,
+     233559888
+    ],
+    [
+     233559892,
+     233559918
+    ],
+    [
+     233559920,
+     233559928
+    ],
+    [
+     233559944,
+     233559992
+    ],
+    [
+     233560184,
+     233560667
+    ],
+    [
+     233560684,
+     233560710
+    ],
+    [
+     233560712,
+     233560726
+    ],
+    [
+     233560728,
+     233560757
+    ],
+    [
+     233560776,
+     233560859
+    ],
+    [
+     233560904,
+     233560916
+    ],
+    [
+     233561096,
+     233561105
+    ],
+    [
+     233561496,
+     233561512
+    ],
+    [
+     233561516,
+     233561523
+    ],
+    [
+     233561584,
+     233561632
+    ],
+    [
+     233561640,
+     233561644
+    ],
+    [
+     233561648,
+     233561652
+    ],
+    [
+     233561668,
+     233561744
+    ],
+    [
+     233561748,
+     233562056
+    ],
+    [
+     233562060,
+     233564112
+    ],
+    [
+     233564116,
+     233564120
+    ],
+    [
+     233564124,
+     233564392
+    ],
+    [
+     233564396,
+     233564400
+    ],
+    [
+     233564404,
+     233564672
+    ],
+    [
+     233564676,
+     233564680
+    ],
+    [
+     233564684,
+     233564952
+    ]
+   ],
+   "stores": 133269
+  },
+  "u-boot:replacement-gd": {
+   "bytes": 12,
+   "spans": [
+    [
+     233590540,
+     233590544
+    ],
+    [
+     233590680,
+     233590688
+    ]
+   ],
+   "stores": 23
+  }
+ }
+}

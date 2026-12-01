@@ -1,0 +1,3924 @@
+{
+ "families": {
+  "december": {
+   "pmic": {
+    "0x1": {
+     "declared_consumer": "printed as PMU_CTL1 only",
+     "name": "ATC2603C_PMU_SYS_CTL1",
+     "reads": 2,
+     "scope": "answered by the PMIC model when no inherited or written value exists",
+     "source": "vendor atc2603c PMU driver register map (name only)",
+     "value": 0,
+     "width": 16
+    },
+    "0x2e": {
+     "declared_consumer": "read-modify-write",
+     "name": "ATC2603C_PMU_OV_INT_EN",
+     "reads": 1,
+     "scope": "answered by the PMIC model when no inherited or written value exists",
+     "source": "vendor atc2603c PMU driver register map (name only)",
+     "value": 0,
+     "width": 16
+    },
+    "0x3a": {
+     "declared_consumer": "read-modify-write",
+     "name": "ATC2603C_PMU_CHARGER_CTL1",
+     "reads": 3,
+     "scope": "answered by the PMIC model when no inherited or written value exists",
+     "source": "vendor atc2603c PMU driver register map (name only)",
+     "value": 0,
+     "width": 16
+    },
+    "0x40": {
+     "declared_consumer": "battery ADC: zero voltage",
+     "name": "ATC2603C_PMU_BATVADC",
+     "reads": 1,
+     "scope": "answered by the PMIC model when no inherited or written value exists",
+     "source": "vendor atc2603c PMU driver register map (name only)",
+     "value": 0,
+     "width": 16
+    },
+    "0x42": {
+     "declared_consumer": "wall adapter ADC: zero voltage",
+     "name": "ATC2603C_PMU_WALLVADC",
+     "reads": 1,
+     "scope": "answered by the PMIC model when no inherited or written value exists",
+     "source": "vendor atc2603c PMU driver register map (name only)",
+     "value": 0,
+     "width": 16
+    }
+   },
+   "release": "stock-221203",
+   "reset": {
+    "0xb0020100": {
+     "affects_addresses": false,
+     "affects_control_flow": false,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r2, [r3, #0x100]",
+       "site": "0x50020bc",
+       "trail": [
+        "orr r2, r2, #3",
+        "str r2, [r3, #0x100]"
+       ],
+       "uses": [
+        "read-modify-write"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 architectural reset value 0",
+     "name": "GICC_CTLR",
+     "read_modify_write_only": true,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb0021000": {
+     "affects_addresses": false,
+     "affects_control_flow": false,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r2, [r3]",
+       "site": "0x50020ac",
+       "trail": [
+        "orr r2, r2, #1",
+        "str r2, [r3]"
+       ],
+       "uses": [
+        "read-modify-write"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 architectural reset value 0",
+     "name": "GICD_CTLR",
+     "read_modify_write_only": true,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb0021180": {
+     "affects_addresses": false,
+     "affects_control_flow": true,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r2]",
+       "site": "0x500208c",
+       "trail": [
+        "cmp r1, #0"
+       ],
+       "uses": [
+        "control-flow"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 SPI enable reset value 0; SGI bits read as zero here",
+     "name": "GICD_ICENABLER0",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb0021184": {
+     "affects_addresses": false,
+     "affects_control_flow": true,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r2]",
+       "site": "0x500208c",
+       "trail": [
+        "cmp r1, #0"
+       ],
+       "uses": [
+        "control-flow"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 SPI enable reset value 0; SGI bits read as zero here",
+     "name": "GICD_ICENABLER1",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb0021188": {
+     "affects_addresses": false,
+     "affects_control_flow": true,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r2]",
+       "site": "0x500208c",
+       "trail": [
+        "cmp r1, #0"
+       ],
+       "uses": [
+        "control-flow"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 SPI enable reset value 0; SGI bits read as zero here",
+     "name": "GICD_ICENABLER2",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb002118c": {
+     "affects_addresses": false,
+     "affects_control_flow": true,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r2]",
+       "site": "0x500208c",
+       "trail": [
+        "cmp r1, #0"
+       ],
+       "uses": [
+        "control-flow"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 SPI enable reset value 0; SGI bits read as zero here",
+     "name": "GICD_ICENABLER3",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb0021190": {
+     "affects_addresses": false,
+     "affects_control_flow": true,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r2]",
+       "site": "0x500208c",
+       "trail": [
+        "cmp r1, #0"
+       ],
+       "uses": [
+        "control-flow"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 SPI enable reset value 0; SGI bits read as zero here",
+     "name": "GICD_ICENABLER4",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb0021194": {
+     "affects_addresses": false,
+     "affects_control_flow": true,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r2]",
+       "site": "0x500208c",
+       "trail": [
+        "cmp r1, #0"
+       ],
+       "uses": [
+        "control-flow"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 SPI enable reset value 0; SGI bits read as zero here",
+     "name": "GICD_ICENABLER5",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb0021198": {
+     "affects_addresses": false,
+     "affects_control_flow": true,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r2]",
+       "site": "0x500208c",
+       "trail": [
+        "cmp r1, #0"
+       ],
+       "uses": [
+        "control-flow"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 SPI enable reset value 0; SGI bits read as zero here",
+     "name": "GICD_ICENABLER6",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb002119c": {
+     "affects_addresses": false,
+     "affects_control_flow": true,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r2]",
+       "site": "0x500208c",
+       "trail": [
+        "cmp r1, #0"
+       ],
+       "uses": [
+        "control-flow"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 SPI enable reset value 0; SGI bits read as zero here",
+     "name": "GICD_ICENABLER7",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb00211a0": {
+     "affects_addresses": false,
+     "affects_control_flow": true,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r2]",
+       "site": "0x500208c",
+       "trail": [
+        "cmp r1, #0"
+       ],
+       "uses": [
+        "control-flow"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 SPI enable reset value 0; SGI bits read as zero here",
+     "name": "GICD_ICENABLER8",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb00211a4": {
+     "affects_addresses": false,
+     "affects_control_flow": true,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r2]",
+       "site": "0x500208c",
+       "trail": [
+        "cmp r1, #0"
+       ],
+       "uses": [
+        "control-flow"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 SPI enable reset value 0; SGI bits read as zero here",
+     "name": "GICD_ICENABLER9",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb00211a8": {
+     "affects_addresses": false,
+     "affects_control_flow": true,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r2]",
+       "site": "0x500208c",
+       "trail": [
+        "cmp r1, #0"
+       ],
+       "uses": [
+        "control-flow"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 SPI enable reset value 0; SGI bits read as zero here",
+     "name": "GICD_ICENABLER10",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb00211ac": {
+     "affects_addresses": false,
+     "affects_control_flow": true,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r2]",
+       "site": "0x500208c",
+       "trail": [
+        "cmp r1, #0"
+       ],
+       "uses": [
+        "control-flow"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 SPI enable reset value 0; SGI bits read as zero here",
+     "name": "GICD_ICENABLER11",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb00211b0": {
+     "affects_addresses": false,
+     "affects_control_flow": true,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r2]",
+       "site": "0x500208c",
+       "trail": [
+        "cmp r1, #0"
+       ],
+       "uses": [
+        "control-flow"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 SPI enable reset value 0; SGI bits read as zero here",
+     "name": "GICD_ICENABLER12",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb00211b4": {
+     "affects_addresses": false,
+     "affects_control_flow": true,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r2]",
+       "site": "0x500208c",
+       "trail": [
+        "cmp r1, #0"
+       ],
+       "uses": [
+        "control-flow"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 SPI enable reset value 0; SGI bits read as zero here",
+     "name": "GICD_ICENABLER13",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb00211b8": {
+     "affects_addresses": false,
+     "affects_control_flow": true,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r2]",
+       "site": "0x500208c",
+       "trail": [
+        "cmp r1, #0"
+       ],
+       "uses": [
+        "control-flow"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 SPI enable reset value 0; SGI bits read as zero here",
+     "name": "GICD_ICENABLER14",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb00211bc": {
+     "affects_addresses": false,
+     "affects_control_flow": true,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r2]",
+       "site": "0x500208c",
+       "trail": [
+        "cmp r1, #0"
+       ],
+       "uses": [
+        "control-flow"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 SPI enable reset value 0; SGI bits read as zero here",
+     "name": "GICD_ICENABLER15",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb00211c0": {
+     "affects_addresses": false,
+     "affects_control_flow": true,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r2]",
+       "site": "0x500208c",
+       "trail": [
+        "cmp r1, #0"
+       ],
+       "uses": [
+        "control-flow"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 SPI enable reset value 0; SGI bits read as zero here",
+     "name": "GICD_ICENABLER16",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb00211c4": {
+     "affects_addresses": false,
+     "affects_control_flow": true,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r2]",
+       "site": "0x500208c",
+       "trail": [
+        "cmp r1, #0"
+       ],
+       "uses": [
+        "control-flow"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 SPI enable reset value 0; SGI bits read as zero here",
+     "name": "GICD_ICENABLER17",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb00211c8": {
+     "affects_addresses": false,
+     "affects_control_flow": true,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r2]",
+       "site": "0x500208c",
+       "trail": [
+        "cmp r1, #0"
+       ],
+       "uses": [
+        "control-flow"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 SPI enable reset value 0; SGI bits read as zero here",
+     "name": "GICD_ICENABLER18",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb00211cc": {
+     "affects_addresses": false,
+     "affects_control_flow": true,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r2]",
+       "site": "0x500208c",
+       "trail": [
+        "cmp r1, #0"
+       ],
+       "uses": [
+        "control-flow"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 SPI enable reset value 0; SGI bits read as zero here",
+     "name": "GICD_ICENABLER19",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb00211d0": {
+     "affects_addresses": false,
+     "affects_control_flow": true,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r2]",
+       "site": "0x500208c",
+       "trail": [
+        "cmp r1, #0"
+       ],
+       "uses": [
+        "control-flow"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 SPI enable reset value 0; SGI bits read as zero here",
+     "name": "GICD_ICENABLER20",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb00211d4": {
+     "affects_addresses": false,
+     "affects_control_flow": true,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r2]",
+       "site": "0x500208c",
+       "trail": [
+        "cmp r1, #0"
+       ],
+       "uses": [
+        "control-flow"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 SPI enable reset value 0; SGI bits read as zero here",
+     "name": "GICD_ICENABLER21",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb00211d8": {
+     "affects_addresses": false,
+     "affects_control_flow": true,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r2]",
+       "site": "0x500208c",
+       "trail": [
+        "cmp r1, #0"
+       ],
+       "uses": [
+        "control-flow"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 SPI enable reset value 0; SGI bits read as zero here",
+     "name": "GICD_ICENABLER22",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb00211dc": {
+     "affects_addresses": false,
+     "affects_control_flow": true,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r2]",
+       "site": "0x500208c",
+       "trail": [
+        "cmp r1, #0"
+       ],
+       "uses": [
+        "control-flow"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 SPI enable reset value 0; SGI bits read as zero here",
+     "name": "GICD_ICENABLER23",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb00211e0": {
+     "affects_addresses": false,
+     "affects_control_flow": true,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r2]",
+       "site": "0x500208c",
+       "trail": [
+        "cmp r1, #0"
+       ],
+       "uses": [
+        "control-flow"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 SPI enable reset value 0; SGI bits read as zero here",
+     "name": "GICD_ICENABLER24",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb00211e4": {
+     "affects_addresses": false,
+     "affects_control_flow": true,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r2]",
+       "site": "0x500208c",
+       "trail": [
+        "cmp r1, #0"
+       ],
+       "uses": [
+        "control-flow"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 SPI enable reset value 0; SGI bits read as zero here",
+     "name": "GICD_ICENABLER25",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb00211e8": {
+     "affects_addresses": false,
+     "affects_control_flow": true,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r2]",
+       "site": "0x500208c",
+       "trail": [
+        "cmp r1, #0"
+       ],
+       "uses": [
+        "control-flow"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 SPI enable reset value 0; SGI bits read as zero here",
+     "name": "GICD_ICENABLER26",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb00211ec": {
+     "affects_addresses": false,
+     "affects_control_flow": true,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r2]",
+       "site": "0x500208c",
+       "trail": [
+        "cmp r1, #0"
+       ],
+       "uses": [
+        "control-flow"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 SPI enable reset value 0; SGI bits read as zero here",
+     "name": "GICD_ICENABLER27",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb00211f0": {
+     "affects_addresses": false,
+     "affects_control_flow": true,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r2]",
+       "site": "0x500208c",
+       "trail": [
+        "cmp r1, #0"
+       ],
+       "uses": [
+        "control-flow"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 SPI enable reset value 0; SGI bits read as zero here",
+     "name": "GICD_ICENABLER28",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb00211f4": {
+     "affects_addresses": false,
+     "affects_control_flow": true,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r2]",
+       "site": "0x500208c",
+       "trail": [
+        "cmp r1, #0"
+       ],
+       "uses": [
+        "control-flow"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 SPI enable reset value 0; SGI bits read as zero here",
+     "name": "GICD_ICENABLER29",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb00211f8": {
+     "affects_addresses": false,
+     "affects_control_flow": true,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r2]",
+       "site": "0x500208c",
+       "trail": [
+        "cmp r1, #0"
+       ],
+       "uses": [
+        "control-flow"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 SPI enable reset value 0; SGI bits read as zero here",
+     "name": "GICD_ICENABLER30",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb00211fc": {
+     "affects_addresses": false,
+     "affects_control_flow": true,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r2]",
+       "site": "0x500208c",
+       "trail": [
+        "cmp r1, #0"
+       ],
+       "uses": [
+        "control-flow"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 SPI enable reset value 0; SGI bits read as zero here",
+     "name": "GICD_ICENABLER31",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb0160024": {
+     "affects_addresses": false,
+     "affects_control_flow": false,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r3, [r5, #0x24]",
+       "site": "0x501d75c",
+       "trail": [
+        "bic r3, r3, #0x31c0",
+        "bic r3, r3, #0x3f",
+        "orreq r3, r3, #0x100",
+        "orr r3, r0, r3",
+        "str r3, [r5, #0x24]"
+       ],
+       "uses": [
+        "read-modify-write"
+       ]
+      }
+     ],
+     "declared_rationale": "clock divider read-modify-write",
+     "name": "CMU_LCDCLK",
+     "read_modify_write_only": true,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "20:jump-table"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb0160030": {
+     "affects_addresses": false,
+     "affects_control_flow": false,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r3, [r2, #0x30]",
+       "site": "0x501c228",
+       "trail": [
+        "bic r3, r3, #0x10c0",
+        "bic r3, r3, #0x3f",
+        "orr r5, r3, r5, lsl #12",
+        "orr r8, r5, r8",
+        "orr r8, r8, r1, lsl #4",
+        "str r8, [r2, #0x30]"
+       ],
+       "uses": [
+        "read-modify-write"
+       ]
+      }
+     ],
+     "declared_rationale": "clock divider read-modify-write",
+     "name": "CMU_DECLK",
+     "read_modify_write_only": true,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "20:jump-table"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb0160050": {
+     "affects_addresses": false,
+     "affects_control_flow": false,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r3, [r2, #0x50]",
+       "site": "0x5024d68",
+       "trail": [
+        "bic r3, r3, #0x31c",
+        "bic r3, r3, #3",
+        "orr r6, r6, r3",
+        "str r6, [r2, #0x50]"
+       ],
+       "uses": [
+        "read-modify-write"
+       ]
+      }
+     ],
+     "declared_rationale": "clock divider read-modify-write",
+     "name": "CMU_SD0CLK",
+     "read_modify_write_only": true,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "12:mmc-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb0160058": {
+     "affects_addresses": false,
+     "affects_control_flow": false,
+     "consumed": false,
+     "consuming_sites": [],
+     "declared_rationale": "clock divider read-modify-write",
+     "name": "CMU_SD2CLK",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "12:mmc-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb0160070": {
+     "affects_addresses": false,
+     "affects_control_flow": false,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr sl, [r8]",
+       "site": "0x5002af8",
+       "trail": [
+        "orreq sl, sl, #0x1000",
+        "bicne sl, sl, #0x1000"
+       ],
+       "uses": [
+        "call-follows"
+       ]
+      }
+     ],
+     "declared_rationale": "clock divider read-modify-write",
+     "name": "CMU_PWM0CLK",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "20:jump-table"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb01b0000": {
+     "affects_addresses": false,
+     "affects_control_flow": false,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r2, [r3]",
+       "site": "0x50217f4",
+       "trail": [
+        "orr r4, r2, r4",
+        "str r4, [r3]"
+       ],
+       "uses": [
+        "call-argument",
+        "call-follows",
+        "read-modify-write"
+       ]
+      }
+     ],
+     "declared_rationale": "gpio direction read-modify-write",
+     "name": "GPIO_AOUTEN",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "20:jump-table",
+      "8:board-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb01b0004": {
+     "affects_addresses": false,
+     "affects_control_flow": false,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr ip, [r2]",
+       "site": "0x50217e8",
+       "trail": [
+        "bic ip, ip, r4",
+        "str ip, [r2]"
+       ],
+       "uses": [
+        "call-follows",
+        "read-modify-write"
+       ]
+      }
+     ],
+     "declared_rationale": "gpio direction read-modify-write",
+     "name": "GPIO_AINEN",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "20:jump-table",
+      "8:board-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb01b0008": {
+     "affects_addresses": false,
+     "affects_control_flow": false,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r3]",
+       "site": "0x5021730",
+       "trail": [
+        "bic r0, r1, ip, lsl r0"
+       ],
+       "uses": [
+        "no-use-in-window"
+       ]
+      }
+     ],
+     "declared_rationale": "gpio data read-modify-write",
+     "name": "GPIO_ADAT",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "11:power-init",
+      "20:jump-table",
+      "8:board-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb01b000c": {
+     "affects_addresses": false,
+     "affects_control_flow": false,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r2, [r3]",
+       "site": "0x50217f4",
+       "trail": [
+        "orr r4, r2, r4",
+        "str r4, [r3]"
+       ],
+       "uses": [
+        "call-argument",
+        "call-follows",
+        "read-modify-write"
+       ]
+      }
+     ],
+     "declared_rationale": "gpio direction read-modify-write",
+     "name": "GPIO_BOUTEN",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "20:jump-table"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb01b0010": {
+     "affects_addresses": false,
+     "affects_control_flow": false,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr ip, [r2]",
+       "site": "0x50217e8",
+       "trail": [
+        "bic ip, ip, r4",
+        "str ip, [r2]"
+       ],
+       "uses": [
+        "call-follows",
+        "read-modify-write"
+       ]
+      }
+     ],
+     "declared_rationale": "gpio direction read-modify-write",
+     "name": "GPIO_BINEN",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "20:jump-table"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb01b0014": {
+     "affects_addresses": false,
+     "affects_control_flow": false,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r2, [r3]",
+       "site": "0x5021714",
+       "trail": [
+        "orr r0, r2, r1, lsl r0",
+        "str r0, [r3]"
+       ],
+       "uses": [
+        "read-modify-write"
+       ]
+      }
+     ],
+     "declared_rationale": "gpio data read-modify-write",
+     "name": "GPIO_BDAT",
+     "read_modify_write_only": true,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "20:jump-table"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb01b0024": {
+     "affects_addresses": false,
+     "affects_control_flow": false,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r2, [r3]",
+       "site": "0x50217f4",
+       "trail": [
+        "orr r4, r2, r4",
+        "str r4, [r3]"
+       ],
+       "uses": [
+        "call-argument",
+        "call-follows",
+        "read-modify-write"
+       ]
+      }
+     ],
+     "declared_rationale": "gpio direction read-modify-write",
+     "name": "GPIO_COUTEN",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "20:jump-table"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb01b0028": {
+     "affects_addresses": false,
+     "affects_control_flow": false,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr ip, [r2]",
+       "site": "0x50217e8",
+       "trail": [
+        "bic ip, ip, r4",
+        "str ip, [r2]"
+       ],
+       "uses": [
+        "call-follows",
+        "read-modify-write"
+       ]
+      }
+     ],
+     "declared_rationale": "gpio direction read-modify-write",
+     "name": "GPIO_CINEN",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "20:jump-table"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb01b002c": {
+     "affects_addresses": false,
+     "affects_control_flow": false,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r2, [r3]",
+       "site": "0x5021714",
+       "trail": [
+        "orr r0, r2, r1, lsl r0",
+        "str r0, [r3]"
+       ],
+       "uses": [
+        "read-modify-write"
+       ]
+      }
+     ],
+     "declared_rationale": "gpio data read-modify-write",
+     "name": "GPIO_CDAT",
+     "read_modify_write_only": true,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "20:jump-table"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb01b0040": {
+     "affects_addresses": false,
+     "affects_control_flow": false,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r0, [r0]",
+       "site": "0x500221c",
+       "trail": [
+        "bic r1, r0, r1, lsl ip",
+        "orr r3, r1, r3, lsl ip",
+        "str r3, [r1]"
+       ],
+       "uses": [
+        "stored"
+       ]
+      }
+     ],
+     "declared_rationale": "pin-mux field read-modify-write",
+     "name": "MFP_CTL0",
+     "read_modify_write_only": true,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "20:jump-table"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb01b0044": {
+     "affects_addresses": false,
+     "affects_control_flow": false,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r5, [r3]",
+       "site": "0x5000b28",
+       "trail": [
+        "bic r1, r5, r0, lsl r1",
+        "orr r1, r1, ip",
+        "str r1, [r3]"
+       ],
+       "uses": [
+        "read-modify-write"
+       ]
+      }
+     ],
+     "declared_rationale": "pin-mux field read-modify-write",
+     "name": "MFP_CTL1",
+     "read_modify_write_only": true,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "19:stdio-devices",
+      "20:jump-table",
+      "8:board-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb01b006c": {
+     "affects_addresses": false,
+     "affects_control_flow": false,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r2, [r3, #0x6c]",
+       "site": "0x5002300",
+       "trail": [
+        "bic r2, r2, r1",
+        "orr r2, r2, r1",
+        "str r2, [r3, #0x6c]"
+       ],
+       "uses": [
+        "read-modify-write"
+       ]
+      }
+     ],
+     "declared_rationale": "pad Schmitt-trigger read-modify-write",
+     "name": "PAD_ST0",
+     "read_modify_write_only": true,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "8:board-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb02a0000": {
+     "affects_addresses": false,
+     "affects_control_flow": false,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r3]",
+       "site": "0x501d850",
+       "trail": [
+        "and r2, r1, r2",
+        "orreq r2, r2, #0x80000000",
+        "orr r2, r2, r0, lsl #16",
+        "orr r2, r2, #0x80",
+        "str r2, [r3]"
+       ],
+       "uses": [
+        "read-modify-write"
+       ]
+      }
+     ],
+     "declared_rationale": "LCD control read-modify-write",
+     "name": "LCD_CTL",
+     "read_modify_write_only": true,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "20:jump-table"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb02a0004": {
+     "affects_addresses": false,
+     "affects_control_flow": false,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r3, #4]",
+       "site": "0x501d7b0",
+       "trail": [
+        "and r2, r1, r2",
+        "orr r2, fp, r2",
+        "orr r2, r2, sl, lsl #16",
+        "str r2, [r3, #4]"
+       ],
+       "uses": [
+        "read-modify-write"
+       ]
+      }
+     ],
+     "declared_rationale": "LCD timing read-modify-write",
+     "name": "LCD_SIZE",
+     "read_modify_write_only": true,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "20:jump-table"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb02a000c": {
+     "affects_addresses": false,
+     "affects_control_flow": false,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r2, [r3, #0xc]",
+       "site": "0x501d7d0",
+       "trail": [],
+       "uses": [
+        "no-use-in-window"
+       ]
+      }
+     ],
+     "declared_rationale": "LCD timing read-modify-write",
+     "name": "LCD_TIM1",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "20:jump-table"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb02c0054": {
+     "affects_addresses": false,
+     "affects_control_flow": false,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r3, [r4, #0x54]",
+       "site": "0x5020704",
+       "trail": [
+        "orr r3, r3, #0xd0000000",
+        "str r3, [r4, #0x54]"
+       ],
+       "uses": [
+        "call-argument",
+        "call-follows",
+        "read-modify-write"
+       ]
+      }
+     ],
+     "declared_rationale": "HDMI hot-plug control; bit 29 clear after the store means no cable",
+     "name": "HDMI_CR",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "19:stdio-devices"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb02e0100": {
+     "affects_addresses": false,
+     "affects_control_flow": false,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r2, [r3]",
+       "site": "0x501c840",
+       "trail": [
+        "bicne r2, r2, #0x10000",
+        "biceq r2, r2, #0x10800",
+        "orrne r2, r2, #0x800",
+        "orreq r2, r2, #0x10000",
+        "str r2, [r3]"
+       ],
+       "uses": [
+        "read-modify-write"
+       ]
+      }
+     ],
+     "declared_rationale": "display path read-modify-write",
+     "name": "PATH0_CTL",
+     "read_modify_write_only": true,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "20:jump-table"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb02e0250": {
+     "affects_addresses": false,
+     "affects_control_flow": false,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r3, [r2, #0x250]",
+       "site": "0x501c890",
+       "trail": [
+        "bic r3, r3, #3",
+        "orreq r3, r3, #1"
+       ],
+       "uses": [
+        "no-use-in-window"
+       ]
+      }
+     ],
+     "declared_rationale": "dither read-modify-write",
+     "name": "PATH0_DITHER",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "20:jump-table"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb02e0400": {
+     "affects_addresses": false,
+     "affects_control_flow": false,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr sl, [r8]",
+       "site": "0x501c6ac",
+       "trail": [
+        "bic sl, sl, #0xc000000",
+        "orr sl, sl, #0x28000000"
+       ],
+       "uses": [
+        "no-use-in-window"
+       ]
+      }
+     ],
+     "declared_rationale": "layer configuration read-modify-write",
+     "name": "VIDEO0_CFG",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "20:jump-table"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb02e0464": {
+     "affects_addresses": false,
+     "affects_control_flow": false,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r2, [r3]",
+       "site": "0x501c7e0",
+       "trail": [
+        "orr r2, r2, #1",
+        "str r2, [r3]"
+       ],
+       "uses": [
+        "read-modify-write"
+       ]
+      }
+     ],
+     "declared_rationale": "layer configuration read-modify-write",
+     "name": "VIDEO0_CFG2",
+     "read_modify_write_only": true,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "20:jump-table"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb02e1000": {
+     "affects_addresses": false,
+     "affects_control_flow": false,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r3, [ip]",
+       "site": "0x501c39c",
+       "trail": [
+        "biceq r3, r3, #7",
+        "bicne r3, r3, #0x70",
+        "orreq r4, r4, r3",
+        "orrne r4, r3, r4, lsl #4",
+        "str r4, [r0]"
+       ],
+       "uses": [
+        "stored"
+       ]
+      }
+     ],
+     "declared_rationale": "output selection read-modify-write",
+     "name": "OUTPUT_CTL",
+     "read_modify_write_only": true,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "20:jump-table"
+     ],
+     "value": 0,
+     "width": 32
+    }
+   },
+   "scenario": "sd2-reference",
+   "summary": {
+    "address": [],
+    "consumed": 59,
+    "control_flow": [
+     "0xb0021180",
+     "0xb0021184",
+     "0xb0021188",
+     "0xb002118c",
+     "0xb0021190",
+     "0xb0021194",
+     "0xb0021198",
+     "0xb002119c",
+     "0xb00211a0",
+     "0xb00211a4",
+     "0xb00211a8",
+     "0xb00211ac",
+     "0xb00211b0",
+     "0xb00211b4",
+     "0xb00211b8",
+     "0xb00211bc",
+     "0xb00211c0",
+     "0xb00211c4",
+     "0xb00211c8",
+     "0xb00211cc",
+     "0xb00211d0",
+     "0xb00211d4",
+     "0xb00211d8",
+     "0xb00211dc",
+     "0xb00211e0",
+     "0xb00211e4",
+     "0xb00211e8",
+     "0xb00211ec",
+     "0xb00211f0",
+     "0xb00211f4",
+     "0xb00211f8",
+     "0xb00211fc"
+    ],
+    "not_consumed": [
+     "0xb0160058"
+    ],
+    "rmw_only": 15
+   }
+  },
+  "march": {
+   "pmic": {
+    "0x1": {
+     "declared_consumer": "printed as PMU_CTL1 only",
+     "name": "ATC2603C_PMU_SYS_CTL1",
+     "reads": 2,
+     "scope": "answered by the PMIC model when no inherited or written value exists",
+     "source": "vendor atc2603c PMU driver register map (name only)",
+     "value": 0,
+     "width": 16
+    },
+    "0x2e": {
+     "declared_consumer": "read-modify-write",
+     "name": "ATC2603C_PMU_OV_INT_EN",
+     "reads": 1,
+     "scope": "answered by the PMIC model when no inherited or written value exists",
+     "source": "vendor atc2603c PMU driver register map (name only)",
+     "value": 0,
+     "width": 16
+    },
+    "0x3a": {
+     "declared_consumer": "read-modify-write",
+     "name": "ATC2603C_PMU_CHARGER_CTL1",
+     "reads": 3,
+     "scope": "answered by the PMIC model when no inherited or written value exists",
+     "source": "vendor atc2603c PMU driver register map (name only)",
+     "value": 0,
+     "width": 16
+    },
+    "0x40": {
+     "declared_consumer": "battery ADC: zero voltage",
+     "name": "ATC2603C_PMU_BATVADC",
+     "reads": 1,
+     "scope": "answered by the PMIC model when no inherited or written value exists",
+     "source": "vendor atc2603c PMU driver register map (name only)",
+     "value": 0,
+     "width": 16
+    },
+    "0x42": {
+     "declared_consumer": "wall adapter ADC: zero voltage",
+     "name": "ATC2603C_PMU_WALLVADC",
+     "reads": 1,
+     "scope": "answered by the PMIC model when no inherited or written value exists",
+     "source": "vendor atc2603c PMU driver register map (name only)",
+     "value": 0,
+     "width": 16
+    }
+   },
+   "release": "koriki-v1.0",
+   "reset": {
+    "0xb0020100": {
+     "affects_addresses": false,
+     "affects_control_flow": false,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r2, [r3, #0x100]",
+       "site": "0x50020bc",
+       "trail": [
+        "orr r2, r2, #3",
+        "str r2, [r3, #0x100]"
+       ],
+       "uses": [
+        "read-modify-write"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 architectural reset value 0",
+     "name": "GICC_CTLR",
+     "read_modify_write_only": true,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb0021000": {
+     "affects_addresses": false,
+     "affects_control_flow": false,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r2, [r3]",
+       "site": "0x50020ac",
+       "trail": [
+        "orr r2, r2, #1",
+        "str r2, [r3]"
+       ],
+       "uses": [
+        "read-modify-write"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 architectural reset value 0",
+     "name": "GICD_CTLR",
+     "read_modify_write_only": true,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb0021180": {
+     "affects_addresses": false,
+     "affects_control_flow": true,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r2]",
+       "site": "0x500208c",
+       "trail": [
+        "cmp r1, #0"
+       ],
+       "uses": [
+        "control-flow"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 SPI enable reset value 0; SGI bits read as zero here",
+     "name": "GICD_ICENABLER0",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb0021184": {
+     "affects_addresses": false,
+     "affects_control_flow": true,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r2]",
+       "site": "0x500208c",
+       "trail": [
+        "cmp r1, #0"
+       ],
+       "uses": [
+        "control-flow"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 SPI enable reset value 0; SGI bits read as zero here",
+     "name": "GICD_ICENABLER1",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb0021188": {
+     "affects_addresses": false,
+     "affects_control_flow": true,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r2]",
+       "site": "0x500208c",
+       "trail": [
+        "cmp r1, #0"
+       ],
+       "uses": [
+        "control-flow"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 SPI enable reset value 0; SGI bits read as zero here",
+     "name": "GICD_ICENABLER2",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb002118c": {
+     "affects_addresses": false,
+     "affects_control_flow": true,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r2]",
+       "site": "0x500208c",
+       "trail": [
+        "cmp r1, #0"
+       ],
+       "uses": [
+        "control-flow"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 SPI enable reset value 0; SGI bits read as zero here",
+     "name": "GICD_ICENABLER3",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb0021190": {
+     "affects_addresses": false,
+     "affects_control_flow": true,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r2]",
+       "site": "0x500208c",
+       "trail": [
+        "cmp r1, #0"
+       ],
+       "uses": [
+        "control-flow"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 SPI enable reset value 0; SGI bits read as zero here",
+     "name": "GICD_ICENABLER4",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb0021194": {
+     "affects_addresses": false,
+     "affects_control_flow": true,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r2]",
+       "site": "0x500208c",
+       "trail": [
+        "cmp r1, #0"
+       ],
+       "uses": [
+        "control-flow"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 SPI enable reset value 0; SGI bits read as zero here",
+     "name": "GICD_ICENABLER5",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb0021198": {
+     "affects_addresses": false,
+     "affects_control_flow": true,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r2]",
+       "site": "0x500208c",
+       "trail": [
+        "cmp r1, #0"
+       ],
+       "uses": [
+        "control-flow"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 SPI enable reset value 0; SGI bits read as zero here",
+     "name": "GICD_ICENABLER6",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb002119c": {
+     "affects_addresses": false,
+     "affects_control_flow": true,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r2]",
+       "site": "0x500208c",
+       "trail": [
+        "cmp r1, #0"
+       ],
+       "uses": [
+        "control-flow"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 SPI enable reset value 0; SGI bits read as zero here",
+     "name": "GICD_ICENABLER7",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb00211a0": {
+     "affects_addresses": false,
+     "affects_control_flow": true,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r2]",
+       "site": "0x500208c",
+       "trail": [
+        "cmp r1, #0"
+       ],
+       "uses": [
+        "control-flow"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 SPI enable reset value 0; SGI bits read as zero here",
+     "name": "GICD_ICENABLER8",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb00211a4": {
+     "affects_addresses": false,
+     "affects_control_flow": true,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r2]",
+       "site": "0x500208c",
+       "trail": [
+        "cmp r1, #0"
+       ],
+       "uses": [
+        "control-flow"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 SPI enable reset value 0; SGI bits read as zero here",
+     "name": "GICD_ICENABLER9",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb00211a8": {
+     "affects_addresses": false,
+     "affects_control_flow": true,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r2]",
+       "site": "0x500208c",
+       "trail": [
+        "cmp r1, #0"
+       ],
+       "uses": [
+        "control-flow"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 SPI enable reset value 0; SGI bits read as zero here",
+     "name": "GICD_ICENABLER10",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb00211ac": {
+     "affects_addresses": false,
+     "affects_control_flow": true,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r2]",
+       "site": "0x500208c",
+       "trail": [
+        "cmp r1, #0"
+       ],
+       "uses": [
+        "control-flow"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 SPI enable reset value 0; SGI bits read as zero here",
+     "name": "GICD_ICENABLER11",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb00211b0": {
+     "affects_addresses": false,
+     "affects_control_flow": true,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r2]",
+       "site": "0x500208c",
+       "trail": [
+        "cmp r1, #0"
+       ],
+       "uses": [
+        "control-flow"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 SPI enable reset value 0; SGI bits read as zero here",
+     "name": "GICD_ICENABLER12",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb00211b4": {
+     "affects_addresses": false,
+     "affects_control_flow": true,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r2]",
+       "site": "0x500208c",
+       "trail": [
+        "cmp r1, #0"
+       ],
+       "uses": [
+        "control-flow"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 SPI enable reset value 0; SGI bits read as zero here",
+     "name": "GICD_ICENABLER13",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb00211b8": {
+     "affects_addresses": false,
+     "affects_control_flow": true,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r2]",
+       "site": "0x500208c",
+       "trail": [
+        "cmp r1, #0"
+       ],
+       "uses": [
+        "control-flow"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 SPI enable reset value 0; SGI bits read as zero here",
+     "name": "GICD_ICENABLER14",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb00211bc": {
+     "affects_addresses": false,
+     "affects_control_flow": true,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r2]",
+       "site": "0x500208c",
+       "trail": [
+        "cmp r1, #0"
+       ],
+       "uses": [
+        "control-flow"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 SPI enable reset value 0; SGI bits read as zero here",
+     "name": "GICD_ICENABLER15",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb00211c0": {
+     "affects_addresses": false,
+     "affects_control_flow": true,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r2]",
+       "site": "0x500208c",
+       "trail": [
+        "cmp r1, #0"
+       ],
+       "uses": [
+        "control-flow"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 SPI enable reset value 0; SGI bits read as zero here",
+     "name": "GICD_ICENABLER16",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb00211c4": {
+     "affects_addresses": false,
+     "affects_control_flow": true,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r2]",
+       "site": "0x500208c",
+       "trail": [
+        "cmp r1, #0"
+       ],
+       "uses": [
+        "control-flow"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 SPI enable reset value 0; SGI bits read as zero here",
+     "name": "GICD_ICENABLER17",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb00211c8": {
+     "affects_addresses": false,
+     "affects_control_flow": true,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r2]",
+       "site": "0x500208c",
+       "trail": [
+        "cmp r1, #0"
+       ],
+       "uses": [
+        "control-flow"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 SPI enable reset value 0; SGI bits read as zero here",
+     "name": "GICD_ICENABLER18",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb00211cc": {
+     "affects_addresses": false,
+     "affects_control_flow": true,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r2]",
+       "site": "0x500208c",
+       "trail": [
+        "cmp r1, #0"
+       ],
+       "uses": [
+        "control-flow"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 SPI enable reset value 0; SGI bits read as zero here",
+     "name": "GICD_ICENABLER19",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb00211d0": {
+     "affects_addresses": false,
+     "affects_control_flow": true,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r2]",
+       "site": "0x500208c",
+       "trail": [
+        "cmp r1, #0"
+       ],
+       "uses": [
+        "control-flow"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 SPI enable reset value 0; SGI bits read as zero here",
+     "name": "GICD_ICENABLER20",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb00211d4": {
+     "affects_addresses": false,
+     "affects_control_flow": true,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r2]",
+       "site": "0x500208c",
+       "trail": [
+        "cmp r1, #0"
+       ],
+       "uses": [
+        "control-flow"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 SPI enable reset value 0; SGI bits read as zero here",
+     "name": "GICD_ICENABLER21",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb00211d8": {
+     "affects_addresses": false,
+     "affects_control_flow": true,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r2]",
+       "site": "0x500208c",
+       "trail": [
+        "cmp r1, #0"
+       ],
+       "uses": [
+        "control-flow"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 SPI enable reset value 0; SGI bits read as zero here",
+     "name": "GICD_ICENABLER22",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb00211dc": {
+     "affects_addresses": false,
+     "affects_control_flow": true,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r2]",
+       "site": "0x500208c",
+       "trail": [
+        "cmp r1, #0"
+       ],
+       "uses": [
+        "control-flow"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 SPI enable reset value 0; SGI bits read as zero here",
+     "name": "GICD_ICENABLER23",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb00211e0": {
+     "affects_addresses": false,
+     "affects_control_flow": true,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r2]",
+       "site": "0x500208c",
+       "trail": [
+        "cmp r1, #0"
+       ],
+       "uses": [
+        "control-flow"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 SPI enable reset value 0; SGI bits read as zero here",
+     "name": "GICD_ICENABLER24",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb00211e4": {
+     "affects_addresses": false,
+     "affects_control_flow": true,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r2]",
+       "site": "0x500208c",
+       "trail": [
+        "cmp r1, #0"
+       ],
+       "uses": [
+        "control-flow"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 SPI enable reset value 0; SGI bits read as zero here",
+     "name": "GICD_ICENABLER25",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb00211e8": {
+     "affects_addresses": false,
+     "affects_control_flow": true,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r2]",
+       "site": "0x500208c",
+       "trail": [
+        "cmp r1, #0"
+       ],
+       "uses": [
+        "control-flow"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 SPI enable reset value 0; SGI bits read as zero here",
+     "name": "GICD_ICENABLER26",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb00211ec": {
+     "affects_addresses": false,
+     "affects_control_flow": true,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r2]",
+       "site": "0x500208c",
+       "trail": [
+        "cmp r1, #0"
+       ],
+       "uses": [
+        "control-flow"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 SPI enable reset value 0; SGI bits read as zero here",
+     "name": "GICD_ICENABLER27",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb00211f0": {
+     "affects_addresses": false,
+     "affects_control_flow": true,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r2]",
+       "site": "0x500208c",
+       "trail": [
+        "cmp r1, #0"
+       ],
+       "uses": [
+        "control-flow"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 SPI enable reset value 0; SGI bits read as zero here",
+     "name": "GICD_ICENABLER28",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb00211f4": {
+     "affects_addresses": false,
+     "affects_control_flow": true,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r2]",
+       "site": "0x500208c",
+       "trail": [
+        "cmp r1, #0"
+       ],
+       "uses": [
+        "control-flow"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 SPI enable reset value 0; SGI bits read as zero here",
+     "name": "GICD_ICENABLER29",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb00211f8": {
+     "affects_addresses": false,
+     "affects_control_flow": true,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r2]",
+       "site": "0x500208c",
+       "trail": [
+        "cmp r1, #0"
+       ],
+       "uses": [
+        "control-flow"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 SPI enable reset value 0; SGI bits read as zero here",
+     "name": "GICD_ICENABLER30",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb00211fc": {
+     "affects_addresses": false,
+     "affects_control_flow": true,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r2]",
+       "site": "0x500208c",
+       "trail": [
+        "cmp r1, #0"
+       ],
+       "uses": [
+        "control-flow"
+       ]
+      }
+     ],
+     "declared_rationale": "GICv2 SPI enable reset value 0; SGI bits read as zero here",
+     "name": "GICD_ICENABLER31",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "23:interrupt-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb0160024": {
+     "affects_addresses": false,
+     "affects_control_flow": false,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r3, [r5, #0x24]",
+       "site": "0x501d7b4",
+       "trail": [
+        "bic r3, r3, #0x31c0",
+        "bic r3, r3, #0x3f",
+        "orreq r3, r3, #0x100",
+        "orr r3, r0, r3",
+        "str r3, [r5, #0x24]"
+       ],
+       "uses": [
+        "read-modify-write"
+       ]
+      }
+     ],
+     "declared_rationale": "clock divider read-modify-write",
+     "name": "CMU_LCDCLK",
+     "read_modify_write_only": true,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "20:jump-table"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb0160030": {
+     "affects_addresses": false,
+     "affects_control_flow": false,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r3, [r2, #0x30]",
+       "site": "0x501c250",
+       "trail": [
+        "bic r3, r3, #0x10c0",
+        "bic r3, r3, #0x3f",
+        "orr r5, r3, r5, lsl #12",
+        "orr r8, r5, r8",
+        "orr r8, r8, r1, lsl #4",
+        "str r8, [r2, #0x30]"
+       ],
+       "uses": [
+        "read-modify-write"
+       ]
+      }
+     ],
+     "declared_rationale": "clock divider read-modify-write",
+     "name": "CMU_DECLK",
+     "read_modify_write_only": true,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "20:jump-table"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb0160050": {
+     "affects_addresses": false,
+     "affects_control_flow": false,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r3, [r2, #0x50]",
+       "site": "0x5024e54",
+       "trail": [
+        "bic r3, r3, #0x31c",
+        "bic r3, r3, #3",
+        "orr r6, r6, r3",
+        "str r6, [r2, #0x50]"
+       ],
+       "uses": [
+        "read-modify-write"
+       ]
+      }
+     ],
+     "declared_rationale": "clock divider read-modify-write",
+     "name": "CMU_SD0CLK",
+     "read_modify_write_only": true,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "12:mmc-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb0160058": {
+     "affects_addresses": false,
+     "affects_control_flow": false,
+     "consumed": false,
+     "consuming_sites": [],
+     "declared_rationale": "clock divider read-modify-write",
+     "name": "CMU_SD2CLK",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "12:mmc-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb0160070": {
+     "affects_addresses": false,
+     "affects_control_flow": false,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr sl, [r8]",
+       "site": "0x5002af8",
+       "trail": [
+        "orreq sl, sl, #0x1000",
+        "bicne sl, sl, #0x1000"
+       ],
+       "uses": [
+        "call-follows"
+       ]
+      }
+     ],
+     "declared_rationale": "clock divider read-modify-write",
+     "name": "CMU_PWM0CLK",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "20:jump-table"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb01b0000": {
+     "affects_addresses": false,
+     "affects_control_flow": false,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r2, [r3]",
+       "site": "0x5021880",
+       "trail": [
+        "orr r4, r2, r4",
+        "str r4, [r3]"
+       ],
+       "uses": [
+        "call-argument",
+        "call-follows",
+        "read-modify-write"
+       ]
+      }
+     ],
+     "declared_rationale": "gpio direction read-modify-write",
+     "name": "GPIO_AOUTEN",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "20:jump-table",
+      "8:board-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb01b0004": {
+     "affects_addresses": false,
+     "affects_control_flow": false,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr ip, [r2]",
+       "site": "0x5021874",
+       "trail": [
+        "bic ip, ip, r4",
+        "str ip, [r2]"
+       ],
+       "uses": [
+        "call-follows",
+        "read-modify-write"
+       ]
+      }
+     ],
+     "declared_rationale": "gpio direction read-modify-write",
+     "name": "GPIO_AINEN",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "20:jump-table",
+      "8:board-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb01b0008": {
+     "affects_addresses": false,
+     "affects_control_flow": false,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r3]",
+       "site": "0x50217bc",
+       "trail": [
+        "bic r0, r1, ip, lsl r0"
+       ],
+       "uses": [
+        "no-use-in-window"
+       ]
+      }
+     ],
+     "declared_rationale": "gpio data read-modify-write",
+     "name": "GPIO_ADAT",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "11:power-init",
+      "20:jump-table",
+      "8:board-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb01b000c": {
+     "affects_addresses": false,
+     "affects_control_flow": false,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r2, [r3]",
+       "site": "0x5021880",
+       "trail": [
+        "orr r4, r2, r4",
+        "str r4, [r3]"
+       ],
+       "uses": [
+        "call-argument",
+        "call-follows",
+        "read-modify-write"
+       ]
+      }
+     ],
+     "declared_rationale": "gpio direction read-modify-write",
+     "name": "GPIO_BOUTEN",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "20:jump-table"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb01b0010": {
+     "affects_addresses": false,
+     "affects_control_flow": false,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr ip, [r2]",
+       "site": "0x5021874",
+       "trail": [
+        "bic ip, ip, r4",
+        "str ip, [r2]"
+       ],
+       "uses": [
+        "call-follows",
+        "read-modify-write"
+       ]
+      }
+     ],
+     "declared_rationale": "gpio direction read-modify-write",
+     "name": "GPIO_BINEN",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "20:jump-table"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb01b0014": {
+     "affects_addresses": false,
+     "affects_control_flow": false,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r2, [r3]",
+       "site": "0x50217a0",
+       "trail": [
+        "orr r0, r2, r1, lsl r0",
+        "str r0, [r3]"
+       ],
+       "uses": [
+        "read-modify-write"
+       ]
+      }
+     ],
+     "declared_rationale": "gpio data read-modify-write",
+     "name": "GPIO_BDAT",
+     "read_modify_write_only": true,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "20:jump-table"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb01b0024": {
+     "affects_addresses": false,
+     "affects_control_flow": false,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r2, [r3]",
+       "site": "0x5021880",
+       "trail": [
+        "orr r4, r2, r4",
+        "str r4, [r3]"
+       ],
+       "uses": [
+        "call-argument",
+        "call-follows",
+        "read-modify-write"
+       ]
+      }
+     ],
+     "declared_rationale": "gpio direction read-modify-write",
+     "name": "GPIO_COUTEN",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "20:jump-table"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb01b0028": {
+     "affects_addresses": false,
+     "affects_control_flow": false,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr ip, [r2]",
+       "site": "0x5021874",
+       "trail": [
+        "bic ip, ip, r4",
+        "str ip, [r2]"
+       ],
+       "uses": [
+        "call-follows",
+        "read-modify-write"
+       ]
+      }
+     ],
+     "declared_rationale": "gpio direction read-modify-write",
+     "name": "GPIO_CINEN",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "20:jump-table"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb01b002c": {
+     "affects_addresses": false,
+     "affects_control_flow": false,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r2, [r3]",
+       "site": "0x50217a0",
+       "trail": [
+        "orr r0, r2, r1, lsl r0",
+        "str r0, [r3]"
+       ],
+       "uses": [
+        "read-modify-write"
+       ]
+      }
+     ],
+     "declared_rationale": "gpio data read-modify-write",
+     "name": "GPIO_CDAT",
+     "read_modify_write_only": true,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "20:jump-table"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb01b0040": {
+     "affects_addresses": false,
+     "affects_control_flow": false,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r0, [r0]",
+       "site": "0x500221c",
+       "trail": [
+        "bic r1, r0, r1, lsl ip",
+        "orr r3, r1, r3, lsl ip",
+        "str r3, [r1]"
+       ],
+       "uses": [
+        "stored"
+       ]
+      }
+     ],
+     "declared_rationale": "pin-mux field read-modify-write",
+     "name": "MFP_CTL0",
+     "read_modify_write_only": true,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "20:jump-table"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb01b0044": {
+     "affects_addresses": false,
+     "affects_control_flow": false,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r5, [r3]",
+       "site": "0x5000b28",
+       "trail": [
+        "bic r1, r5, r0, lsl r1",
+        "orr r1, r1, ip",
+        "str r1, [r3]"
+       ],
+       "uses": [
+        "read-modify-write"
+       ]
+      }
+     ],
+     "declared_rationale": "pin-mux field read-modify-write",
+     "name": "MFP_CTL1",
+     "read_modify_write_only": true,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "19:stdio-devices",
+      "20:jump-table",
+      "8:board-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb01b006c": {
+     "affects_addresses": false,
+     "affects_control_flow": false,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r2, [r3, #0x6c]",
+       "site": "0x5002300",
+       "trail": [
+        "bic r2, r2, r1",
+        "orr r2, r2, r1",
+        "str r2, [r3, #0x6c]"
+       ],
+       "uses": [
+        "read-modify-write"
+       ]
+      }
+     ],
+     "declared_rationale": "pad Schmitt-trigger read-modify-write",
+     "name": "PAD_ST0",
+     "read_modify_write_only": true,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "8:board-init"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb02a0000": {
+     "affects_addresses": false,
+     "affects_control_flow": false,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r3]",
+       "site": "0x501d8a8",
+       "trail": [
+        "and r2, r1, r2",
+        "orreq r2, r2, #0x80000000",
+        "orr r2, r2, r0, lsl #16",
+        "orr r2, r2, #0x80",
+        "str r2, [r3]"
+       ],
+       "uses": [
+        "read-modify-write"
+       ]
+      }
+     ],
+     "declared_rationale": "LCD control read-modify-write",
+     "name": "LCD_CTL",
+     "read_modify_write_only": true,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "20:jump-table"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb02a0004": {
+     "affects_addresses": false,
+     "affects_control_flow": false,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r1, [r3, #4]",
+       "site": "0x501d808",
+       "trail": [
+        "and r2, r1, r2",
+        "orr r2, fp, r2",
+        "orr r2, r2, sl, lsl #16",
+        "str r2, [r3, #4]"
+       ],
+       "uses": [
+        "read-modify-write"
+       ]
+      }
+     ],
+     "declared_rationale": "LCD timing read-modify-write",
+     "name": "LCD_SIZE",
+     "read_modify_write_only": true,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "20:jump-table"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb02a000c": {
+     "affects_addresses": false,
+     "affects_control_flow": false,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r2, [r3, #0xc]",
+       "site": "0x501d828",
+       "trail": [],
+       "uses": [
+        "no-use-in-window"
+       ]
+      }
+     ],
+     "declared_rationale": "LCD timing read-modify-write",
+     "name": "LCD_TIM1",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "20:jump-table"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb02c0054": {
+     "affects_addresses": false,
+     "affects_control_flow": false,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r3, [r4, #0x54]",
+       "site": "0x5020790",
+       "trail": [
+        "orr r3, r3, #0xd0000000",
+        "str r3, [r4, #0x54]"
+       ],
+       "uses": [
+        "call-argument",
+        "call-follows",
+        "read-modify-write"
+       ]
+      }
+     ],
+     "declared_rationale": "HDMI hot-plug control; bit 29 clear after the store means no cable",
+     "name": "HDMI_CR",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "19:stdio-devices"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb02e0100": {
+     "affects_addresses": false,
+     "affects_control_flow": false,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r2, [r3]",
+       "site": "0x501c868",
+       "trail": [
+        "bicne r2, r2, #0x10000",
+        "biceq r2, r2, #0x10800",
+        "orrne r2, r2, #0x800",
+        "orreq r2, r2, #0x10000",
+        "str r2, [r3]"
+       ],
+       "uses": [
+        "read-modify-write"
+       ]
+      }
+     ],
+     "declared_rationale": "display path read-modify-write",
+     "name": "PATH0_CTL",
+     "read_modify_write_only": true,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "20:jump-table"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb02e0250": {
+     "affects_addresses": false,
+     "affects_control_flow": false,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r3, [r2, #0x250]",
+       "site": "0x501c8b8",
+       "trail": [
+        "bic r3, r3, #3",
+        "orreq r3, r3, #1"
+       ],
+       "uses": [
+        "no-use-in-window"
+       ]
+      }
+     ],
+     "declared_rationale": "dither read-modify-write",
+     "name": "PATH0_DITHER",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "20:jump-table"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb02e0400": {
+     "affects_addresses": false,
+     "affects_control_flow": false,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr sl, [r8]",
+       "site": "0x501c6d4",
+       "trail": [
+        "bic sl, sl, #0xc000000",
+        "orr sl, sl, #0x28000000"
+       ],
+       "uses": [
+        "no-use-in-window"
+       ]
+      }
+     ],
+     "declared_rationale": "layer configuration read-modify-write",
+     "name": "VIDEO0_CFG",
+     "read_modify_write_only": false,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "20:jump-table"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb02e0464": {
+     "affects_addresses": false,
+     "affects_control_flow": false,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r2, [r3]",
+       "site": "0x501c808",
+       "trail": [
+        "orr r2, r2, #1",
+        "str r2, [r3]"
+       ],
+       "uses": [
+        "read-modify-write"
+       ]
+      }
+     ],
+     "declared_rationale": "layer configuration read-modify-write",
+     "name": "VIDEO0_CFG2",
+     "read_modify_write_only": true,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "20:jump-table"
+     ],
+     "value": 0,
+     "width": 32
+    },
+    "0xb02e1000": {
+     "affects_addresses": false,
+     "affects_control_flow": false,
+     "consumed": true,
+     "consuming_sites": [
+      {
+       "load": "ldr r3, [ip]",
+       "site": "0x501c3c4",
+       "trail": [
+        "biceq r3, r3, #7",
+        "bicne r3, r3, #0x70",
+        "orreq r4, r4, r3",
+        "orrne r4, r3, r4, lsl #4",
+        "str r4, [r0]"
+       ],
+       "uses": [
+        "stored"
+       ]
+      }
+     ],
+     "declared_rationale": "output selection read-modify-write",
+     "name": "OUTPUT_CTL",
+     "read_modify_write_only": true,
+     "scope": "register-global (any read before the firmware stores to it); not site-restricted",
+     "slots": [
+      "20:jump-table"
+     ],
+     "value": 0,
+     "width": 32
+    }
+   },
+   "scenario": "sd2-reference",
+   "summary": {
+    "address": [],
+    "consumed": 59,
+    "control_flow": [
+     "0xb0021180",
+     "0xb0021184",
+     "0xb0021188",
+     "0xb002118c",
+     "0xb0021190",
+     "0xb0021194",
+     "0xb0021198",
+     "0xb002119c",
+     "0xb00211a0",
+     "0xb00211a4",
+     "0xb00211a8",
+     "0xb00211ac",
+     "0xb00211b0",
+     "0xb00211b4",
+     "0xb00211b8",
+     "0xb00211bc",
+     "0xb00211c0",
+     "0xb00211c4",
+     "0xb00211c8",
+     "0xb00211cc",
+     "0xb00211d0",
+     "0xb00211d4",
+     "0xb00211d8",
+     "0xb00211dc",
+     "0xb00211e0",
+     "0xb00211e4",
+     "0xb00211e8",
+     "0xb00211ec",
+     "0xb00211f0",
+     "0xb00211f4",
+     "0xb00211f8",
+     "0xb00211fc"
+    ],
+    "not_consumed": [
+     "0xb0160058"
+    ],
+    "rmw_only": 15
+   }
+  }
+ },
+ "kind": "hypothesis-audit",
+ "method": "``audit``: for each of the 59 register-global reset hypotheses and 5 PMIC hypotheses, per executable family (Koriki for the March family, stock-221203 for December), list the consuming linked instruction sites and runtime slots recorded in committed evidence and classify each consuming load by a bounded static data-flow scan of the following straight-line instructions (Capstone): whether the loaded value reaches a comparison or conditional instruction (control flow), an address computation, a call argument, a store back to the same register (read-modify-write) or another store. The scan stops at the first branch, call, or 24 instructions; it is a static classification of the consuming site, not a proof of every downstream use.",
+ "sensitivity": [
+  {
+   "classification": "synthetic sensitivity experiment (original instructions, alternative modeled value); not physical evidence",
+   "comparison": {
+    "allocation_requests": [
+     126,
+     126
+    ],
+    "blocks": 15991066,
+    "console_changed": false,
+    "console_lines_added": [],
+    "console_lines_removed": [],
+    "control_flow_changed": true,
+    "cpu_writes_changed": false,
+    "first_checkpoint_with_different_block_trace": "command-loop-entry",
+    "mmio_trace_changed": true,
+    "new_mmio_addresses": [],
+    "reference_blocks": 15991066,
+    "reference_terminal": "command-loop-entry",
+    "slot_count": [
+     27,
+     27
+    ],
+    "slots_changed": [],
+    "slots_completed": [
+     27,
+     27
+    ],
+    "terminal": "command-loop-entry",
+    "terminal_detail": {
+     "linked_pc": 83905260
+    },
+    "unfinished_slot": "command-loop"
+   },
+   "id": "gic-spi-enabled",
+   "overrides": {
+    "pmic": {},
+    "reset": {
+     "0xb0021180": "0xffffffff",
+     "0xb0021184": "0xffffffff",
+     "0xb0021188": "0xffffffff",
+     "0xb002118c": "0xffffffff",
+     "0xb0021190": "0xffffffff",
+     "0xb0021194": "0xffffffff",
+     "0xb0021198": "0xffffffff",
+     "0xb002119c": "0xffffffff",
+     "0xb00211a0": "0xffffffff",
+     "0xb00211a4": "0xffffffff",
+     "0xb00211a8": "0xffffffff",
+     "0xb00211ac": "0xffffffff",
+     "0xb00211b0": "0xffffffff",
+     "0xb00211b4": "0xffffffff",
+     "0xb00211b8": "0xffffffff",
+     "0xb00211bc": "0xffffffff",
+     "0xb00211c0": "0xffffffff",
+     "0xb00211c4": "0xffffffff",
+     "0xb00211c8": "0xffffffff",
+     "0xb00211cc": "0xffffffff",
+     "0xb00211d0": "0xffffffff",
+     "0xb00211d4": "0xffffffff",
+     "0xb00211d8": "0xffffffff",
+     "0xb00211dc": "0xffffffff",
+     "0xb00211e0": "0xffffffff",
+     "0xb00211e4": "0xffffffff",
+     "0xb00211e8": "0xffffffff",
+     "0xb00211ec": "0xffffffff",
+     "0xb00211f0": "0xffffffff",
+     "0xb00211f4": "0xffffffff",
+     "0xb00211f8": "0xffffffff",
+     "0xb00211fc": "0xffffffff"
+    }
+   },
+   "rationale": "GICD_ICENABLERn read as all-ones (enabled interrupts at entry): the only hypotheses whose value reaches a comparison directly (slot 23, cmp r1, #0)",
+   "release": "koriki-v1.0"
+  },
+  {
+   "classification": "synthetic sensitivity experiment (original instructions, alternative modeled value); not physical evidence",
+   "comparison": {
+    "allocation_requests": [
+     116,
+     116
+    ],
+    "blocks": 11697696,
+    "console_changed": false,
+    "console_lines_added": [],
+    "console_lines_removed": [],
+    "control_flow_changed": true,
+    "cpu_writes_changed": false,
+    "first_checkpoint_with_different_block_trace": "command-loop-entry",
+    "mmio_trace_changed": true,
+    "new_mmio_addresses": [],
+    "reference_blocks": 11697696,
+    "reference_terminal": "command-loop-entry",
+    "slot_count": [
+     27,
+     27
+    ],
+    "slots_changed": [],
+    "slots_completed": [
+     27,
+     27
+    ],
+    "terminal": "command-loop-entry",
+    "terminal_detail": {
+     "linked_pc": 83905220
+    },
+    "unfinished_slot": "command-loop"
+   },
+   "id": "gic-spi-enabled",
+   "overrides": {
+    "pmic": {},
+    "reset": {
+     "0xb0021180": "0xffffffff",
+     "0xb0021184": "0xffffffff",
+     "0xb0021188": "0xffffffff",
+     "0xb002118c": "0xffffffff",
+     "0xb0021190": "0xffffffff",
+     "0xb0021194": "0xffffffff",
+     "0xb0021198": "0xffffffff",
+     "0xb002119c": "0xffffffff",
+     "0xb00211a0": "0xffffffff",
+     "0xb00211a4": "0xffffffff",
+     "0xb00211a8": "0xffffffff",
+     "0xb00211ac": "0xffffffff",
+     "0xb00211b0": "0xffffffff",
+     "0xb00211b4": "0xffffffff",
+     "0xb00211b8": "0xffffffff",
+     "0xb00211bc": "0xffffffff",
+     "0xb00211c0": "0xffffffff",
+     "0xb00211c4": "0xffffffff",
+     "0xb00211c8": "0xffffffff",
+     "0xb00211cc": "0xffffffff",
+     "0xb00211d0": "0xffffffff",
+     "0xb00211d4": "0xffffffff",
+     "0xb00211d8": "0xffffffff",
+     "0xb00211dc": "0xffffffff",
+     "0xb00211e0": "0xffffffff",
+     "0xb00211e4": "0xffffffff",
+     "0xb00211e8": "0xffffffff",
+     "0xb00211ec": "0xffffffff",
+     "0xb00211f0": "0xffffffff",
+     "0xb00211f4": "0xffffffff",
+     "0xb00211f8": "0xffffffff",
+     "0xb00211fc": "0xffffffff"
+    }
+   },
+   "rationale": "GICD_ICENABLERn read as all-ones (enabled interrupts at entry): the only hypotheses whose value reaches a comparison directly (slot 23, cmp r1, #0)",
+   "release": "stock-221203"
+  },
+  {
+   "classification": "synthetic sensitivity experiment (original instructions, alternative modeled value); not physical evidence",
+   "comparison": {
+    "allocation_requests": [
+     99,
+     126
+    ],
+    "blocks": 10553292,
+    "console_changed": true,
+    "console_lines_added": [],
+    "console_lines_removed": [
+     "def_display_name lcd ",
+     "bpp 4 ",
+     "get fb dss, img_w = 640",
+     "get fb dss, img_h = 480",
+     "owl_dss_init ok ,xres 0",
+     " yres 0",
+     "display->name lcd is a default display ,used channel 0 and layer 0 ",
+     "fdtdec enable lcd",
+     "get_pwr_ctl lcd_power_gpios  0",
+     "get_pwr_ctl lcd_reset_gpios  0",
+     "reset ok lcd_reset_gpios",
+     "----nv3052c_spi_init 480,start set regs "
+    ],
+    "control_flow_changed": true,
+    "cpu_writes_changed": true,
+    "first_checkpoint_with_different_block_trace": "command-loop-entry",
+    "mmio_trace_changed": true,
+    "new_mmio_addresses": [
+     2954330112,
+     2954330116,
+     2954330128,
+     2954330136,
+     2954330144,
+     2954330148
+    ],
+    "reference_blocks": 15991066,
+    "reference_terminal": "command-loop-entry",
+    "slot_count": [
+     19,
+     27
+    ],
+    "slots_changed": [],
+    "slots_completed": [
+     19,
+     27
+    ],
+    "terminal": "unmodeled-mmio-read",
+    "terminal_detail": {
+     "address": 2954330144,
+     "linked_pc": 84025236,
+     "width": 4
+    },
+    "unfinished_slot": "stdio-devices"
+   },
+   "id": "hdmi-hotplug-present",
+   "overrides": {
+    "pmic": {},
+    "reset": {
+     "0xb02c0054": "0x20000000"
+    }
+   },
+   "rationale": "HDMI_CR bit 29 (hot-plug) set: the firmware compares it after its own store",
+   "release": "koriki-v1.0"
+  },
+  {
+   "classification": "synthetic sensitivity experiment (original instructions, alternative modeled value); not physical evidence",
+   "comparison": {
+    "allocation_requests": [
+     91,
+     116
+    ],
+    "blocks": 10478493,
+    "console_changed": true,
+    "console_lines_added": [],
+    "console_lines_removed": [
+     "def_display_name lcd ",
+     "bpp 4 ",
+     "get fb dss, img_w = 640",
+     "get fb dss, img_h = 480",
+     "owl_dss_init ok ,xres 0",
+     " yres 0",
+     "display->name lcd is a default display ,used channel 0 and layer 0 ",
+     "fdtdec enable lcd",
+     "get_pwr_ctl lcd_power_gpios  0",
+     "get_pwr_ctl lcd_reset_gpios  0",
+     "reset ok lcd_reset_gpios",
+     "----nv3052c_spi_init 473,start set regs "
+    ],
+    "control_flow_changed": true,
+    "cpu_writes_changed": true,
+    "first_checkpoint_with_different_block_trace": "command-loop-entry",
+    "mmio_trace_changed": true,
+    "new_mmio_addresses": [
+     2954330112,
+     2954330116,
+     2954330128,
+     2954330136,
+     2954330144,
+     2954330148
+    ],
+    "reference_blocks": 11697696,
+    "reference_terminal": "command-loop-entry",
+    "slot_count": [
+     19,
+     27
+    ],
+    "slots_changed": [],
+    "slots_completed": [
+     19,
+     27
+    ],
+    "terminal": "unmodeled-mmio-read",
+    "terminal_detail": {
+     "address": 2954330144,
+     "linked_pc": 84025000,
+     "width": 4
+    },
+    "unfinished_slot": "stdio-devices"
+   },
+   "id": "hdmi-hotplug-present",
+   "overrides": {
+    "pmic": {},
+    "reset": {
+     "0xb02c0054": "0x20000000"
+    }
+   },
+   "rationale": "HDMI_CR bit 29 (hot-plug) set: the firmware compares it after its own store",
+   "release": "stock-221203"
+  },
+  {
+   "classification": "synthetic sensitivity experiment (original instructions, alternative modeled value); not physical evidence",
+   "comparison": {
+    "allocation_requests": [
+     126,
+     126
+    ],
+    "blocks": 15982874,
+    "console_changed": true,
+    "console_lines_added": [
+     "----------bat_voltage = 5994",
+     "bat_mv:5994",
+     "MMC:   error: SDC0 send CMD8, No rsp"
+    ],
+    "console_lines_removed": [
+     "----------bat_voltage = 0",
+     "bat_mv:0",
+     "battery may not exist,please check the battery!MMC:   error: SDC0 send CMD8, No rsp"
+    ],
+    "control_flow_changed": true,
+    "cpu_writes_changed": true,
+    "first_checkpoint_with_different_block_trace": "command-loop-entry",
+    "mmio_trace_changed": true,
+    "new_mmio_addresses": [],
+    "reference_blocks": 15991066,
+    "reference_terminal": "command-loop-entry",
+    "slot_count": [
+     27,
+     27
+    ],
+    "slots_changed": [],
+    "slots_completed": [
+     27,
+     27
+    ],
+    "terminal": "command-loop-entry",
+    "terminal_detail": {
+     "linked_pc": 83905260
+    },
+    "unfinished_slot": "command-loop"
+   },
+   "id": "pmic-battery-present",
+   "overrides": {
+    "pmic": {
+     "0x40": "0xfff"
+    },
+    "reset": {}
+   },
+   "rationale": "ATC2603C BATVADC full-scale: a battery voltage instead of zero",
+   "release": "koriki-v1.0"
+  },
+  {
+   "classification": "synthetic sensitivity experiment (original instructions, alternative modeled value); not physical evidence",
+   "comparison": {
+    "allocation_requests": [
+     116,
+     116
+    ],
+    "blocks": 11689547,
+    "console_changed": true,
+    "console_lines_added": [
+     "----------bat_voltage = 5994",
+     "bat_mv:5994",
+     "MMC:   error: SDC0 send CMD8, No rsp"
+    ],
+    "console_lines_removed": [
+     "----------bat_voltage = 0",
+     "bat_mv:0",
+     "battery may not exist,please check the battery!MMC:   error: SDC0 send CMD8, No rsp"
+    ],
+    "control_flow_changed": true,
+    "cpu_writes_changed": true,
+    "first_checkpoint_with_different_block_trace": "command-loop-entry",
+    "mmio_trace_changed": true,
+    "new_mmio_addresses": [],
+    "reference_blocks": 11697696,
+    "reference_terminal": "command-loop-entry",
+    "slot_count": [
+     27,
+     27
+    ],
+    "slots_changed": [],
+    "slots_completed": [
+     27,
+     27
+    ],
+    "terminal": "command-loop-entry",
+    "terminal_detail": {
+     "linked_pc": 83905220
+    },
+    "unfinished_slot": "command-loop"
+   },
+   "id": "pmic-battery-present",
+   "overrides": {
+    "pmic": {
+     "0x40": "0xfff"
+    },
+    "reset": {}
+   },
+   "rationale": "ATC2603C BATVADC full-scale: a battery voltage instead of zero",
+   "release": "stock-221203"
+  },
+  {
+   "classification": "synthetic sensitivity experiment (original instructions, alternative modeled value); not physical evidence",
+   "comparison": {
+    "allocation_requests": [
+     0,
+     126
+    ],
+    "blocks": 9288575,
+    "console_changed": true,
+    "console_lines_added": [
+     "--get_charge_plugin_status: wall_mv=29995"
+    ],
+    "console_lines_removed": [
+     "--get_charge_plugin_status: wall_mv=0",
+     "========NOW go to run normal OS=========",
+     "battery may not exist,please check the battery!MMC:   error: SDC0 send CMD8, No rsp",
+     "error: SDC0 send CMD55, No rsp",
+     "error: SDC0 send CMD1, No rsp",
+     "Card did not respond to voltage select!",
+     "slot:0, error mmc_init",
+     "error:-1,owl_sd_init fail",
+     "ERROR: v7_dcache_inval_range - stop address is not aligned - 0x0debe5c8",
+     "SD0: 0, eMMC: 1 (SD)",
+     "NAND:  Using default environment",
+     ""
+    ],
+    "control_flow_changed": true,
+    "cpu_writes_changed": true,
+    "first_checkpoint_with_different_block_trace": "command-loop-entry",
+    "mmio_trace_changed": true,
+    "new_mmio_addresses": [],
+    "reference_blocks": 15991066,
+    "reference_terminal": "command-loop-entry",
+    "slot_count": [
+     11,
+     27
+    ],
+    "slots_changed": [],
+    "slots_completed": [
+     11,
+     27
+    ],
+    "terminal": "unmodeled-peripheral",
+    "terminal_detail": {
+     "address": 2954313752,
+     "detail": "PMIC register 0x37 read without an inherited or written value",
+     "linked_pc": 84025368,
+     "width": 4
+    },
+    "unfinished_slot": "power-init"
+   },
+   "id": "pmic-wall-adapter",
+   "overrides": {
+    "pmic": {
+     "0x42": "0xfff"
+    },
+    "reset": {}
+   },
+   "rationale": "ATC2603C WALLVADC full-scale: a wall adapter voltage instead of zero",
+   "release": "koriki-v1.0"
+  },
+  {
+   "classification": "synthetic sensitivity experiment (original instructions, alternative modeled value); not physical evidence",
+   "comparison": {
+    "allocation_requests": [
+     0,
+     116
+    ],
+    "blocks": 9284082,
+    "console_changed": true,
+    "console_lines_added": [
+     "--get_charge_plugin_status: wall_mv=29995"
+    ],
+    "console_lines_removed": [
+     "--get_charge_plugin_status: wall_mv=0",
+     "========NOW go to run normal OS=========",
+     "battery may not exist,please check the battery!MMC:   error: SDC0 send CMD8, No rsp",
+     "error: SDC0 send CMD55, No rsp",
+     "error: SDC0 send CMD1, No rsp",
+     "Card did not respond to voltage select!",
+     "slot:0, error mmc_init",
+     "error:-1,owl_sd_init fail",
+     "ERROR: v7_dcache_inval_range - stop address is not aligned - 0x0debe608",
+     "SD0: 0, eMMC: 1 (SD)",
+     "NAND:  Using default environment",
+     ""
+    ],
+    "control_flow_changed": true,
+    "cpu_writes_changed": true,
+    "first_checkpoint_with_different_block_trace": "command-loop-entry",
+    "mmio_trace_changed": true,
+    "new_mmio_addresses": [],
+    "reference_blocks": 11697696,
+    "reference_terminal": "command-loop-entry",
+    "slot_count": [
+     11,
+     27
+    ],
+    "slots_changed": [],
+    "slots_completed": [
+     11,
+     27
+    ],
+    "terminal": "unmodeled-peripheral",
+    "terminal_detail": {
+     "address": 2954313752,
+     "detail": "PMIC register 0x37 read without an inherited or written value",
+     "linked_pc": 84025132,
+     "width": 4
+    },
+    "unfinished_slot": "power-init"
+   },
+   "id": "pmic-wall-adapter",
+   "overrides": {
+    "pmic": {
+     "0x42": "0xfff"
+    },
+    "reset": {}
+   },
+   "rationale": "ATC2603C WALLVADC full-scale: a wall adapter voltage instead of zero",
+   "release": "stock-221203"
+  }
+ ]
+}

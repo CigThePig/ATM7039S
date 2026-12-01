@@ -1,0 +1,1053 @@
+{
+  "schema": 1,
+  "description": "Conservative component map for tools/validate_research.py. A changed file or symbol selects every component that claims it; a component selects its tests, its experiments and every downstream component. A changed file or symbol that no component claims selects 'unknown', which requires full verification. Impact classes: execution (original-instruction behaviour or its inputs may change), observation (what is recorded about execution may change), verification (an independent check may change), derived (evidence documents assembled from per-experiment results), presentation (reports and generated text), tooling (validation, cache, benchmark code; no experiment result can change), none.",
+  "impact_requires": {
+    "execution": "fresh execution of the selected experiments, compared with committed evidence; full scientific verification before closeout",
+    "observation": "fresh execution of the selected experiments, compared with committed evidence",
+    "verification": "the verifier's tests and fresh execution of the selected experiments to the checkpoint the verifier is compared at",
+    "derived": "reassembly of the document from compatible per-experiment results (no firmware execution when they exist)",
+    "presentation": "generated-product and documentation checks",
+    "tooling": "the tooling's own tests",
+    "none": "quick validation"
+  },
+  "experiment_sets": {
+    "relocation-all": {
+      "selector": {
+        "group": "all"
+      },
+      "description": "all 51 relocation/runtime scenarios, each to its own stopping checkpoint"
+    },
+    "relocation-to-G": {
+      "selector": {
+        "group": "all",
+        "through": "relocated-bss-cleared"
+      },
+      "description": "all 51 scenarios stopped at checkpoint G (relocation, fixups and BSS; the independent reference is compared up to G)"
+    },
+    "smoke": {
+      "experiments": [
+        "koriki-v1.0/sd2-reference",
+        "stock-221203/sd0-reference",
+        "koriki-v1.0/relocation-copy-bound",
+        "koriki-v1.0/unknown-peripheral"
+      ],
+      "description": "both executable families (March family SD2, December family SD0) to main_loop, one relocation-phase control and one runtime-phase control"
+    },
+    "continuation": {
+      "experiments": [
+        "koriki-v1.0/sd2-reference@relocated-bss-cleared",
+        "stock-221203/sd2-reference@relocated-bss-cleared"
+      ],
+      "description": "replay targets for guarded continuation G->H"
+    }
+  },
+  "components": {
+    "firmware-inputs": {
+      "description": "Pinned acquisition manifest and acquisition/extraction tools",
+      "paths": [
+        "tools/acquire_firmware.py",
+        "tools/archive_members.py",
+        "evidence/firmware/acquisitions.json"
+      ],
+      "impact": "execution",
+      "downstream": [
+        "static-analysis",
+        "early-boot",
+        "uboot-startup",
+        "relocation-execution"
+      ],
+      "tests": [
+        "tests.test_stock_tools",
+        "tests.test_offline_firmware"
+      ],
+      "experiments": [
+        "relocation-all"
+      ],
+      "historical": true
+    },
+    "static-analysis": {
+      "description": "Static U-Boot profiles, headers, relocation landmarks and source pins",
+      "paths": [
+        "tools/uboot_analysis.py",
+        "evidence/firmware/uboot-static-analysis.json",
+        "specifications/uboot-static-source-references.json"
+      ],
+      "symbols": {
+        "tools/uboot_relocation.py": [
+          "relocation_profile",
+          "allocator_entries"
+        ]
+      },
+      "impact": "execution",
+      "downstream": [
+        "uboot-startup",
+        "relocation-execution"
+      ],
+      "tests": [
+        "tests.test_uboot_analysis"
+      ],
+      "experiments": [
+        "relocation-all"
+      ]
+    },
+    "early-boot": {
+      "description": "Boot ROM services, loader, DRAM initialization and the unified boot chain (PR #9 and earlier)",
+      "paths": [
+        "tools/predram_analysis.py",
+        "tools/sd2_dram_analysis.py",
+        "tools/dram_complete.py",
+        "tools/ddr_emulate.py",
+        "tools/ddr_model.py",
+        "tools/ddr_symbolic.py",
+        "tools/ddr_timing.py",
+        "tools/unified_loader.py",
+        "tools/unified_boot_chain.py",
+        "tools/unified_uboot.py",
+        "tools/unified_environment.py",
+        "tools/boot_chain.py",
+        "tools/gpio_model.py",
+        "tools/adfu_analysis.py",
+        "tools/card_boot_read.py",
+        "tools/contract_semantics.py",
+        "tools/bootloader_contract.py",
+        "evidence/firmware/sd2-*.json",
+        "evidence/firmware/unified-boot-chain.json",
+        "evidence/firmware/stock-*.json",
+        "evidence/firmware/boot-initialization-trace.json",
+        "evidence/firmware/dram-selector-semantics.json",
+        "evidence/firmware/adfu-loopback.json",
+        "evidence/firmware/bootloader-initialization-contract.json",
+        "specifications/bootloader-*.json"
+      ],
+      "impact": "execution",
+      "downstream": [
+        "uboot-startup",
+        "relocation-execution"
+      ],
+      "tests": [
+        "tests.test_predram",
+        "tests.test_sd2_dram_analysis",
+        "tests.test_dram_complete",
+        "tests.test_ddr_timing",
+        "tests.test_boot_chain",
+        "tests.test_unified_boot_chain",
+        "tests.test_adfu_analysis",
+        "tests.test_contract_semantics",
+        "tests.test_bootloader_contract"
+      ],
+      "experiments": [
+        "relocation-all"
+      ],
+      "historical": true
+    },
+    "uboot-startup": {
+      "description": "Continuous U-Boot startup to checkpoints A/B (41 scenarios)",
+      "paths": [
+        "tools/uboot_startup.py",
+        "evidence/firmware/uboot-startup.json"
+      ],
+      "impact": "execution",
+      "downstream": [
+        "relocation-execution"
+      ],
+      "tests": [
+        "tests.test_uboot_startup"
+      ],
+      "experiments": [
+        "relocation-all"
+      ],
+      "startup_check": true
+    },
+    "relocation-execution": {
+      "description": "Policy transition, relocation-routine observation, monitor copy, fixups, block policy, terminal records and controls",
+      "symbols": {
+        "tools/uboot_relocation.py": [
+          "<imports>",
+          "VERSION",
+          "U32",
+          "B",
+          "CHECKPOINTS",
+          "LETTERS",
+          "TERMINAL_FIELDS",
+          "BUDGET",
+          "NOC_PAGE",
+          "Scenario",
+          "Scenario.*",
+          "_s",
+          "RELOCATION_CONTROLS",
+          "CORRECTIVE_CONTROLS",
+          "RUNTIME_CONTROLS",
+          "SCENARIOS",
+          "REFERENCES",
+          "CAPACITIES",
+          "PADDING",
+          "EXECUTABLE_RELEASES",
+          "require",
+          "h32",
+          "Coverage",
+          "Coverage.*",
+          "RuntimeLoader",
+          "RuntimeLoader.runtime",
+          "RuntimeLoader.__init__",
+          "RuntimeLoader._code",
+          "RuntimeLoader._unmapped",
+          "RuntimeExecution",
+          "RuntimeExecution.*",
+          "Release",
+          "Release.*",
+          "Runtime",
+          "Runtime.__init__",
+          "Runtime._validate_startup",
+          "Runtime._derive",
+          "Runtime.rt",
+          "Runtime.linked",
+          "Runtime._install",
+          "Runtime._checkpoint_pc",
+          "Runtime._regions",
+          "Runtime.region",
+          "Runtime.pieces",
+          "Runtime.stop",
+          "Runtime._access_state",
+          "Runtime._block",
+          "Runtime._routine",
+          "Runtime._write",
+          "Runtime._account",
+          "Runtime._queue_dma",
+          "Runtime._account_dma",
+          "Runtime._source_read",
+          "Runtime._edge_read",
+          "Runtime._beyond_read",
+          "Runtime._fdt_read",
+          "Runtime._checkpoint_hit",
+          "Runtime._execute",
+          "Runtime.run",
+          "Runtime._at_relocation_entry",
+          "Runtime._at_monitor_copy_complete",
+          "Runtime._at_relocation_fixups_complete",
+          "Runtime._write_control",
+          "Runtime._inject_at_entry",
+          "Runtime._inject_after",
+          "Runtime.fixups_done",
+          "scenario_matrix",
+          "historical_matrix",
+          "startup_identities",
+          "observe",
+          "observe_scenario",
+          "with_through",
+          "replay",
+          "inspect_run"
+        ]
+      },
+      "impact": "execution",
+      "downstream": [
+        "relocation-verifier",
+        "bss-cpu-state",
+        "runtime-policy",
+        "checkpoint-identity",
+        "evidence-serialization",
+        "memory-ownership"
+      ],
+      "tests": [
+        "tests.test_uboot_relocation"
+      ],
+      "experiments": [
+        "relocation-all"
+      ]
+    },
+    "performance-observation": {
+      "description": "Part 3B observation optimizations: host-backed page coalescing, direct register and CP15 reads, memoized decode",
+      "paths": [
+        "tools/dram_backing.py"
+      ],
+      "symbols": {
+        "tools/uboot_relocation.py": [
+          "RuntimeLoader._FAST_REGS",
+          "RuntimeLoader.reg",
+          "RuntimeLoader.enable_fast_registers",
+          "RuntimeLoader._map_flat",
+          "HookContext",
+          "HookContext.*",
+          "_decode",
+          "_cp15_reader"
+        ]
+      },
+      "impact": "observation",
+      "downstream": [
+        "relocation-execution",
+        "checkpoint-identity"
+      ],
+      "tests": [
+        "tests.test_research_performance",
+        "tests.test_uboot_relocation"
+      ],
+      "experiments": [
+        "relocation-all"
+      ]
+    },
+    "relocation-verifier": {
+      "description": "Independent relocation reference (no emulator) and shared interval checks",
+      "paths": [
+        "tools/relocation_reference.py",
+        "tools/intervals.py"
+      ],
+      "symbols": {
+        "tools/uboot_relocation.py": [
+          "Runtime._reference"
+        ]
+      },
+      "impact": "verification",
+      "downstream": [
+        "evidence-serialization",
+        "continuation-policy",
+        "memory-ownership"
+      ],
+      "tests": [
+        "tests.test_uboot_relocation"
+      ],
+      "experiments": [
+        "relocation-to-G"
+      ],
+      "note": "The verifier is compared with live state at D, E and G; its summary also appears in each full result, so evidence regeneration needs full results when that summary changes."
+    },
+    "bss-cpu-state": {
+      "description": "Relocated continuation, BSS clear acceptance, CP15 tracing, pointer audit",
+      "symbols": {
+        "tools/uboot_relocation.py": [
+          "MODES",
+          "CP15",
+          "cp15",
+          "cpu_state",
+          "banked_registers",
+          "Runtime._bss_store",
+          "Runtime._at_relocated_continuation",
+          "Runtime._scan_relocated_code",
+          "Runtime._cp15",
+          "Runtime._at_relocated_bss_cleared",
+          "Runtime._pointer_audit"
+        ]
+      },
+      "impact": "execution",
+      "downstream": [
+        "checkpoint-identity",
+        "runtime-policy"
+      ],
+      "tests": [
+        "tests.test_uboot_relocation"
+      ],
+      "experiments": [
+        "relocation-all"
+      ]
+    },
+    "runtime-policy": {
+      "description": "board_init_r dispatch, allocator observation, command-loop boundary",
+      "symbols": {
+        "tools/uboot_relocation.py": [
+          "HEAP_TERMS",
+          "Runtime._gd_bd",
+          "Runtime._dispatch_call",
+          "Runtime._dispatch_return",
+          "Runtime._alloc_entry",
+          "Runtime._alloc_return",
+          "Runtime._at_board_init_r_entry",
+          "Runtime._at_command_loop_entry"
+        ]
+      },
+      "impact": "execution",
+      "downstream": [
+        "checkpoint-identity",
+        "evidence-serialization",
+        "memory-ownership"
+      ],
+      "tests": [
+        "tests.test_uboot_relocation"
+      ],
+      "experiments": [
+        "relocation-all"
+      ]
+    },
+    "runtime-peripheral-models": {
+      "description": "MMIO dispatch, reset and PMIC hypotheses, I2C/PMIC, power gate",
+      "symbols": {
+        "tools/uboot_relocation.py": [
+          "RESET_HYPOTHESES",
+          "PMIC_HYPOTHESES",
+          "PMIC_BUS",
+          "RuntimeLoader._mmio_read",
+          "RuntimeLoader._mmio_write",
+          "Runtime._mmio_log",
+          "Runtime.mmio_read",
+          "Runtime.mmio_write",
+          "HYPOTHESIS_OVERRIDES",
+          "PMIC_OVERRIDES"
+        ],
+        "tools/uboot_runtime_models.py": [
+          "<imports>",
+          "digest",
+          "Unmodeled",
+          "Unmodeled.*",
+          "Rule",
+          "Rule.*",
+          "OwlI2C",
+          "OwlI2C.*",
+          "Atc260xPmic",
+          "Atc260xPmic.*",
+          "SpsPowerGate",
+          "SpsPowerGate.*"
+        ]
+      },
+      "paths": [
+        "specifications/uboot-runtime-source-references.json"
+      ],
+      "impact": "execution",
+      "downstream": [
+        "checkpoint-identity",
+        "evidence-serialization",
+        "memory-ownership"
+      ],
+      "tests": [
+        "tests.test_uboot_relocation"
+      ],
+      "experiments": [
+        "relocation-all"
+      ]
+    },
+    "storage-dma-models": {
+      "description": "SD host and card backed by the verified image; DMA channel model",
+      "symbols": {
+        "tools/uboot_runtime_models.py": [
+          "SD_RSPBUF",
+          "SD_CTL_TS",
+          "DMA_START",
+          "DMA_DSE",
+          "READ_DMA_MODES",
+          "crc7",
+          "BackedSdCard",
+          "BackedSdCard.*",
+          "OwlSdHost",
+          "OwlSdHost.*",
+          "OwlDma",
+          "OwlDma.*"
+        ]
+      },
+      "impact": "execution",
+      "downstream": [
+        "checkpoint-identity",
+        "evidence-serialization",
+        "memory-ownership"
+      ],
+      "tests": [
+        "tests.test_uboot_relocation"
+      ],
+      "experiments": [
+        "relocation-all"
+      ]
+    },
+    "checkpoint-identity": {
+      "description": "Checkpoint format 2 records, extended state, mapping identity, state inventory, replay verification",
+      "paths": [
+        "tools/runtime_state_inventory.py"
+      ],
+      "symbols": {
+        "tools/uboot_relocation.py": [
+          "CHECKPOINT_FORMAT",
+          "METHOD",
+          "EXTENDED_FORMAT",
+          "mapping_state",
+          "loader_state",
+          "extended_state",
+          "state_digest",
+          "scenario_identity",
+          "Runtime.models_state",
+          "Runtime.observer_state",
+          "Runtime.state_identity",
+          "Runtime.verify_live_state",
+          "Runtime.checkpoint"
+        ]
+      },
+      "impact": "execution",
+      "downstream": [
+        "evidence-serialization",
+        "memory-ownership"
+      ],
+      "tests": [
+        "tests.test_uboot_relocation"
+      ],
+      "experiments": [
+        "relocation-all"
+      ]
+    },
+    "trace-recording": {
+      "description": "Trace format 2 encodings",
+      "symbols": {
+        "tools/uboot_relocation.py": [
+          "TRACE_FORMAT"
+        ]
+      },
+      "impact": "observation",
+      "downstream": [
+        "checkpoint-identity"
+      ],
+      "tests": [
+        "tests.test_uboot_relocation"
+      ],
+      "experiments": [
+        "relocation-all"
+      ]
+    },
+    "evidence-serialization": {
+      "description": "Per-experiment result records",
+      "symbols": {
+        "tools/uboot_relocation.py": [
+          "Runtime.evidence",
+          "Runtime._landmarks",
+          "Runtime._memory",
+          "Runtime._fdt",
+          "Runtime._peripherals",
+          "Runtime._storage",
+          "evidence_bytes"
+        ]
+      },
+      "impact": "observation",
+      "downstream": [
+        "evidence-presentation"
+      ],
+      "tests": [
+        "tests.test_uboot_relocation"
+      ],
+      "experiments": [
+        "relocation-all"
+      ]
+    },
+    "evidence-presentation": {
+      "description": "Evidence document assembly and document-level declarations",
+      "symbols": {
+        "tools/uboot_relocation.py": [
+          "EVIDENCE",
+          "STARTUP_EVIDENCE",
+          "CHECKPOINT_HISTORY",
+          "TRACE_ENCODINGS",
+          "CORRECTIONS",
+          "LIMITS",
+          "HYPOTHESIS_SCOPE",
+          "hypothesis_provenance",
+          "assemble",
+          "build",
+          "compare_with_committed",
+          "main"
+        ]
+      },
+      "paths": [
+        "tools/relocation_compare.py"
+      ],
+      "impact": "derived",
+      "downstream": [],
+      "tests": [
+        "tests.test_uboot_relocation",
+        "tests.test_experiment_cache"
+      ],
+      "experiments": [],
+      "reassemble": true,
+      "note": "Reassembly from per-experiment results is sufficient. Cached results are keyed by the implementation fingerprint, which covers this code, so a document-level edit needs either a validation campaign (results stored outside the cache) or one fresh matrix."
+    },
+    "continuation-policy": {
+      "description": "Sealed runtime, continuation guard, release and reseal (after the stopping boundary; no reference experiment executes it)",
+      "paths": [
+        "tools/continuation_policy.py",
+        "tools/checkpoint_branch.py"
+      ],
+      "symbols": {
+        "tools/uboot_relocation.py": [
+          "CONTINUATION_REQUIREMENTS",
+          "Runtime._seal",
+          "Runtime._sealed_block",
+          "Runtime.continuation_contract",
+          "Runtime.release_for_continuation",
+          "Runtime.end_continuation"
+        ]
+      },
+      "impact": "tooling",
+      "downstream": [
+        "memory-ownership"
+      ],
+      "tests": [
+        "tests.test_continuation_policy",
+        "tests.test_uboot_relocation"
+      ],
+      "experiments": [
+        "continuation"
+      ],
+      "note": "Runtime.stop delegates to an active guard; Runtime.stop itself belongs to relocation-execution."
+    },
+    "experiment-cache": {
+      "description": "Content-addressed experiment cache and manifest",
+      "paths": [
+        "tools/experiment_cache.py"
+      ],
+      "symbols": {
+        "tools/uboot_relocation.py": [
+          "ACQUISITIONS",
+          "experiment_manifest",
+          "_FINGERPRINT",
+          "_fingerprint",
+          "_job",
+          "parallel_available",
+          "RUNTIME_SOURCE_PINS",
+          "verify_runtime_sources"
+        ]
+      },
+      "impact": "tooling",
+      "downstream": [],
+      "tests": [
+        "tests.test_experiment_cache"
+      ],
+      "experiments": []
+    },
+    "validation-tooling": {
+      "description": "Tiered validation, campaigns, benchmarks and this specification",
+      "paths": [
+        "tools/validate_research.py",
+        "tools/benchmark_research.py",
+        "specifications/research-validation-dependencies.json"
+      ],
+      "impact": "tooling",
+      "downstream": [],
+      "tests": [
+        "tests.test_research_validation",
+        "tests.test_research_performance"
+      ],
+      "experiments": []
+    },
+    "research-ledgers": {
+      "description": "Findings, sources, observations, register model and generated references",
+      "paths": [
+        "evidence/*.json",
+        "evidence/schemas/*",
+        "evidence/observations/*",
+        "registers/*",
+        "registers/**",
+        "comparisons/*",
+        "tools/research.py",
+        "tools/validate_observations.py",
+        "tools/validate_firmware.py",
+        "tools/render_catalogue.py",
+        "tools/build_dataset.py",
+        "tools/audit_sources.py",
+        "tools/fetch_sources.py"
+      ],
+      "impact": "presentation",
+      "downstream": [],
+      "tests": [
+        "tests.test_research",
+        "tests.test_offline_firmware"
+      ],
+      "experiments": [],
+      "ledger_checks": true
+    },
+    "capture-and-lab": {
+      "description": "Physical capture tooling, operator lab and V3 preflight (no emulation)",
+      "paths": [
+        "device/*",
+        "device/**",
+        "tools/runtime_capture.py",
+        "tools/v3_*.py",
+        "tools/v3lab/*",
+        "tools/v3lab/**",
+        "tools/lab_launch.py",
+        "tools/rootfs_catalogue.py",
+        "tools/firmware_catalogue.py",
+        "tools/image_inventory.py",
+        "tools/v3_operator.ps1",
+        "start-lab.sh",
+        "ATM7039S-Lab.cmd",
+        "requirements-lab.txt",
+        "tests/capture_fixture.py",
+        "tests/lab_fixture.py",
+        "tests/target_busybox.py",
+        "tests/fixtures/*",
+        "tests/browser_lab_smoke.py",
+        "tests/windows_fallback_smoke.ps1"
+      ],
+      "impact": "tooling",
+      "downstream": [],
+      "tests": [
+        "tests.test_runtime_capture",
+        "tests.test_lab",
+        "tests.test_capture_shells",
+        "tests.test_v3_preflight",
+        "tests.test_v3_rootfs_review",
+        "tests.test_v3_firmware"
+      ],
+      "experiments": []
+    },
+    "other-static-tools": {
+      "description": "Static binary tools without emulation",
+      "paths": [
+        "tools/actions_loader.py",
+        "tools/arm_refs.py",
+        "tools/mmio_refs.py",
+        "tools/map_accesses.py",
+        "tools/kernel_compare.py",
+        "tools/kallsyms.py",
+        "tools/boot_payloads.py",
+        "tools/ghidra_headless.py",
+        "tools/ghidra/*",
+        "tools/compare_layouts.py",
+        "tools/apply_firmware_registers.py",
+        "tools/render_html.py"
+      ],
+      "impact": "tooling",
+      "downstream": [],
+      "tests": [
+        "tests.test_stock_tools",
+        "tests.test_kallsyms"
+      ],
+      "experiments": []
+    },
+    "documentation": {
+      "description": "Reports, documentation and agent instructions",
+      "paths": [
+        "*.md",
+        "docs/*",
+        "reports/*",
+        "reports/**",
+        "tools/README.md",
+        "AGENTS.md",
+        "CLAUDE.md",
+        "evidence/*.md",
+        ".gitignore",
+        ".gitattributes",
+        "LICENSE",
+        "requirements-dev.txt"
+      ],
+      "impact": "presentation",
+      "downstream": [],
+      "tests": [],
+      "experiments": [],
+      "ledger_checks": true
+    },
+    "ci": {
+      "description": "GitHub Actions workflow",
+      "paths": [
+        ".github/*",
+        ".github/**"
+      ],
+      "impact": "tooling",
+      "downstream": [],
+      "tests": [],
+      "experiments": []
+    },
+    "test-code": {
+      "description": "A changed test module selects itself (tests/test_*.py); fixtures select the relocation tests",
+      "paths": [
+        "tests/test_*.py"
+      ],
+      "impact": "tooling",
+      "downstream": [],
+      "tests": [],
+      "experiments": [],
+      "self_tests": true,
+      "note": "Test modules only (changed modules are selected by name). Shared helpers and fixtures belong to the components whose tests consume them; an unmapped helper is unclaimed and escalates to full."
+    },
+    "investigations": {
+      "description": "Bounded investigations and their outputs (synthetic sensitivity, emulator behaviour); never reference evidence",
+      "paths": [
+        "tools/hypothesis_audit.py",
+        "tools/unicorn_read_anomaly.py",
+        "evidence/firmware/hypothesis-audit.json",
+        "evidence/firmware/unicorn-read-anomaly.json"
+      ],
+      "impact": "tooling",
+      "downstream": [],
+      "tests": [],
+      "experiments": []
+    },
+    "memory-ownership": {
+      "description": "Part 4: allocator reconstruction (static discovery, analytical chunk/bin verifier, live observer), temporal ownership verifier, display-memory and LMB experiments, and their evidence",
+      "paths": [
+        "tools/uboot_allocator.py",
+        "tools/uboot_memory.py",
+        "tools/boot_memory_validation.py",
+        "tools/uboot_lmb.py",
+        "evidence/firmware/uboot-allocator.json",
+        "evidence/firmware/uboot-memory-layout.json",
+        "evidence/firmware/uboot-lmb.json",
+        "specifications/uboot-memory-source-references.json"
+      ],
+      "impact": "observation",
+      "downstream": [
+        "linux-handoff"
+      ],
+      "tests": [
+        "tests.test_uboot_allocator",
+        "tests.test_uboot_lmb",
+        "tests.test_boot_memory_validation",
+        "tests.test_uboot_memory"
+      ],
+      "experiments": [
+        "continuation"
+      ],
+      "note": "Part 4 experiments start from verified replays of committed checkpoints H and I and execute under the continuation guard; they never alter the relocation evidence. Fresh reproduction of all three documents is the part4-memory-campaign obligation (uboot_memory.py campaign + evidence, or ATM_MEMORY_FULL=1)."
+    },
+    "linux-handoff": {
+      "description": "PR #10 closeout (work package B): guarded original-instruction continuation from checkpoint I through bootm to the legacy Linux entry on Koriki SD2 256 MiB, with the observed handoff state, placement table and PR #9 reconciliation",
+      "paths": [
+        "tools/uboot_handoff.py",
+        "evidence/firmware/uboot-linux-handoff.json",
+        "tests/test_uboot_handoff.py"
+      ],
+      "impact": "observation",
+      "downstream": [],
+      "tests": [
+        "tests.test_uboot_handoff"
+      ],
+      "experiments": [
+        "continuation"
+      ],
+      "note": "One representative scenario only. Regeneration (fresh H->I lifetimes + handoff, about 4.5 min) is the pr10-linux-handoff obligation."
+    }
+  },
+  "quick_tests": [
+    "tests.test_continuation_policy",
+    "tests.test_research_validation",
+    "tests.test_research_performance",
+    "tests.test_uboot_relocation",
+    "tests.test_uboot_startup",
+    "tests.test_experiment_cache",
+    "tests.test_uboot_analysis",
+    "tests.test_bootloader_contract",
+    "tests.test_research",
+    "tests.test_predram",
+    "tests.test_contract_semantics",
+    "tests.test_ddr_timing",
+    "tests.test_stock_tools",
+    "tests.test_boot_chain",
+    "tests.test_unified_boot_chain",
+    "tests.test_offline_firmware",
+    "tests.test_sd2_dram_analysis",
+    "tests.test_dram_complete",
+    "tests.test_kallsyms",
+    "tests.test_adfu_analysis",
+    "tests.test_v3_preflight",
+    "tests.test_v3_rootfs_review",
+    "tests.test_uboot_allocator",
+    "tests.test_uboot_lmb",
+    "tests.test_boot_memory_validation",
+    "tests.test_uboot_memory",
+    "tests.test_uboot_handoff"
+  ],
+  "quick_excluded": {
+    "tests.test_runtime_capture": "about 55 s; selected by capture-and-lab and by ci",
+    "tests.test_lab": "about 17 s; selected by capture-and-lab and by ci",
+    "tests.test_capture_shells": "host shells; selected by capture-and-lab and by ci",
+    "tests.test_v3_firmware": "firmware-backed V3 checks; selected by capture-and-lab"
+  },
+  "ledger_commands": [
+    [
+      "tools/research.py",
+      "validate"
+    ],
+    [
+      "tools/bootloader_contract.py",
+      "validate"
+    ],
+    [
+      "tools/research.py",
+      "generate",
+      "--check"
+    ]
+  ],
+  "historical_obligations": [
+    {
+      "id": "pr9-sd2-dram-520",
+      "description": "520-run SD0/SD2 DRAM comparison, byte-exact",
+      "tests": [
+        "tests.test_sd2_dram_analysis.FirmwareBackedTests.test_byte_exact_regeneration"
+      ],
+      "inputs": [
+        "FW"
+      ],
+      "components": [
+        "early-boot",
+        "firmware-inputs"
+      ]
+    },
+    {
+      "id": "pr9-unified-chain-35",
+      "description": "35-scenario unified boot-chain reconstruction, byte-exact",
+      "tests": [
+        "tests.test_unified_boot_chain.FirmwareBacked.test_byte_exact_reproduction"
+      ],
+      "inputs": [
+        "FW"
+      ],
+      "components": [
+        "early-boot",
+        "firmware-inputs"
+      ]
+    },
+    {
+      "id": "contract-replay-16",
+      "description": "Bootloader contract ordered traces (16 cases), byte-exact",
+      "tests": [
+        "tests.test_bootloader_contract.FirmwareBackedContractTests.test_replay_is_byte_identical"
+      ],
+      "inputs": [
+        "FW"
+      ],
+      "components": [
+        "early-boot"
+      ]
+    },
+    {
+      "id": "dram-selector-240",
+      "description": "240-case DRAM selector and capacity evidence, byte-exact",
+      "tests": [
+        "tests.test_contract_semantics.FirmwareBackedSemantics.test_selector_matrix_reproduces"
+      ],
+      "inputs": [
+        "FW"
+      ],
+      "components": [
+        "early-boot"
+      ]
+    },
+    {
+      "id": "ddr-timing",
+      "description": "DDR timing evidence regeneration from the stock loaders",
+      "tests": [
+        "tests.test_ddr_timing.TestAgainstRealLoaders.test_regenerate_matches_evidence"
+      ],
+      "inputs": [
+        "LOADERS"
+      ],
+      "components": [
+        "early-boot"
+      ]
+    },
+    {
+      "id": "dram-complete-loaders",
+      "description": "DRAM caller evidence against the stock loaders",
+      "tests": [
+        "tests.test_dram_complete.TestFirmwareBacked.test_boot_chain_derives_ram_size",
+        "tests.test_dram_complete.TestFirmwareBacked.test_mode1_model_sampled",
+        "tests.test_dram_complete.TestFirmwareBacked.test_quick_sections_regenerate"
+      ],
+      "inputs": [
+        "LOADERS"
+      ],
+      "components": [
+        "early-boot"
+      ]
+    },
+    {
+      "id": "uboot-static-evidence",
+      "description": "U-Boot static reconstruction evidence",
+      "tests": [
+        "tests.test_uboot_analysis.FirmwareBacked.test_exact_evidence_and_identities"
+      ],
+      "inputs": [
+        "FW"
+      ],
+      "components": [
+        "static-analysis",
+        "firmware-inputs"
+      ]
+    },
+    {
+      "id": "source-pins",
+      "description": "27 static, 5 contract and ADFU source pins",
+      "tests": [
+        "tests.test_uboot_analysis.PinnedSources.test_all_source_files_reproduce",
+        "tests.test_contract_semantics.PinnedSources.test_pinned_files_match",
+        "tests.test_adfu_analysis.FirmwareBacked.test_full_regeneration"
+      ],
+      "inputs": [
+        "SRC"
+      ],
+      "components": [
+        "static-analysis",
+        "early-boot"
+      ]
+    },
+    {
+      "id": "uboot-startup-41",
+      "description": "41-scenario U-Boot startup evidence regeneration",
+      "tests": [
+        "tests.test_uboot_startup.FirmwareBacked.test_regenerate_evidence"
+      ],
+      "inputs": [
+        "FW"
+      ],
+      "components": [
+        "uboot-startup",
+        "early-boot",
+        "static-analysis",
+        "firmware-inputs"
+      ]
+    },
+    {
+      "id": "runtime-source-pins",
+      "description": "9 vendor runtime-model source pins",
+      "command": "python tools/uboot_relocation.py sources SRC",
+      "inputs": [
+        "SRC"
+      ],
+      "components": [
+        "runtime-peripheral-models"
+      ],
+      "tests": [
+        "tests.test_uboot_relocation.RuntimeSourcePins.test_runtime_source_pins"
+      ]
+    },
+    {
+      "id": "part4-memory-campaign",
+      "description": "Part 4 campaign (10 reference lifetime runs, 4 capacity, 2 HDMI sensitivity, 2 LMB suites; then 2 stress suites and 2 main_loop continuations that consume stage-1 results) executed afresh and reassembled byte for byte",
+      "tests": [
+        "tests.test_uboot_memory.FirmwareBacked.test_full_campaign_reproduces_all_three_documents"
+      ],
+      "inputs": [
+        "FW",
+        "ATM_MEMORY_FULL=1"
+      ],
+      "components": [
+        "memory-ownership",
+        "continuation-policy"
+      ]
+    },
+    {
+      "id": "pr10-linux-handoff",
+      "description": "Koriki SD2 I -> Linux entry continuation reproduced byte for byte (fresh H->I lifetime run + handoff)",
+      "tests": [
+        "tests.test_uboot_handoff.FirmwareBacked.test_handoff_evidence_reproduces"
+      ],
+      "inputs": [
+        "FW"
+      ],
+      "components": [
+        "linux-handoff",
+        "memory-ownership",
+        "continuation-policy"
+      ]
+    }
+  ],
+  "evidence_digests": {
+    "evidence/firmware/uboot-relocation.json": "05a085fcc73bf9f27c01a1aaa98d0108dafdaafc009c65a172cf81ba84f3036f",
+    "evidence/firmware/uboot-startup.json": "1a7ea16a9ad223181115d125f20a6f5bee029e5c2a1f4dea6cd090a0df3141ab",
+    "evidence/firmware/uboot-static-analysis.json": "ec692d1aef3f81acf854c9084800c9d34a1c11097d318c16626f273452e98a12",
+    "evidence/firmware/unified-boot-chain.json": "e46d79de4690d4f6241286f94dfb0918c3eca672d36fc9bba640f30103fa2428",
+    "evidence/firmware/sd2-dram-comparison.json": "308676a9612bd87eab92e8d5382e18e2500b06f39af1ac6b32532b806868e5a9",
+    "evidence/firmware/uboot-allocator.json": "d4c08bbef3a43f4ea2f6a9ca1e98f5f2bb9d1ae38fb975b1c7e6f9601898bea6",
+    "evidence/firmware/uboot-memory-layout.json": "c5b7095dbd75735289e28392348ab0dff1e0e4bdd98fa4faccf92d90ba04f78b",
+    "evidence/firmware/uboot-lmb.json": "aaf43e56837ada35e5828a68cab45d1b189a547c4b877b38c3e7ea2932053cab",
+    "evidence/firmware/uboot-linux-handoff.json": "038ca8068670c9661f0d5aec0dbfa81984c8506991e44b8f37b9f63506de51f8"
+  },
+  "evidence_digests_note": "Committed-evidence integrity (quick level). Update an entry only together with a deliberate, documented evidence regeneration.",
+  "skips_covered_by": {
+    "tests.test_uboot_relocation.FirmwareBacked.test_regenerate_evidence": "full_relocation_campaign"
+  },
+  "escalate_to_full": [
+    "requirements-firmware.txt"
+  ],
+  "escalate_to_full_note": "Emulator and disassembler pins (Unicorn, Capstone, z3) change execution itself; the workflow (sections 9 and 12) requires original-instruction execution and a full campaign for them, so any change selects full.",
+  "obligations_note": "An obligation is completed only when every named test executed and passed in this invocation (not skipped). An obligation with only a command is never marked completed by validate_research.py; run the command and record it. skips_covered_by names skipped tests whose identical code, inputs and assertions a completed campaign executes."
+}

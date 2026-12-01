@@ -39,7 +39,7 @@
       },
       "supporting_evidence": {"type": "array", "items": {"type": "string"}},
       "contradictory_evidence": {"type": "array", "items": {"type": "string"}},
-      "validation": {"enum": ["static-inspection", "reproducible-static-analysis", "hardware-observation"]},
+      "validation": {"enum": ["static-inspection", "reproducible-static-analysis", "reproducible-emulation", "hardware-observation"]},
       "hardware_validated": {"type": "boolean"},
       "observations": {"type": "array", "items": {"type": "string", "pattern": "^OBS-\\d{3}$"}, "minItems": 1},
       "limitations": {"type": "string", "minLength": 1},

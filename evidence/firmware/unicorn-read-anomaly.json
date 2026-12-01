@@ -1,0 +1,589 @@
+{
+ "classification": "emulator-behaviour investigation on a replayed machine (modified by probes; not reference evidence)",
+ "firmware": {
+  "capacity": "0x10000000",
+  "checkpoint": "command-loop-entry",
+  "cp15": {
+   "actlr": "0x0",
+   "contextidr": "0x0",
+   "cpacr": "0x0",
+   "dacr": "0xffffffff",
+   "dfar": "0x0",
+   "dfsr": "0x0",
+   "ifar": "0x0",
+   "ifsr": "0x0",
+   "midr": "0x412fc0f1",
+   "nmrr": "0x0",
+   "prrr": "0x0",
+   "sctlr": "0xc5187f",
+   "ttbcr": "0x0",
+   "ttbr0": "0xfff0000",
+   "ttbr1": "0x0",
+   "vbar": "0xff05000"
+  },
+  "descriptors": {
+   "0x0": {
+    "ap": 3,
+    "b": 1,
+    "base": "0x0",
+    "c": 1,
+    "descriptor_address": "0xfff0000",
+    "domain": 0,
+    "kind": "section",
+    "ng": 0,
+    "ns": 0,
+    "raw": "0xc1e",
+    "s": 0,
+    "supersection": false,
+    "tex": 0,
+    "xn": 1
+   },
+   "0x10000000": {
+    "ap": 3,
+    "b": 0,
+    "base": "0x10000000",
+    "c": 0,
+    "descriptor_address": "0xfff0400",
+    "domain": 0,
+    "kind": "section",
+    "ng": 0,
+    "ns": 0,
+    "raw": "0x10000c12",
+    "s": 0,
+    "supersection": false,
+    "tex": 0,
+    "xn": 1
+   },
+   "0x10000100": {
+    "ap": 3,
+    "b": 0,
+    "base": "0x10000000",
+    "c": 0,
+    "descriptor_address": "0xfff0400",
+    "domain": 0,
+    "kind": "section",
+    "ng": 0,
+    "ns": 0,
+    "raw": "0x10000c12",
+    "s": 0,
+    "supersection": false,
+    "tex": 0,
+    "xn": 1
+   },
+   "0x1ff00000": {
+    "ap": 3,
+    "b": 0,
+    "base": "0x1ff00000",
+    "c": 0,
+    "descriptor_address": "0xfff07fc",
+    "domain": 0,
+    "kind": "section",
+    "ng": 0,
+    "ns": 0,
+    "raw": "0x1ff00c12",
+    "s": 0,
+    "supersection": false,
+    "tex": 0,
+    "xn": 1
+   },
+   "0x200000": {
+    "ap": 3,
+    "b": 1,
+    "base": "0x200000",
+    "c": 1,
+    "descriptor_address": "0xfff0008",
+    "domain": 0,
+    "kind": "section",
+    "ng": 0,
+    "ns": 0,
+    "raw": "0x200c1e",
+    "s": 0,
+    "supersection": false,
+    "tex": 0,
+    "xn": 1
+   },
+   "0x7ff00000": {
+    "ap": 3,
+    "b": 0,
+    "base": "0x7ff00000",
+    "c": 0,
+    "descriptor_address": "0xfff1ffc",
+    "domain": 0,
+    "kind": "section",
+    "ng": 0,
+    "ns": 0,
+    "raw": "0x7ff00c12",
+    "s": 0,
+    "supersection": false,
+    "tex": 0,
+    "xn": 1
+   },
+   "0x80000000": {
+    "ap": 3,
+    "b": 0,
+    "base": "0x80000000",
+    "c": 0,
+    "descriptor_address": "0xfff2000",
+    "domain": 0,
+    "kind": "section",
+    "ng": 0,
+    "ns": 0,
+    "raw": "0x80000c12",
+    "s": 0,
+    "supersection": false,
+    "tex": 0,
+    "xn": 1
+   },
+   "0x90000000": {
+    "ap": 3,
+    "b": 0,
+    "base": "0x90000000",
+    "c": 0,
+    "descriptor_address": "0xfff2400",
+    "domain": 0,
+    "kind": "section",
+    "ng": 0,
+    "ns": 0,
+    "raw": "0x90000c12",
+    "s": 0,
+    "supersection": false,
+    "tex": 0,
+    "xn": 1
+   },
+   "0xb0000000": {
+    "ap": 3,
+    "b": 0,
+    "base": "0xb0000000",
+    "c": 0,
+    "descriptor_address": "0xfff2c00",
+    "domain": 0,
+    "kind": "section",
+    "ng": 0,
+    "ns": 0,
+    "raw": "0xb0000c12",
+    "s": 0,
+    "supersection": false,
+    "tex": 0,
+    "xn": 1
+   },
+   "0xb4000000": {
+    "ap": 3,
+    "b": 0,
+    "base": "0xb4000000",
+    "c": 0,
+    "descriptor_address": "0xfff2d00",
+    "domain": 0,
+    "kind": "section",
+    "ng": 0,
+    "ns": 0,
+    "raw": "0xb4000c12",
+    "s": 0,
+    "supersection": false,
+    "tex": 0,
+    "xn": 1
+   },
+   "0xc0000000": {
+    "ap": 3,
+    "b": 0,
+    "base": "0xc0000000",
+    "c": 0,
+    "descriptor_address": "0xfff3000",
+    "domain": 0,
+    "kind": "section",
+    "ng": 0,
+    "ns": 0,
+    "raw": "0xc0000c12",
+    "s": 0,
+    "supersection": false,
+    "tex": 0,
+    "xn": 1
+   },
+   "0xff00000": {
+    "ap": 3,
+    "b": 1,
+    "base": "0xff00000",
+    "c": 1,
+    "descriptor_address": "0xfff03fc",
+    "domain": 0,
+    "kind": "section",
+    "ng": 0,
+    "ns": 0,
+    "raw": "0xff00c1e",
+    "s": 0,
+    "supersection": false,
+    "tex": 0,
+    "xn": 1
+   },
+   "0xfff00000": {
+    "ap": 3,
+    "b": 0,
+    "base": "0xfff00000",
+    "c": 0,
+    "descriptor_address": "0xfff3ffc",
+    "domain": 0,
+    "kind": "section",
+    "ng": 0,
+    "ns": 0,
+    "raw": "0xfff00c12",
+    "s": 0,
+    "supersection": false,
+    "tex": 0,
+    "xn": 1
+   },
+   "0xfffffff": {
+    "ap": 3,
+    "b": 1,
+    "base": "0xff00000",
+    "c": 1,
+    "descriptor_address": "0xfff03fc",
+    "domain": 0,
+    "kind": "section",
+    "ng": 0,
+    "ns": 0,
+    "raw": "0xff00c1e",
+    "s": 0,
+    "supersection": false,
+    "tex": 0,
+    "xn": 1
+   }
+  },
+  "dram_pages_at_or_above_capacity": [
+   "0x10000000"
+  ],
+  "mapping_provenance": {
+   "flat_limit": "0x10000000",
+   "loader_phase_at_B": "terminal",
+   "maps": [
+    {
+     "page": "0x10000000",
+     "requested_by": [
+      "uboot_startup._unmapped",
+      "unified_loader._unmapped",
+      "dram_complete._unmapped",
+      "ddr_emulate._unmapped"
+     ],
+     "size": "0x1000"
+    }
+   ],
+   "page_0x10000000_in_dram_pages_at_B": true
+  },
+  "probes": [
+   {
+    "emulator_error": null,
+    "exception": [],
+    "inherited_loader": {
+     "inherited_unmapped_handler_calls": 0,
+     "page_mapped_after": true,
+     "page_mapped_before": true
+    },
+    "label": "beyond RAM, MMU on (firmware control address)",
+    "pc": "0x200004",
+    "r2": "0x0",
+    "read_hook": [
+     "0x10000100"
+    ],
+    "reported": false,
+    "target": "0x10000100",
+    "unmapped_callback": []
+   },
+   {
+    "emulator_error": null,
+    "exception": [],
+    "inherited_loader": {
+     "inherited_unmapped_handler_calls": 0,
+     "page_mapped_after": true,
+     "page_mapped_before": true
+    },
+    "label": "first byte beyond RAM, MMU on",
+    "pc": "0x200004",
+    "r2": "0x0",
+    "read_hook": [
+     "0x10000000"
+    ],
+    "reported": false,
+    "target": "0x10000000",
+    "unmapped_callback": []
+   },
+   {
+    "emulator_error": "Invalid memory read (UC_ERR_READ_UNMAPPED)",
+    "exception": [],
+    "inherited_loader": {
+     "inherited_unmapped_handler_calls": 1,
+     "page_mapped_after": false,
+     "page_mapped_before": false
+    },
+    "label": "far beyond RAM, MMU on",
+    "pc": "0x200000",
+    "r2": "0xdeadbeef",
+    "read_hook": [],
+    "reported": true,
+    "target": "0x1ff00000",
+    "unmapped_callback": []
+   },
+   {
+    "emulator_error": "Invalid memory read (UC_ERR_READ_UNMAPPED)",
+    "exception": [],
+    "inherited_loader": {
+     "inherited_unmapped_handler_calls": 1,
+     "page_mapped_after": false,
+     "page_mapped_before": false
+    },
+    "label": "top of the DRAM window, MMU on",
+    "pc": "0x200000",
+    "r2": "0xdeadbeef",
+    "read_hook": [],
+    "reported": true,
+    "target": "0x7ffff000",
+    "unmapped_callback": []
+   },
+   {
+    "emulator_error": "Invalid memory read (UC_ERR_READ_UNMAPPED)",
+    "exception": [],
+    "inherited_loader": {
+     "inherited_unmapped_handler_calls": 1,
+     "page_mapped_after": false,
+     "page_mapped_before": false
+    },
+    "label": "unmapped high address, MMU on",
+    "pc": "0x200000",
+    "r2": "0xdeadbeef",
+    "read_hook": [],
+    "reported": true,
+    "target": "0x90000000",
+    "unmapped_callback": []
+   },
+   {
+    "emulator_error": null,
+    "exception": [],
+    "inherited_loader": {
+     "inherited_unmapped_handler_calls": 1,
+     "page_mapped_after": true,
+     "page_mapped_before": false
+    },
+    "label": "highest unmapped page below the RAM top, MMU on (lazy mapping path)",
+    "pc": "0x200004",
+    "r2": "0x0",
+    "read_hook": [
+     "0xffff000"
+    ],
+    "reported": false,
+    "target": "0xffff000",
+    "unmapped_callback": []
+   },
+   {
+    "emulator_error": null,
+    "exception": [],
+    "inherited_loader": {
+     "inherited_unmapped_handler_calls": 0,
+     "page_mapped_after": true,
+     "page_mapped_before": true
+    },
+    "label": "beyond RAM, MMU on, no read hook installed",
+    "pc": "0x200004",
+    "r2": "0x0",
+    "read_hook": [],
+    "reported": false,
+    "target": "0x10000100",
+    "unmapped_callback": []
+   },
+   {
+    "emulator_error": null,
+    "exception": [],
+    "inherited_loader": {
+     "inherited_unmapped_handler_calls": 0,
+     "page_mapped_after": true,
+     "page_mapped_before": true
+    },
+    "label": "beyond RAM, SCTLR.M cleared",
+    "pc": "0x200004",
+    "r2": "0x0",
+    "read_hook": [
+     "0x10000100"
+    ],
+    "reported": false,
+    "target": "0x10000100",
+    "unmapped_callback": []
+   },
+   {
+    "emulator_error": null,
+    "exception": [],
+    "inherited_loader": null,
+    "label": "beyond RAM, MMU re-enabled after flush",
+    "pc": "0x200004",
+    "r2": "0x0",
+    "read_hook": [
+     "0x10000100"
+    ],
+    "reported": false,
+    "target": "0x10000100",
+    "unmapped_callback": []
+   },
+   {
+    "emulator_error": null,
+    "exception": [
+     4
+    ],
+    "inherited_loader": null,
+    "label": "section descriptor replaced by a fault descriptor",
+    "pc": "0x200000",
+    "r2": "0xdeadbeef",
+    "read_hook": [],
+    "reported": true,
+    "target": "0x10000100",
+    "unmapped_callback": []
+   },
+   {
+    "emulator_error": null,
+    "exception": [],
+    "inherited_loader": null,
+    "label": "section as normal write-back memory",
+    "pc": "0x200004",
+    "r2": "0x0",
+    "read_hook": [
+     "0x10000100"
+    ],
+    "reported": false,
+    "target": "0x10000100",
+    "unmapped_callback": []
+   },
+   {
+    "emulator_error": null,
+    "exception": [],
+    "inherited_loader": null,
+    "label": "section as strongly-ordered memory",
+    "pc": "0x200004",
+    "r2": "0x0",
+    "read_hook": [
+     "0x10000100"
+    ],
+    "reported": false,
+    "target": "0x10000100",
+    "unmapped_callback": []
+   }
+  ],
+  "regions_above_capacity": [
+   [
+    "0x10000000",
+    "0x10000fff",
+    7
+   ],
+   [
+    "0xb0000000",
+    "0xb03fffff",
+    7
+   ],
+   [
+    "0xb0500000",
+    "0xb0500fff",
+    7
+   ],
+   [
+    "0xb4060000",
+    "0xb409ffff",
+    7
+   ],
+   [
+    "0xffff0000",
+    "0xffffffff",
+    7
+   ]
+  ],
+  "scenario": "koriki-v1.0/sd2-reference",
+  "scratch_page_previously_mapped": true,
+  "translation_table": "0xfff0000"
+ },
+ "kind": "investigation",
+ "synthetic": [
+  {
+   "probe": {
+    "emulator_error": "Invalid memory read (UC_ERR_READ_UNMAPPED)",
+    "exception": [],
+    "inherited_loader": null,
+    "label": "recorded descriptors",
+    "pc": "0x200000",
+    "r2": "0xdeadbeef",
+    "read_hook": [],
+    "reported": true,
+    "target": "0x10000100",
+    "unmapped_callback": [
+     "0x10000100"
+    ]
+   },
+   "sctlr": "0xc5187f",
+   "variant": "recorded descriptors"
+  },
+  {
+   "probe": {
+    "emulator_error": "Invalid memory read (UC_ERR_READ_UNMAPPED)",
+    "exception": [],
+    "inherited_loader": null,
+    "label": "every section identity, recorded attributes",
+    "pc": "0x200000",
+    "r2": "0xdeadbeef",
+    "read_hook": [],
+    "reported": true,
+    "target": "0x10000100",
+    "unmapped_callback": [
+     "0x10000100"
+    ]
+   },
+   "sctlr": "0xc5187f",
+   "variant": "every section identity, recorded attributes"
+  },
+  {
+   "probe": {
+    "emulator_error": "Invalid memory read (UC_ERR_READ_UNMAPPED)",
+    "exception": [],
+    "inherited_loader": null,
+    "label": "recorded state with the CPU model the loader uses",
+    "pc": "0x200000",
+    "r2": "0xdeadbeef",
+    "read_hook": [],
+    "reported": true,
+    "target": "0x10000100",
+    "unmapped_callback": [
+     "0x10000100"
+    ]
+   },
+   "sctlr": "0xc5187f",
+   "variant": "recorded state with the CPU model the loader uses"
+  },
+  {
+   "probe": {
+    "emulator_error": null,
+    "exception": [],
+    "inherited_loader": null,
+    "label": "recorded descriptors plus the page mapped beyond capacity",
+    "pc": "0x200004",
+    "r2": "0x0",
+    "read_hook": [
+     "0x10000100"
+    ],
+    "reported": false,
+    "target": "0x10000100",
+    "unmapped_callback": []
+   },
+   "sctlr": "0xc5187f",
+   "variant": "recorded descriptors plus the page mapped beyond capacity"
+  },
+  {
+   "probe": {
+    "emulator_error": null,
+    "exception": [],
+    "inherited_loader": null,
+    "label": "MMU off, page mapped beyond capacity",
+    "pc": "0x200004",
+    "r2": "0x0",
+    "read_hook": [
+     "0x10000100"
+    ],
+    "reported": false,
+    "target": "0x10000100",
+    "unmapped_callback": []
+   },
+   "sctlr": "0xc5187e",
+   "variant": "MMU off, page mapped beyond capacity"
+  }
+ ],
+ "unicorn": "2.1.4"
+}
