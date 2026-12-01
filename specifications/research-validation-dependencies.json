@@ -297,7 +297,9 @@
       },
       "impact": "verification",
       "downstream": [
-        "evidence-serialization"
+        "evidence-serialization",
+        "continuation-policy",
+        "memory-ownership"
       ],
       "tests": [
         "tests.test_uboot_relocation"

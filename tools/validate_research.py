@@ -288,7 +288,23 @@ def resources():
                 available = int(line.split()[1]) // 1024
     except OSError:
         pass
-    return dict(cpus=cpus, cpu_quota=quota, mem_available_mib=available, worker_peak_mib_estimate=WORKER_MIB)
+    cgroup = cgroup_memory_available_mib()
+    if cgroup is not None:
+        available = cgroup if available is None else min(available, cgroup)
+    return dict(cpus=cpus, cpu_quota=quota, mem_available_mib=available, cgroup_memory_available_mib=cgroup,
+                worker_peak_mib_estimate=WORKER_MIB)
+
+
+def cgroup_memory_available_mib(root=Path('/sys/fs/cgroup')):
+    """Remaining cgroup v2 memory allowance (memory.max - memory.current) in MiB; None without a limit."""
+    try:
+        limit = (root / 'memory.max').read_text().strip()
+        if limit == 'max':
+            return None
+        used = int((root / 'memory.current').read_text().strip())
+        return max(0, (int(limit) - used) // (1024 * 1024))
+    except (OSError, ValueError):
+        return None
 
 
 def auto_jobs(res, count):

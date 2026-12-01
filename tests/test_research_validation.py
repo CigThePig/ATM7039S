@@ -160,6 +160,19 @@ class Planning(unittest.TestCase):
         estimates = [r['estimate_seconds'] for r in p['experiments']]
         self.assertEqual(estimates, sorted(estimates, reverse=True))
 
+    def test_the_cgroup_memory_allowance_bounds_workers(self):
+        """Review finding: a container's memory.max bounds concurrency even when host memory is ample."""
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / 'memory.max').write_text(str(2 * 1024 ** 3) + '\n')
+            (root / 'memory.current').write_text(str(512 * 1024 ** 2) + '\n')
+            self.assertEqual(vr.cgroup_memory_available_mib(root), 1536)
+            (root / 'memory.max').write_text('max\n')
+            self.assertIsNone(vr.cgroup_memory_available_mib(root))
+        res = dict(cpus=8, cpu_quota=None, mem_available_mib=1536, worker_peak_mib_estimate=vr.WORKER_MIB)
+        self.assertEqual(vr.auto_jobs(res, 51), 1)                     # (1536 - 1024) // 450
+
     def test_auto_jobs_respects_memory_and_quota(self):
         self.assertEqual(vr.auto_jobs(dict(cpus=8, cpu_quota=2, mem_available_mib=64000), 10), 2)
         self.assertEqual(vr.auto_jobs(dict(cpus=8, cpu_quota=None, mem_available_mib=1024 + 2 * vr.WORKER_MIB), 10), 2)
@@ -347,7 +360,7 @@ class Completion(unittest.TestCase):
     def test_post_checkpoint_model_changes_select_the_memory_and_handoff_reproductions(self):
         """Review finding: storage/DMA and peripheral models drive the continuations after checkpoint I."""
         for comp in ('storage-dma-models', 'runtime-peripheral-models', 'relocation-execution', 'runtime-policy',
-                     'checkpoint-identity', 'continuation-policy'):
+                     'checkpoint-identity', 'continuation-policy', 'relocation-verifier'):
             closure = vr.closure(SPEC, {comp})
             self.assertTrue({'memory-ownership', 'linux-handoff'} <= closure, comp)
 
