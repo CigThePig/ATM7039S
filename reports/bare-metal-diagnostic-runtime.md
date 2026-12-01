@@ -1,6 +1,6 @@
 # Second-generation bare-metal diagnostic runtime "diag-2" (PR #11 part 2)
 
-**Status: offline implementation and verification complete; physical test prepared, not performed.** Nothing in this report is a physical observation of diag-2. The first-generation payload (`fb_diag`, image `47afebfd…`) and its [2026-12-01 physical record](../baremetal/physical/2026-12-01/README.md) are unchanged and still reproduce byte-identically (`python baremetal/build.py`).
+**Status: offline implementation verified; first physical run successful on 2026-12-01.** [Physical closeout and evidence](../baremetal/physical/2026-12-01/diag2-results.md) records the verified capture and owner-attested shutdown. The original analysis below remains the pre-test design; predictions are not physical observations unless linked to the capture. The first-generation payload (`fb_diag`, image `47afebfd…`) and its [2026-12-01 physical record](../baremetal/physical/2026-12-01/README.md) are unchanged and still reproduce byte-identically (`python baremetal/build.py`).
 
 Operator guide: [baremetal/diag/README.md](../baremetal/diag/README.md) · power research: [power-management-shutdown.md](power-management-shutdown.md) · allowlist: [measurements.json](../baremetal/diag/measurements.json) · expected capture: [expected-capture.json](../baremetal/diag/expected-capture.json).
 
