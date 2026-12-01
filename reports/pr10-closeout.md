@@ -181,6 +181,17 @@ Not done, by design:
 * no HDMI, PMIC or interrupt emulation;
 * no repeated full campaign.
 
+### 9e. Review of the ready-for-review head (`2f1f8ef`)
+
+An automated review raised four P2 findings. Each was verified against the code, confirmed and corrected in `d8a2abe`:
+
+* **Placement overlap check.** It skipped the kernel decompression workspace because of a row-name prefix mismatch. Rows are now selected by exact name, and a synthetic overlap test covers it. The committed result is still "no overlap".
+* **Allocator bin check.** The verifier did not check the backward link of empty bins. It now reports `empty-bin-back-link-mismatch`, with a negative control.
+* **Emulator pins.** `requirements-firmware.txt` (Unicorn, Capstone and z3 pins) was classified as documentation. Through `escalate_to_full` it now escalates `affected` to `full`.
+* **Escalated completion.** An escalated `affected` plan now applies full-level skip accounting.
+
+`affected --base 2f1f8ef` with all inputs and `ATM_MEMORY_FULL=1` passed: 112 tests, 0 failures, 0 skips. A fresh Part 4 campaign and the handoff reproduction reassembled byte for byte, so the stricter bin check finds nothing on the real heaps. CI passed on `d8a2abe`.
+
 ## 10. Deferred work
 
 | Item | Reason |
