@@ -218,6 +218,7 @@ Further automated passes on `bb8e8b4`, `03c39d7` and `80034d5` raised seven more
 | Requester identification for DMA (driver call chains) | Not needed for implementation; recorded as unresolved |
 | HDMI/DDC, full PMIC emulation, interrupt paths | Explicitly excluded; no implementation blocker |
 | Kernel decompression and kernel execution under emulation | Excluded; analytical bounds suffice |
+| `Runtime.verify_live_state` does not compare the block/byte counters or the cumulative trace digests with the checkpoint record (automated review on `eaaed9f`, confirmed) | Fixing it changes checkpoint admission in the core executor and requires a full 51-experiment campaign; proposed to the project owner as a separate change. No committed evidence depends on it: every replay in this PR was compared with its committed record, including its trace digests, by the experiment verdicts |
 | Stock 221203 SD2 partition errors | Input property (truncated 1 GiB image vs. GPT), documented in Part 4 |
 
 ## 11. Readiness for PR #11

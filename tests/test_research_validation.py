@@ -346,7 +346,8 @@ class Completion(unittest.TestCase):
 
     def test_post_checkpoint_model_changes_select_the_memory_and_handoff_reproductions(self):
         """Review finding: storage/DMA and peripheral models drive the continuations after checkpoint I."""
-        for comp in ('storage-dma-models', 'runtime-peripheral-models'):
+        for comp in ('storage-dma-models', 'runtime-peripheral-models', 'relocation-execution', 'runtime-policy',
+                     'checkpoint-identity', 'continuation-policy'):
             closure = vr.closure(SPEC, {comp})
             self.assertTrue({'memory-ownership', 'linux-handoff'} <= closure, comp)
 

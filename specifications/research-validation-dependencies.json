@@ -244,7 +244,8 @@
         "bss-cpu-state",
         "runtime-policy",
         "checkpoint-identity",
-        "evidence-serialization"
+        "evidence-serialization",
+        "memory-ownership"
       ],
       "tests": [
         "tests.test_uboot_relocation"
@@ -352,7 +353,8 @@
       "impact": "execution",
       "downstream": [
         "checkpoint-identity",
-        "evidence-serialization"
+        "evidence-serialization",
+        "memory-ownership"
       ],
       "tests": [
         "tests.test_uboot_relocation"
@@ -462,7 +464,8 @@
       },
       "impact": "execution",
       "downstream": [
-        "evidence-serialization"
+        "evidence-serialization",
+        "memory-ownership"
       ],
       "tests": [
         "tests.test_uboot_relocation"
