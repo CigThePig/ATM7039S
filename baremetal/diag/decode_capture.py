@@ -151,10 +151,17 @@ def decode(paths, video_step=3, progress=False):
     return best, dict(symbols_decoded=symbols, symbols_rejected=rejected, diag_frames=len(seen), attempts=attempts)
 
 
-def write_outputs(raw, out):
+def require_empty_output(out):
+    """Do not mix sessions or delete operator files."""
+    if out.exists() and (not out.is_dir() or any(out.iterdir())):
+        raise ValueError(f'Output must be a new or empty directory: {out}. Choose a different --out.')
     out.mkdir(parents=True, exist_ok=True)
-    (out / 'capture.bin').write_bytes(raw)
+
+
+def write_outputs(raw, out):
     parsed = cf.parse_capture(raw)
+    require_empty_output(out)
+    (out / 'capture.bin').write_bytes(raw)
     for b in parsed['blobs']:
         if b['length']:
             (out / f'{b["id"].replace(".", "-")}.bin').write_bytes(b['data'])
@@ -175,8 +182,12 @@ def main(argv=None):
     p.add_argument('--out', type=Path, required=True)
     p.add_argument('--video-step', type=int, default=3, help='scan every Nth video frame (default 3)')
     a = p.parse_args(argv)
+    try:
+        require_empty_output(a.out)
+    except ValueError as e:
+        p.error(str(e))
     best, report = decode(a.inputs, a.video_step, progress=True)
-    a.out.mkdir(parents=True, exist_ok=True)
+    require_empty_output(a.out)
     if best:
         raw, entry = best
         parsed = write_outputs(raw, a.out)

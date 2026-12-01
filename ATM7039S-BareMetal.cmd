@@ -33,9 +33,15 @@ if "%CMD%"=="" (
 if /i "%CMD%"=="collect" (
   rem The decoder needs OpenCV and zxing-cpp: install them once into a private folder (no administrator rights).
   if not exist ".venv-baremetal\Scripts\python.exe" (
-    echo Setting up the decoder once (about 100 MB download^)...
+    echo Creating the private decoder environment...
     %PYEXE% -m venv .venv-baremetal || goto :venvfail
-    ".venv-baremetal\Scripts\python.exe" -m pip install --disable-pip-version-check -q -r requirements-baremetal-host.txt || goto :venvfail
+  )
+  rem An existing interpreter does not prove installation succeeded. Retry missing imports.
+  ".venv-baremetal\Scripts\python.exe" -c "import numpy, cv2, zxingcpp" >nul 2>nul
+  if errorlevel 1 (
+    echo Installing or repairing decoder packages ^(about 100 MB on a fresh setup^)...
+    ".venv-baremetal\Scripts\python.exe" -m pip install --disable-pip-version-check -r requirements-baremetal-host.txt || goto :venvfail
+    ".venv-baremetal\Scripts\python.exe" -c "import numpy, cv2, zxingcpp" || goto :venvfail
   )
   ".venv-baremetal\Scripts\python.exe" "baremetal\card.py" %CMD% %2 %3 %4 %5 %6 %7 %8
 ) else (

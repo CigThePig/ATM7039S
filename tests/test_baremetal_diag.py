@@ -504,6 +504,51 @@ class ComparisonTests(unittest.TestCase):
 
 
 
+class ReviewRegressionTests(unittest.TestCase):
+    def test_decoder_refuses_nonempty_output_before_scanning(self):
+        import decode_capture as dc
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            old = out / 'capture.bin'
+            old.write_bytes(b'old session')
+            with mock.patch.object(dc, 'decode') as decode:
+                with self.assertRaises(SystemExit) as exc:
+                    dc.main(['new.mp4', '--out', str(out)])
+                self.assertEqual(exc.exception.code, 2)
+                decode.assert_not_called()
+            self.assertEqual(old.read_bytes(), b'old session')
+
+    def test_compare_refuses_explicit_failed_decode_report(self):
+        import compare
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            (out / 'capture.bin').write_bytes(b'old session')
+            (out / 'decode-report.json').write_text('{"result":"NOT RECOVERED"}')
+            with self.assertRaisesRegex(ValueError, 'does not establish a verified capture'):
+                compare.load_capture(out)
+
+    @unittest.skipUnless(HAVE_EMU, 'Unicorn required')
+    def test_restore_supplied_banks_and_entry_registers(self):
+        from unicorn import Uc, UC_ARCH_ARM, UC_MODE_ARM, arm_const as A
+        uc = Uc(UC_ARCH_ARM, UC_MODE_ARM)
+        sc = dict(entry=dict(cpsr=0x600001d3, r8=0x8888, sp=0x12340, lr=0x12344, spsr=0x1d3),
+                  banked={'fiq': dict(r8=0xf8, r12=0xfc, sp=0x20000, lr=0x20004, spsr=0x1d3),
+                          'irq': dict(sp=0x30000, lr=0x30004, spsr=0x1d3)})
+        diag_emulate().restore_entry_registers(uc, A, sc)
+        self.assertEqual(uc.reg_read(A.UC_ARM_REG_CPSR), 0x600001d3)
+        self.assertEqual(uc.reg_read(A.UC_ARM_REG_R8), 0x8888)
+        self.assertEqual(uc.reg_read(A.UC_ARM_REG_SP), 0x12340)
+        for mode, sp, lr in ((0x11, 0x20000, 0x20004), (0x12, 0x30000, 0x30004)):
+            uc.reg_write(A.UC_ARM_REG_CPSR, 0x1c0 | mode)
+            self.assertEqual(uc.reg_read(A.UC_ARM_REG_SP), sp)
+            self.assertEqual(uc.reg_read(A.UC_ARM_REG_LR), lr)
+            self.assertEqual(uc.reg_read(A.UC_ARM_REG_SPSR), 0x1d3)
+            if mode == 0x11:
+                self.assertEqual(uc.reg_read(A.UC_ARM_REG_R8), 0xf8)
+                self.assertEqual(uc.reg_read(A.UC_ARM_REG_R12), 0xfc)
+
+
 class DecoderProgressTests(unittest.TestCase):
     def test_progress_known_and_unknown_frame_count(self):
         import decode_capture as dc

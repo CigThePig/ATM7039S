@@ -211,6 +211,30 @@ def load_scenario(arg):
 
 # ------------------------------------------------------------------------------------------------ the run
 
+def restore_entry_registers(uc, A, sc):
+    """Restore supplied CPU banks before the entry mode's own registers."""
+    e = sc['entry']
+    cpsr = e.get('cpsr', 0x1d3)
+    modes = {'usr': 0x1f, 'fiq': 0x11, 'irq': 0x12, 'svc': 0x13, 'abt': 0x17, 'und': 0x1b}
+    for mode, bank in sc.get('banked', {}).items():
+        uc.reg_write(A.UC_ARM_REG_CPSR, (cpsr & ~0x1f) | modes[mode])
+        names = ['sp', 'lr']
+        if mode != 'usr':
+            names.append('spsr')
+        if mode == 'fiq':
+            names.extend(f'r{i}' for i in range(8, 13))
+        for name in names:
+            if name in bank:
+                uc.reg_write(getattr(A, f'UC_ARM_REG_{name.upper()}'), bank[name])
+    uc.reg_write(A.UC_ARM_REG_CPSR, cpsr)
+    for i in range(13):
+        uc.reg_write(getattr(A, f'UC_ARM_REG_R{i}'), e.get(f'r{i}', 0))
+    uc.reg_write(A.UC_ARM_REG_SP, e.get('sp', 0))
+    uc.reg_write(A.UC_ARM_REG_LR, e.get('lr', 0))
+    if (cpsr & 0x1f) not in (0x10, 0x1f):
+        uc.reg_write(A.UC_ARM_REG_SPSR, e.get('spsr', 0))
+
+
 def run(profile='full', scenario=None, out=HERE / 'out', snapshots=None, timeout_us=TIMEOUT_US, image_bin=None):
     from unicorn import (Uc, UcError, UC_ARCH_ARM, UC_MODE_ARM, UC_HOOK_CODE, UC_HOOK_MEM_READ, UC_HOOK_MEM_WRITE,
                          UC_HOOK_MEM_INVALID, UC_PROT_ALL, UC_PROT_READ, UC_PROT_WRITE)
@@ -418,13 +442,7 @@ def run(profile='full', scenario=None, out=HERE / 'out', snapshots=None, timeout
     uc.hook_add(UC_HOOK_MEM_WRITE, on_write, begin=0x00300000, end=0xffffffff)
     uc.hook_add(UC_HOOK_MEM_INVALID, on_invalid)
 
-    e = sc['entry']
-    for i in range(13):
-        uc.reg_write(getattr(A, f'UC_ARM_REG_R{i}'), e.get(f'r{i}', 0))
-    uc.reg_write(A.UC_ARM_REG_CPSR, e.get('cpsr', 0x1d3))
-    uc.reg_write(A.UC_ARM_REG_SP, e.get('sp', 0))
-    uc.reg_write(A.UC_ARM_REG_LR, e.get('lr', 0))
-    uc.reg_write(A.UC_ARM_REG_SPSR, e.get('spsr', 0))
+    restore_entry_registers(uc, A, sc)
     error = None
     pc = 0x8000
     while True:

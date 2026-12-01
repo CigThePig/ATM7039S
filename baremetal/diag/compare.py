@@ -65,8 +65,12 @@ COMPARISON_RULES = dict(dynamic_prefixes=DYNAMIC_PREFIXES, masks={k: [f'{m:#x}',
 
 def load_capture(path):
     p = Path(path)
-    raw = (p / 'capture.bin').read_bytes() if p.is_dir() else p.read_bytes()
-    return cf.parse_capture(raw)
+    if p.is_dir():
+        report = p / 'decode-report.json'
+        if report.exists() and json.loads(report.read_text(encoding='utf-8')).get('result') != 'VERIFIED':
+            raise ValueError(f'Decode report does not establish a verified capture: {report}')
+        p = p / 'capture.bin'
+    return cf.parse_capture(p.read_bytes())
 
 
 def classify(mid, phys, exp, section):

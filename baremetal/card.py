@@ -390,7 +390,8 @@ def collect(args, ask=input):
                    'option 4 again.')
     stamp = datetime.datetime.now().strftime('%Y%m%d-%H%M%S')
     work = DATA / f'results-{stamp}'
-    work.mkdir(parents=True, exist_ok=True)
+    # Do not reuse an earlier evidence workspace, even with a timestamp collision.
+    work.mkdir(parents=True, exist_ok=False)
     report = dict(kind='collect', tool='baremetal/card.py', tool_version=TOOL_VERSION,
                   time=datetime.datetime.now().astimezone().isoformat(timespec='seconds'))
     try:
