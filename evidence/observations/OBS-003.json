@@ -21,5 +21,6 @@
     "files": []
   },
   "report": "baremetal/physical/2026-12-01/diag2-results.md",
-  "publication": "Raw photo and memory snapshots retained privately; publication limited to permitted evidence."
+  "publication": "Owner explicitly approved publication of the exact original diag-2 binary capture and all five targeted memory regions under the revised evidence policy. Third-party licensing status is not established; original ZIP and photograph remain owner-held.",
+  "raw_capture_path": "baremetal/physical/2026-12-01/raw/capture.bin"
 }
