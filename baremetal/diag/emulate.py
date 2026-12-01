@@ -66,8 +66,12 @@ class Pmic:
     """ATC2603C register file behind the stock I2C framing (tools/uboot_runtime_models.Atc260xPmic semantics),
     with power-down detection: clearing SYS_CTL1.EN_S1 removes power unless ``ignore_power_down``."""
 
-    def __init__(self, regs, nack=(), ignore_power_down=False, unmodelled_is_nack=True):
+    def __init__(self, regs, nack=(), ignore_power_down=False, unmodelled_is_nack=True, termination=None):
         self.regs = {int(k, 0) if isinstance(k, str) else k: v for k, v in regs.items()}
+        # The reviewed power-down sequence (inventory termination rows): register, mask, value, in this order.
+        if termination is None:
+            termination = inventory.document()['termination']
+        self.termination = [(t['pmic_reg'], t['mask'], t['value']) for t in termination]
         self.unmodelled_is_nack = unmodelled_is_nack
         self.unmodelled = []
         self.nack = set(nack)
@@ -88,7 +92,19 @@ class Pmic:
         return self.regs[reg]
 
     def write(self, reg, value):
+        """Accept only the next termination row, changing only bits inside its mask to its value."""
+        step = sum(1 for e in self.log if e[0] in ('w', 'w-nack'))  # one attempt per step, no retry
+        if step >= len(self.termination):
+            raise Violation(f'PMIC write {reg:#04x}={value:#06x} after the complete termination sequence')
+        t_reg, mask, required = self.termination[step]
+        if reg != t_reg:
+            raise Violation(f'PMIC write to {reg:#04x} where termination step {step + 1} is {t_reg:#04x}')
+        old = self.regs.get(reg, 0)
+        if value & mask != required or value & ~mask & 0xffff != old & ~mask & 0xffff:
+            raise Violation(f'PMIC write {reg:#04x}={value:#06x} is not {old:#06x} with mask {mask:#06x} set to '
+                            f'{required:#06x}')
         if reg in self.nack:
+            self.log.append(('w-nack', reg, value))
             return False
         self.log.append(('w', reg, value))
         self.regs[reg] = value
@@ -465,7 +481,7 @@ def run(profile='full', scenario=None, out=HERE / 'out', snapshots=None, timeout
     result = dict(profile=profile, scenario=sc['name'], classification=sc['classification'], error=error,
                   outcome=st['outcome'], violations=st['violations'],
                   vbar_written=st['vbar_written'], unmodelled_cp15=sorted(set(st['unmodelled_cp15'])),
-                  unmodelled_mmio=sorted(set(st['unmodelled_mmio'])), mmio_reads=len(st['mmio_reads']),
+                  unmodelled_mmio=sorted(set(st['unmodelled_mmio'])), mmio_reads=len(st['mmio_reads']), mmio_read_addresses=sorted(set(st['mmio_reads'])),
                   distinct_mmio_reads=len(set(st['mmio_reads'])), i2c_writes=st['i2c_writes'],
                   pmic_log=pmic.log, unmodelled_pmic=sorted(set(pmic.unmodelled)), i2c_transfers=i2c.transfers, faults_injected=st['faults_injected'],
                   delay_calls=st['delay_calls'], fb_writes=st['fb_writes'], capture_len=cap_len,

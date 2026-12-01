@@ -50,6 +50,26 @@ def diag_build_module():
     return _BUILT['module']
 
 
+def uboot_accept_module():
+    import importlib.util
+    if 'uboot_accept' not in _BUILT:
+        spec = importlib.util.spec_from_file_location('review_uboot_accept', ROOT / 'baremetal' / 'uboot_accept.py')
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        _BUILT['uboot_accept'] = mod
+    return _BUILT['uboot_accept']
+
+
+def diag_handoff():
+    import importlib.util
+    if 'handoff' not in _BUILT:
+        spec = importlib.util.spec_from_file_location('diag2_handoff', DIAG / 'handoff.py')
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        _BUILT['handoff'] = mod
+    return _BUILT['handoff']
+
+
 def built():
     if 'records' not in _BUILT:
         diag_build = diag_build_module()
@@ -311,7 +331,7 @@ class EmulationTests(unittest.TestCase):
             self.assertEqual(res['violations'], [])
             self.assertIsNone(res['error'])
             self.assertEqual(res['outcome'], 'halted')
-            self.assertFalse(any(0xb0174000 <= a < 0xb0174030 for a in res['mmio_reads']))
+            self.assertFalse(any(0xb0174000 <= a < 0xb0174030 for a in res['mmio_read_addresses']))
             self.assertEqual(res['i2c_writes'], [])
             self.assertEqual(res['pmic_log'], [])
             v = cf.values(cf.parse_capture(capture))
@@ -537,11 +557,8 @@ class ReviewRegressionTests(unittest.TestCase):
             self.assertEqual(old.read_bytes(), b'old session')
 
     def test_continuation_counts_repeated_and_model_dispatched_writes(self):
-        import importlib.util
         from collections import Counter
-        spec = importlib.util.spec_from_file_location('review_uboot_accept', ROOT / 'baremetal' / 'uboot_accept.py')
-        mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
+        mod = uboot_accept_module()
         uart = (0x100, 'write', 0xb0126008, 4, 'register file')
         sd = (0x200, 'write', 0xb0238000, 4, 'OwlSdHost model')
         other = (0x300, 'write', 0xb0174000, 4, 'OwlI2C model')
@@ -562,6 +579,58 @@ class ReviewRegressionTests(unittest.TestCase):
             (out / 'decode-report.json').write_text('{"result":"NOT RECOVERED"}')
             with self.assertRaisesRegex(ValueError, 'does not establish a verified capture'):
                 compare.load_capture(out)
+
+    def test_emulated_pmic_accepts_only_the_termination_sequence(self):
+        em = diag_emulate()
+        regs = {0x00: 0xe0df, 0x01: 0x0001, 0x03: 0x4080, 0x40: 0x1234}
+        p = em.Pmic(dict(regs))
+        self.assertTrue(p.write(0x00, 0xe0df & 0x1f | 0xe040))
+        self.assertTrue(p.write(0x03, 0x4080 & ~0xc000))
+        self.assertTrue(p.write(0x01, 0x0000))
+        self.assertTrue(p.powered_off)
+        with self.assertRaisesRegex(em.Violation, 'after the complete termination sequence'):
+            p.write(0x01, 0x0000)
+        bad = [(0x40, 0xffff, 'where termination step 1'),            # a regulator register
+               (0x00, 0xe040, 'not 0xe0df with mask'),                 # bits outside the mask changed
+               (0x00, 0xe0df & 0x1f | 0xe0c0, 'not 0xe0df with mask')]  # wrong value inside the mask
+        for reg, value, msg in bad:
+            with self.subTest(reg=reg, value=value):
+                with self.assertRaisesRegex(em.Violation, msg):
+                    em.Pmic(dict(regs)).write(reg, value)
+        p = em.Pmic(dict(regs))
+        p.write(0x00, 0xe0df & 0x1f | 0xe040)
+        with self.assertRaisesRegex(em.Violation, 'termination step 2 is 0x03'):
+            p.write(0x01, 0x0000)                                       # out of order
+        p = em.Pmic(dict(regs), nack=(0x03,))
+        p.write(0x00, 0xe0df & 0x1f | 0xe040)
+        self.assertFalse(p.write(0x03, 0x0080))
+        with self.assertRaisesRegex(em.Violation, 'termination step 3'):
+            p.write(0x03, 0x0080)                                       # a retry after a NACK is not reviewed
+
+    def test_unmodelled_pmic_registers_are_not_predictions(self):
+        import compare
+        handoff = diag_handoff()
+        ms = {m['id']: m for m in inventory.document()['measurements']}
+        parsed = dict(records=[dict(id='pmic.sys_ctl4', sample=0, status='ok', raw=0),
+                               dict(id='pmic.dc1_ctl0', sample=0, status='ok', raw=0xe84e)],
+                      blobs=[], build_id='test', inventory_tag='0x0', flags=0)
+        result = dict(outcome='halted', violations=[], error=None, unmodelled_cp15=[], unmodelled_mmio=[],
+                      unmodelled_pmic=[ms['pmic.sys_ctl4']['pmic_reg']], pmic_log=[])
+        doc = handoff.expected_document(dict(console=''), result, parsed, {}, 'full')
+        prov = {r['id']: r['provenance'] for r in doc['records']}
+        self.assertIn('UNMODELLED', prov['pmic.sys_ctl4'])
+        self.assertNotIn('UNMODELLED', prov['pmic.dc1_ctl0'])
+        self.assertEqual(doc['emulation']['unmodelled_pmic'], [f"{ms['pmic.sys_ctl4']['pmic_reg']:#04x}"])
+        exp = next(r for r in doc['records'] if r['id'] == 'pmic.sys_ctl4')
+        phys = dict(status='ok', raw=0)
+        self.assertEqual(compare.classify('pmic.sys_ctl4', phys, exp, 'pmic')[0], 'model-limitation',
+                         'a physical 0 must not match an invented 0')
+
+    @unittest.skipUnless(HAVE_EMU, 'Unicorn required')
+    def test_acceptance_console_addresses_match_the_runtime(self):
+        sys.path.insert(0, str(ROOT / 'tools'))
+        import uboot_startup
+        self.assertEqual(tuple(uboot_accept_module().UART_TX), tuple(uboot_startup.UART_TX))
 
     @unittest.skipUnless(HAVE_EMU, 'Unicorn required')
     def test_restore_supplied_banks_and_entry_registers(self):

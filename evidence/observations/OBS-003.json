@@ -17,6 +17,13 @@
       "model-limitation": 385,
       "unexpected-discrepancy": 26
     },
+    "comparison_counts_corrected": {
+      "exact-match": 179,
+      "expected-dynamic": 55,
+      "model-limitation": 402,
+      "unexpected-discrepancy": 26
+    },
+    "comparison_counts_note": "comparison_counts are the historical values from the operator-run comparator. comparison_counts_corrected compare the same unchanged capture with baremetal/diag/expected-capture-tested.json (fresh firmware-backed replay of the tested build with corrected host code): 17 PMIC rows whose registers the PR #10 PMIC model does not hold had matched invented zeros and are now model limitations. The 26 differences are unchanged.",
     "payload_image_sha256": "6c0ffd94d184a08ae4f371bbdff78cf281ea43634fa070bdab00a8f76af2865f",
     "files": []
   },

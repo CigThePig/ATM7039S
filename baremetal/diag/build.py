@@ -366,10 +366,18 @@ def main(argv=None):
         if major != REFERENCE_CLANG_MAJOR:
             print(f'refusing to write the manifest with clang {major} (reference {REFERENCE_CLANG_MAJOR})')
             return 1
+        previous = json.loads(MANIFEST.read_text()) if MANIFEST.exists() else {}
+        # Never discard an earlier identity: physical evidence refers to it by build id and image hash.
+        history = list(previous.get('history', []))
+        if previous.get('identities') and previous['identities'] != idents:
+            history.append(dict(identities=previous['identities'],
+                                physical=previous.get('physical'), superseded_note=previous.get('note')))
         MANIFEST.write_text(json.dumps(dict(
             note='Committed identity of the reviewed diag-2 payloads (clang 18 reference build). The operator tool '
                  'accepts only these image SHA-256 values.', reference_clang_major=REFERENCE_CLANG_MAJOR,
-            identities=idents), indent=1, sort_keys=True) + '\n')
+            identities=idents, physical=previous.get('physical') if previous.get('identities') == idents else
+            'not physically tested; see history for the tested identity', history=history),
+            indent=1, sort_keys=True) + '\n')
         print(f'wrote {MANIFEST}')
     else:
         committed = json.loads(MANIFEST.read_text())['identities'] if MANIFEST.exists() else {}

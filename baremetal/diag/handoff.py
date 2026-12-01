@@ -141,7 +141,11 @@ def expected_document(acceptance, result, parsed, blobs, profile):
             provenance = ('runtime model register word' if addr not in result['unmodelled_mmio'] else
                           'UNMODELLED (no prediction)')
         elif m['kind'] == 'pmic':
-            provenance = 'runtime PMIC model (loader/U-Boot writes and declared hypotheses)'
+            # A register the PR #10 PMIC model does not hold reads as 0 here (unmodelled_is_nack=False): never a
+            # prediction, so the comparison must not count a physical 0 as an exact match.
+            provenance = ('runtime PMIC model (loader/U-Boot writes and declared hypotheses)'
+                          if m['pmic_reg'] not in result.get('unmodelled_pmic', []) else
+                          'UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)')
         elif m['kind'] == 'blob':
             provenance = 'emulated memory at the boundary'
         recs.append(dict(id=r['id'], sample=r['sample'], status=r['status'], value=f'{r["raw"]:#010x}',
@@ -166,6 +170,7 @@ def expected_document(acceptance, result, parsed, blobs, profile):
         emulation=dict(outcome=result['outcome'], violations=result['violations'], error=result['error'],
                        unmodelled_cp15=result['unmodelled_cp15'],
                        unmodelled_mmio=[f'{a:#010x}' for a in result['unmodelled_mmio']],
+                       unmodelled_pmic=[f'{r:#04x}' for r in result.get('unmodelled_pmic', [])],
                        pmic_writes=[x for x in result['pmic_log'] if x[0] == 'w'],
                        capture_sha256_note='differs between runs only through the capture id/timestamps'),
         flags=parsed['flags'], records=recs,

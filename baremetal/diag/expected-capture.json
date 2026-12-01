@@ -79,7 +79,7 @@
    "violations": 0
   },
   "image_in_memory_matches": true,
-  "image_sha256": "6c0ffd94d184a08ae4f371bbdff78cf281ea43634fa070bdab00a8f76af2865f",
+  "image_sha256": "13219349444d479e327cc8f920b702d887a56211c093075efc8fdd6571b71a52",
   "layout": {
    "chain_clusters": 1353,
    "cluster_bytes": 4096,
@@ -222,13 +222,166 @@
     4757956,
     4757957
    ],
-   "replaced_size": 68536
+   "replaced_size": 68608
   },
-  "mmio_written_during_continuation": [],
+  "mmio_write_events": [
+   {
+    "address": 2953994248,
+    "count": 1608,
+    "linked_pc": 84043272,
+    "purpose": "console TX",
+    "rule": "register file",
+    "width": 4
+   },
+   {
+    "address": 2955116544,
+    "count": 32,
+    "linked_pc": 84034792,
+    "purpose": "SD2 read-only backing model",
+    "rule": "OwlSdHost model",
+    "width": 4
+   },
+   {
+    "address": 2955116548,
+    "count": 76,
+    "linked_pc": 84035404,
+    "purpose": "SD2 read-only backing model",
+    "rule": "OwlSdHost model",
+    "width": 4
+   },
+   {
+    "address": 2955116556,
+    "count": 76,
+    "linked_pc": 84034748,
+    "purpose": "SD2 read-only backing model",
+    "rule": "OwlSdHost model",
+    "width": 4
+   },
+   {
+    "address": 2955116560,
+    "count": 76,
+    "linked_pc": 84034732,
+    "purpose": "SD2 read-only backing model",
+    "rule": "OwlSdHost model",
+    "width": 4
+   },
+   {
+    "address": 2955116588,
+    "count": 32,
+    "linked_pc": 84034804,
+    "purpose": "SD2 read-only backing model",
+    "rule": "OwlSdHost model",
+    "width": 4
+   },
+   {
+    "address": 2955116592,
+    "count": 32,
+    "linked_pc": 84034816,
+    "purpose": "SD2 read-only backing model",
+    "rule": "OwlSdHost model",
+    "width": 4
+   },
+   {
+    "address": 2955116596,
+    "count": 32,
+    "linked_pc": 84034844,
+    "purpose": "SD2 read-only backing model",
+    "rule": "OwlSdHost model",
+    "width": 4
+   },
+   {
+    "address": 2955280640,
+    "count": 32,
+    "linked_pc": 84035000,
+    "purpose": "modeled MMC FIFO-to-RAM DMA",
+    "rule": "OwlDma model",
+    "width": 4
+   },
+   {
+    "address": 2955280644,
+    "count": 32,
+    "linked_pc": 84035012,
+    "purpose": "modeled MMC FIFO-to-RAM DMA",
+    "rule": "OwlDma model",
+    "width": 4
+   },
+   {
+    "address": 2955280648,
+    "count": 2,
+    "linked_pc": 84035028,
+    "purpose": "modeled MMC FIFO-to-RAM DMA",
+    "rule": "OwlDma model",
+    "width": 4
+   },
+   {
+    "address": 2955280648,
+    "count": 30,
+    "linked_pc": 84035044,
+    "purpose": "modeled MMC FIFO-to-RAM DMA",
+    "rule": "OwlDma model",
+    "width": 4
+   },
+   {
+    "address": 2955280652,
+    "count": 32,
+    "linked_pc": 84035352,
+    "purpose": "modeled MMC FIFO-to-RAM DMA",
+    "rule": "OwlDma model",
+    "width": 4
+   },
+   {
+    "address": 2955280656,
+    "count": 32,
+    "linked_pc": 84035364,
+    "purpose": "modeled MMC FIFO-to-RAM DMA",
+    "rule": "OwlDma model",
+    "width": 4
+   },
+   {
+    "address": 2955280676,
+    "count": 32,
+    "linked_pc": 84033664,
+    "purpose": "modeled MMC FIFO-to-RAM DMA",
+    "rule": "OwlDma model",
+    "width": 4
+   },
+   {
+    "address": 2955280676,
+    "count": 32,
+    "linked_pc": 84034868,
+    "purpose": "modeled MMC FIFO-to-RAM DMA",
+    "rule": "OwlDma model",
+    "width": 4
+   },
+   {
+    "address": 2955280676,
+    "count": 32,
+    "linked_pc": 84035388,
+    "purpose": "modeled MMC FIFO-to-RAM DMA",
+    "rule": "OwlDma model",
+    "width": 4
+   }
+  ],
+  "mmio_written_during_continuation": [
+   2953994248,
+   2955116544,
+   2955116548,
+   2955116556,
+   2955116560,
+   2955116588,
+   2955116592,
+   2955116596,
+   2955280640,
+   2955280644,
+   2955280648,
+   2955280652,
+   2955280656,
+   2955280676
+  ],
   "overlay": {
    "base": "replay-verified koriki-v1.0 image",
    "overlay_sectors": 135,
-   "overlay_sha256": "d4c35a24cd9cd5fb33846ef8deb38f45ddce5c18225874b0ed7b2892a1323600"
+   "overlay_sha256": "ea0f70eeea0c74bbbf98ba2ec3e8c69c7bc288a3ef2629b2b6cc68ca8d631709"
   },
   "reached_payload_entry": true,
   "start_checkpoint": {
@@ -237,11 +390,12 @@
    "sha256": "8f0259c6f8fe0e15258a4aac5f1f807b0b6376fdc6a75826ba64f614690de716"
   },
   "terminal": {
-   "blocks": 1732875,
+   "blocks": 1732682,
    "linked_pc": 32768,
    "outcome": "continuation-boundary",
    "pc": 32768
   },
+  "unexpected_mmio_writes": [],
   "unmodelled_ram_zero_filled": [
    [
     58748928,
@@ -249,7 +403,7 @@
    ]
   ]
  },
- "acceptance_console_tail": "-2 full\r\n   Image Type:   ARM Linux Kernel Image (uncompressed)\r\n   Data Size:    68472 Bytes = 66.9 KiB\r\n   Load Address: 00008000\r\n   Entry Point:  00008000\r\n   Verifying Checksum ... OK\r\n## Loading init Ramdisk from Legacy Image at 01ffffc0 ...\r\n   Image Name:   \r\n   Image Type:   ARM Linux RAMDisk Image (uncompressed)\r\n   Data Size:    3818417 Bytes = 3.6 MiB\r\n   Load Address: 00000000\r\n   Entry Point:  00000000\r\n   Verifying Checksum ... OK\r\n## Flattened Device Tree blob at 03800000\r\n   Booting using the fdt blob at 0x3800000\r\n   XIP Kernel Image ... OK\r\n   Using Device Tree in place at 03800000, end 03809dce\r\nowl_boot_fdt_setup <NULL>\r\nERROR: v7_dcache_inval_range - start address is not aligned - 0x0e8c9760\r\nERROR: v7_dcache_inval_range - stop address is not aligned - 0x0e8c9960\r\nERROR: v7_dcache_inval_range - start address is not aligned - 0x0e8c9760\r\nERROR: v7_dcache_inval_range - stop address is not aligned - 0x0e8c9960\r\nread_mi_head, line 433, magic 0x0, length 0, item num 0\r\nread Head null\r\nread SN failed\r\ncmdline: console=ttyS3 earlyprintk clk_ignore_unused selinux=0 init=/init   androidboot.dvfslevel=0x705x androidboot.bootdev=sd boot_dev=sd2\r\n\r\nStarting kernel ...\r\n\r\n",
+ "acceptance_console_tail": "-2 full\r\n   Image Type:   ARM Linux Kernel Image (uncompressed)\r\n   Data Size:    68544 Bytes = 66.9 KiB\r\n   Load Address: 00008000\r\n   Entry Point:  00008000\r\n   Verifying Checksum ... OK\r\n## Loading init Ramdisk from Legacy Image at 01ffffc0 ...\r\n   Image Name:   \r\n   Image Type:   ARM Linux RAMDisk Image (uncompressed)\r\n   Data Size:    3818417 Bytes = 3.6 MiB\r\n   Load Address: 00000000\r\n   Entry Point:  00000000\r\n   Verifying Checksum ... OK\r\n## Flattened Device Tree blob at 03800000\r\n   Booting using the fdt blob at 0x3800000\r\n   XIP Kernel Image ... OK\r\n   Using Device Tree in place at 03800000, end 03809dce\r\nowl_boot_fdt_setup <NULL>\r\nERROR: v7_dcache_inval_range - start address is not aligned - 0x0e8c9760\r\nERROR: v7_dcache_inval_range - stop address is not aligned - 0x0e8c9960\r\nERROR: v7_dcache_inval_range - start address is not aligned - 0x0e8c9760\r\nERROR: v7_dcache_inval_range - stop address is not aligned - 0x0e8c9960\r\nread_mi_head, line 433, magic 0x0, length 0, item num 0\r\nread Head null\r\nread SN failed\r\ncmdline: console=ttyS3 earlyprintk clk_ignore_unused selinux=0 init=/init   androidboot.dvfslevel=0x705x androidboot.bootdev=sd boot_dev=sd2\r\n\r\nStarting kernel ...\r\n\r\n",
  "blobs": [
   {
    "address": 58720256,
@@ -304,7 +458,8 @@
   "ini": "4e9333fa11ac50ebdb725c454311e30b8798be03532358c476419ea297606247",
   "kinfo": "cc401ce5099578287fd15c062a92893754851bdb7ca3c1fe742bbff85e2281c2"
  },
- "build_id": "d2-7433e5718b802",
+ "build_id": "d2-71e9623a67935",
+ "build_scope": "current reviewed build (not physically tested)",
  "classification": "EXPECTED (emulated) capture - not a physical observation",
  "dtb": {
   "chosen": {
@@ -532,6 +687,42 @@
    "0xb0260440",
    "0xb0260444"
   ],
+  "unmodelled_pmic": [
+   "0x02",
+   "0x04",
+   "0x05",
+   "0x06",
+   "0x07",
+   "0x08",
+   "0x09",
+   "0x0a",
+   "0x0b",
+   "0x0c",
+   "0x0d",
+   "0x0e",
+   "0x0f",
+   "0x1a",
+   "0x1b",
+   "0x1c",
+   "0x1d",
+   "0x21",
+   "0x22",
+   "0x25",
+   "0x26",
+   "0x27",
+   "0x28",
+   "0x3b",
+   "0x3d",
+   "0x41",
+   "0x44",
+   "0x4c",
+   "0x5d",
+   "0x5e",
+   "0x5f",
+   "0x60",
+   "0x61",
+   "0x62"
+  ],
   "violations": []
  },
  "flags": [
@@ -542,6 +733,14 @@
   "vectors-installed",
   "fdt-valid",
   "checkpoint-a-reached"
+ ],
+ "format_history": [
+  {
+   "build_id": "d2-7433e5718b802",
+   "git_commit": "a905fae3aacd95f3d4c012ec647b9881c55972c6",
+   "reason": "The isolated emulator did not restore supplied banked registers (banked.fiq.sp/irq.sp were 0); unmodelled PMIC registers were labelled as model values (17 physical zeros counted as exact matches: 196 exact became 179); the continuation MMIO delta was an incomplete address set.",
+   "sha256": "c3e9c8b7e0fdceda387de89f94b8fafd07e12e8eaaf8a5aa459cbbbc3267a25d"
+  }
  ],
  "inventory_tag": "b1762eb2",
  "method": "baremetal/diag/handoff.py: original U-Boot under the PR #10 models to the diag-2 entry, then the diag-2 payload in emulate.py against that state",
@@ -713,7 +912,7 @@
    "provenance": "emulated CPU state at the boundary (original U-Boot instructions)",
    "sample": 0,
    "status": "ok",
-   "value": "0x00000000"
+   "value": "0x0debef4c"
   },
   {
    "id": "banked.fiq.lr",
@@ -734,7 +933,7 @@
    "provenance": "emulated CPU state at the boundary (original U-Boot instructions)",
    "sample": 0,
    "status": "ok",
-   "value": "0x00000000"
+   "value": "0x0debff4c"
   },
   {
    "id": "banked.irq.lr",
@@ -4805,7 +5004,7 @@
   },
   {
    "id": "pmic.sys_ctl2",
-   "provenance": "runtime PMIC model (loader/U-Boot writes and declared hypotheses)",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
    "sample": 0,
    "status": "ok",
    "value": "0x00000000"
@@ -4819,84 +5018,84 @@
   },
   {
    "id": "pmic.sys_ctl4",
-   "provenance": "runtime PMIC model (loader/U-Boot writes and declared hypotheses)",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
    "sample": 0,
    "status": "ok",
    "value": "0x00000000"
   },
   {
    "id": "pmic.sys_ctl5",
-   "provenance": "runtime PMIC model (loader/U-Boot writes and declared hypotheses)",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
    "sample": 0,
    "status": "ok",
    "value": "0x00000000"
   },
   {
    "id": "pmic.sys_ctl6",
-   "provenance": "runtime PMIC model (loader/U-Boot writes and declared hypotheses)",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
    "sample": 0,
    "status": "ok",
    "value": "0x00000000"
   },
   {
    "id": "pmic.sys_ctl7",
-   "provenance": "runtime PMIC model (loader/U-Boot writes and declared hypotheses)",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
    "sample": 0,
    "status": "ok",
    "value": "0x00000000"
   },
   {
    "id": "pmic.sys_ctl8",
-   "provenance": "runtime PMIC model (loader/U-Boot writes and declared hypotheses)",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
    "sample": 0,
    "status": "ok",
    "value": "0x00000000"
   },
   {
    "id": "pmic.sys_ctl9",
-   "provenance": "runtime PMIC model (loader/U-Boot writes and declared hypotheses)",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
    "sample": 0,
    "status": "ok",
    "value": "0x00000000"
   },
   {
    "id": "pmic.bat_ctl0",
-   "provenance": "runtime PMIC model (loader/U-Boot writes and declared hypotheses)",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
    "sample": 0,
    "status": "ok",
    "value": "0x00000000"
   },
   {
    "id": "pmic.bat_ctl1",
-   "provenance": "runtime PMIC model (loader/U-Boot writes and declared hypotheses)",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
    "sample": 0,
    "status": "ok",
    "value": "0x00000000"
   },
   {
    "id": "pmic.vbus_ctl0",
-   "provenance": "runtime PMIC model (loader/U-Boot writes and declared hypotheses)",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
    "sample": 0,
    "status": "ok",
    "value": "0x00000000"
   },
   {
    "id": "pmic.vbus_ctl1",
-   "provenance": "runtime PMIC model (loader/U-Boot writes and declared hypotheses)",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
    "sample": 0,
    "status": "ok",
    "value": "0x00000000"
   },
   {
    "id": "pmic.wall_ctl0",
-   "provenance": "runtime PMIC model (loader/U-Boot writes and declared hypotheses)",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
    "sample": 0,
    "status": "ok",
    "value": "0x00000000"
   },
   {
    "id": "pmic.wall_ctl1",
-   "provenance": "runtime PMIC model (loader/U-Boot writes and declared hypotheses)",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
    "sample": 0,
    "status": "ok",
    "value": "0x00000000"
@@ -4966,28 +5165,28 @@
   },
   {
    "id": "pmic.dc4_ctl0",
-   "provenance": "runtime PMIC model (loader/U-Boot writes and declared hypotheses)",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
    "sample": 0,
    "status": "ok",
    "value": "0x00000000"
   },
   {
    "id": "pmic.dc4_ctl1",
-   "provenance": "runtime PMIC model (loader/U-Boot writes and declared hypotheses)",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
    "sample": 0,
    "status": "ok",
    "value": "0x00000000"
   },
   {
    "id": "pmic.dc5_ctl0",
-   "provenance": "runtime PMIC model (loader/U-Boot writes and declared hypotheses)",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
    "sample": 0,
    "status": "ok",
    "value": "0x00000000"
   },
   {
    "id": "pmic.dc5_ctl1",
-   "provenance": "runtime PMIC model (loader/U-Boot writes and declared hypotheses)",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
    "sample": 0,
    "status": "ok",
    "value": "0x00000000"
@@ -5015,14 +5214,14 @@
   },
   {
    "id": "pmic.ldo4_ctl",
-   "provenance": "runtime PMIC model (loader/U-Boot writes and declared hypotheses)",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
    "sample": 0,
    "status": "ok",
    "value": "0x00000000"
   },
   {
    "id": "pmic.ldo5_ctl",
-   "provenance": "runtime PMIC model (loader/U-Boot writes and declared hypotheses)",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
    "sample": 0,
    "status": "ok",
    "value": "0x00000000"
@@ -5043,28 +5242,28 @@
   },
   {
    "id": "pmic.ldo8_ctl",
-   "provenance": "runtime PMIC model (loader/U-Boot writes and declared hypotheses)",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
    "sample": 0,
    "status": "ok",
    "value": "0x00000000"
   },
   {
    "id": "pmic.ldo9_ctl",
-   "provenance": "runtime PMIC model (loader/U-Boot writes and declared hypotheses)",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
    "sample": 0,
    "status": "ok",
    "value": "0x00000000"
   },
   {
    "id": "pmic.ldo10_ctl",
-   "provenance": "runtime PMIC model (loader/U-Boot writes and declared hypotheses)",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
    "sample": 0,
    "status": "ok",
    "value": "0x00000000"
   },
   {
    "id": "pmic.ldo11_ctl",
-   "provenance": "runtime PMIC model (loader/U-Boot writes and declared hypotheses)",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
    "sample": 0,
    "status": "ok",
    "value": "0x00000000"
@@ -5099,14 +5298,14 @@
   },
   {
    "id": "pmic.charger_ctl2",
-   "provenance": "runtime PMIC model (loader/U-Boot writes and declared hypotheses)",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
    "sample": 0,
    "status": "ok",
    "value": "0x00000000"
   },
   {
    "id": "pmic.apds_ctl",
-   "provenance": "runtime PMIC model (loader/U-Boot writes and declared hypotheses)",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
    "sample": 0,
    "status": "ok",
    "value": "0x00000000"
@@ -5120,7 +5319,7 @@
   },
   {
    "id": "pmic.batiadc",
-   "provenance": "runtime PMIC model (loader/U-Boot writes and declared hypotheses)",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
    "sample": 0,
    "status": "ok",
    "value": "0x00000000"
@@ -5134,14 +5333,14 @@
   },
   {
    "id": "pmic.vbusvadc",
-   "provenance": "runtime PMIC model (loader/U-Boot writes and declared hypotheses)",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
    "sample": 0,
    "status": "ok",
    "value": "0x00000000"
   },
   {
    "id": "pmic.ictempadc",
-   "provenance": "runtime PMIC model (loader/U-Boot writes and declared hypotheses)",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
    "sample": 0,
    "status": "ok",
    "value": "0x00000000"
@@ -5155,42 +5354,42 @@
   },
   {
    "id": "pmic.fw_use0",
-   "provenance": "runtime PMIC model (loader/U-Boot writes and declared hypotheses)",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
    "sample": 0,
    "status": "ok",
    "value": "0x00000000"
   },
   {
    "id": "pmic.fw_use1",
-   "provenance": "runtime PMIC model (loader/U-Boot writes and declared hypotheses)",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
    "sample": 0,
    "status": "ok",
    "value": "0x00000000"
   },
   {
    "id": "pmic.fw_use2",
-   "provenance": "runtime PMIC model (loader/U-Boot writes and declared hypotheses)",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
    "sample": 0,
    "status": "ok",
    "value": "0x00000000"
   },
   {
    "id": "pmic.fw_use3",
-   "provenance": "runtime PMIC model (loader/U-Boot writes and declared hypotheses)",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
    "sample": 0,
    "status": "ok",
    "value": "0x00000000"
   },
   {
    "id": "pmic.fw_use4",
-   "provenance": "runtime PMIC model (loader/U-Boot writes and declared hypotheses)",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
    "sample": 0,
    "status": "ok",
    "value": "0x00000000"
   },
   {
    "id": "pmic.abnormal_status",
-   "provenance": "runtime PMIC model (loader/U-Boot writes and declared hypotheses)",
+   "provenance": "UNMODELLED (PMIC model holds no value; emulator returned 0; no prediction)",
    "sample": 0,
    "status": "ok",
    "value": "0x00000000"

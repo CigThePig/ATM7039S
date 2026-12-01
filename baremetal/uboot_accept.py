@@ -42,6 +42,7 @@ PART1_LBA = 16384                     # 8 MiB (evidence/firmware/koriki-v1.0.jso
 ENTRY = 0x8000
 UIMAGE_ADDRESS = 0x7FC0
 FB = (0x0FC00000, 0x0FD2C000)
+UART_TX = (0xB0126008, 0xB012A008)  # tools/uboot_startup.UART_TX (kept local: no Unicorn import; tested)
 
 
 class FatFile:
@@ -143,7 +144,7 @@ def continuation_mmio_writes(before, after):
             continue
         # These are the narrowly scoped console and read-only SD/DMA paths. The latter's
         # model refuses card writes, unsupported commands and non-FIFO-to-RAM transfers.
-        if address in (0xb0126008, 0xb012a008) and rule == 'register file':
+        if address in UART_TX and rule == 'register file':
             purpose = 'console TX'
         elif rule == 'OwlSdHost model' and 0xb0238000 <= address < 0xb0238038:
             purpose = 'SD2 read-only backing model'
