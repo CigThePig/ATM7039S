@@ -1,6 +1,6 @@
 # Bare-metal display test: operator guide
 
-**Status: not yet run on hardware. Run it only after you have approved the test.**
+**Status: historical procedure, not authorized for reuse.** The first physical run on 2026-12-01 [displayed the expected pattern and restored the card successfully](physical/2026-12-01/README.md), but the 10-second power hold restarted the device instead of shutting it down. Do not repeat the test until a reviewed safe stop/recovery strategy is established. The instructions below are preserved as the original protocol, not current authorization.
 
 The test swaps one file on the **spare** Koriki v1.0 card. It replaces `uImage`, the Linux kernel, with a 228-byte program we wrote ourselves. The handheld starts exactly as usual up to the moment it would start Linux. Our program then draws a test picture and waits. Linux never starts. Nothing is written to the card while the handheld is on.
 
@@ -38,7 +38,7 @@ The tool stops without writing anything if:
 3. Press the power button as usual.
 4. Watch the screen for **up to 60 seconds**. The usual boot logo may show briefly. Within a few seconds after that, you should see the picture below.
 5. Take a photo of the screen.
-6. **Switch off:** hold the power button for about **10 seconds** until the screen goes dark. The usual Volume Up + Power shortcut will **not** work, because no operating system is running. Because nothing writes to the card, this forced switch-off cannot damage any files.
+6. **Switch off:** hold the power button for about **10 seconds** until the screen goes dark. The usual Volume Up + Power shortcut will **not** work, because no operating system is running. The payload itself performs no storage writes. This is not a guarantee about the entire device or card. **The long-press method failed in the first physical run; do not use this historical protocol for another test.**
 
 ### Expected picture
 
