@@ -14,6 +14,8 @@ The goal of the project is a modern, open Linux-based system on the original ATM
 
 **Experimental discipline.** Use representative experiments during development (for boot-chain work: Koriki v1.0 SD2 at the modeled 256 MiB); widen coverage only for a concrete question. Use existing tooling before designing new tooling. Prefer a physical observation when it is safe, authorized and more informative than emulation. Keep observations, assumptions and conclusions distinguishable; never report synthetic or emulated behaviour as physical validation; preserve historical evidence; do not weaken evidence standards to go faster.
 
+**Operator tooling:** long-running scripts must show current stage, measurable progress/percentage, elapsed time, and periodic activity when total work is unknown; report clear success, warning and failure states. Optical decoders report unique QR frames recovered versus expected. Do not invent ETA or progress.
+
 **Optimization discipline.** Record opportunities in [docs/optimization-opportunities.md](docs/optimization-opportunities.md). Claim an improvement only against a measured working baseline. Correctness and hardware safety come before speculative performance; clock, voltage and DRAM-timing changes need separately authorized physical validation.
 
 ## Validation and evidence method
