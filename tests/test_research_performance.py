@@ -248,3 +248,27 @@ class BenchmarkComparison(unittest.TestCase):
         row = br.compare(before, after)['rows'][0]
         self.assertFalse(row['identical_result'])           # an earlier baseline digest differs
         self.assertEqual(row['wall_speedup'], 2.0)
+
+    def test_startup_results_carry_checkpoint_identities(self):
+        """Review finding: two startups that reach the same outcome with different state must not compare identical."""
+        from unittest import mock
+        import contextlib
+        import benchmark_research as br
+        import uboot_startup as startup
+
+        def release(sha):
+            st = mock.Mock(terminal=dict(outcome='startup-boundary'), checkpoints={'B': dict(sha256=sha)})
+            fw = mock.Mock()
+            fw.execute.return_value = (st, None)
+            return contextlib.nullcontext(fw)
+        results = []
+        for sha in ('a' * 64, 'b' * 64):
+            with mock.patch.object(startup, 'Release', lambda d, r, sha=sha: release(sha)):
+                results.append(br._execute('startup-to-b', 'FW'))
+        self.assertEqual(results[0]['checkpoints'], {'B': 'a' * 64})
+        self.assertNotEqual(results[0], results[1])
+        rows = br.compare(dict(measurements=[dict(workload='startup-to-b', wall_seconds=1, cpu_seconds=1,
+                                                  peak_rss_mib=1, result=results[0])]),
+                          dict(measurements=[dict(workload='startup-to-b', wall_seconds=1, cpu_seconds=1,
+                                                  peak_rss_mib=1, result=results[1])]))['rows']
+        self.assertFalse(rows[0]['identical_result'])

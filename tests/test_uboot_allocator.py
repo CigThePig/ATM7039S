@@ -68,6 +68,8 @@ class Arithmetic(unittest.TestCase):
     def test_request2size_matches_the_compiled_sequence(self):
         for n, size in ((0, 16), (1, 16), (12, 16), (13, 24), (20, 24), (21, 32), (328, 336), (0x7ffffff4, 0x7ffffff8)):
             self.assertEqual(alloc.request2size(n), size, n)
+        for n in (0x7ffffff5, 0x7ffffffc, 0x7fffffff):     # padded word is negative as signed: ble selects MINSIZE
+            self.assertEqual(alloc.request2size(n), alloc.MINSIZE, hex(n))
         self.assertIsNone(alloc.request2size(0x80000000))  # cmp r0, #0; blt: refused before rounding
         with self.assertRaises(ValueError):
             alloc.request2size(1 << 32)

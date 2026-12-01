@@ -145,7 +145,10 @@ def _execute(name, firmware_dir):
     if kind == 'startup':
         with startup.Release(firmware_dir, release) as fw:
             st, failure = fw.execute(startup.SCENARIOS[scenario], through=startup.CHECKPOINTS[1])
-            return dict(outcome=(st.terminal or {}).get('outcome') if st else 'failed')
+            # The reached checkpoint identities are the startup products; identical_result compares them, not only
+            # arrival at the boundary.
+            return dict(outcome=(st.terminal or {}).get('outcome') if st else 'failed',
+                        checkpoints={k: v['sha256'] for k, v in sorted(st.checkpoints.items())} if st else None)
     if through is not None:
         base = reloc.SCENARIOS[scenario]
         reloc.SCENARIOS[scenario] = reloc.Scenario(base.name, startup=base.startup, control=base.control,

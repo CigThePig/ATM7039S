@@ -244,8 +244,9 @@ def request2size(n):
         raise ValueError('request outside 32 bits')
     if n >= 1 << 31:
         return None
-    padded = n + SIZE_SZ + MALLOC_ALIGNMENT - 1
-    return MINSIZE if padded < MINSIZE + MALLOC_ALIGNMENT - 1 else (padded & ~7) % U32
+    padded = (n + SIZE_SZ + MALLOC_ALIGNMENT - 1) % U32
+    signed = padded - U32 if padded & (1 << 31) else padded      # ``ble`` is a signed comparison
+    return MINSIZE if signed < MINSIZE + MALLOC_ALIGNMENT - 1 else padded & ~7
 
 
 def bin_index(size):

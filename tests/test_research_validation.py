@@ -344,6 +344,12 @@ class Completion(unittest.TestCase):
         _, outstanding = vr.completion(p, SPEC, self.report(skipped=[(shellcheck, 'no tool')]), campaign_complete=True)
         self.assertIn(shellcheck, {o['id'] for o in outstanding if o['kind'] == 'skipped-test'})
 
+    def test_post_checkpoint_model_changes_select_the_memory_and_handoff_reproductions(self):
+        """Review finding: storage/DMA and peripheral models drive the continuations after checkpoint I."""
+        for comp in ('storage-dma-models', 'runtime-peripheral-models'):
+            closure = vr.closure(SPEC, {comp})
+            self.assertTrue({'memory-ownership', 'linux-handoff'} <= closure, comp)
+
     def test_shared_test_fixtures_select_their_consuming_tests(self):
         """Review finding: a helper or fixture change must select the suites that use it (or escalate)."""
         for path in ('tests/capture_fixture.py', 'tests/lab_fixture.py', 'tests/target_busybox.py',
