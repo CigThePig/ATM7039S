@@ -8,7 +8,7 @@ A source-controlled research foundation for the Actions ATM7039S, using the **or
 
 **PR #10 closeout (functional-first transition):** the foundational reverse-engineering phase is closed. Start with the [modern Linux bring-up readiness handoff](reports/modern-linux-bringup-readiness.md), the [implementation summary of the boot contract](docs/bootloader-initialization-contract.md#0-implementation-summary-pr-10-closeout), the [optimization opportunity register](docs/optimization-opportunities.md) and the [PR #10 closeout report](reports/pr10-closeout.md). Original U-Boot instructions now run continuously from checkpoint I to the first Linux instruction ([handoff evidence](evidence/firmware/uboot-linux-handoff.json)).
 
-**PR #11 part 1 (bare-metal, physical test pending):** a 228-byte independently written ARM payload that draws a test picture into the U-Boot framebuffer, loaded by the unmodified stock chain in place of `/uImage`. [Report](reports/bare-metal-first-payload.md) · [operator guide](baremetal/README.md). Nothing has been run on hardware.
+**PR #11 part 1 (bare-metal, physical execution successful):** a 228-byte independently written ARM payload that draws a test picture into the U-Boot framebuffer, loaded by the unmodified stock chain in place of `/uImage`. [Report](reports/bare-metal-first-payload.md) · [operator guide](baremetal/README.md). [Physical observation and card logs](baremetal/physical/2026-12-01/README.md): expected pattern displayed on one original RG35XX on 2026-12-01; long-press shutdown restarted the device. Further bare-metal tests are on hold pending a safe stop method.
 
 
 - [Technical reference manual](docs/technical-reference.md): 30 scoped sections, known resources and explicit unknowns.
