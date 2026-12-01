@@ -2,3 +2,6 @@ device/capture.sh text eol=lf
 *.cmd text eol=crlf
 *.sh text eol=lf
 *.ext4.gz binary
+
+# diag-2 sources are hashed (vendored-file pins, build id): identical bytes on every checkout
+baremetal/diag/** text eol=lf
