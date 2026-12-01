@@ -199,6 +199,17 @@ The full campaign in §9a had exactly one skip, at test level, so its obligation
 
 `affected --base 2f1f8ef` with all inputs and `ATM_MEMORY_FULL=1` passed: 112 tests, 0 failures, 0 skips. A fresh Part 4 campaign and the handoff reproduction reassembled byte for byte, so the stricter bin check finds nothing on the real heaps. CI passed on `d8a2abe`.
 
+Further automated passes on `bb8e8b4`, `03c39d7` and `80034d5` raised seven more P2 findings, all confirmed and corrected with regression tests that fail on the previous code:
+
+* Part 4 records with a failed process branch nested in a suite are now failure records, so they are re-executed.
+* `request2size` uses the firmware's signed comparison for requests `0x7ffffff5`–`0x7fffffff`.
+* Firmware-free levels drop `ATM7039S_STOCK_LOADERS`.
+* Benchmark comparisons use every repeat and every result digest, and startup results include checkpoint identities.
+* Storage/DMA and peripheral model changes select the Part 4 and handoff reproductions.
+* `relocation_compare.py` compares the CPU and DMA write traces.
+
+`affected --base bb8e8b4` with all inputs and `ATM_MEMORY_FULL=1` on the clean head `c0cc80e` passed: 206 tests, 0 failures, 1 opt-in skip (`ATM_RELOCATION_FULL`). The Part 4 campaign and the handoff reproduction reassembled byte for byte, so none of these corrections changes committed evidence. CI passed on `c0cc80e`.
+
 ## 10. Deferred work
 
 | Item | Reason |
