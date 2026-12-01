@@ -1,6 +1,6 @@
 # diag-2 physical test: operator guide
 
-**Status: ready for review. Not yet authorized.** Run this only after the project owner has explicitly approved the diag-2 test in the pull request. Nothing here has been physically tested yet. Technical background: [reports/bare-metal-diagnostic-runtime.md](../../reports/bare-metal-diagnostic-runtime.md) and [reports/power-management-shutdown.md](../../reports/power-management-shutdown.md).
+**Status: physically demonstrated on one original RG35XX on 2026-12-01.** See [physical closeout](../physical/2026-12-01/diag2-results.md). Any repeat requires separate owner approval. The result does not qualify arbitrary MMIO, powered card removal or other board variants. Technical background: [reports/bare-metal-diagnostic-runtime.md](../../reports/bare-metal-diagnostic-runtime.md) and [reports/power-management-shutdown.md](../../reports/power-management-shutdown.md).
 
 The test replaces one file (`/uImage`) on the **spare** Koriki v1.0 card with our diagnostic program. The handheld starts as usual. Instead of Linux, our program reads hardware settings (read only), shows them on screen, shows them again as QR codes for your phone to film, and then switches the handheld off. Nothing is written to the card while the handheld is on.
 
@@ -72,7 +72,7 @@ After the card is restored (step 5), put it back in TF1 and power on normally (h
 1. Copy the video(s) and photos from the phone into **Downloads\ATM7039S-diag2-media** (create the folder).
 2. Copy `baremetal/diag/OBSERVATION-RECORD.txt` into that folder as `observation.txt` and fill it in.
 3. Double-click **`ATM7039S-BareMetal.cmd`**, choose **4**. The first time it installs the decoder (about 100 MB, no administrator rights).
-4. It prints whether the capture was **verified** and writes **`Downloads\ATM7039S-diag2-results-<date>.zip`**.
+4. It shows scan progress (per-file percentage if frame count is known, otherwise an activity counter), elapsed time and recovered QR frames, then prints whether the capture was **verified** and writes **`Downloads\ATM7039S-diag2-results-<date>.zip`**.
 5. Send that ZIP. Keep the videos; send them too if the ZIP says the capture was not verified or frames were missing.
 
 The ZIP contains the preparation and restore logs, the verified capture, the decode and comparison reports, your observation record and the build identity. It does not contain serial numbers or your Windows user folder names.
