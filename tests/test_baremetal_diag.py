@@ -519,6 +519,24 @@ class ReviewRegressionTests(unittest.TestCase):
                 decode.assert_not_called()
             self.assertEqual(old.read_bytes(), b'old session')
 
+    def test_continuation_counts_repeated_and_model_dispatched_writes(self):
+        import importlib.util
+        from collections import Counter
+        spec = importlib.util.spec_from_file_location('review_uboot_accept', ROOT / 'baremetal' / 'uboot_accept.py')
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        uart = (0x100, 'write', 0xb0126008, 4, 'register file')
+        sd = (0x200, 'write', 0xb0238000, 4, 'OwlSdHost model')
+        other = (0x300, 'write', 0xb0174000, 4, 'OwlI2C model')
+        read = (0x300, 'read', 0xb0238000, 4, 'OwlSdHost model')
+        before = Counter({uart: 11, read: 2})
+        after = Counter({uart: 15, sd: 3, read: 6, other: 1})
+        events = mod.continuation_mmio_writes(before, after)
+        self.assertEqual([(e['address'], e['count']) for e in events],
+                         [(0xb0126008, 4), (0xb0174000, 1), (0xb0238000, 3)])
+        self.assertEqual([e['purpose'] for e in events],
+                         ['console TX', 'requires review', 'SD2 read-only backing model'])
+
     def test_compare_refuses_explicit_failed_decode_report(self):
         import compare
         with tempfile.TemporaryDirectory() as tmp:

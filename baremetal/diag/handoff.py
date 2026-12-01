@@ -48,7 +48,7 @@ def boundary_state(directory, image, budget=80_000_000):
     release, scenario = 'koriki-v1.0', 'sd2-reference'
     rec = mem.committed_record(release, scenario, mem.I)
     with reloc.replay(directory, release, scenario, mem.I, rec['sha256']) as (rt, record):
-        mmio_before = set(rt.h.written_mmio)
+        mmio_before = rt.mmio_rows.copy()
         console_start = len(rt.console)
         policy = cpolicy.ContinuationPolicy(stop_at=(ua.ENTRY,), budget=budget, name='pr11-diag2-handoff')
         guard = rt.release_for_continuation(policy)
@@ -61,7 +61,8 @@ def boundary_state(directory, image, budget=80_000_000):
         cpu = reloc.cpu_state(h, banked=True)
         in_memory = bytes(h.uc.mem_read(ua.UIMAGE_ADDRESS, len(image)))
         console = rt.console[console_start:].decode('latin-1')
-        mmio_written = sorted(set(h.written_mmio) - mmio_before)
+        mmio_events = ua.continuation_mmio_writes(mmio_before, rt.mmio_rows)
+        mmio_written = sorted({r['address'] for r in mmio_events})
         regs = dict(h.regs)
         pmic_regs = dict(h.pmic.regs)
 
@@ -98,7 +99,9 @@ def boundary_state(directory, image, budget=80_000_000):
         start_checkpoint=dict(name=mem.I, sha256=rec['sha256'], fresh_replay=True),
         image_sha256=hashlib.sha256(image).hexdigest(), overlay=overlay.identity, layout=layout,
         terminal=dict(terminal), reached_payload_entry=reached, image_in_memory_matches=in_memory == image,
-        mmio_written_during_continuation=mmio_written, guard=dict(violations=summary.get('violation_count')),
+        mmio_written_during_continuation=mmio_written, mmio_write_events=mmio_events,
+        unexpected_mmio_writes=[r for r in mmio_events if r['purpose'] == 'requires review'],
+        guard=dict(violations=summary.get('violation_count')),
         cpu={k: v for k, v in cpu.items() if k != 'cp15'}, cp15=cpu['cp15'], console=console[-2500:])
     banked = cpu.get('banked', {})
     entry = {f'r{i}': cpu[f'r{i}'] for i in range(13)}
@@ -188,11 +191,11 @@ def main(argv=None):
     parsed = cf.parse_capture(capture)
     doc = expected_document(acceptance, result, parsed, blobs, a.profile)
     ok = acceptance['reached_payload_entry'] and acceptance['image_in_memory_matches'] and \
-        not acceptance['mmio_written_during_continuation'] and not result['violations'] and result['error'] is None and \
+        acceptance['guard']['violations'] == 0 and not acceptance['unexpected_mmio_writes'] and not result['violations'] and result['error'] is None and \
         result['outcome'] in ('halted', 'power-off')
     doc['result'] = 'PASS' if ok else 'FAIL'
     text = json.dumps(doc, indent=1, sort_keys=True, default=str) + '\n'
-    if a.write_expected:
+    if a.write_expected and ok:
         EXPECTED.write_text(text)
         print(f'wrote {EXPECTED}')
     print(json.dumps(dict(result=doc['result'], outcome=result['outcome'], violations=result['violations'],

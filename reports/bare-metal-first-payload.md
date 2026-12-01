@@ -42,7 +42,7 @@ Results ([record](../baremetal/uboot-acceptance-result.json)):
 * The console shows: `reading uImage` / `292 bytes read` / `Image Name: ATM7039S fb-diag 1` / `Data Size: 228 Bytes` / `Verifying Checksum ... OK` / `XIP Kernel Image ... OK` / `Starting kernel ...`.
 * At the boundary, pc = `0x8000`, in A32 and SVC mode. IRQ, FIQ and asynchronous aborts are masked. MMU, D-cache and I-cache are off (SCTLR `0x00c5087a`). r0 = 0, r1 = 0, r2 = `0x03800000`. This is identical to the stock handoff.
 * The 292 bytes at `0x7fc0` equal the image file.
-* No MMIO word is written between checkpoint I and the jump, and the CPU makes no store into the framebuffer.
+* The historical acceptance result recorded no *new addresses* in the cumulative register-file write set; this did not exclude repeat or model-dispatched writes, and UART console output confirms writes did occur. The framebuffer observer recorded no CPU framebuffer stores. The corrected continuation access accounting must be reproduced in a fresh firmware-backed replay before replacing the historical result; do not interpret the old empty list as zero MMIO activity.
 
 This shows that the original U-Boot accepts the image **under the emulation models**. It does not prove physical acceptance. The physical card's cluster placement after a Windows file replace may differ, but U-Boot uses the same FAT semantics either way.
 

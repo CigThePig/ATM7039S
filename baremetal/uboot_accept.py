@@ -132,6 +132,29 @@ def overlay_for(disk, image):
                                         replaced_size=len(image), patched_sectors=sorted(patches))
 
 
+def continuation_mmio_writes(before, after):
+    """Count the runtime's modeled access events, including repeats and device-dispatched writes."""
+    rows = []
+    for (pc, op, address, size, rule), count in after.items():
+        delta = count - before.get((pc, op, address, size, rule), 0)
+        if delta < 0:
+            raise ValueError('MMIO counter decreased during continuation')
+        if op != 'write' or not delta:
+            continue
+        # These are the narrowly scoped console and read-only SD/DMA paths. The latter's
+        # model refuses card writes, unsupported commands and non-FIFO-to-RAM transfers.
+        if address in (0xb0126008, 0xb012a008) and rule == 'register file':
+            purpose = 'console TX'
+        elif rule == 'OwlSdHost model' and 0xb0238000 <= address < 0xb0238038:
+            purpose = 'SD2 read-only backing model'
+        elif rule == 'OwlDma model':
+            purpose = 'modeled MMC FIFO-to-RAM DMA'
+        else:
+            purpose = 'requires review'
+        rows.append(dict(linked_pc=pc, address=address, width=size, rule=rule, count=delta, purpose=purpose))
+    return sorted(rows, key=lambda r: (r['address'], r['width'], str(r['linked_pc']), r['rule']))
+
+
 def accept(directory, image, budget=80_000_000):
     import continuation_policy as cpolicy
     import uboot_memory as mem
@@ -144,7 +167,7 @@ def accept(directory, image, budget=80_000_000):
     def on_fb_write(uc, access, address, size, value, _):
         fb_stores.append([address, size])
     with reloc.replay(directory, release, scenario, mem.I, rec['sha256']) as (rt, record):
-        mmio_before = set(rt.h.written_mmio)
+        mmio_before = rt.mmio_rows.copy()
         # Display-related register words as the model holds them at I (written by U-Boot's splash path; values only,
         # semantics not established here). Read from the model's register map, not from hardware.
         display = {f'{a:#010x}': f'{v:#010x}' for a, v in sorted(rt.h.regs.items())
@@ -164,6 +187,7 @@ def accept(directory, image, budget=80_000_000):
         in_memory = bytes(h.uc.mem_read(UIMAGE_ADDRESS, len(image)))
         reached = terminal['outcome'] == 'continuation-boundary' and h.reg('pc') == ENTRY
         console = rt.console[console_start:].decode('latin-1')
+        mmio_events = continuation_mmio_writes(mmio_before, rt.mmio_rows)
         summary = rt.end_continuation()
         return dict(
             classification='emulated original-firmware acceptance check (not a hardware observation)',
@@ -179,7 +203,9 @@ def accept(directory, image, budget=80_000_000):
                      icache=bool(sctlr & 0x1000)),
             image_in_memory_matches=in_memory == image,
             display_registers_at_I=display, registers_holding_framebuffer_base=fb_words,
-            mmio_written_during_continuation=sorted(set(h.written_mmio) - mmio_before),
+            mmio_written_during_continuation=sorted({r['address'] for r in mmio_events}),
+            mmio_write_events=mmio_events,
+            unexpected_mmio_writes=[r for r in mmio_events if r['purpose'] == 'requires review'],
             framebuffer_stores_during_continuation=len(fb_stores),
             guard=dict(violations=summary.get('violation_count'), state=summary.get('state')),
             console=console[-3000:])
@@ -197,7 +223,8 @@ def main(argv=None):
         a.output.write_text(text + '\n')
     print(text)
     ok = (result['reached_payload_entry'] and result['image_in_memory_matches'] and
-          'Verifying Checksum ... OK' in result['console'] and not result['mmio_written_during_continuation'])
+          'Verifying Checksum ... OK' in result['console'] and result['guard']['violations'] == 0
+          and not result['unexpected_mmio_writes'])
     print('ACCEPTED (emulated)' if ok else 'NOT ACCEPTED')
     return 0 if ok else 1
 
