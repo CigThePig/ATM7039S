@@ -1,0 +1,49 @@
+{
+  "symbols_decoded": 1318,
+  "symbols_rejected": 0,
+  "diag_frames": 1318,
+  "attempts": [
+    {
+      "capture_id": "55db8f55",
+      "checkpoint": "final",
+      "frames_expected": 40,
+      "frames_seen": 40,
+      "missing": [],
+      "symbols": 1060,
+      "result": "verified",
+      "manifest": {
+        "raw_len": 39052,
+        "stream_len": 24448,
+        "compression": 1,
+        "profile": "full",
+        "flags": 223,
+        "sha256": "8989a4becb504fa8859d442be2dc57319dd7ca012c9a9163cda7fa56a8d3cf9b",
+        "build_id": "d2-7433e5718b802",
+        "inventory_tag": 2977312434
+      },
+      "frames": 40,
+      "duplicates": 1020
+    },
+    {
+      "capture_id": "55db8f55",
+      "checkpoint": "A",
+      "frames_expected": 34,
+      "frames_seen": 34,
+      "missing": [],
+      "symbols": 258,
+      "result": "verified",
+      "manifest": {
+        "raw_len": 35776,
+        "stream_len": 21060,
+        "compression": 1,
+        "profile": "full",
+        "flags": 210,
+        "sha256": "4a22347bfee1bcae54ac768bb95c0f9c7872296077e803047ee36073c994c183",
+        "build_id": "d2-7433e5718b802",
+        "inventory_tag": 2977312434
+      },
+      "frames": 34,
+      "duplicates": 224
+    }
+  ]
+}
