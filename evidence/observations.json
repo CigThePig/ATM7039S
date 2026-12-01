@@ -93,5 +93,191 @@
       "session_date_source": "operator's statement of the session date (host side); no host-clock timestamp is embedded in the redacted summary",
       "device_clock": "2022-01-05T13:37:48Z at capture start (handheld RTC, not set; not authoritative)"
     }
+  },
+  {
+    "id": "OBS-002",
+    "date": "2026-12-01",
+    "plan_test": "V8",
+    "approval": {
+      "approved_by": "device owner (operator)",
+      "date": "2026-12-01",
+      "scope": "Owner-operated framebuffer-only bare-metal test on spare Koriki v1.0 card.",
+      "reference": "Owner operated test and explicitly requested incorporation of results; separate dated pre-run approval record not supplied."
+    },
+    "device": {
+      "model": "Anbernic RG35XX (original, ATM7039S)",
+      "board_revision": "unknown",
+      "photo_sha256": [
+        "8417db5d3a9130510f16e3bf281aed7ade76a02f42bd583f92afd6f3b4122921"
+      ]
+    },
+    "firmware": {
+      "source": "koriki-v1.0-release",
+      "image_sha256": "d5bd300740884d80faee2fd3ae70d91f86e6a316610c56efc0e1f7545539d6ae",
+      "boot_kernel": "uImage",
+      "dtb": "kernel.dtb",
+      "modifications": [
+        "Only /uImage intentionally replaced with fb_diag image SHA-256 47afebfd94a2a8abef70a8729d383af97897c89938df7847ff34ae64bd1bb6f9; original restored and checked."
+      ]
+    },
+    "media": {
+      "description": "Spare Koriki v1.0 card, 62,534,975,488 bytes reported by the host verifier.",
+      "excluded_owner_card": false,
+      "write_verified": true
+    },
+    "procedure": {
+      "tool": "baremetal/fb_diag.s (legacy uImage)",
+      "tool_sha256": "47afebfd94a2a8abef70a8729d383af97897c89938df7847ff34ae64bd1bb6f9",
+      "launch": "Owner booted the prepared card through stock boot chain.",
+      "deviations": [
+        "Long-press reset rather than expected shutdown; powered card removal followed by owner-reported shutdown. Not a qualified recovery method."
+      ]
+    },
+    "capture": {
+      "manifest_sha256": "953f6fe5cb669e3c95d0000c231d233256ba1cd28f42b28f243c3cfbcc9f7168",
+      "summary": "evidence/observations/OBS-002.json",
+      "raw_location": "Private owner-held copy; no raw memory snapshots or photo included in repository."
+    },
+    "result": "Expected framebuffer pattern appeared after Koriki backdrop; 18 checks passed, original image restored. Long-press stop failed.",
+    "limitations": "Single device; photo and logs support execution, not exact CPU state. No post-test raw region check or full filesystem scan; actual power-off after removal unverified.",
+    "attestations": {
+      "owner-cards-excluded": {
+        "status": "operator-reported",
+        "basis": "Spare card procedure; host boot file hashes match Koriki, not independently identified physically."
+      },
+      "tf2-empty": {
+        "status": "not-recorded",
+        "basis": "No completed contemporaneous checklist."
+      },
+      "charger-disconnected": {
+        "status": "not-recorded",
+        "basis": "No completed contemporaneous checklist."
+      },
+      "overclocking-unset": {
+        "status": "not-recorded",
+        "basis": "No independent test of overclock configuration."
+      },
+      "raw-boot-region-check": {
+        "status": "verified-by-tool",
+        "basis": "Three pre-test raw checks passed; post-test raw check not run."
+      },
+      "prepared-card-check": {
+        "status": "verified-by-tool",
+        "basis": "Verified original and installed diagnostic image hashes."
+      },
+      "post-capture-card-check": {
+        "status": "verified-by-tool",
+        "basis": "Restore log verifies original kernel and other checked files; full filesystem not scanned."
+      },
+      "shutdown": {
+        "status": "operator-reported",
+        "basis": "Long power hold restarted; removal followed by reported shutdown, actual rail state uncertain."
+      },
+      "board-revision": {
+        "status": "not-recorded",
+        "basis": "No silkscreen observation."
+      },
+      "approval-record": {
+        "status": "operator-reported",
+        "basis": "Owner performed experiment and requested publication; separate pre-run approval note not supplied."
+      }
+    },
+    "dates": {
+      "session_date": "2026-12-01",
+      "session_date_source": "Host prepare, restore and collect timestamps; operator report.",
+      "device_clock": "Not recorded."
+    }
+  },
+  {
+    "id": "OBS-003",
+    "date": "2026-12-01",
+    "plan_test": "V9",
+    "approval": {
+      "approved_by": "device owner (operator)",
+      "date": "2026-12-01",
+      "scope": "Owner-operated diag-2 full profile, reviewed allowlisted reads and one candidate power-off, spare Koriki v1.0 card. No new experiment authorized.",
+      "reference": "Owner operated test and explicitly requested incorporation of results; separate dated pre-run approval record not supplied."
+    },
+    "device": {
+      "model": "Anbernic RG35XX (original, ATM7039S)",
+      "board_revision": "unknown"
+    },
+    "firmware": {
+      "source": "koriki-v1.0-release",
+      "image_sha256": "d5bd300740884d80faee2fd3ae70d91f86e6a316610c56efc0e1f7545539d6ae",
+      "boot_kernel": "uImage",
+      "dtb": "kernel.dtb",
+      "modifications": [
+        "Only /uImage intentionally replaced with diag2-full image SHA-256 6c0ffd94d184a08ae4f371bbdff78cf281ea43634fa070bdab00a8f76af2865f; original restored and checked."
+      ]
+    },
+    "media": {
+      "description": "Spare Koriki v1.0 card, 62,534,975,488 bytes reported by the host verifier.",
+      "excluded_owner_card": false,
+      "write_verified": true
+    },
+    "procedure": {
+      "tool": "baremetal/diag/ (diag2-full legacy uImage)",
+      "tool_sha256": "6c0ffd94d184a08ae4f371bbdff78cf281ea43634fa070bdab00a8f76af2865f",
+      "launch": "Owner booted the prepared card through stock boot chain.",
+      "deviations": [
+        "Operator checklist was blank; later shutdown and restored Koriki boot explicitly attested. Physical duration, charger, TF2 and battery level not recorded."
+      ]
+    },
+    "capture": {
+      "manifest_sha256": "3e4f72b63741a49a8576c07291fc1edd5b902193c6830dae5b1f3ac691c1992f",
+      "summary": "evidence/observations/OBS-003.json",
+      "raw_location": "Private owner-held copy; no raw memory snapshots or photo included in repository.",
+      "archive_sha256": "54c4a176100aa875ff7e6cca50ac56a95e7fcaf670bc17a2137d04162848cfa2"
+    },
+    "result": "667 successful records, complete checkpoint A and final QR reconstruction, 21 card checks passed, owner-observed automatic shutdown and subsequent normal Koriki boot. 26 unexpected scalar differences and two unequal blob hashes preserved.",
+    "limitations": "Single device; pre-shutdown capture does not instrument rail removal. Unknown board revision and procedural details; no complete filesystem scan. No raw memory dumps committed; no driver equivalence or independent initialization established.",
+    "attestations": {
+      "owner-cards-excluded": {
+        "status": "operator-reported",
+        "basis": "Spare card procedure; host boot file hashes match Koriki, not independently identified physically."
+      },
+      "tf2-empty": {
+        "status": "not-recorded",
+        "basis": "No completed contemporaneous checklist."
+      },
+      "charger-disconnected": {
+        "status": "not-recorded",
+        "basis": "No completed contemporaneous checklist."
+      },
+      "overclocking-unset": {
+        "status": "not-recorded",
+        "basis": "No independent test of overclock configuration."
+      },
+      "raw-boot-region-check": {
+        "status": "verified-by-tool",
+        "basis": "Three pre-test and three post-test raw checks passed."
+      },
+      "prepared-card-check": {
+        "status": "verified-by-tool",
+        "basis": "Verified original and installed diagnostic image hashes."
+      },
+      "post-capture-card-check": {
+        "status": "verified-by-tool",
+        "basis": "Restore log verifies original kernel and other checked files; full filesystem not scanned."
+      },
+      "shutdown": {
+        "status": "operator-reported",
+        "basis": "Operator confirmed automatic shutdown, remained off and normal Koriki boot after restoration."
+      },
+      "board-revision": {
+        "status": "not-recorded",
+        "basis": "No silkscreen observation."
+      },
+      "approval-record": {
+        "status": "operator-reported",
+        "basis": "Owner performed experiment and requested publication; separate pre-run approval note not supplied."
+      }
+    },
+    "dates": {
+      "session_date": "2026-12-01",
+      "session_date_source": "Host prepare, restore and collect timestamps; operator report.",
+      "device_clock": "Not recorded."
+    }
   }
 ]
