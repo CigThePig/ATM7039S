@@ -615,11 +615,31 @@ def load_suite(modules):
                               for m in modules)
 
 
+def _norm_id(tid):
+    return tid if tid.startswith('tests.') or tid.startswith('unittest.') else 'tests.' + tid
+
+
+def _started_result_class():
+    """A TextTestResult that records every test whose run actually started. A class- or module-level skip or setup
+    error (``setUpClass`` raising ``SkipTest`` or an exception) is reported against a placeholder and never starts
+    the class's tests, so those tests are not executed and cannot discharge an obligation."""
+    import unittest
+
+    class StartedResult(unittest.TextTestResult):
+        started = set()
+
+        def startTest(self, test):
+            StartedResult.started.add(_norm_id(test.id()))
+            super().startTest(test)
+    return StartedResult
+
+
 def _unittest_child(modules):
     import unittest
     suite = load_suite(modules)
     planned = _ids(suite)                    # before running: unittest releases each test from its suite after it runs
-    runner = unittest.TextTestRunner(stream=sys.stderr, verbosity=1)
+    result_class = _started_result_class()
+    runner = unittest.TextTestRunner(stream=sys.stderr, verbosity=1, resultclass=result_class)
     result = runner.run(suite)
     skipped = Counter(reason for _, reason in result.skipped)
     failed_ids = sorted('tests.' + t.id() if not t.id().startswith('tests.') else t.id()
@@ -630,7 +650,9 @@ def _unittest_child(modules):
                                         skipped=len(result.skipped), skip_reasons=dict(skipped.most_common(12)),
                                         failed=[str(t) for t, _ in result.failures + result.errors][:20],
                                         failed_ids=failed_ids, skipped_ids=skipped_ids,
-                                        executed_ids=sorted(planned - {i for i, _ in skipped_ids})))))
+                                        executed_ids=sorted((planned & result_class.started) -
+                                                            {i for i, _ in skipped_ids}),
+                                        not_started=sorted(planned - result_class.started)[:50]))))
     sys.exit(0 if result.wasSuccessful() else 1)
 
 

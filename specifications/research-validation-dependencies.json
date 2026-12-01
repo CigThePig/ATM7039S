@@ -650,7 +650,13 @@
         "tools/v3_operator.ps1",
         "start-lab.sh",
         "ATM7039S-Lab.cmd",
-        "requirements-lab.txt"
+        "requirements-lab.txt",
+        "tests/capture_fixture.py",
+        "tests/lab_fixture.py",
+        "tests/target_busybox.py",
+        "tests/fixtures/*",
+        "tests/browser_lab_smoke.py",
+        "tests/windows_fallback_smoke.ps1"
       ],
       "impact": "tooling",
       "downstream": [],
@@ -724,13 +730,14 @@
     "test-code": {
       "description": "A changed test module selects itself (tests/test_*.py); fixtures select the relocation tests",
       "paths": [
-        "tests/*"
+        "tests/test_*.py"
       ],
       "impact": "tooling",
       "downstream": [],
       "tests": [],
       "experiments": [],
-      "self_tests": true
+      "self_tests": true,
+      "note": "Test modules only (changed modules are selected by name). Shared helpers and fixtures belong to the components whose tests consume them; an unmapped helper is unclaimed and escalates to full."
     },
     "investigations": {
       "description": "Bounded investigations and their outputs (synthetic sensitivity, emulator behaviour); never reference evidence",

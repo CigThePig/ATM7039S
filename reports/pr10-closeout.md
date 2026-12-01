@@ -190,6 +190,13 @@ An automated review raised four P2 findings. Each was verified against the code,
 * **Emulator pins.** `requirements-firmware.txt` (Unicorn, Capstone and z3 pins) was classified as documentation. Through `escalate_to_full` it now escalates `affected` to `full`.
 * **Escalated completion.** An escalated `affected` plan now applies full-level skip accounting.
 
+A second automated pass on `bd8de13` raised two more P2 findings in the validation tooling. Both were confirmed and corrected:
+
+* **Executed tests.** A class-level skip in `setUpClass` was counted as execution of the class's tests. The child runner now records only tests that actually started.
+* **Shared fixtures.** Shared test helpers and fixtures were claimed only by `test-code`, which selects no tests. They now select the `capture-and-lab` suites that consume them, and any unmapped helper escalates.
+
+The full campaign in §9a had exactly one skip, at test level, so its obligation results are unaffected.
+
 `affected --base 2f1f8ef` with all inputs and `ATM_MEMORY_FULL=1` passed: 112 tests, 0 failures, 0 skips. A fresh Part 4 campaign and the handoff reproduction reassembled byte for byte, so the stricter bin check finds nothing on the real heaps. CI passed on `d8a2abe`.
 
 ## 10. Deferred work

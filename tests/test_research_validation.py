@@ -258,6 +258,19 @@ class ChildRunner(unittest.TestCase):
         self.assertEqual(len(result['executed_ids']) + len(result['skipped_ids']), result['run'])
         self.assertTrue(all(i.startswith('tests.test_kallsyms.') for i in result['executed_ids']))
 
+    def test_a_class_level_skip_never_counts_as_execution(self):
+        """Review finding: setUpClass raising SkipTest is reported against a placeholder, never against the class's
+        tests. They must not appear as executed, so the dram-complete-loaders obligation stays outstanding."""
+        import tempfile
+        with tempfile.TemporaryDirectory() as empty:
+            result = vr.run_tests(['tests.test_dram_complete'], env_extra={'ATM7039S_STOCK_LOADERS': empty})
+        self.assertEqual(result['returncode'], 0, result.get('tail') or result.get('error'))
+        firmware = [i for i in result['executed_ids'] if '.TestFirmwareBacked.' in i]
+        self.assertEqual(firmware, [])
+        p = vr.plan(args('full'), SPEC)
+        rows, _ = vr.completion(p, SPEC, result, campaign_complete=True)
+        self.assertEqual({r['id']: r['status'] for r in rows}['dram-complete-loaders'], 'outstanding')
+
 
 class Completion(unittest.TestCase):
     """Review issue 3: 'all executed checks passed' is distinguished from 'all required checks completed'."""
@@ -312,6 +325,16 @@ class Completion(unittest.TestCase):
         shellcheck = 'tests.test_capture_shells.ShellcheckTests.test_shellcheck_clean'
         _, outstanding = vr.completion(p, SPEC, self.report(skipped=[(shellcheck, 'no tool')]), campaign_complete=True)
         self.assertIn(shellcheck, {o['id'] for o in outstanding if o['kind'] == 'skipped-test'})
+
+    def test_shared_test_fixtures_select_their_consuming_tests(self):
+        """Review finding: a helper or fixture change must select the suites that use it (or escalate)."""
+        for path in ('tests/capture_fixture.py', 'tests/lab_fixture.py', 'tests/target_busybox.py',
+                     'tests/fixtures/lab-rootfs-pristine.ext4.gz', 'tests/fixtures/make_lab_rootfs.py'):
+            p = self.affected_plan([path])
+            self.assertIn('tests.test_runtime_capture', p['tests'], path)
+            self.assertIn('tests.test_capture_shells', p['tests'], path)
+        p = self.affected_plan(['tests/new_shared_helper.py'])                    # unmapped helper: escalates
+        self.assertEqual(p.get('escalated_to'), 'full')
 
     def test_every_obligation_names_a_test_or_a_command(self):
         tests = set()
