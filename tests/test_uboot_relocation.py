@@ -1248,3 +1248,26 @@ class RuntimeSourcePins(unittest.TestCase):
     def test_runtime_source_pins(self):
         import uboot_relocation
         self.assertEqual(uboot_relocation.verify_runtime_sources(os.environ["ATM_SOURCES_DIR"]), 9)
+
+
+class EvidenceComparison(unittest.TestCase):
+    """Review finding: write-trace changes are classified, never silently accepted as identical execution."""
+
+    def test_write_trace_changes_are_execution_differences(self):
+        import copy
+        import relocation_compare as rc
+        old = json.loads(EVIDENCE.read_text())
+        key = 'koriki-v1.0/sd2-reference'
+        self.assertIn(key, rc.compare(old, old)['execution_identical'])
+        for field in ('cpu_write_trace_sha256', 'dma_write_trace_sha256'):
+            new = copy.deepcopy(old)
+            run = new['releases']['koriki-v1.0']['scenarios']['sd2-reference']
+            run[field] = '0' * 64
+            next(iter(run['checkpoints'].values()))[field] = '0' * 64
+            result = rc.compare(old, new)
+            self.assertNotIn(key, result['execution_identical'], field)
+            kinds = {d['field']: d['kind'] for d in result['differences'][key]}
+            self.assertEqual((kinds[field], kinds[f'checkpoints.{field}']), ('execution-behavior',) * 2)
+            run['trace_format'] = (run.get('trace_format') or 0) + 1                     # declared re-encoding
+            kinds = {d['field']: d['kind'] for d in rc.compare(old, new)['differences'][key]}
+            self.assertEqual(kinds[field], 'checkpoint-identity')

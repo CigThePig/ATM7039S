@@ -9,7 +9,8 @@ evidence-format     field added, renamed or re-encoded by a declared format chan
 checkpoint-identity checkpoint/trace digests whose input set or encoding changed by declaration
 corrected-classification  a reference or allocator classification corrected by this review
 corrected-instrumentation an observation corrected by this review (e.g. nested allocator calls)
-execution-behavior  original-instruction outcome, PC, block count or block trace differs
+execution-behavior  original-instruction outcome, PC, block count, block trace or (with an unchanged trace encoding)
+                    CPU-store or DMA write trace differs
 unexpected          anything else
 
 The block trace encoding (address, size per executed block) is unchanged between formats 1 and 2, so equal
@@ -103,6 +104,16 @@ def compare_runs(old, new):
             a, b = a[:len(b)], b[:len(a)]
         if a != b:
             out.append(dict(field=name, kind=DECLARED.get(name, 'execution-behavior')))
+    # CPU-store and DMA write traces (run level and per checkpoint). With the same trace encoding a difference is a
+    # change of what the original instructions wrote; across a declared trace-format change it is an encoding change.
+    write_kind = 'execution-behavior' if old.get('trace_format') == new.get('trace_format') else 'checkpoint-identity'
+    for key in ('cpu_write_trace_sha256', 'dma_write_trace_sha256'):
+        if old.get(key) != new.get(key):
+            out.append(dict(field=key, kind=write_kind))
+        oc, nc = old.get('checkpoints', {}), new.get('checkpoints', {})
+        changed = sorted(k for k in set(oc) & set(nc) if oc[k].get(key) != nc[k].get(key))
+        if changed:
+            out.append(dict(field=f'checkpoints.{key}', kind=write_kind, detail=changed))
     oc, nc = old.get('checkpoints', {}), new.get('checkpoints', {})
     if any(oc[k]['sha256'] != nc[k]['sha256'] for k in set(oc) & set(nc)):
         out.append(dict(field='checkpoints.identities', kind='checkpoint-identity'))
