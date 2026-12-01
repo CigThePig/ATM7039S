@@ -1,0 +1,14 @@
+{
+  "format_version": 1,
+  "capture": {
+    "manifest_sha256": "953f6fe5cb669e3c95d0000c231d233256ba1cd28f42b28f243c3cfbcc9f7168",
+    "manifest_kind": "SHA-256 of payload build manifest supplied in the diag-2 results archive",
+    "photo_sha256": "8417db5d3a9130510f16e3bf281aed7ade76a02f42bd583f92afd6f3b4122921",
+    "prepare_log_sha256": "79159e80af505dcf970aaa35d9d7ef962478cdd6fee2192951e649d0563a1c7c",
+    "restore_log_sha256": "34098985f30bc8f2cd4be1d9c612f05dfb787b7376d5fab2ac25b9159b62b834",
+    "payload_image_sha256": "47afebfd94a2a8abef70a8729d383af97897c89938df7847ff34ae64bd1bb6f9",
+    "files": []
+  },
+  "report": "baremetal/physical/2026-12-01/README.md",
+  "publication": "Raw photo and memory snapshots retained privately; publication limited to permitted evidence."
+}
