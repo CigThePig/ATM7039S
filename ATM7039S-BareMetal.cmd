@@ -1,6 +1,6 @@
 @echo off
-rem ATM7039S bare-metal display test: prepare, check or restore the SPARE Koriki card.
-rem Double-click and choose from the menu, or run: ATM7039S-BareMetal.cmd prepare, restore or check
+rem ATM7039S bare-metal tests: prepare, check or restore the SPARE Koriki card, and package the results.
+rem Double-click and choose from the menu, or run: ATM7039S-BareMetal.cmd prepare, restore, check or collect
 setlocal
 cd /d "%~dp0"
 set PYTHONUTF8=1
@@ -19,8 +19,34 @@ if not defined PYEXE (
   pause
   exit /b 2
 )
-%PYEXE% "baremetal\card.py" %*
+set "CMD=%~1"
+if "%CMD%"=="" (
+  %PYEXE% "baremetal\card.py" --menu-only > "%TEMP%\atm7039s-choice.txt"
+  set /p CMD=<"%TEMP%\atm7039s-choice.txt"
+  del "%TEMP%\atm7039s-choice.txt" >nul 2>nul
+)
+if "%CMD%"=="" (
+  echo Nothing chosen.
+  pause
+  exit /b 2
+)
+if /i "%CMD%"=="collect" (
+  rem The decoder needs OpenCV and zxing-cpp: install them once into a private folder (no administrator rights).
+  if not exist ".venv-baremetal\Scripts\python.exe" (
+    echo Setting up the decoder once (about 100 MB download^)...
+    %PYEXE% -m venv .venv-baremetal || goto :venvfail
+    ".venv-baremetal\Scripts\python.exe" -m pip install --disable-pip-version-check -q -r requirements-baremetal-host.txt || goto :venvfail
+  )
+  ".venv-baremetal\Scripts\python.exe" "baremetal\card.py" %CMD% %2 %3 %4 %5 %6 %7 %8
+) else (
+  %PYEXE% "baremetal\card.py" %CMD% %2 %3 %4 %5 %6 %7 %8
+)
 set "RC=%errorlevel%"
 echo.
 pause
 exit /b %RC%
+
+:venvfail
+echo Could not install the decoder packages. Check the internet connection and try again.
+pause
+exit /b 2

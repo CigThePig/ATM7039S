@@ -10,6 +10,8 @@ A source-controlled research foundation for the Actions ATM7039S, using the **or
 
 **PR #11 part 1 (bare-metal, physical execution successful):** a 228-byte independently written ARM payload that draws a test picture into the U-Boot framebuffer, loaded by the unmodified stock chain in place of `/uImage`. [Report](reports/bare-metal-first-payload.md) · [operator guide](baremetal/README.md). [Physical observation and card logs](baremetal/physical/2026-12-01/README.md): expected pattern displayed on one original RG35XX on 2026-12-01; long-press shutdown restarted the device. Further bare-metal tests are on hold pending a safe stop method.
 
+**PR #11 part 2 (diag-2, offline-verified, physical test prepared but not performed):** a second-generation bare-metal hardware-interrogation runtime that captures 662 allowlisted measurements (CPU handoff state, final DTB, clocks, DRAM controller/PHY, GIC, display, storage/DMA, PMIC), exports them as verified QR frames and ends with the stock PMIC power-down sequence. The long-press restart is explained by the ATC2603C hardware long-press **reset** (default 8 s), to be confirmed by the capture. [Report](reports/bare-metal-diagnostic-runtime.md) · [power research](reports/power-management-shutdown.md) · [operator guide](baremetal/diag/README.md).
+
 
 - [Technical reference manual](docs/technical-reference.md): 30 scoped sections, known resources and explicit unknowns.
 - [Research summary](reports/research-summary.md): answers to the project's ten technical questions and work not completed.

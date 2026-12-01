@@ -1,0 +1,21 @@
+ATM7039S diag-2 physical test - observation record
+(copy into observation.txt in the media folder, fill in, then run option 4)
+
+Date / time of the test:
+Handheld: original RG35XX (ATM7039S); board revision if printed inside the battery bay / on the box:
+Card: SPARE Koriki v1.0 card (never the GarlicOS or factory card)
+Payload: diag2-full / diag2-readonly   (image SHA-256 first 16 chars from the prepare log):
+Battery level before (percent or bars):          USB cable connected? (must be: no)       TF2 empty? (must be: yes)
+
+1. Seconds from pressing power until the yellow "CAPTURE IN PROGRESS" bar:
+2. Did a "CHECKPOINT A" QR sequence appear? yes / no
+3. Did the summary pages and "EXPORT: FILM ALL QR FRAMES" appear? yes / no
+4. Last status bar seen (copy the text):
+5. Power-off: did the screen go completely dark after "SHUTDOWN"? yes / no
+   Seconds between "SHUTDOWN" and dark:
+   If not dark after 30 s: exact text on screen (photo):
+6. After dark: did a NORMAL power-on (hold ~3 s) with the RESTORED card boot Koriki? yes / no / not tried
+7. Anything unexpected (restarts, heat, charging LED, sounds, flicker):
+8. Elapsed seconds shown on summary page 1, and the video timestamp at that moment (time-base check):
+9. Photo / video file names:
+10. Restore result line (DONE...) and any WARNING printed:

@@ -1,0 +1,48 @@
+{
+ "identities": {
+  "full": {
+   "build_id": "d2-7433e5718b802",
+   "image": {
+    "card_name": "uImage",
+    "data_crc": "0x30ad89d3",
+    "entry": "0x8000",
+    "file": "diag2-full.uimg",
+    "header_crc": "0xc518c01e",
+    "load": "0x8000",
+    "name": "ATM7039S diag-2 full",
+    "sha256": "6c0ffd94d184a08ae4f371bbdff78cf281ea43634fa070bdab00a8f76af2865f",
+    "size": 68536
+   },
+   "inventory_tag": "0xb1762eb2",
+   "payload": {
+    "file": "diag2-full.bin",
+    "sha256": "ad2751e8a46d389f2718fffce18df8baff960c08dca4bf8447e568d5fa3bde4c",
+    "size": 68472
+   },
+   "profile": "full"
+  },
+  "readonly": {
+   "build_id": "d2-7433e5718b802",
+   "image": {
+    "card_name": "uImage",
+    "data_crc": "0xea13465e",
+    "entry": "0x8000",
+    "file": "diag2-readonly.uimg",
+    "header_crc": "0x0f7df9f0",
+    "load": "0x8000",
+    "name": "ATM7039S diag-2 readonly",
+    "sha256": "dce4f4e9b464cca2a4bc0a2834df4c783a001dbafdc476e779769bd9db2dc70b",
+    "size": 57792
+   },
+   "inventory_tag": "0xb1762eb2",
+   "payload": {
+    "file": "diag2-readonly.bin",
+    "sha256": "9ed98c0f658f3568e6d71253fc1d81bb5f7b194d18edf58fc1046ebee890d402",
+    "size": 57728
+   },
+   "profile": "readonly"
+  }
+ },
+ "note": "Committed identity of the reviewed diag-2 payloads (clang 18 reference build). The operator tool accepts only these image SHA-256 values.",
+ "reference_clang_major": 18
+}

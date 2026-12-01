@@ -29,7 +29,7 @@ Evidence classes: *phys* physically observed (OBS-001); *exec* executed original
 | Payload loading and validation | LX, POLICY | Load kernel, initrd and DT with integrity checks and overflow-safe placement | exec (handoff) |
 | Linux device-tree preparation | LX, POLICY | `/memory`, `/chosen` (bootargs, initrd bounds), reservations covering the **final** DT size and initrd | exec (handoff), anal |
 | ARM Linux handoff | LX | See §0.3 | exec (handoff), src (booting.rst) |
-| Watchdog | COND | No write to the watchdog block (`0xb0020600`) appears among the 186 MMIO words written from cold boot to the Linux entry; a replacement must not leave one armed without a kernel driver | exec (fallback-recorded MMIO), hyp for ROM state |
+| Watchdog | COND | No write to the watchdog block (`0xb0020600`) appears among the 186 MMIO words written from cold boot to the Linux entry; a replacement must not leave one armed without a kernel driver. The physical TWD/watchdog state at the handoff is a diag-2 measurement (`wdt.*`), not yet captured | exec (fallback-recorded MMIO), hyp for ROM state |
 | Interrupt state | LX | CPU IRQ/FIQ masked at entry. The GIC CPU-interface (`0xb0020100`, `0xb0020104`) and distributor control (`0xb0021000`) words are written before Linux; the kernel's GIC driver re-initializes them | exec |
 | DMA state | LX | Quiesce DMA-capable devices before entry; model shows no pending DMA at the entry | exec (modeled), PHYS |
 

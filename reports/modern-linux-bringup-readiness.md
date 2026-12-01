@@ -65,7 +65,9 @@ DRAM is initialized and trained. Clocks for CPU, DDR, UART3, timer and SD2 are s
 * MMC DMA routing and timing for the root filesystem.
 * PMIC (ATC2603C) regulator control: no writes until reviewed.
 
-**Physical measurements still needed:** UART pads and levels; whether display scanout persists; DRAM retention on warm reset (for pstore); PMIC rails before any DVFS work; ROM entry state (path 2 only).
+**Physical measurements still needed:** UART pads and levels; ~~whether display scanout persists~~ (yes on one unit: [first bare-metal payload](bare-metal-first-payload.md), 2026-12-01); DRAM retention on warm reset (for pstore); PMIC rails before any DVFS work; ROM entry state (path 2 only).
+
+**Prepared, not yet performed (PR #11 part 2):** the [diag-2 runtime](bare-metal-diagnostic-runtime.md) captures, in one session, the physical Linux-entry state (R0–R2, CPSR, SCTLR, VBAR, ACTLR, security state), the final DTB after U-Boot fixups, GIC/DMA/SD quiescence, display scanout registers for a `simple-framebuffer` node, the clock tree, the final DRAM controller and PHY training registers, PL310 configuration and PMIC regulator/power-key configuration (readback only). A reviewed PMIC power-down ([power report](power-management-shutdown.md)) gives a stop method that also matches what a modern kernel's `atc260x-poweroff` driver does. Treat every predicted value as emulated until that capture exists.
 
 **Assumptions to test during implementation:** S500 GIC, timer and UART drivers work unchanged on ATM7039S; the vendor DT fixups accept a modern DT (`owl_boot_fdt_setup` edits only `/chosen`); the kernel tolerates r1 = 0; 256 MiB at `[0, 0x10000000)` is usable apart from the kernel's own reservations.
 

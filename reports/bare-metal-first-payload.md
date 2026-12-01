@@ -4,6 +4,8 @@
 
 Operator guide: [baremetal/README.md](../baremetal/README.md). Source: [baremetal/](../baremetal/).
 
+**Follow-up (part 2):** the shutdown anomaly is analysed in [power-management-shutdown.md](power-management-shutdown.md) (most probably the ATC2603C hardware long-press *reset*, default 8 s; not yet measured on this unit), and the second-generation diagnostic that measures it is described in [bare-metal-diagnostic-runtime.md](bare-metal-diagnostic-runtime.md). This report and the 2026-12-01 record are otherwise unchanged.
+
 ## 1. Objective
 
 Run independently written ARM instructions on the original RG35XX (ATM7039S) through the unmodified stock boot chain, and make their execution visible by drawing a distinctive picture into the framebuffer that U-Boot already set up. Boot ROM, loader, DRAM initialization, app.bin and U-Boot stay original. Only the final payload (`/uImage`) is replaced.

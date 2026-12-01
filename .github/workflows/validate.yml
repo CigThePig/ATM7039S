@@ -48,6 +48,47 @@ jobs:
             baremetal/out/build-manifest.json
             baremetal/out/expected-pattern.png
 
+  # PR #11 part 2: the second-generation diagnostic payload. Pinned runner image and LLVM 18 so that the compiled
+  # C reproduces the committed identity (baremetal/diag/manifest.json); the operator tool accepts only that SHA-256.
+  baremetal-diag2:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: sudo apt-get install -y --no-install-recommends clang-18 lld-18 llvm-18
+      - run: python -m pip install -r requirements-dev.txt -r requirements-firmware.txt -r requirements-baremetal-host.txt
+      - run: python baremetal/build.py
+      - run: python baremetal/diag/inventory.py
+      - run: python baremetal/diag/build.py
+      - name: Isolated execution (synthetic scenario), both profiles, with screen snapshots
+        run: |
+          python baremetal/diag/emulate.py --profile full --snapshots baremetal/diag/out/screens-full --capture-out baremetal/diag/out/synthetic-capture-full.bin --json baremetal/diag/out/emulation-full.json
+          python baremetal/diag/emulate.py --profile readonly --json baremetal/diag/out/emulation-readonly.json
+      - name: Optical round trip from the emulated screens
+        run: python baremetal/diag/decode_capture.py baremetal/diag/out/screens-full --out baremetal/diag/out/decoded-synthetic && cmp baremetal/diag/out/decoded-synthetic/capture.bin baremetal/diag/out/synthetic-capture-full.bin
+      - run: python -m unittest tests.test_baremetal_diag tests.test_baremetal_payload -v
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bare-metal-diag2
+          path: |
+            baremetal/diag/out/diag2-full.uimg
+            baremetal/diag/out/diag2-readonly.uimg
+            baremetal/diag/out/diag2-*.elf
+            baremetal/diag/out/diag2-*.bin
+            baremetal/diag/out/diag2-*.map
+            baremetal/diag/out/diag2-*.dis
+            baremetal/diag/out/build-manifest-*.json
+            baremetal/diag/out/measurements.h
+            baremetal/diag/out/emulation-*.json
+            baremetal/diag/out/screens-full/
+            baremetal/diag/manifest.json
+            baremetal/diag/measurements.json
+            baremetal/diag/expected-capture.json
+            baremetal/diag/README.md
+            baremetal/diag/OBSERVATION-RECORD.txt
+
   # Keep browser coverage independent of the research job. Playwright 1.51
   # supports Ubuntu 24.04, not the Ubuntu 26.04 ubuntu-latest image.
   browser-validation:
@@ -77,6 +118,8 @@ jobs:
       - run: python -m unittest discover -s tests -p test_lab.py -v
       # Bare-metal operator tool on Windows paths (simulated card; the toolchain-dependent tests skip here).
       - run: python -m unittest discover -s tests -p test_baremetal_payload.py -v
+      # diag-2 host tools on Windows (inventory, capture format, frame assembly; toolchain tests skip here).
+      - run: python -m unittest discover -s tests -p test_baremetal_diag.py -v
       - name: Bare-metal launcher runs without administrator rights and refuses when no spare card is present
         shell: pwsh
         run: |

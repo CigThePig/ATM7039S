@@ -1,5 +1,7 @@
 # Bare-metal display test: operator guide
 
+**Current test: [diag-2 operator guide](diag/README.md)** (second-generation diagnostic, reviewed power-down, results ZIP). The `ATM7039S-BareMetal.cmd` menu now prepares diag-2 by default; the first payload stays available with `prepare --payload fb-diag`.
+
 **Status: historical procedure, not authorized for reuse.** The first physical run on 2026-12-01 [displayed the expected pattern and restored the card successfully](physical/2026-12-01/README.md), but the 10-second power hold restarted the device instead of shutting it down. Do not repeat the test until a reviewed safe stop/recovery strategy is established. The instructions below are preserved as the original protocol, not current authorization.
 
 The test swaps one file on the **spare** Koriki v1.0 card. It replaces `uImage`, the Linux kernel, with a 228-byte program we wrote ourselves. The handheld starts exactly as usual up to the moment it would start Linux. Our program then draws a test picture and waits. Linux never starts. Nothing is written to the card while the handheld is on.
