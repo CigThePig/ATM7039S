@@ -503,5 +503,19 @@ class ComparisonTests(unittest.TestCase):
         self.assertTrue(out['build_matches'])
 
 
+
+class DecoderProgressTests(unittest.TestCase):
+    def test_progress_known_and_unknown_frame_count(self):
+        import decode_capture as dc
+        line = dc.progress_line(dict(file='test.mp4', current=50, total=100),
+                                17, {(0x55db8f55, 1, 40): {0, 1, 2}}, 12)
+        self.assertIn('[##########----------]', line)
+        self.assertIn('50.0%', line)
+        self.assertIn('55db8f55 final 3/40', line)
+        self.assertIn('12s elapsed', line)
+        line = dc.progress_line(dict(file='test.mp4', current=50, total=0), 17, {}, 12)
+        self.assertIn('frame 50', line)
+        self.assertIn('searching', line)
+
 if __name__ == '__main__':
     unittest.main()
