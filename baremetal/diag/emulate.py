@@ -30,6 +30,7 @@ import json
 from pathlib import Path
 import struct
 import sys
+import time
 import zlib
 
 HERE = Path(__file__).resolve().parent
@@ -72,6 +73,7 @@ class Pmic:
         if termination is None:
             termination = inventory.document()['termination']
         self.termination = [(t['pmic_reg'], t['mask'], t['value']) for t in termination]
+        self.next_step = 0
         self.unmodelled_is_nack = unmodelled_is_nack
         self.unmodelled = []
         self.nack = set(nack)
@@ -91,14 +93,23 @@ class Pmic:
         self.log.append(('r', reg, self.regs[reg]))
         return self.regs[reg]
 
+    def satisfied(self, step):
+        t_reg, mask, required = self.termination[step]
+        return t_reg in self.regs and self.regs[t_reg] & mask == required
+
     def write(self, reg, value):
-        """Accept only the next termination row, changing only bits inside its mask to its value."""
-        step = sum(1 for e in self.log if e[0] in ('w', 'w-nack'))  # one attempt per step, no retry
+        """Accept only a termination row, in order, changing only bits inside its mask to its value. The payload
+        skips the write of a step whose register already holds the requested bits; such a step may be passed over,
+        any other may not. One attempt per step, no retry."""
+        step = self.next_step
+        while step < len(self.termination) and self.termination[step][0] != reg and self.satisfied(step):
+            step += 1
         if step >= len(self.termination):
-            raise Violation(f'PMIC write {reg:#04x}={value:#06x} after the complete termination sequence')
+            raise Violation(f'PMIC write {reg:#04x}={value:#06x} outside the remaining termination sequence')
         t_reg, mask, required = self.termination[step]
         if reg != t_reg:
             raise Violation(f'PMIC write to {reg:#04x} where termination step {step + 1} is {t_reg:#04x}')
+        self.next_step = step + 1
         old = self.regs.get(reg, 0)
         if value & mask != required or value & ~mask & 0xffff != old & ~mask & 0xffff:
             raise Violation(f'PMIC write {reg:#04x}={value:#06x} is not {old:#06x} with mask {mask:#06x} set to '
@@ -461,9 +472,14 @@ def run(profile='full', scenario=None, out=HERE / 'out', snapshots=None, timeout
     restore_entry_registers(uc, A, sc)
     error = None
     pc = 0x8000
+    deadline = time.monotonic() + timeout_us / 1e6     # one bound for the whole run, not per emu_start call
     while True:
+        remaining = int((deadline - time.monotonic()) * 1e6)
+        if remaining <= 0:
+            error = f'wall-clock timeout after {timeout_us / 1e6:.0f} s without halt or power-off'
+            break
         try:
-            uc.emu_start(pc, 0xffffffff, timeout=timeout_us)
+            uc.emu_start(pc, 0xffffffff, timeout=remaining)
         except UcError as ex:
             error = str(ex)
         if st['violations'] or st['outcome'] or error:

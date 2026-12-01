@@ -16,6 +16,6 @@ Battery level before (percent or bars):          USB cable connected? (must be: 
    If not dark after 30 s: exact text on screen (photo):
 6. After dark: did a NORMAL power-on (hold ~3 s) with the RESTORED card boot Koriki? yes / no / not tried
 7. Anything unexpected (restarts, heat, charging LED, sounds, flicker):
-8. Elapsed seconds shown on summary page 1, and the video timestamp at that moment (time-base check):
+8. Elapsed seconds shown on summary page 1, and the video timestamp at that moment (time-base check; the shown value wraps every ~179 s, so note the video time too):
 9. Photo / video file names:
 10. Restore result line (DONE...) and any WARNING printed:

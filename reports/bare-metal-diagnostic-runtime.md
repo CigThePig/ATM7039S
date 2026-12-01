@@ -77,7 +77,7 @@ Host side: [decode_capture.py](../baremetal/diag/decode_capture.py) reads photos
 
 Inherited display configuration unchanged. 8×8 font drawn 1×2 (80×30 cells) for text, 2×2–4×4 for headings; hexadecimal and decimal formatting; colour-coded status bar: blue *initialising*, yellow *capture in progress*, green *capture complete* / orange *complete with faults*, blue *QR export*, cyan *export complete*, magenta *shutdown initiated*, red *failed* / *shutdown failed*. Pages: summary (counts, CPU ID, handoff registers, DTB, bootargs, watchdog/timers, PMIC power-button/wake registers, time base, elapsed seconds), clocks/DRAM, display/storage/GIC. No button input; page cycling uses the time base below. Every pixel store is bounds-checked; the emulator re-checks.
 
-**Time base.** The SoC timer T0 (`0xb0168010`) is used if its gate and EN bit are set and it advances between two reads; its 24 MHz rate is the firmware's constant, not a measurement. Page 1 shows elapsed seconds so the operator's video timestamps can check the rate. Otherwise a bounded busy loop is used and marked unverified. Every wait has an iteration cap.
+**Time base.** The SoC timer T0 (`0xb0168010`) is used if its gate and EN bit are set and it advances between two reads; its 24 MHz rate is the firmware's constant, not a measurement. Page 1 shows elapsed seconds so the operator's video timestamps can check the rate. **Known limitation (deferred):** `elapsed_ms()` subtracts two 32-bit T0 samples, so at 24 MHz the displayed total wraps every ~178.96 s; a value shown after a longer run is the true elapsed time modulo that period. It is a display-only value (not a capture record), the physical run did not record it, and short waits and transfer timeouts are unaffected. A correct fix needs a wrap-tracking timebase sampled at least once per period, which would change the payload identity again; it is deferred until a revised payload is next built for hardware. Otherwise a bounded busy loop is used and marked unverified. Every wait has an iteration cap.
 
 ## 8. Windows workflow
 
@@ -132,6 +132,6 @@ The emulator is not an ATM7039S model: device registers answer from the scenario
 | Long-press restart cause; watchdog state | `pmic.sys_ctl2`, `pmic.sys_ctl1`, `wdt.*` |
 | PMIC identity, regulator configuration readback (no voltage derived), charger/battery state | `pmic.*` |
 | Loader structures surviving to the handoff | `ram.afi`, `ram.ini`, `ram.bootcode` |
-| T0 timer rate (24 MHz firmware constant) | elapsed seconds on page 1 vs. video |
+| T0 timer rate (24 MHz firmware constant) | elapsed seconds on page 1 vs. video (displayed value wraps every ~179 s) |
 
 Out of scope and unchanged: Linux bring-up, an independent bootloader, any clock/voltage/DRAM change, SD export, button input.

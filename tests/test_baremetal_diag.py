@@ -588,7 +588,7 @@ class ReviewRegressionTests(unittest.TestCase):
         self.assertTrue(p.write(0x03, 0x4080 & ~0xc000))
         self.assertTrue(p.write(0x01, 0x0000))
         self.assertTrue(p.powered_off)
-        with self.assertRaisesRegex(em.Violation, 'after the complete termination sequence'):
+        with self.assertRaisesRegex(em.Violation, 'outside the remaining termination sequence'):
             p.write(0x01, 0x0000)
         bad = [(0x40, 0xffff, 'where termination step 1'),            # a regulator register
                (0x00, 0xe040, 'not 0xe0df with mask'),                 # bits outside the mask changed
@@ -601,11 +601,26 @@ class ReviewRegressionTests(unittest.TestCase):
         p.write(0x00, 0xe0df & 0x1f | 0xe040)
         with self.assertRaisesRegex(em.Violation, 'termination step 2 is 0x03'):
             p.write(0x01, 0x0000)                                       # out of order
+        # Steps whose register already holds the requested bits are skipped by the payload (no write).
+        p = em.Pmic({0x00: 0xe05f, 0x01: 0x2001, 0x03: 0x0080})
+        self.assertTrue(p.write(0x01, 0x2000))
+        self.assertTrue(p.powered_off)
+        p = em.Pmic({0x00: 0xe05f, 0x01: 0x2001, 0x03: 0x4080})
+        with self.assertRaisesRegex(em.Violation, 'termination step 2 is 0x03'):
+            p.write(0x01, 0x2000)                                       # an unsatisfied step cannot be skipped
         p = em.Pmic(dict(regs), nack=(0x03,))
         p.write(0x00, 0xe0df & 0x1f | 0xe040)
         self.assertFalse(p.write(0x03, 0x0080))
         with self.assertRaisesRegex(em.Violation, 'termination step 3'):
             p.write(0x03, 0x0080)                                       # a retry after a NACK is not reviewed
+
+    @unittest.skipUnless(HAVE_TOOLCHAIN and HAVE_EMU, 'clang/lld and Unicorn required')
+    def test_wall_clock_bound_covers_the_whole_run(self):
+        em = diag_emulate()
+        out, _ = built()
+        res, _, _, _ = em.run('full', em.synthetic_scenario(), out=out, timeout_us=200_000)
+        self.assertIsNone(res['outcome'])
+        self.assertRegex(res['error'] or '', 'wall-clock timeout')
 
     def test_unmodelled_pmic_registers_are_not_predictions(self):
         import compare
