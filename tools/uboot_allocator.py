@@ -410,8 +410,10 @@ def verify(arena, *, max_chunks=200_000, max_bin_steps=200_000):
             members.append(node)
             membership[node] += 1
             back, node = node, arena.word(node + 8)
-        if node == header and members and bk != back:
-            findings.append(_finding('bin-tail-mismatch', bin=i, bk=bk, last=back))
+        if node == header and bk != back:
+            # The header's bk must name the last member, or the header itself when the bin is empty.
+            findings.append(_finding('bin-tail-mismatch' if members else 'empty-bin-back-link-mismatch',
+                                     bin=i, bk=bk, last=back))
         if members:
             state['bins'][i] = members
             if i >= 2 and not blocks & (1 << (i // 4)):

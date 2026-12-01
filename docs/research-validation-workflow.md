@@ -24,7 +24,7 @@ python tools/validate_research.py list                      # components and exp
 | `quick` | After every edit | Compile check, committed-evidence digests, firmware-free unit tests (slow capture/lab modules excluded), ledger and generated-product checks | Never |
 | `targeted --component C` or explicit selection | Working on one subsystem | That component's tests and experiments, plus its downstream components | When experiments are selected |
 | `smoke` | Before pushing a change that touches execution | `quick` plus 4 experiments compared with committed evidence: Koriki SD2 and stock-221203 SD0 to `main_loop`, the relocation-copy control and the unknown-peripheral control | Yes |
-| `affected --base REV` | Before asking for review | Everything the changed files and symbols select; any change that no component claims escalates to `full` | When selected |
+| `affected --base REV` | Before asking for review | Everything the changed files and symbols select. Any change that no component claims, and any path in the specification's `escalate_to_full` list (the emulator pins in `requirements-firmware.txt`), escalates to `full`. An escalated plan applies the same completion rules as an explicit `full` | When selected |
 | `full` | Before PR closeout, or after a foundational change | All tests with all inputs, startup check, all 51 relocation experiments executed afresh into a campaign, byte-for-byte reassembly of the evidence, and the listed historical obligations | Yes |
 
 `smoke` covers both executable families and both boot media. It is not cross-release validation. Never describe a smoke pass as comprehensive.

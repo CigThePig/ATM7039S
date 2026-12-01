@@ -291,6 +291,28 @@ class Completion(unittest.TestCase):
         _, outstanding = vr.completion(p, SPEC, self.report(skipped=skipped), campaign_complete=False)
         self.assertIn(regen, {o['id'] for o in outstanding})
 
+    def affected_plan(self, changes):
+        from unittest import mock
+        with mock.patch.object(vr, 'changed_files', return_value=list(changes)):
+            return vr.plan(args('affected', base='origin/main'), SPEC)
+
+    def test_emulator_pin_changes_escalate_to_full(self):
+        """Review finding: a Unicorn/Capstone pin change must select full verification, not documentation checks."""
+        p = self.affected_plan(['requirements-firmware.txt'])
+        self.assertEqual(p.get('escalated_to'), 'full')
+        self.assertTrue(p['full_relocation_campaign'] and p['startup_check'] and p['firmware_required'])
+        self.assertIn('requirements-firmware.txt (escalate_to_full)', p['unclaimed'])
+        p = self.affected_plan(['requirements-dev.txt'])
+        self.assertIsNone(p.get('escalated_to'))
+
+    def test_an_escalated_affected_plan_applies_full_level_skip_accounting(self):
+        """Review finding: escalation to full must enforce the same completion requirements as an explicit full."""
+        p = self.affected_plan(['tools/no_such_unclaimed_tool.py'])
+        self.assertEqual((p['level'], p.get('escalated_to')), ('affected', 'full'))
+        shellcheck = 'tests.test_capture_shells.ShellcheckTests.test_shellcheck_clean'
+        _, outstanding = vr.completion(p, SPEC, self.report(skipped=[(shellcheck, 'no tool')]), campaign_complete=True)
+        self.assertIn(shellcheck, {o['id'] for o in outstanding if o['kind'] == 'skipped-test'})
+
     def test_every_obligation_names_a_test_or_a_command(self):
         tests = set()
         import unittest

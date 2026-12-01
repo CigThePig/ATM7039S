@@ -321,6 +321,8 @@ def plan(args, spec):
         comps = closure(spec, direct)
         p['changed_files'] = changes
         p['components'] = {c: reasons.get(c, ['downstream of a changed component']) for c in sorted(comps)}
+        escalate = [c for c in changes if any(fnmatch(c, pat) for pat in spec.get('escalate_to_full', ()))]
+        unclaimed = [u for u in unclaimed if u not in escalate] + [f'{c} (escalate_to_full)' for c in escalate]
         p['unclaimed'] = unclaimed
         if unclaimed:
             p['notes'].append('unclaimed changes select full verification: ' + ', '.join(unclaimed[:12]))
@@ -672,7 +674,7 @@ def completion(p, spec, report, campaign_complete):
         outstanding.append(dict(kind='historical-obligation', **row))
     claimed = {n for ob in p['historical'] for n in ob.get('tests') or []}
     covered = spec.get('skips_covered_by', {})
-    if p['level'] == 'full':
+    if (p.get('escalated_to') or p['level']) == 'full':      # an escalated affected plan is a full plan
         for tid, reason in sorted(skipped.items()):
             if tid in claimed:
                 continue

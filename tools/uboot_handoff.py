@@ -249,6 +249,24 @@ ZIMAGE_HEADROOM = 0x10000      # zImage decompressor stack + malloc area appende
 LINUX_PGDIR = (0x4000, 0x8000)  # ARM swapper_pg_dir = PAGE_OFFSET + TEXT_OFFSET - 16 KiB (non-LPAE), physical
 
 
+# Regions that must not overlap at the Linux entry, selected by their exact row names.
+EXCLUSIVE_ROWS = ('zImage decompression workspace (self-relocated decompressor + stack/malloc)',
+                  'initrd payload (/chosen linux,initrd-start/end)', 'device tree (final totalsize)')
+
+
+def exclusive_overlaps(rows):
+    """Pairs of ``EXCLUSIVE_ROWS`` whose half-open intervals overlap. Every exclusive row must be present."""
+    exclusive = [r for r in rows if r['item'] in EXCLUSIVE_ROWS]
+    if sorted(r['item'] for r in exclusive) != sorted(EXCLUSIVE_ROWS):
+        raise ValueError('placement table lacks an exclusive row')
+    overlaps = []
+    for i, a in enumerate(exclusive):
+        for c in exclusive[i + 1:]:
+            if a['start'] < c['end'] and c['start'] < a['end']:
+                overlaps.append([a['item'], c['item']])
+    return overlaps
+
+
 def placement(result):
     """Implementation-oriented placement table derived from the observed boundary. Each row states its evidence
     class: ``firmware-execution`` (observed at the boundary), ``analytical`` (derived from observed values and the
@@ -294,13 +312,7 @@ def placement(result):
                   note='bootm LMB table at the Linux entry') for lo, n in reserved]
     for r in rows:
         r['size'] = r['end'] - r['start']
-    overlaps = []
-    exclusive = [r for r in rows if r['item'].startswith(('initrd payload', 'device tree (final', 'decompression'))]
-    for i, a in enumerate(exclusive):
-        for c in exclusive[i + 1:]:
-            if a['start'] < c['end'] and c['start'] < a['end']:
-                overlaps.append([a['item'], c['item']])
-    return dict(rows=rows, overlaps_between_kernel_workspace_initrd_and_fdt=overlaps,
+    return dict(rows=rows, overlaps_between_kernel_workspace_initrd_and_fdt=exclusive_overlaps(rows),
                 fdt_reservation_gap=[fdt['memreserve'][0][0] + fdt['memreserve'][0][1],
                                      fdt['address'] + fdt['totalsize']],
                 fdt_gap_written=any(lo < fdt['address'] + fdt['totalsize'] and fdt['address'] + 0x7000 < hi

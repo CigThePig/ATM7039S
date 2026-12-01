@@ -56,6 +56,20 @@ class CommittedHandoffEvidence(unittest.TestCase):
 
     def test_placement_has_no_overlaps(self):
         self.assertEqual(self.doc['placement']['overlaps_between_kernel_workspace_initrd_and_fdt'], [])
+        self.assertEqual(ho.placement(self.doc), self.doc['placement'])            # recomputation agrees
+
+    def test_overlap_check_covers_the_kernel_workspace(self):
+        """Review finding: the workspace row must take part in the check. An enlarged kernel payload makes the
+        computed workspace cover the initrd and the FDT, and both overlaps must be reported."""
+        import copy
+        doc = copy.deepcopy(self.doc)
+        doc['boundary']['kernel_payload']['size'] = 0x04000000
+        overlaps = ho.placement(doc)['overlaps_between_kernel_workspace_initrd_and_fdt']
+        workspace = ho.EXCLUSIVE_ROWS[0]
+        self.assertIn([workspace, ho.EXCLUSIVE_ROWS[1]], overlaps)
+        self.assertIn([workspace, ho.EXCLUSIVE_ROWS[2]], overlaps)
+        with self.assertRaises(ValueError):
+            ho.exclusive_overlaps([r for r in doc['placement']['rows'] if r['item'] != workspace])
 
     def test_reconciliation_with_the_pr9_reference(self):
         rows = {r['item']: r for r in self.doc['pr9_reconciliation']['rows']}

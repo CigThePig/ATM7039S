@@ -702,7 +702,7 @@
         ".gitignore",
         ".gitattributes",
         "LICENSE",
-        "requirements-*.txt"
+        "requirements-dev.txt"
       ],
       "impact": "presentation",
       "downstream": [],
@@ -1029,5 +1029,9 @@
   "skips_covered_by": {
     "tests.test_uboot_relocation.FirmwareBacked.test_regenerate_evidence": "full_relocation_campaign"
   },
+  "escalate_to_full": [
+    "requirements-firmware.txt"
+  ],
+  "escalate_to_full_note": "Emulator and disassembler pins (Unicorn, Capstone, z3) change execution itself; the workflow (sections 9 and 12) requires original-instruction execution and a full campaign for them, so any change selects full.",
   "obligations_note": "An obligation is completed only when every named test executed and passed in this invocation (not skipped). An obligation with only a command is never marked completed by validate_research.py; run the command and record it. skips_covered_by names skipped tests whose identical code, inputs and assertions a completed campaign executes."
 }

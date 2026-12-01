@@ -124,6 +124,9 @@ class Verify(unittest.TestCase):
             'brk-outside-arena': lambda m, g, k: dict(g, mem_malloc_end=k['brk'] - 8),
             'chunk-crosses-top-or-break': lambda m, g, k: m.put(k['c'] + 4, 0x2000),
             'nonempty-bin-without-binblock': lambda m, g, k: m.put(AV + 4, 0),
+            # an empty bin whose fd still names its header but whose bk is corrupted (review finding)
+            'empty-bin-back-link-mismatch': lambda m, g, k: m.put(bin_hdr(10) + 12, 0xfffffff8),
+            'bin-tail-mismatch': lambda m, g, k: m.put(k['bin'] + 12, k['bin']),
         }
         for expected, fn in cases.items():
             self.assertIn(expected, self.mutate(fn), expected)
