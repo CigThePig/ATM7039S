@@ -1,6 +1,6 @@
 # First independent bare-metal payload (PR #11, part 1)
 
-**Status: built and verified offline. Physical validation is pending and has not been authorized or performed.** Nothing in this report is a hardware observation. "Emulated" means original firmware instructions or our payload executed under declared models.
+**Status: offline build and verification complete; first physical execution successful on 2026-12-01.** See the [physical observation record and sanitized card logs](../baremetal/physical/2026-12-01/README.md). Long-press shutdown failed; further bare-metal testing is on hold pending a reviewed safe stop method. The original offline analysis and pre-test hypotheses below are retained for provenance. "Emulated" means original firmware instructions or our payload executed under declared models.
 
 Operator guide: [baremetal/README.md](../baremetal/README.md). Source: [baremetal/](../baremetal/).
 
@@ -161,7 +161,7 @@ It lies inside U-Boot's own LMB reservation `[0x0debd4b8, 0x10000000)` and insid
 
 The isolated run and the U-Boot acceptance are separate results. Neither alone shows that the physical device will display the picture.
 
-## 11. Physical test risks and controls
+## 11. Original physical test risks and controls (historical)
 
 | Risk | Control |
 |---|---|
@@ -172,10 +172,10 @@ The isolated run and the U-Boot acceptance are separate results. Neither alone s
 | Loss of the original | Before any write, the original is backed up on the computer and verified against the catalogue. Restore verifies the result against the catalogue |
 | Unsafe memory writes | Only the active framebuffer is written (§9) |
 | Unsafe hardware operations | No MMIO, PMIC, clock, voltage, DRAM, watchdog or storage access. No changes to cache, MMU or interrupt configuration beyond re-masking |
-| Device stays on | Forced power-off by a ~10 s power-button hold. It is **not verified** on this unit with no OS running. Fallback: let the battery drain on a hard surface. No card writes happen, so a forced power-off has no file-system risk. Never open the device |
+| Device stays on | Forced power-off by a ~10 s power-button hold. It is **not verified** on this unit with no OS running. Fallback: let the battery drain on a hard surface. The payload performs no storage writes; broader device and filesystem risks were not measured. The long-press stop method failed during physical testing. Never open the device |
 | Administrator rights | Needed only for one read-only 4 MiB raw read (Windows allows raw disk reads only for administrators). It runs in a separate elevated helper (`tools/v3lab/elevate.py`). Writing the FAT file needs no administrator rights |
 
-## 12. Expected physical observations and remaining prerequisites
+## 12. Original expected physical observations and pre-test prerequisites (historical)
 
 The outcomes and the observation record are in the [operator guide](../baremetal/README.md#3-what-the-result-means):
 
@@ -188,7 +188,7 @@ The outcomes and the observation record are in the [operator guide](../baremetal
 
 An unchanged splash or a blank screen does **not** show that the CPU failed to run the payload.
 
-Remaining prerequisites before the physical test:
+Original prerequisites before the completed physical test (not authorization for another run):
 
 1. The owner reviews and explicitly approves the test.
 2. The `bare-metal-payload` artifact is downloaded from the PR's CI run. The tool verifies its SHA-256.
@@ -200,4 +200,4 @@ Remaining prerequisites before the physical test:
 * Decoding the DE pixel-format and alpha fields.
 * A second payload variant for 512 MiB units.
 * Any display-register access.
-* Use of the result for a `simple-framebuffer` channel (readiness §6.1(c)). That decision waits for the physical outcome.
+* Use of the result for a `simple-framebuffer` channel (readiness §6.1(c)). The observed result now supports evaluating this option; Linux console operation remains untested.
