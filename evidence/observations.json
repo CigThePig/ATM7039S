@@ -196,7 +196,7 @@
       "approved_by": "device owner (operator)",
       "date": "2026-12-01",
       "scope": "Owner-operated diag-2 full profile, reviewed allowlisted reads and one candidate power-off, spare Koriki v1.0 card. No new experiment authorized.",
-      "reference": "Owner operated test and explicitly requested incorporation of results; separate dated pre-run approval record not supplied."
+      "reference": "Owner operated test and explicitly requested incorporation of results; separate dated pre-run approval record not supplied. Owner subsequently explicitly approved publication of the targeted raw capture and blobs."
     },
     "device": {
       "model": "Anbernic RG35XX (original, ATM7039S)",
@@ -227,11 +227,11 @@
     "capture": {
       "manifest_sha256": "3e4f72b63741a49a8576c07291fc1edd5b902193c6830dae5b1f3ac691c1992f",
       "summary": "evidence/observations/OBS-003.json",
-      "raw_location": "Private owner-held copy; no raw memory snapshots or photo included in repository.",
+      "raw_location": "Public exact capture and five targeted memory blobs at baremetal/physical/2026-12-01/raw/; original ZIP retained by owner.",
       "archive_sha256": "54c4a176100aa875ff7e6cca50ac56a95e7fcaf670bc17a2137d04162848cfa2"
     },
     "result": "667 successful records, complete checkpoint A and final QR reconstruction, 21 card checks passed, owner-observed automatic shutdown and subsequent normal Koriki boot. 26 unexpected scalar differences and two unequal blob hashes preserved.",
-    "limitations": "Single device; pre-shutdown capture does not instrument rail removal. Unknown board revision and procedural details; no complete filesystem scan. No raw memory dumps committed; no driver equivalence or independent initialization established.",
+    "limitations": "Single device; pre-shutdown capture does not instrument rail removal. Unknown board revision and procedural details; no complete filesystem scan. Only targeted memory regions committed with owner approval; no driver equivalence or independent initialization established.",
     "attestations": {
       "owner-cards-excluded": {
         "status": "operator-reported",
