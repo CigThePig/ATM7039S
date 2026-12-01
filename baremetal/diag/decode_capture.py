@@ -18,6 +18,7 @@ import hashlib
 import json
 from pathlib import Path
 import sys
+import time
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -49,7 +50,7 @@ def decode_image(img):
     return found
 
 
-def iter_inputs(paths, video_step):
+def iter_inputs(paths, video_step, state=None):
     import cv2
     for p in paths:
         p = Path(p)
@@ -59,23 +60,55 @@ def iter_inputs(paths, video_step):
             if ext in IMAGE_EXT:
                 img = cv2.imread(str(f))
                 if img is not None:
+                    if state is not None:
+                        state.update(file=f.name, current=1, total=1)
                     yield f'{f.name}', img
             elif ext in VIDEO_EXT:
                 cap = cv2.VideoCapture(str(f))
                 n = 0
-                while True:
-                    ok, frame = cap.read()
-                    if not ok:
-                        break
-                    if n % video_step == 0:
-                        yield f'{f.name}#{n}', frame
-                    n += 1
-                cap.release()
+                total = cap.get(cv2.CAP_PROP_FRAME_COUNT)
+                total = int(total) if 0 < total < float('inf') else 0
+                try:
+                    while True:
+                        ok, frame = cap.read()
+                        if not ok:
+                            break
+                        if n % video_step == 0:
+                            if state is not None:
+                                state.update(file=f.name, current=n + 1, total=total)
+                            yield f'{f.name}#{n}', frame
+                        n += 1
+                finally:
+                    cap.release()
 
 
-def decode(paths, video_step=3):
+def progress_line(state, scanned, unique, elapsed):
+    """A bounded per-file progress bar; unknown frame totals get an activity counter."""
+    current, total = state.get('current', 0), state.get('total', 0)
+    if total > 0:
+        fraction = min(1.0, current / total)
+        filled = int(fraction * 20)
+        bar = '[' + '#' * filled + '-' * (20 - filled) + f'] {fraction:6.1%}'
+    else:
+        bar = f'[scanning] frame {current:,}'
+    groups = ', '.join(f'{key[0]:08x} {"final" if key[1] else "A"} {len(have)}/{key[2]}'
+                       for key, have in sorted(unique.items()))
+    return (f'{state.get("file", "media")}: {bar} | {scanned:,} images scanned | '
+            f'{elapsed:.0f}s elapsed | QR: {groups or "searching"}')
+
+
+def decode(paths, video_step=3, progress=False):
+    if video_step < 1:
+        raise ValueError('video_step must be positive')
     seen, rejected, symbols = [], 0, 0
-    for name, img in iter_inputs(paths, video_step):
+    start = time.monotonic()
+    last = start
+    scanned, unique, state = 0, {}, {}
+    previous_file = None
+    if progress:
+        print('Scanning photos/videos for QR frames...', file=sys.stderr, flush=True)
+    for name, img in iter_inputs(paths, video_step, state):
+        scanned += 1
         for raw in decode_image(img):
             symbols += 1
             try:
@@ -85,6 +118,17 @@ def decode(paths, video_step=3):
                 continue
             fr['source'] = name
             seen.append(fr)
+            if progress:
+                key = (fr['capture_id'], fr['checkpoint'], fr['count'])
+                unique.setdefault(key, set()).add(fr['index'])
+        if progress:
+            now = time.monotonic()
+            if state.get('file') != previous_file or now - last >= 2:
+                print(progress_line(state, scanned, unique, now - start), file=sys.stderr, flush=True)
+                last, previous_file = now, state.get('file')
+    if progress:
+        print(f'Scan complete: {scanned:,} images in {time.monotonic() - start:.0f}s. '
+              'Reassembling and verifying captures...', file=sys.stderr, flush=True)
     groups = {}
     for f in seen:
         groups.setdefault((f['capture_id'], f['checkpoint'], f['count']), []).append(f)
@@ -131,7 +175,7 @@ def main(argv=None):
     p.add_argument('--out', type=Path, required=True)
     p.add_argument('--video-step', type=int, default=3, help='scan every Nth video frame (default 3)')
     a = p.parse_args(argv)
-    best, report = decode(a.inputs, a.video_step)
+    best, report = decode(a.inputs, a.video_step, progress=True)
     a.out.mkdir(parents=True, exist_ok=True)
     if best:
         raw, entry = best
