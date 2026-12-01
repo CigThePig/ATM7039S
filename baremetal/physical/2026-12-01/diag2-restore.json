@@ -104,7 +104,6 @@
   },
   "card_uimage_after": "1b792401ae06904c85441a07f7e3b7fe32e80aef2a85211ef529fefee461f174",
   "computer": "Windows-10-10.0.19045-SP0",
-  "diagnostic_image_sha256": "6c0ffd94d184a08ae4f371bbdff78cf281ea43634fa070bdab00a8f76af2865f",
   "kind": "restore",
   "raw_checks_after": [
     {
