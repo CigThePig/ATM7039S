@@ -300,6 +300,23 @@ class EmulationTests(unittest.TestCase):
         self.assertEqual(v['l2c.cache_type'][0]['status'], 'ok', 'the next read after a fault still works')
         self.assertEqual(len(res['faults_injected']), 4)
 
+    def test_closed_or_faulting_i2c_gate_blocks_all_controller_access(self):
+        gate = next(m['address'] for m in inventory.document()['measurements'] if m['id'] == 'cmu.devclken1')
+        for fault in (False, True):
+            def m(sc):
+                sc['mmio'][gate] = sc['mmio'].get(gate, 0) & ~(1 << 15)
+                if fault:
+                    sc['faults']['abort'].append(gate)
+            res, capture, _, _ = emulate(f'i2c-gate-{fault}', m)
+            self.assertEqual(res['violations'], [])
+            self.assertIsNone(res['error'])
+            self.assertEqual(res['outcome'], 'halted')
+            self.assertFalse(any(0xb0174000 <= a < 0xb0174030 for a in res['mmio_reads']))
+            self.assertEqual(res['i2c_writes'], [])
+            self.assertEqual(res['pmic_log'], [])
+            v = cf.values(cf.parse_capture(capture))
+            self.assertEqual(v['pmic.saddr'][0]['status'], 'skipped-gate')
+
     def test_pmic_identity_mismatch_blocks_every_write(self):
         def m(sc):
             sc['pmic']['regs'][0xff] = 0x00cb

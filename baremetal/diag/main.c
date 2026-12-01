@@ -163,7 +163,7 @@ static void progress(const char *section, u32 done)
     p = fmt_str(p, section);
     p = fmt_str(p, "   records ");
     fmt_dec(p, done);
-    con_line(28, line, C_YELLOW);
+    con_line(27, line, C_YELLOW); /* last complete body row (y=460..475) */
 }
 
 static void capture_section(int section)
@@ -360,7 +360,7 @@ static void prep_progress(u32 done, u32 total)
     p = fmt_dec(p, done);
     *p++ = '/';
     fmt_dec(p, total);
-    con_line(28, line, C_YELLOW);
+    con_line(27, line, C_YELLOW); /* last complete body row (y=460..475) */
 }
 
 static bool run_export(int checkpoint, int cycles, bool with_pages)

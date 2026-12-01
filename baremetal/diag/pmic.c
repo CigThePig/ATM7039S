@@ -72,9 +72,15 @@ bool pmic_bus_ready(void)
     bus_checked = true;
     int s0, s1, s2;
     u32 en1 = hw_read(M_CMU_DEVCLKEN1, &s0);
+    /* A disabled or unverified peripheral bus can hang rather than raise an abort.
+     * Never probe controller registers until the clock gate has been verified open. */
+    if (s0 != ST_OK || !(en1 & (1u << 15)))
+        return false;
     u32 ctl = hw_read(M_I2C1_CTL, &s1);
+    if (s1 != ST_OK || !(ctl & 0x80u))
+        return false;
     u32 div = hw_read(M_I2C1_CLKDIV, &s2);
-    bus_ok = s0 == ST_OK && s1 == ST_OK && s2 == ST_OK && (en1 >> 15) & 1u && (ctl & 0x80u) && div != 0;
+    bus_ok = s2 == ST_OK && div != 0;
     return bus_ok;
 }
 
