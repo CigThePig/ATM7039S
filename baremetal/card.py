@@ -395,7 +395,7 @@ def collect(args, ask=input):
                   time=datetime.datetime.now().astimezone().isoformat(timespec='seconds'))
     try:
         import decode_capture
-        best, dec = decode_capture.decode([media])
+        best, dec = decode_capture.decode([media], progress=True)
     except ImportError as e:
         raise Stop(f'The decoder needs OpenCV and zxing-cpp ({e}). Start the tool with ATM7039S-BareMetal.cmd, '
                    'which installs them into a private folder, or: pip install -r requirements-baremetal-host.txt')
@@ -423,6 +423,7 @@ def collect(args, ask=input):
     (work / 'observation-record.txt').write_text(obs.read_text(encoding='utf-8', errors='replace') if obs else
                                                  template, encoding='utf-8')
     report['observation_record'] = 'filled by the operator' if obs else 'TEMPLATE ONLY (not filled in)'
+    print('Packaging verified evidence ZIP...', flush=True)
     zdir = Path(args.zip_dir) if args.zip_dir else Path.home() / 'Downloads'
     zdir.mkdir(parents=True, exist_ok=True)
     zpath = zdir / f'ATM7039S-diag2-results-{stamp}.zip'
