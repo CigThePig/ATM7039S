@@ -9,6 +9,15 @@ Changes exactly one file on the card: /uImage on the BATOCERA boot partition. No
     python baremetal/card.py restore
     python baremetal/card.py collect --media FOLDER    # decode photos/videos, compare, write the evidence ZIP
     python baremetal/card.py prepare-part3 --profile R|L0|L1|L2 [--package ZIP|DIR]   # PR #12 part 3 profiles
+    python baremetal/card.py approve-recovery [--package ZIP|DIR]    # PR #12 part 4: owner approves the RQ image
+    python baremetal/card.py prepare-recovery [--package ZIP|DIR]    # PR #12 part 4: install the RQ image
+
+Part 4 recovery qualification (corrective image, diagnostics rcv-diag-1): approve-recovery compares the downloaded
+recovery-only package (atm7039s-recovery-qualification.zip) with the INACTIVE request
+baremetal/recovery/approval-request-rq.json (exact uImage SHA-256, profile R, no payload in the stage descriptor),
+shows what would be approved and, only after the owner types the confirmation shown, adds that one entry to
+approvals.json. It cannot approve L0, L1 or L2. prepare-recovery is prepare-part3 for that package only, so the
+historical Part 3 R image (physically tested, build r3-072b7b9f1b82a) and the new image cannot be confused.
 
 prepare-part3 (PR #12 part 3): verifies every boot file of the chosen profile against the package manifest, then
 REFUSES unless baremetal/recovery/approvals.json names that profile and every file SHA-256 exactly (empty in Part 3:
@@ -74,6 +83,10 @@ PART3_PROFILES = ('R', 'L0', 'L1', 'L2')
 PART3_APPROVALS = HERE / 'recovery' / 'approvals.json'
 PART3_PACKAGE = 'atm7039s-part3-profiles-NOT-FOR-PHYSICAL-EXECUTION.zip'
 PART3_FILES = {'R': ('uImage',), 'L0': CHECKED, 'L1': CHECKED, 'L2': CHECKED}
+# PR #12 part 4: the corrective recovery-only image is a separate package with its own inactive approval request.
+RQ_PACKAGE = 'atm7039s-recovery-qualification.zip'
+RQ_KIND = 'recovery-qualification'
+RQ_REQUEST = HERE / 'recovery' / 'approval-request-rq.json'
 
 
 class Stop(RuntimeError):
@@ -344,11 +357,16 @@ def _step(n, total, text):
     print(f'[{n}/{total}] {text}', flush=True)
 
 
-def load_part3_package(profile, path=None):
-    """The boot files of one profile from a Part 3 package (CI artifact zip or build/part3 directory), each verified
-    against the package's profiles.json. Returns (source, files dict, profile entry, manifest)."""
-    candidates = [Path(path)] if path else [ROOT / 'build' / 'part3', Path.home() / 'Downloads' / PART3_PACKAGE,
-                                             ROOT / PART3_PACKAGE]
+def load_part3_package(profile, path=None, kind='part3'):
+    """The boot files of one profile from a Part 3 package (CI artifact zip or build/part3 directory) or, with
+    kind='recovery-qualification', from the Part 4 recovery-only package; each file verified against the package's
+    profiles.json. Returns (source, files dict, profile entry, manifest)."""
+    if kind == RQ_KIND:
+        candidates = [Path(path)] if path else [ROOT / 'build' / 'recovery-qualification',
+                                                 Path.home() / 'Downloads' / RQ_PACKAGE, ROOT / RQ_PACKAGE]
+    else:
+        candidates = [Path(path)] if path else [ROOT / 'build' / 'part3', Path.home() / 'Downloads' / PART3_PACKAGE,
+                                                 ROOT / PART3_PACKAGE]
     for c in candidates:
         if c.is_dir() and (c / 'profiles.json').is_file():
             read = lambda name, c=c: (c / name).read_bytes()  # noqa: E731
@@ -362,6 +380,10 @@ def load_part3_package(profile, path=None):
         else:
             continue
         man = json.loads(read('profiles.json'))
+        if (man.get('package') == RQ_KIND) != (kind == RQ_KIND):
+            if path:
+                raise Stop(f'{c}: this is a {man.get("package") or "part3"} package; use the matching menu option')
+            continue
         entry = next((p for p in man['profiles'] if p['id'] == profile and p.get('built')), None)
         if entry is None:
             raise Stop(f'{c}: profile {profile} is not in this package')
@@ -378,9 +400,73 @@ def load_part3_package(profile, path=None):
             raise Stop('the profile uImage header is not the expected legacy kernel header')
         if img[64 + 0x400:64 + 0x408] != b'A7RCVDSC':
             raise Stop('the profile uImage does not start with the recovery stage (descriptor missing)')
+        if kind == RQ_KIND:
+            check_recovery_only(img)
         return c, files, entry, man
+    if kind == RQ_KIND:
+        raise Stop(f'No recovery qualification package found. Download "{RQ_PACKAGE[:-4]}" from the pull request\'s '
+                   'GitHub Actions run into your Downloads folder (or pass --package PATH).')
     raise Stop(f'No Part 3 package found. Download "{PART3_PACKAGE[:-4]}" from the pull request\'s GitHub Actions '
                'run into your Downloads folder (or pass --package PATH).')
+
+
+def check_recovery_only(img):
+    """The stage descriptor of a recovery-only image: magic, version 1, profile code 1 (R), payload kind 0."""
+    d = img[64 + 0x400:64 + 0x400 + 20]
+    if d[:8] != b'A7RCVDSC' or struct.unpack('<III', d[8:20]) != (1, 1, 0):
+        raise Stop('the image is not a recovery-only profile R image (descriptor profile/payload); refusing')
+
+
+def recovery_request():
+    try:
+        req = json.loads(RQ_REQUEST.read_text(encoding='utf-8'))
+    except (OSError, ValueError) as e:
+        raise Stop(f'approval request {RQ_REQUEST} unreadable: {e}')
+    if req.get('profile') != 'R' or req.get('files') != ['uImage'] or req.get('package') != RQ_KIND:
+        raise Stop('the approval request is not a profile R recovery-only request; refusing')
+    return req
+
+
+def approve_recovery(args, ask=input, today=None):
+    """Owner approval of the exact corrective recovery image. Writes one entry to approvals.json, nothing else."""
+    total = 4
+    _step(1, total, 'reading the approval request (baremetal/recovery/approval-request-rq.json) ...')
+    req = recovery_request()
+    _step(2, total, 'verifying the downloaded recovery qualification package ...')
+    source, files, entry, man = load_part3_package('R', getattr(args, 'package', None), kind=RQ_KIND)
+    digest = hashlib.sha256(files['uImage']).hexdigest()
+    print(f'  package {source}\n  package build {man["build_identity"]}, recovery build '
+          f'{man["recovery"]["build_identity"]}, diagnostics {man.get("diagnostic_format")}')
+    print(f'  uImage {len(files["uImage"])} bytes  {digest}')
+    if digest != req['uImage'] or len(files['uImage']) != req['uImage_size'] or \
+            man['recovery']['build_identity'] != req['recovery_build']:
+        raise Stop('The downloaded image is NOT the one named in the approval request (SHA-256, size or build differ). '
+                   'Download the artifact of the matching GitHub Actions run. Nothing was changed.')
+    if part3_approval('R', files):
+        print('  This exact image is already approved. Nothing was changed.')
+        return None
+    _step(3, total, 'owner confirmation ...')
+    print('\n  You are about to approve PHYSICAL EXECUTION of exactly this recovery-only image (profile R, no Linux):\n'
+          f'    recovery build {req["recovery_build"]}  ({req["diagnostic_format"]})\n    uImage SHA-256 {digest}\n'
+          f'  for: {req["experiment"]}, following {req["procedure"]}.\n'
+          '  This does not approve any Linux profile (L0, L1, L2) or any other image.')
+    code = 'APPROVE ' + digest[:8]
+    answer = ask(f'  Type  {code}  to approve, or press Enter to cancel: ').strip()
+    if answer != code:
+        raise Stop('Not approved. Nothing was changed.')
+    _step(4, total, 'recording the approval in baremetal/recovery/approvals.json ...')
+    doc = json.loads(PART3_APPROVALS.read_text(encoding='utf-8'))
+    rec = dict(profile='R', uImage=digest, approved_by='owner', date=today or datetime.date.today().isoformat(),
+               experiment=req['experiment'], procedure=req['procedure'], package=RQ_KIND,
+               package_build=man['build_identity'], recovery_build=req['recovery_build'],
+               recorded_with='ATM7039S-BareMetal.cmd approve-recovery')
+    doc.setdefault('approvals', []).append(rec)
+    tmp = PART3_APPROVALS.with_suffix('.partial')
+    tmp.write_text(json.dumps(doc, indent=1) + '\n', encoding='utf-8')
+    os.replace(tmp, PART3_APPROVALS)
+    print(f'\nAPPROVED (on this computer only): profile R, uImage {digest}.\nNext: choose option 7 to prepare the '
+          'spare card, then follow baremetal/recovery/PHYSICAL-TEST-GUIDE.md.')
+    return rec
 
 
 def part3_approval(profile, files):
@@ -393,15 +479,17 @@ def part3_approval(profile, files):
     return None
 
 
-def prepare_part3(args, ask=input, inventory=None, raw=None):
+def prepare_part3(args, ask=input, inventory=None, raw=None, kind='part3'):
     total = 9
-    profile = args.profile
+    profile = 'R' if kind == RQ_KIND else args.profile
     if profile not in PART3_PROFILES:
         profile = ask('Profile to install (R, L0, L1 or L2): ').strip().upper()
         if profile not in PART3_PROFILES:
             raise Stop('No valid profile chosen. Nothing was changed.')
     _step(1, total, f'verifying the Part 3 package for profile {profile} ...')
-    source, files, entry, man = load_part3_package(profile, getattr(args, 'package', None))
+    source, files, entry, man = load_part3_package(profile, getattr(args, 'package', None), kind=kind)
+    if kind != RQ_KIND and profile == 'R':
+        print('  NOTE: this is the Part 3 profile R image. The corrective recovery qualification image is option 7.')
     print(f'  package {source}\n  build {man["build_identity"]}, recovery {man["recovery"]["build_identity"]}, '
           f'confirmation window {man["recovery"]["timeout_ms"] // 1000} s')
     print(f'  profile {profile}: {entry.get("name")}\n  purpose: {entry.get("purpose")}')
@@ -424,7 +512,8 @@ def prepare_part3(args, ask=input, inventory=None, raw=None):
     raw_rows = ([dict(file='raw boot region', status='SKIPPED', detail='--skip-raw-check')] if args.skip_raw_check
                 else check_raw(raw if raw is not None else raw_head(found)))
     record = base_record('prepare-part3', found)
-    record.update(profile=profile, package=str(source), build_identity=man['build_identity'], approval=approval,
+    record.update(profile=profile, package=str(source), package_kind=man.get('package', 'part3'),
+                  build_identity=man['build_identity'], approval=approval,
                   files={n: hashlib.sha256(d).hexdigest() for n, d in files.items()}, boot_files=rows,
                   raw_checks=raw_rows)
     problems = failed(rows) + [r for r in raw_rows if r['status'] not in ('PASS', 'SKIPPED')]
@@ -463,7 +552,8 @@ def prepare_part3(args, ask=input, inventory=None, raw=None):
     _step(9, total, 'writing the preparation log ...')
     path, digest = write_log('prepare', record)
     print(f'\nDONE. Profile {profile} is installed on the spare card ({", ".join(files)} replaced, originals backed up '
-          f'in {backup_dir}).\nPreparation log: {path}\nLog SHA-256: {digest}\nFollow baremetal/recovery/README.md for '
+          f'in {backup_dir}).\nPreparation log: {path}\nLog SHA-256: {digest}\nFollow '
+          f'{"baremetal/recovery/PHYSICAL-TEST-GUIDE.md" if kind == RQ_KIND else "baremetal/recovery/README.md"} for '
           'the experiment. Eject the card before taking it out.')
     return record
 
@@ -643,16 +733,19 @@ def menu(ask=input, out=print):
           '  2  Restore the spare card (put the original uImage back, then re-check the boot region)\n'
           '  3  Check the spare card\n'
           '  4  Decode the photos/videos and build the results ZIP (diag-2 and Part 3)\n'
-          '  5  Prepare a PR #12 part 3 experiment profile (R, L0, L1, L2; owner approval of the exact build required)\n')
-    return {'1': 'prepare', '2': 'restore', '3': 'check', '4': 'collect', '5': 'prepare-part3'}.get(
-        ask('Choose 1, 2, 3, 4 or 5: ').strip())
+          '  5  Prepare a PR #12 part 3 experiment profile (R, L0, L1, L2; owner approval of the exact build required)\n'
+          '  6  Approve the corrective recovery qualification image (owner only; exact SHA-256; profile R only)\n'
+          '  7  Prepare the spare card with the corrective recovery qualification image (after option 6)\n')
+    return {'1': 'prepare', '2': 'restore', '3': 'check', '4': 'collect', '5': 'prepare-part3',
+            '6': 'approve-recovery', '7': 'prepare-recovery'}.get(ask('Choose 1, 2, 3, 4, 5, 6 or 7: ').strip())
 
 
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.split('\n')[0])
-    p.add_argument('command', nargs='?', choices=('prepare', 'restore', 'check', 'collect', 'prepare-part3'))
+    p.add_argument('command', nargs='?', choices=('prepare', 'restore', 'check', 'collect', 'prepare-part3',
+                                                  'approve-recovery', 'prepare-recovery'))
     p.add_argument('--profile', choices=PART3_PROFILES, help='prepare-part3: R, L0, L1 or L2')
-    p.add_argument('--package', help='prepare-part3: the Part 3 artifact zip or build/part3 directory')
+    p.add_argument('--package', help='prepare-part3/approve-recovery/prepare-recovery: the artifact zip or build directory')
     p.add_argument('--payload', choices=PAYLOADS, default='diag2-full',
                    help='prepare: which reviewed image to install (default diag2-full)')
     p.add_argument('--media', help='collect: folder with the photos/videos (default Downloads\\ATM7039S-diag2-media)')
@@ -681,6 +774,10 @@ def main(argv=None):
             collect(a)
         elif command == 'prepare-part3':
             prepare_part3(a)
+        elif command == 'approve-recovery':
+            approve_recovery(a)
+        elif command == 'prepare-recovery':
+            prepare_part3(a, kind=RQ_KIND)
         else:
             print('Nothing chosen.')
             return 2

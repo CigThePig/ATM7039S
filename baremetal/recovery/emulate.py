@@ -62,7 +62,19 @@ TIMEOUT_S = 600
 
 
 class KeyPmic(d2.Pmic):
-    """diag-2 PMIC register file; SYS_CTL2 bit 15 follows the operator timeline at the current modelled time."""
+    """diag-2 PMIC register file; SYS_CTL2 bit 15 follows the operator timeline at the current modelled time.
+
+    ``pending_model`` (scenario key) adds the ATC2603C SYS_CTL2 pending flags as DECLARED from source, not observed:
+      None            bit 15 only (the Part 3 model: the pending bits never change).
+      'atc2603c'      bit 2 (ONOFF_PRESS_PD, key-down pending) latches at the start of every press that begins
+                      after power-on (t > 0); bit 14 (SHORT_PRESS) latches at the release of a press shorter than
+                      ``long_press_ms``; bit 13 (LONG_PRESS) latches once a press reaches ``long_press_ms``. All three
+                      are write-1-to-clear (vendor atc260x-onoff.c `pnd_reg_w1c_bm`, mainline atc260x-onkey.c); the
+                      stage never writes SYS_CTL2, so they stay set. A press held from power-on (starting at t <= 0)
+                      does not set bit 2, consistent with OBS-003 (0x2680, bit 2 clear after a held power-on).
+      'atc2603c-kdwn-only'  bit 2 only (isolates the key-down pending flag).
+    The thresholds and the exact latch instants are not physically measured; tests use several variants.
+    """
 
     def __init__(self, sc, clock):
         p = sc['pmic']
@@ -70,8 +82,26 @@ class KeyPmic(d2.Pmic):
         self.clock = clock
         self.keys = [tuple(k) for k in sc.get('keys', ())]
         self.ctl2_invalid = [tuple(k) for k in sc.get('ctl2_invalid', ())]     # windows where config bits change
+        self.ctl2_invalid_bits = sc.get('ctl2_invalid_bits', 0x0080)
         self.ctl2_nack = [tuple(k) for k in sc.get('ctl2_nack', ())]           # windows where reg 2 NACKs
+        self.pending_model = sc.get('pending_model')
+        self.long_press_ms = sc.get('long_press_ms', 1000.0)
+        self.kdwn_delay_ms = sc.get('kdwn_delay_ms', 0.0)
         self.key_reads = []
+
+    def pending(self, t):
+        if not self.pending_model:
+            return 0
+        v = 0
+        for a, b in self.keys:
+            if a > 0 and a + self.kdwn_delay_ms <= t:
+                v |= 0x0004
+            if self.pending_model == 'atc2603c':
+                if a + self.long_press_ms <= t and b - a >= self.long_press_ms:
+                    v |= 0x2000
+                if b <= t and b - a < self.long_press_ms and a > 0:
+                    v |= 0x4000
+        return v
 
     def read(self, reg):
         if reg == 0x02:
@@ -79,15 +109,37 @@ class KeyPmic(d2.Pmic):
             if any(a <= t < b for a, b in self.ctl2_nack):
                 self.key_reads.append((t, None))
                 return None
-            v = self.regs[2] & 0x7fff
+            v = (self.regs[2] & 0x7fff) | self.pending(t)
             if any(a <= t < b for a, b in self.keys):
                 v |= 0x8000
             if any(a <= t < b for a, b in self.ctl2_invalid):
-                v ^= 0x0080
+                v ^= self.ctl2_invalid_bits
             self.key_reads.append((t, v))
             self.log.append(('r', reg, v))
             return v
         return super().read(reg)
+
+
+RING_ENTRY = struct.Struct('<IIIHHHHBBBBBBH')     # main.c struct key_sample (rcv-diag-1, 28 bytes)
+RING_FIELDS = ('seq', 't0', 'ms', 'raw', 'ref', 'cfg', 'diff', 'status', 'flags', 'state_before', 'state_after',
+               'invalid_run', 'klass', 'pending')
+DIAG_FIELDS = ('final_class', 'final_status', 'final_seq', 'last_status', 'have_raw', 'last_raw', 'ref', 'have_ref',
+               'last_diff', 'diff_or', 'ref_tested', 'pending_initial', 'pending_rose', 'legacy_mask_diffs',
+               'press_raw', 'release_raw', 'press_ms', 'press_samples')
+
+
+def read_diagnostics(uc, sym, size):
+    """The stage's RAM-only sample ring and summary (rcv-diag-1), when the image has them (the tested r3 does not)."""
+    if 'key_ring' not in sym or 'rcv_diag' not in sym:
+        return None
+    n = struct.unpack('<I', bytes(uc.mem_read(sym['key_ring_count'], 4)))[0]
+    cap = size['key_ring'] // RING_ENTRY.size
+    raw = bytes(uc.mem_read(sym['key_ring'], cap * RING_ENTRY.size))
+    avail = min(n, cap)
+    entries = [dict(zip(RING_FIELDS, RING_ENTRY.unpack_from(raw, ((n - avail + i) % cap) * RING_ENTRY.size)))
+               for i in range(avail)]
+    d = struct.unpack(f'<{len(DIAG_FIELDS)}I', bytes(uc.mem_read(sym['rcv_diag'], 4 * len(DIAG_FIELDS))))
+    return dict(ring_capacity=cap, ring_count=n, ring=entries, summary=dict(zip(DIAG_FIELDS, d)))
 
 
 def scenario(**over):
@@ -173,9 +225,16 @@ def run(image, elf, sc, snapshots=None, timeout_s=TIMEOUT_S, stop_at_handoff=Tru
     def now_ms():
         return clock_state['ms']
 
+    pokes = sorted((tuple(x) for x in sc.get('pokes', ())), key=lambda x: x[0])   # (ms, symbol, offset, u32)
+    poke_done = []
+
     def t0_read():
         clock_state['reads'] += 1
         cs = clock_state
+        while len(poke_done) < len(pokes) and cs['ms'] >= pokes[len(poke_done)][0]:
+            _, name, off, val = pokes[len(poke_done)]
+            uc.mem_write(sym[name] + off, struct.pack('<I', val & 0xffffffff))
+            poke_done.append(name)
         if t0.get('stop_at_ms') is not None and cs['ms'] >= t0['stop_at_ms']:
             cs['stopped'] = True
             return cs['value']
@@ -365,6 +424,8 @@ def run(image, elf, sc, snapshots=None, timeout_s=TIMEOUT_S, stop_at_handoff=Tru
     if payload_addr:
         payload_intact = bytes(uc.mem_read(payload_addr, payload_size)) == body[payload_off:payload_off + payload_size]
     record = bytes(uc.mem_read(REC_BASE, 0x4900)) if record_rw else None
+    sizes = {k: v[1] for k, v in syms.items()}
+    diag = read_diagnostics(uc, sym, sizes)
     res = dict(profile=sc.get('profile'), scenario=sc['name'], classification=sc['classification'], error=error,
                outcome=st['outcome'], violations=st['violations'], modelled_ms=round(now_ms(), 1),
                t0_reads=st['t0_reads'], t0_stopped=clock_state['stopped'], mmio_reads=st['mmio_reads'],
@@ -372,7 +433,8 @@ def run(image, elf, sc, snapshots=None, timeout_s=TIMEOUT_S, stop_at_handoff=Tru
                pmic_transfers=len(i2c.transfers), key_samples=len(pmic.key_reads), vbar_writes=st['vbar'],
                handoff=st['handoff'], payload_address=payload_addr, payload_intact=payload_intact,
                powered_off=pmic.powered_off, screens=len(st['screens']), wall_s=round(time.monotonic() - t_start, 1),
-               image=dict(sha256=hashlib.sha256(image).hexdigest(), name=hdr['name']))
+               image=dict(sha256=hashlib.sha256(image).hexdigest(), name=hdr['name']), diagnostics=diag,
+               key_reads=pmic.key_reads, pokes=poke_done)
     if st['handoff']:
         res['handoff_check'] = handoff_check(st['handoff'], sc)
     return res, record, st['snapshots']

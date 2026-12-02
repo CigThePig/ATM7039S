@@ -15,7 +15,15 @@
  * Profiles (RCV_PROFILE): 1 R (no Linux; a confirmed press enters an explicitly identified INERT halt that stands
  * for an unsuccessful payload), 2 L0, 3 L1 (unchanged stage, different payload), 4 L2 (adds the S0/S1 record and
  * the pre-Linux optical export). Reused unchanged from diag-2: pmic.c, timer.c (gate/EN/advance check), console.c,
- * lib.c, fdt.c and (L2) export.c with the QR encoder. */
+ * lib.c, fdt.c and (L2) export.c with the QR encoder.
+ *
+ * PR #12 part 4 correction (rcv-diag-1, after the physical experiment A failure on r3-072b7b9f1b82a): the SYS_CTL2
+ * configuration mask no longer includes the documented key-down pending bit 2; every power-key sample is kept in a
+ * RAM-only ring (RING_N entries) with its read status, raw value, configuration difference and state transition;
+ * the live screen shows the last value, read status, reference, difference and separate read-error / configuration
+ * counters; an input failure shows a diagnostic screen with the classified reason and the last 16 samples for
+ * INPUT_FAIL_HOLD_MS (bounded, confirmation already disabled, no hardware access but T0 reads) before the same
+ * single power-down. The deadline (default) power-down path is unchanged. */
 #include "rt.h"
 #include "measurements.h"
 #include "fdt.h"
@@ -41,8 +49,25 @@
 #define STALL_LIMIT      1000u         /* consecutive identical T0 samples -> timer stopped */
 #define MAX_STEP_TICKS   (2000u * T0_PER_MS)  /* > 2 s between two samples ~20 ms apart -> abnormal timer */
 #define RELEASE_WAIT_MS  10000u        /* before power-down: wait (bounded) for a held key to be released */
+/* ATC2603C SYS_CTL2 (0x02). Field roles from two independent sources (mainline Linux v6.12 atc260x-onkey.c and
+ * include/linux/mfd/atc260x/atc2603c.h; vendor s500_kernel drivers/input/keyboard/atc260x-onoff.c, which lists
+ * bits 14, 13 and 2 as the write-1-to-clear set `pnd_reg_w1c_bm` for the ATC2603C):
+ *   15 ONOFF_PRESS key level | 14 SHORT_PRESS pending | 13 LONG_PRESS pending | 12..3 configuration |
+ *   2 ONOFF_PRESS_PD key-down pending | 1 ONOFF_PRESS_INT_EN | 0 PMU_A_EN.
+ * Correction (rcv-diag-1): the tested build compared 0x1fff, which includes bit 2, a hardware-set latched status bit
+ * (reports/pr12-physical-recovery-confirmation-investigation.md). The documented pending bits are excluded from the
+ * comparison and only reported; every other non-key bit is still required to stay unchanged. The stage never
+ * writes SYS_CTL2, so a pending bit that latches stays set for the rest of the run. */
 #define CTL2_KEY         0x8000u
-#define CTL2_CONFIG      0x1fffu       /* configuration bits: must not change between samples */
+#define CTL2_PENDING     0x6004u       /* bits 14, 13, 2: documented W1C pending flags (status, not configuration) */
+#define CTL2_CONFIG      0x1ffbu       /* configuration bits: must not change between samples */
+#define CTL2_CONFIG_TESTED 0x1fffu     /* the physically tested r3-072b7b9f1b82a mask (reported for comparison) */
+_Static_assert((CTL2_KEY | CTL2_PENDING | CTL2_CONFIG) == 0xffffu, "SYS_CTL2 roles must cover all 16 bits");
+_Static_assert(!(CTL2_KEY & CTL2_PENDING) && !(CTL2_KEY & CTL2_CONFIG) && !(CTL2_PENDING & CTL2_CONFIG),
+               "SYS_CTL2 roles must be disjoint");
+#define DIAG_FORMAT      "rcv-diag-1"  /* version of the on-screen diagnostic layout and the sample ring */
+#define RING_N           256u          /* power-key sample history (~5 s at the polling period); power of two */
+#define INPUT_FAIL_HOLD_MS 3000u       /* input-failure diagnostic screen kept visible before the power-down */
 #define ZIMAGE_MAGIC     0x016f2818u
 #define DTB_ADDRESS      0x03800000u
 #define STAGE_RAM        0x00800000u
@@ -522,8 +547,127 @@ static const char *check_handoff(void)
 /* --------------------------------------------------------------------------------------- confirmation */
 enum { IN_WAIT_RELEASE, IN_ARMED, IN_PRESSING };
 enum { OUT_TIMEOUT = 1, OUT_CONFIRMED, OUT_INPUT_FAILED, OUT_TIMER_FAILED };
-static u32 input_events[8];            /* counters shown on screen and recorded: held-at-entry, bounces, ... */
-enum { EV_HELD_AT_START, EV_BOUNCE, EV_TOO_LONG, EV_INVALID, EV_PRESSES, EV_SAMPLES, EV_CONFIG_CHANGE, EV_LATE };
+static u32 input_events[16];           /* counters shown on screen and recorded: held-at-entry, bounces, ... */
+enum { EV_HELD_AT_START, EV_BOUNCE, EV_TOO_LONG, EV_INVALID, EV_PRESSES, EV_SAMPLES, EV_CONFIG_CHANGE, EV_LATE,
+       EV_READ_ERROR, EV_UNAVAILABLE };
+
+/* Failure / event classification (rcv-diag-1). Per sample (ring entries) and for the whole confirmation window
+ * (rcv_diag.final_class). Diagnostic only: the confirmation decisions below do not read any of it. */
+enum { FC_NONE = 0, FC_BUS_UNAVAILABLE, FC_IDENTITY, FC_READ_FAILURE, FC_CONFIG_CHANGE, FC_TIMER_STOPPED,
+       FC_TIMER_JUMP, FC_DEADLINE, FC_PRESS_SHORT, FC_PRESS_LONG, FC_ACCEPTED, FC_ITERATION_CAP, FC_COUNT };
+static const char *const FC_NAME[FC_COUNT] = {
+    "none", "PMIC bus (I2C1) unavailable", "PMIC identity not established", "PMIC read failure",
+    "unexpected SYS_CTL2 configuration change", "timer stopped", "timer jumped", "confirmation deadline expired",
+    "press rejected: too short", "press rejected: too long", "confirmation accepted",
+    "iteration cap reached (time base not trusted)"};
+
+static const char *const FC_SHORT[FC_COUNT] = {"ok", "BUS N/A", "NO PMIC ID", "READ FAIL", "CONFIG CHANGE",
+                                               "TIMER STOP", "TIMER JUMP", "deadline", "too short", "too long",
+                                               "ACCEPTED", "ITER CAP"};
+
+static const char *fc_name(u32 c)
+{
+    return c < FC_COUNT ? FC_NAME[c] : "UNKNOWN (diagnostic state inconsistent)";
+}
+
+static const char *st_name(u32 st)
+{
+    static const char *const n[] = {"OK", "UNDEF", "DABORT", "SKIP_GATE", "SKIP_PROF", "TIMEOUT", "NACK",
+                                    "INVALID", "SKIP_DEP", "TRUNC", "NOT_RCHD"};
+    return st < sizeof(n) / sizeof(n[0]) ? n[st] : "?";
+}
+
+/* One power-key sample (28 bytes). RAM only (stage .bss), never written anywhere persistent. */
+struct key_sample {
+    u32 seq;            /* sample number since the start of the window */
+    u32 t0;             /* raw T0 count after the read */
+    u32 ms;             /* elapsed window time (ms) when the sample was processed */
+    u16 raw;            /* SYS_CTL2 exactly as read (0 when the read failed) */
+    u16 ref;            /* configuration reference (raw & CTL2_CONFIG of the first valid sample) */
+    u16 cfg;            /* raw & CTL2_CONFIG */
+    u16 diff;           /* cfg ^ ref when a reference exists and the read succeeded */
+    u8 status;          /* ST_* of the PMIC read */
+    u8 flags;           /* bit 0 read ok, 1 sample valid, 2 raw key bit set, 3 reference set, 4 key accepted */
+    u8 state_before, state_after;
+    u8 invalid_run;     /* consecutive invalid samples after this one */
+    u8 klass;           /* FC_* (FC_NONE for an ordinary sample) */
+    u16 pending;        /* raw & CTL2_PENDING (reported, never used for a decision) */
+};
+_Static_assert(sizeof(struct key_sample) == 28, "ring entry layout");
+struct key_sample key_ring[RING_N];            /* global: the isolated emulator reads it by symbol */
+u32 key_ring_count;                            /* total samples written; slot = count & (RING_N - 1) */
+struct rcv_diag {
+    u32 final_class, final_status, final_seq;  /* why the window ended */
+    u32 last_status, have_raw, last_raw;       /* most recent read status, last successfully read value */
+    u32 ref, have_ref, last_diff, diff_or;     /* reference, latest difference, union of every difference */
+    u32 ref_tested;                            /* reference under the tested 0x1fff mask (comparison only) */
+    u32 pending_initial, pending_rose;         /* pending bits at the first good read, bits seen rising 0 -> 1 */
+    u32 legacy_mask_diffs;                     /* samples the tested 0x1fff mask would have rejected */
+    u32 press_raw, release_raw, press_ms, press_samples;
+};
+struct rcv_diag rcv_diag;
+
+static void ring_put(u32 seq, u32 t, int st, u16 raw, u16 ref, bool have_ref, bool read_ok, bool valid, bool key,
+                     int before, int after, u32 run, u32 klass)
+{
+    struct key_sample *e = &key_ring[key_ring_count & (RING_N - 1u)];
+    e->seq = seq;
+    e->t0 = timer_now();
+    e->ms = t;
+    e->raw = read_ok ? raw : 0;
+    e->ref = ref;
+    e->cfg = read_ok ? raw & CTL2_CONFIG : 0;
+    e->diff = read_ok && have_ref ? (u16)((raw & CTL2_CONFIG) ^ ref) : 0;
+    e->status = (u8)st;
+    e->flags = (u8)((read_ok ? 1 : 0) | (valid ? 2 : 0) | (read_ok && (raw & CTL2_KEY) ? 4 : 0) | (have_ref ? 8 : 0) |
+                    (key ? 16 : 0));
+    e->state_before = (u8)before;
+    e->state_after = (u8)after;
+    e->invalid_run = (u8)(run > 255 ? 255 : run);
+    e->klass = (u8)klass;
+    e->pending = read_ok ? raw & CTL2_PENDING : 0;
+    key_ring_count++;
+}
+
+static void finish(u32 klass, u32 st, u32 seq)
+{
+    rcv_diag.final_class = klass;
+    rcv_diag.final_status = st;
+    rcv_diag.final_seq = seq;
+}
+
+static void draw_diag_lines(void)
+{
+    char *p = fmt_str(line, "samples ");
+    p = fmt_dec(p, input_events[EV_SAMPLES]);
+    p = fmt_str(p, "  bounces ");
+    p = fmt_dec(p, input_events[EV_BOUNCE]);
+    p = fmt_str(p, "  too long ");
+    p = fmt_dec(p, input_events[EV_TOO_LONG]);
+    p = fmt_str(p, "  invalid ");
+    p = fmt_dec(p, input_events[EV_INVALID]);
+    p = fmt_str(p, " = read err ");
+    p = fmt_dec(p, input_events[EV_READ_ERROR] + input_events[EV_UNAVAILABLE]);
+    p = fmt_str(p, " + cfg chg ");
+    fmt_dec(p, input_events[EV_CONFIG_CHANGE]);
+    con_line(24, line, C_GREY);
+    p = fmt_str(line, "CTL2 ");
+    p = rcv_diag.have_raw ? fmt_hex(p, rcv_diag.last_raw, 4) : fmt_str(p, "----");
+    p = fmt_str(p, " read ");
+    p = fmt_str(p, st_name(rcv_diag.last_status));
+    p = fmt_str(p, " key ");
+    p = fmt_str(p, rcv_diag.have_raw && (rcv_diag.last_raw & CTL2_KEY) ? "DOWN" : "up");
+    p = fmt_str(p, "  ref ");
+    p = rcv_diag.have_ref ? fmt_hex(p, rcv_diag.ref, 4) : fmt_str(p, "----");
+    p = fmt_str(p, " diff ");
+    p = fmt_hex(p, rcv_diag.last_diff, 4);
+    p = fmt_str(p, "  pend ");
+    p = fmt_hex(p, rcv_diag.have_raw ? rcv_diag.last_raw & CTL2_PENDING : 0, 4);
+    p = fmt_str(p, "  run ");
+    p = fmt_dec(p, key_ring_count ? key_ring[(key_ring_count - 1u) & (RING_N - 1u)].invalid_run : 0);
+    fmt_str(p, "/5");
+    con_line(25, line, rcv_diag.last_diff || rcv_diag.last_status ? C_ORANGE : C_GREY);
+}
 
 static void draw_countdown(u32 remaining_s, int state, bool key)
 {
@@ -536,15 +680,109 @@ static void draw_countdown(u32 remaining_s, int state, bool key)
                   : state == IN_ARMED ? "ARMED: press POWER briefly once to confirm"
                   : "POWER key pressed - release it to confirm";
     con_line(23, s, state == IN_ARMED ? C_GREEN : C_YELLOW);
+    draw_diag_lines();
+}
+
+/* Up to `rows` most recent ring entries as text rows starting at `row0` (oldest first). Indices are masked, so an
+ * inconsistent count can only select wrong entries, never memory outside the ring. */
+static void draw_ring(int row0, int rows)
+{
+    con_line(row0 - 1, " seq     ms read     CTL2 diff pend  key   st  run class", C_CYAN);
+    u32 n = key_ring_count;
+    u32 avail = n < RING_N ? n : RING_N;
+    u32 show = avail < (u32)rows ? avail : (u32)rows;
+    static const char st_c[] = "WAP";
+    for (u32 i = 0; i < show; i++) {
+        const struct key_sample *e = &key_ring[(n - show + i) & (RING_N - 1u)];
+        char *p = line;
+        u32 seq = e->seq % 10000u;
+        for (u32 d = 1000; d > 1 && seq < d; d /= 10)
+            *p++ = ' ';
+        p = fmt_dec(p, seq);
+        *p++ = ' ';
+        u32 ms = e->ms % 1000000u;
+        for (u32 d = 100000; d > 1 && ms < d; d /= 10)
+            *p++ = ' ';
+        p = fmt_dec(p, ms);
+        *p++ = ' ';
+        const char *sn = st_name(e->status);
+        p = fmt_str(p, sn);
+        u32 len = 0;
+        while (sn[len]) len++;
+        for (; len < 9; len++)
+            *p++ = ' ';
+        p = fmt_hex(p, e->raw, 4);
+        *p++ = ' ';
+        p = fmt_hex(p, e->diff, 4);
+        *p++ = ' ';
+        p = fmt_hex(p, e->pending, 4);
+        p = fmt_str(p, e->flags & 4 ? "  DOWN " : "  up   ");
+        *p++ = e->state_before < 3 ? st_c[e->state_before] : '?';
+        *p++ = '>';
+        *p++ = e->state_after < 3 ? st_c[e->state_after] : '?';
+        p = fmt_str(p, "  ");
+        p = fmt_dec(p, e->invalid_run);
+        p = fmt_str(p, e->invalid_run < 10 ? "   " : "  ");
+        const char *c = e->klass == FC_NONE ? (e->flags & 2 ? "ok" : "INVALID")
+                      : e->klass < FC_COUNT ? FC_SHORT[e->klass] : "UNKNOWN";
+        u32 room = (u32)(line + 79 - p);
+        for (u32 k = 0; c[k] && k < room; k++)
+            *p++ = c[k];
+        *p = 0;
+        con_line(row0 + (int)i, line, e->flags & 2 ? C_WHITE : C_ORANGE);
+    }
+}
+
+/* Software-triggered failure of the confirmation window: confirmation is already over (the loop has returned),
+ * nothing can re-arm it, and this function makes no hardware access other than T0 reads (tb_wait) and
+ * framebuffer stores. The hold is bounded by tb_wait's own iteration cap and is skipped when the time base is
+ * not trusted (timer failures go straight to the existing power-down). Never returns to the confirmation loop. */
+static void failure_screen(u32 hold_ms)
+{
+    con_status("CONFIRMATION FAILED - INPUT DISABLED - Linux NOT started - power-off follows", C_RED);
+    con_clear_body();
+    fb_text(16, 32, "INPUT FAILURE", C_RED, C_BLACK, 3, 3);
+    char *p = fmt_str(line, DIAG_FORMAT);
+    p = fmt_str(p, "  recovery build ");
+    p = fmt_str(p, BUILD_ID);
+    p = fmt_str(p, "  profile ");
+    fmt_str(p, PROFILE_NAME[RCV_PROFILE]);
+    con_line(3, line, C_GREY);
+    p = fmt_str(line, "REASON: ");
+    fmt_str(p, fc_name(rcv_diag.final_class));
+    con_line(4, line, C_YELLOW);
+    p = fmt_str(line, "last read ");
+    p = fmt_str(p, st_name(rcv_diag.final_status));
+    p = fmt_str(p, " at sample ");
+    p = fmt_dec(p, rcv_diag.final_seq);
+    p = fmt_str(p, "  last good CTL2 ");
+    p = rcv_diag.have_raw ? fmt_hex(p, rcv_diag.last_raw, 4) : fmt_str(p, "----");
+    p = fmt_str(p, "  ref ");
+    p = rcv_diag.have_ref ? fmt_hex(p, rcv_diag.ref, 4) : fmt_str(p, "----");
+    p = fmt_str(p, "  diff ");
+    p = fmt_hex(p, rcv_diag.last_diff, 4);
+    p = fmt_str(p, " (all ");
+    p = fmt_hex(p, rcv_diag.diff_or, 4);
+    fmt_str(p, ")");
+    con_line(5, line, C_WHITE);
     p = fmt_str(line, "samples ");
     p = fmt_dec(p, input_events[EV_SAMPLES]);
-    p = fmt_str(p, "  bounces ");
-    p = fmt_dec(p, input_events[EV_BOUNCE]);
-    p = fmt_str(p, "  too long ");
-    p = fmt_dec(p, input_events[EV_TOO_LONG]);
-    p = fmt_str(p, "  invalid ");
-    fmt_dec(p, input_events[EV_INVALID]);
-    con_line(24, line, C_GREY);
+    p = fmt_str(p, "  read err ");
+    p = fmt_dec(p, input_events[EV_READ_ERROR]);
+    p = fmt_str(p, "  unavailable ");
+    p = fmt_dec(p, input_events[EV_UNAVAILABLE]);
+    p = fmt_str(p, "  cfg chg ");
+    p = fmt_dec(p, input_events[EV_CONFIG_CHANGE]);
+    p = fmt_str(p, "  pend start ");
+    p = fmt_hex(p, rcv_diag.pending_initial, 4);
+    p = fmt_str(p, " rose ");
+    fmt_hex(p, rcv_diag.pending_rose, 4);
+    con_line(6, line, C_WHITE);
+    draw_ring(8, 16);
+    con_line(25, "Photograph this screen. Then: no action needed - the stage powers off once.", C_YELLOW);
+    con_line(26, "EXPERIMENTAL - NOT APPROVED FOR PHYSICAL EXECUTION WITHOUT OWNER APPROVAL", C_ORANGE);
+    if (hold_ms && tb_fault == TB_OK)
+        tb_wait(hold_ms);
 }
 
 static int wait_for_confirmation(void)
@@ -554,40 +792,75 @@ static int wait_for_confirmation(void)
     bool released_known = false;
     u16 config = 0;
     bool have_config = false;
-    u32 shown = 0xffffffffu;
+    u32 shown = 0xffffffffu, shown_events = 0xffffffffu, shown_raw = 0xffffffffu, shown_status = 0xffffffffu;
     int last_state = -1;
     bool last_key = false;
     u32 max_iter = (RCV_TIMEOUT_MS / POLL_MS) * 8u + 1000u;
     if (!pmic_bus_ready() || !pmic_identified()) {          /* bus not ready or not the identified PMIC */
         input_events[EV_INVALID]++;
+        input_events[EV_UNAVAILABLE]++;
+        finish(pmic_bus_ready() ? FC_IDENTITY : FC_BUS_UNAVAILABLE, pmic_bus_ready() ? ST_SKIP_DEPENDENCY
+                                                                                     : ST_SKIP_GATE, 0);
         return OUT_INPUT_FAILED;
     }
     for (u32 it = 0; it < max_iter; it++) {
-        if (tb_sample() != TB_OK)
+        if (tb_sample() != TB_OK) {
+            finish(tb_fault == TB_JUMP ? FC_TIMER_JUMP : FC_TIMER_STOPPED, ST_OK, it);
             return OUT_TIMER_FAILED;
+        }
         u32 t = tb_ms - start;
         if (t >= RCV_TIMEOUT_MS) {                /* the deadline wins over any input arriving at the same time */
             if (state == IN_PRESSING)
                 input_events[EV_LATE]++;
+            finish(FC_DEADLINE, rcv_diag.last_status, it);
             return OUT_TIMEOUT;
         }
+        int before = state;
+        u32 klass = FC_NONE;
         u16 v = 0;
         int st = read_ctl2(&v);
         input_events[EV_SAMPLES]++;
-        bool valid = st == ST_OK;
-        if (valid && have_config && (v & CTL2_CONFIG) != config) {
-            valid = false;
-            input_events[EV_CONFIG_CHANGE]++;
+        rcv_diag.last_status = (u32)st;
+        bool read_ok = st == ST_OK;
+        bool valid = read_ok;
+        if (read_ok) {
+            if (!rcv_diag.have_raw)
+                rcv_diag.pending_initial = v & CTL2_PENDING;
+            else
+                rcv_diag.pending_rose |= (v & ~rcv_diag.last_raw) & CTL2_PENDING;
+            rcv_diag.have_raw = 1;
+            rcv_diag.last_raw = v;
+        } else {
+            klass = st == ST_SKIP_GATE ? FC_BUS_UNAVAILABLE : st == ST_SKIP_DEPENDENCY ? FC_IDENTITY : FC_READ_FAILURE;
+            input_events[st == ST_SKIP_GATE || st == ST_SKIP_DEPENDENCY ? EV_UNAVAILABLE : EV_READ_ERROR]++;
+        }
+        if (valid && have_config) {
+            u16 d = (u16)((v & CTL2_CONFIG) ^ config);
+            rcv_diag.last_diff = d;
+            rcv_diag.diff_or |= d;
+            if (((v ^ rcv_diag.ref_tested) & CTL2_CONFIG_TESTED) != 0)
+                rcv_diag.legacy_mask_diffs++;
+            if (d) {
+                valid = false;
+                klass = FC_CONFIG_CHANGE;
+                input_events[EV_CONFIG_CHANGE]++;
+            }
         }
         if (valid && !have_config) {
             config = v & CTL2_CONFIG;
             have_config = true;
+            rcv_diag.ref = config;
+            rcv_diag.ref_tested = v & CTL2_CONFIG_TESTED;
+            rcv_diag.have_ref = 1;
         }
         bool key = valid && (v & CTL2_KEY);
         if (!valid) {
             input_events[EV_INVALID]++;
-            if (++invalid_run >= INVALID_LIMIT)
+            if (++invalid_run >= INVALID_LIMIT) {
+                ring_put(it, t, st, v, config, have_config, read_ok, false, false, before, state, invalid_run, klass);
+                finish(klass, (u32)st, it);
                 return OUT_INPUT_FAILED;
+            }
             state = IN_WAIT_RELEASE;              /* an unreadable sample breaks any arming or press in progress */
             released_known = false;
         } else {
@@ -610,6 +883,7 @@ static int wait_for_confirmation(void)
                     state = IN_PRESSING;
                     press_start = t;
                     press_samples = 1;
+                    rcv_diag.press_raw = v;
                 }
                 break;
             case IN_PRESSING:
@@ -617,29 +891,51 @@ static int wait_for_confirmation(void)
                     press_samples++;
                     if (t - press_start > PRESS_MAX_MS) {
                         input_events[EV_TOO_LONG]++;
+                        klass = FC_PRESS_LONG;
                         state = IN_WAIT_RELEASE;  /* held: never a confirmation; a fresh release is required */
                         released_known = false;
                     }
                 } else if (t - press_start >= PRESS_MIN_MS && press_samples >= PRESS_MIN_SAMPLES) {
                     input_events[EV_PRESSES]++;
+                    rcv_diag.release_raw = v;
+                    rcv_diag.press_ms = t - press_start;
+                    rcv_diag.press_samples = press_samples;
+                    ring_put(it, t, st, v, config, have_config, read_ok, valid, key, before, state, invalid_run,
+                             FC_ACCEPTED);
+                    finish(FC_ACCEPTED, (u32)st, it);
                     return OUT_CONFIRMED;          /* a complete, bounded press-and-release before the deadline */
                 } else {
                     input_events[EV_BOUNCE]++;     /* too short: contact bounce or glitch; stay armed */
+                    klass = FC_PRESS_SHORT;
                     state = IN_ARMED;
                 }
                 break;
             }
         }
+        ring_put(it, t, st, v, config, have_config, read_ok, valid, key, before, state, invalid_run, klass);
         u32 remaining = (RCV_TIMEOUT_MS - t + 999u) / 1000u;
+        u32 events = input_events[EV_INVALID] + input_events[EV_BOUNCE] * 7u + input_events[EV_TOO_LONG] * 131u;
+        u32 raw_now = rcv_diag.have_raw ? rcv_diag.last_raw : 0x10000u;
         if (remaining != shown || state != last_state || key != last_key) {
             draw_countdown(remaining, state, key);
             shown = remaining;
             last_state = state;
             last_key = key;
+            shown_events = events;
+            shown_raw = raw_now;
+            shown_status = (u32)st;
+        } else if (events != shown_events || raw_now != shown_raw || (u32)st != shown_status) {
+            draw_diag_lines();                    /* two text rows only: the countdown and state are unchanged */
+            shown_events = events;
+            shown_raw = raw_now;
+            shown_status = (u32)st;
         }
-        if (tb_wait(POLL_MS) != TB_OK)
+        if (tb_wait(POLL_MS) != TB_OK) {
+            finish(tb_fault == TB_JUMP ? FC_TIMER_JUMP : FC_TIMER_STOPPED, ST_OK, it);
             return OUT_TIMER_FAILED;
+        }
     }
+    finish(FC_ITERATION_CAP, ST_OK, max_iter);
     return OUT_TIMER_FAILED;                      /* iteration cap: the counter cannot be trusted */
 }
 
@@ -879,15 +1175,24 @@ NORETURN void rcv_main(u32 *save)
     con_line(12, "A button held at start-up or for more than 2 s is ignored (never a start).", C_GREY);
     p = fmt_str(line, "confirmation window ");
     p = fmt_dec(p, RCV_TIMEOUT_MS / 1000u);
-    fmt_str(p, " s (fixed in this build)");
+    p = fmt_str(p, " s (fixed in this build)   diagnostics ");
+    fmt_str(p, DIAG_FORMAT);
     con_line(14, line, C_GREY);
     checkpoint(CP_R1, CP_ST_REACHED, RCV_TIMEOUT_MS, 0);
     int out = wait_for_confirmation();
-    if (out == OUT_TIMER_FAILED)
+    if (out == OUT_TIMER_FAILED) {
+        failure_screen(0);                       /* no hold: the time base is the failed component */
         power_down(tb_fault == TB_JUMP ? "Time base jumped abnormally during the countdown: Linux not started."
                                        : "Time base stopped during the countdown: Linux not started.");
-    if (out == OUT_INPUT_FAILED)
-        power_down("Power-key register unreadable or inconsistent (5 samples): Linux not started.");
+    }
+    if (out == OUT_INPUT_FAILED) {
+        failure_screen(INPUT_FAIL_HOLD_MS);      /* confirmation is over; bounded hold so the reason is filmed */
+        power_down(rcv_diag.final_class == FC_CONFIG_CHANGE
+                       ? "Power-key register configuration changed (5 consecutive samples): Linux not started."
+                   : rcv_diag.final_class == FC_READ_FAILURE
+                       ? "Power-key register read failed (5 consecutive samples): Linux not started."
+                       : "Power-key register unavailable (PMIC bus or identity): Linux not started.");
+    }
     if (out == OUT_TIMEOUT)
         power_down("No confirmation before the deadline (default action).");
     checkpoint(CP_R2, CP_ST_REACHED, input_events[EV_SAMPLES], input_events[EV_BOUNCE]);
@@ -898,6 +1203,29 @@ NORETURN void rcv_main(u32 *save)
         con_line(13, "is halted with interrupts masked. No memory or hardware fault is induced.", C_WHITE);
         con_line(15, "Qualification step: hold POWER about 10 s (PMIC reset). The recovery", C_YELLOW);
         con_line(16, "stage must start again; release the button and let it power off.", C_YELLOW);
+        char *q = fmt_str(line, "evidence ");
+        q = fmt_str(q, DIAG_FORMAT);
+        q = fmt_str(q, ": press ");
+        q = fmt_dec(q, rcv_diag.press_ms);
+        q = fmt_str(q, " ms/");
+        q = fmt_dec(q, rcv_diag.press_samples);
+        q = fmt_str(q, " samples  CTL2 at press ");
+        q = fmt_hex(q, rcv_diag.press_raw, 4);
+        q = fmt_str(q, " release ");
+        fmt_hex(q, rcv_diag.release_raw, 4);
+        con_line(18, line, C_CYAN);
+        q = fmt_str(line, "pending at start ");
+        q = fmt_hex(q, rcv_diag.pending_initial, 4);
+        q = fmt_str(q, " rose ");
+        q = fmt_hex(q, rcv_diag.pending_rose, 4);
+        q = fmt_str(q, "  read err ");
+        q = fmt_dec(q, input_events[EV_READ_ERROR]);
+        q = fmt_str(q, " cfg chg ");
+        q = fmt_dec(q, input_events[EV_CONFIG_CHANGE]);
+        q = fmt_str(q, "  old-mask rejects ");
+        fmt_dec(q, rcv_diag.legacy_mask_diffs);
+        con_line(19, line, C_CYAN);
+        draw_ring(21, 5);
         cpu_wfi_halt();
     }
     if (payload_problem)

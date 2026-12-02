@@ -1,0 +1,23 @@
+{
+ "schema_version": 1,
+ "active": false,
+ "note": "INACTIVE approval REQUEST for one exact recovery-only image. It approves nothing by itself. The owner activates it locally with ATM7039S-BareMetal.cmd approve-recovery, which re-checks the downloaded image against this SHA-256 and its descriptor (profile R, no payload) and then adds one entry to approvals.json. It can never approve L0, L1 or L2: the tool accepts only profile R without a payload.",
+ "profile": "R",
+ "package": "recovery-qualification",
+ "package_build": "rq-91293d36db673",
+ "recovery_build": "r3-4fab1e8c876d1",
+ "diagnostic_format": "rcv-diag-1",
+ "files": [
+  "uImage"
+ ],
+ "uImage": "49f113eb15018fb1c965122c51e6677ad493d544f5e4b2e562e05df11c7afeda",
+ "uImage_size": 48440,
+ "stage_sha256": "918e7cdb0a6f9dcb66b71f8707ea884886469249c24de6bfad6bd3de12505f38",
+ "experiment": "Part 4 corrective experiment RQ (phases A-D)",
+ "procedure": "baremetal/recovery/PHYSICAL-TEST-GUIDE.md",
+ "supersedes_for_testing": {
+  "recovery_build": "r3-072b7b9f1b82a",
+  "uImage": "2d211b0a745fb239ff772ba701a50b198abec318db953fcc9d3fc3babf623c46",
+  "note": "historical physically tested image; its approval is not carried over"
+ }
+}

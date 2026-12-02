@@ -1,0 +1,79 @@
+{
+ "schema_version": 1,
+ "id": "OBS-004-recovery-experiment-A",
+ "classification": "physical observation reported by the project owner (extracted video frames read by the owner); the original recordings are held locally by the owner and were NOT uploaded or analysed here",
+ "device": "original ATM7039S-based Anbernic RG35XX (same unit as OBS-003)",
+ "card": "spare Koriki v1.0 card",
+ "tool": "ATM7039S-BareMetal.cmd option 5, profile R",
+ "image": {
+  "revision": "b52ba6e7784d90e561acd9d8c4ce96f3aa44c762",
+  "part3_build": "p3-2a1a244fb5f8d",
+  "recovery_build": "r3-072b7b9f1b82a",
+  "uImage_sha256": "2d211b0a745fb239ff772ba701a50b198abec318db953fcc9d3fc3babf623c46",
+  "approval": "owner local approval for this exact image only"
+ },
+ "experiments": [
+  {
+   "id": "A-confirmation",
+   "result": "FAILED",
+   "observed": [
+    "recovery stage booted; introductory screen and profile R text visible",
+    "countdown advancing; power-key sampling active; green ARMED shown",
+    "brief POWER press",
+    "yellow arming state for about 2-3 video frames",
+    "screen completely black almost immediately afterwards",
+    "CONFIRMED and orange INERT HALT never observed"
+   ],
+   "frames": [
+    {
+     "label": "before the press",
+     "countdown_s": 10,
+     "samples": 248,
+     "bounces": 0,
+     "too_long": 0,
+     "invalid": 0,
+     "state": "ARMED"
+    },
+    {
+     "label": "immediately before the black screen",
+     "countdown_s": 10,
+     "samples": 288,
+     "bounces": 0,
+     "too_long": 0,
+     "invalid": 1,
+     "state": "POWER key released - arming"
+    }
+   ],
+   "not_established": [
+    "which invalidation condition occurred",
+    "whether the 5-sample limit was reached",
+    "whether the black screen was a PMIC power-off, a software power-down or other"
+   ]
+  },
+  {
+   "id": "control-no-input",
+   "result": "PASSED (default automatic shutdown)",
+   "observed": [
+    "normal power-on, no button after start-up",
+    "countdown progressed normally; last visible 1 s",
+    "frame with partially rendered magenta banner \"POWERING OFF (recovery default action)\" over the countdown screen",
+    "device reportedly powered off automatically"
+   ],
+   "frames": [
+    {
+     "label": "last frame before black",
+     "countdown_s": 1,
+     "samples": 698,
+     "bounces": 0,
+     "too_long": 0,
+     "invalid": 0
+    }
+   ],
+   "note": "the complete POWER OFF screen was not captured: the final framebuffer update can be visible for less than one camera frame"
+  }
+ ],
+ "media": {
+  "uploaded": false,
+  "preserve": "owner keeps the original videos"
+ }
+}

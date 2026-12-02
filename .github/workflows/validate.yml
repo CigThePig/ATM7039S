@@ -135,6 +135,8 @@ jobs:
       - run: python -m unittest discover -s tests -p test_baremetal_diag.py -v
       # PR #12 part 3 operator workflow (prepare-part3 approval gate, four-file install and restore; simulated card).
       - run: python -m unittest discover -s tests -p test_part3_operator.py -v
+      # PR #12 part 4 recovery qualification workflow (approve-recovery / prepare-recovery; simulated card).
+      - run: python -m unittest discover -s tests -p test_part4_operator.py -v
       - name: Bare-metal launcher runs without administrator rights and refuses when no spare card is present
         shell: pwsh
         run: |
@@ -261,6 +263,9 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
+        with:
+          # PR #12 part 4: the tests rebuild the physically tested recovery image from Git history (b52ba6e).
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
@@ -287,7 +292,7 @@ jobs:
       - run: python tools/part3_build.py compare build/part3 build/part3-repeat --json build/part3/reproducibility-in-job.json
       - run: python tools/part3_build.py verify --out build/part3
       - name: Recovery stage, Linux profile and operator tests (isolated emulation; synthetic scenarios)
-        run: ATM7039S_PART3_BUILD=build/part3 ATM7039S_LINUX_BUILD=build/linux python -m unittest tests.test_part3_recovery tests.test_part3_linux tests.test_part3_operator -v
+        run: ATM7039S_PART3_BUILD=build/part3 ATM7039S_LINUX_BUILD=build/linux ATM7039S_REQUIRE_HISTORY=1 python -m unittest tests.test_part3_recovery tests.test_part3_linux tests.test_part3_operator tests.test_part4_recovery_confirmation tests.test_part4_operator -v
       - name: Generic ARM emulation of L0, L1, L2 and the corrupted-record control (NOT ATM7039S validation)
         run: python tools/part3_generic_emulation.py --profiles build/part3 --json build/part3/generic-emulation.json
       - if: always()
@@ -312,3 +317,46 @@ jobs:
             build/part3/generic-emulation.json
             build/part3/generic-emulation/*/result.json
             build/part3/generic-emulation/*/kernel-log.txt
+
+  # PR #12 part 4: the corrective recovery qualification image (profile R only, diagnostics rcv-diag-1; NOT approved
+  # for physical execution). Two clean builds compared byte for byte, package verification (descriptor: profile R,
+  # no payload; the inactive approval request names this exact uImage), the physically tested image rebuilt from
+  # Git history and checked against its recorded SHA-256, and the isolated-emulation correction suite.
+  recovery-qualification:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: sudo apt-get install -y --no-install-recommends clang-18 lld-18 llvm-18
+      - run: python -m pip install -r requirements-dev.txt -r requirements-firmware.txt -r requirements-baremetal-host.txt
+      - name: Clean build 1
+        run: python baremetal/recovery/package.py build --out build/recovery-qualification
+      - name: Clean build 2 (separate output directory)
+        run: python baremetal/recovery/package.py build --out build/recovery-qualification-repeat
+      - run: python baremetal/recovery/package.py compare build/recovery-qualification build/recovery-qualification-repeat --json build/recovery-qualification/reproducibility-in-job.json
+      - run: python baremetal/recovery/package.py verify --out build/recovery-qualification
+      - name: Rebuild the physically tested image (r3-072b7b9f1b82a) from Git history
+        run: python baremetal/recovery/package.py tested --out build/recovery-tested --json build/recovery-qualification/tested-image-rebuild.json
+      - name: Correction and diagnostics (isolated emulation; declared PMIC models; synthetic scenarios)
+        run: ATM7039S_REQUIRE_HISTORY=1 python -m unittest tests.test_part4_recovery_confirmation tests.test_part4_operator -v
+      - uses: actions/upload-artifact@v4
+        with:
+          name: atm7039s-recovery-qualification
+          retention-days: 90
+          path: |
+            build/recovery-qualification/profiles.json
+            build/recovery-qualification/R/boot/
+            build/recovery-qualification/stage/rcv-R.bin
+            build/recovery-qualification/stage/rcv-R.elf
+            build/recovery-qualification/stage/rcv-R.map
+            build/recovery-qualification/stage/rcv-R.dis
+            build/recovery-qualification/stage/stage-manifest.json
+            build/recovery-qualification/PHYSICAL-TEST-GUIDE.md
+            build/recovery-qualification/approval-request-rq.json
+            build/recovery-qualification/reproducibility-in-job.json
+            build/recovery-qualification/tested-image-rebuild.json

@@ -1,6 +1,8 @@
 # ATM7039S recovery stage and Part 3 experiment profiles — operator guide
 
-**Status: implemented and validated offline (PR #12 part 3). NOTHING here is approved for physical execution.** `approvals.json` is empty; `ATM7039S-BareMetal.cmd` option 5 refuses every profile until the owner adds an approval naming one profile and the exact SHA-256 of each of its boot files (Part 4). Technical report: [reports/pr12-recovery-and-instrumented-linux.md](../../reports/pr12-recovery-and-instrumented-linux.md).
+**Status (PR #12 part 4, corrective phase 1):** experiment A ran the Part 3 image `r3-072b7b9f1b82a` on the handheld. The countdown and the default power-off worked, but a brief press after ARMED blanked the screen instead of showing INERT HALT ([OBS-004](../physical/2026-12-02-recovery-A/README.md)). The probable cause is the `SYS_CTL2` configuration mask including the documented key-down pending bit 2 (supported, **not physically confirmed**). The corrective image `rcv-diag-1` is built as a separate recovery-only package, with its own [step-by-step guide](PHYSICAL-TEST-GUIDE.md) and an **inactive** exact-hash approval request ([approval-request-rq.json](approval-request-rq.json); `ATM7039S-BareMetal.cmd` options 6 and 7). Report: [reports/pr12-physical-recovery-confirmation-investigation.md](../../reports/pr12-physical-recovery-confirmation-investigation.md). `approvals.json` stays empty in the repository; L0, L1 and L2 are not approved.
+
+Part 3 status (historical): **Status: implemented and validated offline (PR #12 part 3). NOTHING here is approved for physical execution.** `approvals.json` is empty; `ATM7039S-BareMetal.cmd` option 5 refuses every profile until the owner adds an approval naming one profile and the exact SHA-256 of each of its boot files (Part 4). Technical report: [reports/pr12-recovery-and-instrumented-linux.md](../../reports/pr12-recovery-and-instrumented-linux.md).
 
 ## What the recovery stage does (every experimental boot)
 
@@ -20,7 +22,7 @@ Hold POWER for about **10 seconds**. The PMIC's long-press reset (8 s on this un
 
 | Profile | Purpose | Replaces on the spare card | Status |
 |---|---|---|---|
-| **R** | Recovery qualification. No Linux. A confirmed press shows **INERT HALT** (orange): a deliberate halt that stands for an unsuccessful boot | `uImage` only | offline validated; awaiting physical qualification (experiment A) |
+| **R** | Recovery qualification. No Linux. A confirmed press shows **INERT HALT** (orange): a deliberate halt that stands for an unsuccessful boot | `uImage` only | r3-072b7b9f1b82a: experiment A **failed** at confirmation (default power-off passed). Corrective `rcv-diag-1` image: separate package, awaiting owner approval ([guide](PHYSICAL-TEST-GUIDE.md)) |
 | **L0** | First minimal Linux boot: unchanged Part 2 kernel, `/init` with report, heartbeat and the reviewed power-down | `uImage`, `ramdisk.img`, `kernel.dtb`, `uEnv.txt` | offline validated; needs R qualified + approval (experiment B) |
 | **L1** | L0 + kernel checkpoint markers (green tiles CP4–CP7 in the top row before the console appears) | same four files | offline validated; only if useful after L0 (experiment C) |
 | **L2** | L1 + pre-Linux snapshot and QR export, Linux diagnostics, final QR export (3 cycles), power-down | same four files | offline validated; last (experiment D) |
