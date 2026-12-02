@@ -542,6 +542,12 @@ static int wait_for_confirmation(void)
     int last_state = -1;
     bool last_key = false;
     u32 max_iter = (RCV_TIMEOUT_MS / POLL_MS) * 8u + 1000u;
+    /* The key register is trusted only from the identified PMIC (the loader's own check, SADDR == 0x00ca). */
+    u16 saddr = 0;
+    if (!pmic_bus_ready() || pmic_read(0xff, &saddr) != ST_OK || saddr != 0x00ca) {
+        input_events[EV_INVALID]++;
+        return OUT_INPUT_FAILED;
+    }
     for (u32 it = 0; it < max_iter; it++) {
         if (tb_sample() != TB_OK)
             return OUT_TIMER_FAILED;

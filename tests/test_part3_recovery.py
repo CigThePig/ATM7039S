@@ -231,9 +231,11 @@ class RecoveryExecutionTests(unittest.TestCase):
         return p
 
     def test_pmic_identity_mismatch_no_write(self):
-        res, _ = self.emu(pmic=self._pmic(rff=0x00cb))
-        self.assertEqual(res['outcome'], 'halted')
+        res, _ = self.emu(pmic=self._pmic(rff=0x00cb), keys=[(3000, 3300)])
+        self.assertEqual(res['outcome'], 'halted')          # key never trusted, power-down refused
         self.assertEqual(res['pmic_writes'], [])
+        self.assertIsNone(res['handoff'])
+        self.assertEqual(res['key_samples'], 0)
 
     def test_en_s1_clear_no_write(self):
         res, _ = self.emu(pmic=self._pmic(r01=0x004e))
