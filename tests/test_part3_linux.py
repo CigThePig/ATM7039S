@@ -9,6 +9,7 @@ import shutil
 import struct
 import subprocess
 import sys
+import tempfile
 import unittest
 import zlib
 
@@ -19,6 +20,44 @@ import diag_record  # noqa: E402
 
 BUILD = Path(os.environ.get('ATM7039S_PART3_BUILD', ROOT / 'build' / 'part3'))
 HAVE_BUILD = (BUILD / 'profiles.json').exists()
+
+
+@unittest.skipUnless(sys.platform.startswith('linux') and shutil.which('cc'), 'needs a Linux host C compiler')
+class TerminationTests(unittest.TestCase):
+    def test_compiled_shutdown_path_and_mapping_failure(self):
+        from part3_build import gen_init_headers
+
+        fixture = ROOT / 'tests' / 'fixtures' / 'part3-termination'
+        diag = ROOT / 'baremetal' / 'diag'
+        cases = {
+            0: 'still running 3 s after EN_S1', 1: 'I2C1 not ready',
+            2: 'PMIC identity not confirmed', 3: 'PMIC identity not confirmed',
+            4: 'still running 3 s after EN_S1', 5: 'POWER release not verified',
+            6: 'SYS_CTL2 read failed', 7: 'SYS_CTL2 read failed', 8: 'I2C1 became unavailable',
+            9: 'POWER release not verified', 10: 'SYS_CTL1.EN_S1 not read as 1', 11: 'ONOFF_LONG wake not enabled',
+            12: 'SYS_CTL0 write/verify failed', 13: 'SYS_CTL0 write/verify failed',
+            14: 'SYS_CTL3 write/verify failed', 15: 'SYS_CTL3 write/verify failed',
+            16: 'SYS_CTL1 write failed', 17: 'I2C1 unavailable before SYS_CTL1',
+            18: 'still running 3 s after EN_S1', 19: 'POWER release not verified',
+            20: None, 100: None, 101: None,
+        }
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            gen_init_headers(tmp)
+            exe = tmp / 'termination'
+            build = subprocess.run(
+                ['cc', '-O2', '-ffunction-sections', '-fdata-sections', '-DDIAG_PROFILE=1',
+                 '-I', fixture, '-I', tmp, '-iquote', diag / 'include', '-iquote', diag, '-I', diag / 'third_party/font8x8',
+                 fixture / 'test.c', diag / 'pmic.c', '-Wl,--gc-sections,--wrap=pmic_read,--wrap=pmic_write_verified',
+                 '-o', exe], cwd=tmp, capture_output=True, text=True,
+            )
+            self.assertEqual(build.returncode, 0, build.stderr)
+            for number, failure in cases.items():
+                with self.subTest(case=number):
+                    result = subprocess.run([exe, str(number)], cwd=tmp, capture_output=True, text=True, timeout=3)
+                    self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+                    if failure:
+                        self.assertIn('SHUTDOWN FAILED - NOT RETRIED: ' + failure, result.stdout)
 
 
 class StaticTests(unittest.TestCase):

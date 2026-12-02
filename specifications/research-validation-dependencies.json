@@ -889,6 +889,7 @@
         "evidence/linux/part3-*.json",
         "tests/test_part3_recovery.py",
         "tests/test_part3_linux.py",
+        "tests/fixtures/part3-termination/*",
         "tests/test_part3_operator.py"
       ],
       "impact": "tooling",

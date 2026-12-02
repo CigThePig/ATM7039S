@@ -18,7 +18,7 @@
  * the access (a refused address is recorded, never accessed). Driver-owned blocks (GIC, Owl timer) are never read.
  * The PMIC is reached only through the diag-2 transport; the only PMIC writes are the three termination rows.
  *
- * Backends: "atm7039s" when /proc/device-tree/compatible names actions,atm7039s; otherwise "SIMULATED" (generic ARM
+ * Backends: "atm7039s" when /proc/device-tree/compatible names the original RG35XX and ATM7039S; otherwise "SIMULATED" (generic ARM
  * emulation): the same transport code runs against an in-process model of the I2C1 controller and PMIC register
  * file, and the result is labelled SIMULATED everywhere. A simulated power-down is never reported as a power-off.
  */
@@ -36,6 +36,9 @@
 #define HEARTBEATS 3
 #define HEARTBEAT_SECONDS 10
 #define TERMINATION_COUNTDOWN 10
+#define POWER_RELEASE_MS 10000u
+#define POWER_SAMPLE_MS 100u
+#define POWER_KEY_DOWN 0x8000u
 #define CP_COLOUR 0xff00c000u
 #define FBIOGET_VSCREENINFO 0x4600
 #define FBIOGET_FSCREENINFO 0x4602
@@ -100,14 +103,21 @@ static void mono(u32 *sec, u32 *nsec)
 static __attribute__((unused)) u64 now_ns(void) { u32 s, ns; mono(&s, &ns); return (u64)s * 1000000000u + ns; }
 static u32 now_ms(void) { u32 s, ns; mono(&s, &ns); return s * 1000u + ns / 1000000u; }
 
-static int contains(const char *hay, const char *needle)
+/* Device-tree compatibles are NUL-terminated strings, not a text search. */
+static int is_original_rg35xx(const char *buf, int len)
 {
-	int n = strlen(needle);
+	int board = 0, soc = 0;
 
-	for (; *hay; hay++)
-		if (!strncmp(hay, needle, n))
-			return 1;
-	return 0;
+	for (int start = 0, end = 0; end < len; end++) {
+		if (buf[end])
+			continue;
+		if (end == start)
+			return 0;
+		board |= !strcmp(buf + start, "anbernic,rg35xx-atm7039s");
+		soc |= !strcmp(buf + start, "actions,atm7039s");
+		start = end + 1;
+	}
+	return len > 0 && !buf[len - 1] && board && soc;
 }
 
 static int slurp(const char *path, char *buf, int size)
@@ -116,11 +126,12 @@ static int slurp(const char *path, char *buf, int size)
 
 	if (fd < 0)
 		return -1;
+	r = 0;
 	while (n < size - 1 && (r = read(fd, buf + n, size - 1 - n)) > 0)
 		n += r;
 	close(fd);
 	buf[n] = 0;
-	return n;
+	return r < 0 ? -1 : n;
 }
 
 static void show_file(const char *label, const char *path, int limit)
@@ -306,10 +317,14 @@ static int allowlisted(u32 a)
 {
 	if (i2c_reg(a))
 		return 1;
+#if ATM_PROFILE == 2
 	for (int i = 0; i < LM_COUNT; i++)
 		if (LMEAS[i].address == a && LMEAS[i].access == LA_PASSIVE)
 			return 1;
 	return 0;
+#else
+	return a == LMEAS[LM_CMU_DEVCLKEN1].address;
+#endif
 }
 
 u32 probe_read32(u32 a)
@@ -328,7 +343,10 @@ u32 probe_read32(u32 a)
 		probe_fault.kind = 2;
 		return 0;
 	}
-	return *p;
+	u32 v = *p;
+
+	__sync_synchronize();
+	return v;
 }
 
 static const u32 I2C_WRITABLE[] = { 0x00, 0x10, 0x18, 0x1c, 0x20, 0x24 };   /* diag-2 allowed_writes */
@@ -338,6 +356,8 @@ void i2c_write32(u32 a, u32 v)
 	volatile u32 *p;
 	int ok = 0;
 
+	if (probe_fault.kind)
+		return;
 	for (unsigned i = 0; i < sizeof(I2C_WRITABLE) / 4; i++)
 		ok |= a == I2C1 + I2C_WRITABLE[i];
 	if (!ok) {
@@ -350,10 +370,12 @@ void i2c_write32(u32 a, u32 v)
 		return;
 	}
 	p = reg_ptr(a);
-	if (p) {
-		*p = v;
-		__sync_synchronize();
+	if (!p) {
+		probe_fault.kind = 2;
+		return;
 	}
+	*p = v;
+	__sync_synchronize();
 }
 
 u32 hw_read(int index, int *status)
@@ -756,11 +778,52 @@ static int run_export(void)
 #endif
 
 /* -------------------------------------------------------------------------------------- termination */
+/* The diag-2 transport caches bus readiness. Termination needs a fresh gate check before
+ * each key sample and each shutdown step. Check the gate before touching I2C1 itself. */
+static int termination_bus_ready(void)
+{
+	int status;
+	u32 v = hw_read(LM_CMU_DEVCLKEN1, &status);
+
+	if (status != ST_OK || !(v & (1u << 15)))
+		return 0;
+	v = hw_read(LM_I2C1_CTL, &status);
+	if (status != ST_OK || !(v & 0x80u))
+		return 0;
+	v = hw_read(LM_I2C1_CLKDIV, &status);
+	return status == ST_OK && v != 0;
+}
+
+static const char *verify_power_release(void)
+{
+	u32 start = now_ms();
+
+	for (unsigned i = 0; i < POWER_RELEASE_MS / POWER_SAMPLE_MS; i++) {
+		u16 key;
+
+		if (now_ms() - start >= POWER_RELEASE_MS)
+			break;
+		if (!termination_bus_ready())
+			return "I2C1 became unavailable while checking POWER release";
+		if (pmic_read(0x02, &key) != ST_OK)
+			return "SYS_CTL2 read failed while checking POWER release";
+		if (now_ms() - start >= POWER_RELEASE_MS)
+			break;
+		/* Pending flags do not describe the current button level. */
+		if (!(key & POWER_KEY_DOWN))
+			return 0;
+		if (!i)
+			out("release the POWER button ...\n");
+		if (i + 1 < POWER_RELEASE_MS / POWER_SAMPLE_MS)
+			msleep(POWER_SAMPLE_MS);
+	}
+	return "POWER release not verified before the deadline (key held or sampling timed out)";
+}
+
 static void termination(void)
 {
-	u16 v = 0, saddr = 0, ctl0 = 0, ctl1 = 0, b0 = 0, a0 = 0, b3 = 0, a3 = 0, b1 = 0, a1 = 0;
+	u16 saddr = 0, ctl0 = 0, ctl1 = 0, b0 = 0, a0 = 0, b3 = 0, a3 = 0, b1 = 0, a1 = 0;
 	const char *why = 0;
-	int st;
 
 	out("\n==== CP11 TERMINATION (reviewed PMIC power-down, diag-2 sequence) ====\n");
 	out(sim ? "backend: SIMULATED (generic ARM emulation: in-process I2C1/PMIC model; NOT a power-off)\n"
@@ -771,34 +834,33 @@ static void termination(void)
 		out(" s\n");
 		sleep(1);
 	}
-	/* A key still held would wake the PMIC (ONOFF_LONG wake): wait, bounded, for its release. */
-	for (int i = 0; i < 100; i++) {
-		if (!pmic_bus_ready() || pmic_read(0x02, &v) != ST_OK || !(v & 0x8000))
-			break;
-		if (!i)
-			out("release the POWER button ...\n");
-		msleep(100);
-	}
-	if (!pmic_bus_ready())
-		why = "I2C1 not ready (clock gate/enable/divider): no PMIC write was made";
+	if (!termination_bus_ready())
+		why = "I2C1 not ready (clock gate/enable/divider)";
 	else if (pmic_read(0xff, &saddr) != ST_OK || saddr != 0x00ca)
-		why = "PMIC identity not confirmed: no write was made";
-	else if (pmic_read(0x01, &ctl1) != ST_OK || !(ctl1 & 1u))
-		why = "SYS_CTL1.EN_S1 not read as 1: no write was made";
-	else if (pmic_read(0x00, &ctl0) != ST_OK || !(ctl0 & (1u << 13)))
-		why = "ONOFF_LONG wake not enabled: refusing (could not power on again)";
+		why = "PMIC identity not confirmed";
+	else
+		why = verify_power_release();
+	if (!why && (pmic_read(0x01, &ctl1) != ST_OK || !(ctl1 & 1u)))
+		why = "SYS_CTL1.EN_S1 not read as 1";
+	if (!why && (pmic_read(0x00, &ctl0) != ST_OK || !(ctl0 & (1u << 13))))
+		why = "ONOFF_LONG wake not enabled";
+	if (!why && !termination_bus_ready())
+		why = "I2C1 unavailable before the shutdown sequence";
 #if ATM_PROFILE == 2
 	checkpoint_slot(why ? 0xb1 : 11, why ? 2 : 3, refused_accesses);
 #endif
 	if (!why) {
 		kmsg("atm7039s-init: CP11 power-down sequence initiated\n");
 		out("CP11: power-down sequence initiated (SYS_CTL0 wake sources, SYS_CTL3 S4, SYS_CTL1 EN_S1)\n");
-		st = pmic_write_verified(TERM_REG0, TERM_MASK0, TERM_VALUE0, &b0, &a0);
-		if (st != ST_OK)
+		if (pmic_write_verified(TERM_REG0, TERM_MASK0, TERM_VALUE0, &b0, &a0) != ST_OK)
 			why = "SYS_CTL0 write/verify failed: stopped before EN_S1";
-		if (!why && (st = pmic_write_verified(TERM_REG1, TERM_MASK1, TERM_VALUE1, &b3, &a3)) != ST_OK)
+		if (!why && !termination_bus_ready())
+			why = "I2C1 unavailable before SYS_CTL3: stopped before EN_S1";
+		if (!why && pmic_write_verified(TERM_REG1, TERM_MASK1, TERM_VALUE1, &b3, &a3) != ST_OK)
 			why = "SYS_CTL3 write/verify failed: stopped before EN_S1";
-		if (!why && (st = pmic_write_verified(TERM_REG2, TERM_MASK2, TERM_VALUE2, &b1, &a1)) != ST_OK)
+		if (!why && !termination_bus_ready())
+			why = "I2C1 unavailable before SYS_CTL1: stopped before EN_S1";
+		if (!why && pmic_write_verified(TERM_REG2, TERM_MASK2, TERM_VALUE2, &b1, &a1) != ST_OK)
 			why = "SYS_CTL1 write failed";
 		if (!why) {
 			if (sim) {
@@ -827,8 +889,8 @@ static void termination(void)
 	out_x(ctl0, 4);
 	out("  CTL1 ");
 	out_x(ctl1, 4);
-	out("\nNo further PMIC command will be sent. Photograph this screen; unplug USB power; follow the operator\n"
-	    "guide 'Shutdown failed' (hold POWER ~10 s: PMIC reset into the recovery stage, which powers off).\n");
+	out("\nNo further PMIC command will be sent. Keep USB disconnected. Record this screen and\n"
+	    "follow the operator guide's hardware recovery procedure.\n");
 	kmsg("atm7039s-init: termination failed (not retried)\n");
 }
 
@@ -845,7 +907,7 @@ int main(void)
 	static char cmsg[160];
 	long irq0, irq1;
 	u32 t_start;
-	int fd;
+	int fd, compatible_len;
 
 	mount_fs("devtmpfs", "/dev", "devtmpfs");
 	fd = open("/dev/console", O_RDWR);
@@ -884,19 +946,15 @@ int main(void)
 	out("\n");
 	show_file("kernel", "/proc/version", 512);
 	show_file("command line", "/proc/cmdline", 1024);
-	if (slurp("/proc/device-tree/compatible", buf, sizeof(buf)) > 0) {
-		int n = 0;
-
-		for (int i = 0; i < 511 && (buf[i] || buf[i + 1]); i++)
+	compatible_len = slurp("/proc/device-tree/compatible", buf, sizeof(buf));
+	sim = compatible_len == (int)sizeof(buf) - 1 || !is_original_rg35xx(buf, compatible_len);
+	if (compatible_len > 0) {
+		for (int i = 0; i < compatible_len - 1; i++)
 			if (!buf[i])
 				buf[i] = ' ';
-		(void)n;
-		sim = !contains(buf, "actions,atm7039s");
 		out("machine compatible: ");
 		out(buf);
 		out("\n");
-	} else {
-		sim = 1;
 	}
 	if (sim) {
 		sim_init();
