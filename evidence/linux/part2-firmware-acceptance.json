@@ -1,5 +1,5 @@
 {
- "build_identity": "l2-5196818d8e654",
+ "build_identity": "l2-2fcc3f8ea0bac",
  "cases": [
   {
    "as_expected": true,
@@ -34,7 +34,7 @@
      "check": "initrd bounds published",
      "observed": [
       "02000000",
-      "02001551"
+      "02002f67"
      ],
      "passed": true
     },
@@ -67,7 +67,7 @@
       ],
       [
        "0x2000000",
-       "0x1551"
+       "0x2f67"
       ]
      ],
      "passed": true
@@ -129,7 +129,7 @@
     },
     {
      "check": "initrd end = 0x02000000 + ramdisk payload size",
-     "observed": "02001551",
+     "observed": "02002f67",
      "passed": true
     },
     {
@@ -141,7 +141,7 @@
       ],
       [
        "0x2000000",
-       "0x1551"
+       "0x2f67"
       ]
      ],
      "passed": true
@@ -157,7 +157,7 @@
      "passed": true
     }
    ],
-   "console_tail": "boot.scr\r\n** Unable to read file boot.scr **\r\nreading uImage\r\n1060672 bytes read in 0 ms\r\nreading ramdisk.img\r\n5521 bytes read in 1 ms (5.3 MiB/s)\r\nreading kernel.dtb\r\n1929 bytes read in 0 ms\r\n## Booting kernel from Legacy Image at 00007fc0 ...\r\n   Image Name:   ATM7039S Linux 6.12 EXPERIMENTAL\r\n   Image Type:   ARM Linux Kernel Image (uncompressed)\r\n   Data Size:    1060608 Bytes = 1 MiB\r\n   Load Address: 00008000\r\n   Entry Point:  00008000\r\n   Verifying Checksum ... OK\r\n## Loading init Ramdisk from Legacy Image at 01ffffc0 ...\r\n   Image Name:   \r\n   Image Type:   ARM Linux RAMDisk Image (uncompressed)\r\n   Data Size:    5457 Bytes = 5.3 KiB\r\n   Load Address: 00000000\r\n   Entry Point:  00000000\r\n   Verifying Checksum ... OK\r\n## Flattened Device Tree blob at 03800000\r\n   Booting using the fdt blob at 0x3800000\r\n   XIP Kernel Image ... OK\r\n   Using Device Tree in place at 03800000, end 03803788\r\nowl_boot_fdt_setup <NULL>\r\nread_mi_head, line 433, magic 0x0, length 0, item num 0\r\nread Head null\r\nread SN failed\r\ncmdline: console=ttyS3 console=tty0 clk_ignore_unused rdinit=/init loglevel=8 panic=0 androidboot.dvfslevel=0x705x androidboot.bootdev=sd boot_dev=sd2\r\n\r\nStarting kernel ...\r\n\r\n",
+   "console_tail": ".scr\r\n** Unable to read file boot.scr **\r\nreading uImage\r\n1060680 bytes read in 0 ms\r\nreading ramdisk.img\r\n12199 bytes read in 1 ms (11.6 MiB/s)\r\nreading kernel.dtb\r\n1929 bytes read in 0 ms\r\n## Booting kernel from Legacy Image at 00007fc0 ...\r\n   Image Name:   ATM7039S Linux 6.12 EXPERIMENTAL\r\n   Image Type:   ARM Linux Kernel Image (uncompressed)\r\n   Data Size:    1060616 Bytes = 1 MiB\r\n   Load Address: 00008000\r\n   Entry Point:  00008000\r\n   Verifying Checksum ... OK\r\n## Loading init Ramdisk from Legacy Image at 01ffffc0 ...\r\n   Image Name:   \r\n   Image Type:   ARM Linux RAMDisk Image (uncompressed)\r\n   Data Size:    12135 Bytes = 11.9 KiB\r\n   Load Address: 00000000\r\n   Entry Point:  00000000\r\n   Verifying Checksum ... OK\r\n## Flattened Device Tree blob at 03800000\r\n   Booting using the fdt blob at 0x3800000\r\n   XIP Kernel Image ... OK\r\n   Using Device Tree in place at 03800000, end 03803788\r\nowl_boot_fdt_setup <NULL>\r\nread_mi_head, line 433, magic 0x0, length 0, item num 0\r\nread Head null\r\nread SN failed\r\ncmdline: console=ttyS3 console=tty0 clk_ignore_unused rdinit=/init loglevel=8 panic=0 androidboot.dvfslevel=0x705x androidboot.bootdev=sd boot_dev=sd2\r\n\r\nStarting kernel ...\r\n\r\n",
    "cpu": {
     "cpsr": 1610613203,
     "pc": 32768,
@@ -171,7 +171,7 @@
    "expected_firmware_message": "Starting kernel ...",
    "failed_checks": [],
    "final_dtb": {
-    "sha256": "e852ff50e64f19974a6526a871e6886960829cbff9cb6b6f0ce42c050179a4b1",
+    "sha256": "ec6877d38965ebad577551cd0fe3ce217f6e6a010a9da4d90dc996fcd35fcc67",
     "size": 4224
    },
    "final_dtb_semantic_changes": [
@@ -183,7 +183,7 @@
     },
     {
      "after": [
-      "0x2001551"
+      "0x2002f67"
      ],
      "before": null,
      "change": "property-added",
@@ -205,7 +205,7 @@
       ],
       [
        "0x2000000",
-       "0x1551"
+       "0x2f67"
       ]
      ],
      "before": [],
@@ -215,18 +215,18 @@
    ],
    "firmware_message_seen": true,
    "guard": {
-    "blocks": 8934916,
+    "blocks": 8936963,
     "boundaries": 11,
     "state": "removed",
     "violations": 0
    },
    "image_in_memory_matches": true,
-   "image_sha256": "025d08bf6da1cb5c120b28f024c6ec1c1afe2c8748acd303192b3c84127d37d2",
+   "image_sha256": "4ea37b65849e653887bf44f8a064d4e0480d404d4c4d8dcf8de2c340ac7d8717",
    "linux_execution": {
     "boundaries": [
      {
       "at_expected_address": true,
-      "blocks_since_uboot_release": 797269,
+      "blocks_since_uboot_release": 799221,
       "boundary": "linux-entry",
       "cp15": {
        "dacr": "0xffffffff",
@@ -240,9 +240,9 @@
       "mmio_accesses_since_entry": 0,
       "reached_pc": "0x8000",
       "region_sha256": {
-       "dtb": "e852ff50e64f19974a6526a871e6886960829cbff9cb6b6f0ce42c050179a4b1",
+       "dtb": "ec6877d38965ebad577551cd0fe3ce217f6e6a010a9da4d90dc996fcd35fcc67",
        "framebuffer": "461c717c4ce6df8bfda4721ebcc45644e15a549a4a4af3983b0f9264a97ceff0",
-       "initrd": "3240e3f04f171324bf805cb4a581a5078553fca0d6d6dc4b52be8083964fab29",
+       "initrd": "74b2f57095002a9770cfdc1fabc4bd4de1b41984d985e9586f1a78d5837e083b",
        "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
       },
       "registers": {
@@ -260,7 +260,7 @@
      },
      {
       "at_expected_address": true,
-      "blocks_since_uboot_release": 892359,
+      "blocks_since_uboot_release": 894312,
       "boundary": "decompressor-relocated",
       "cp15": {
        "dacr": "0xfffffffd",
@@ -274,9 +274,9 @@
       "mmio_accesses_since_entry": 0,
       "reached_pc": "0x265c1c",
       "region_sha256": {
-       "dtb": "e852ff50e64f19974a6526a871e6886960829cbff9cb6b6f0ce42c050179a4b1",
+       "dtb": "ec6877d38965ebad577551cd0fe3ce217f6e6a010a9da4d90dc996fcd35fcc67",
        "framebuffer": "461c717c4ce6df8bfda4721ebcc45644e15a549a4a4af3983b0f9264a97ceff0",
-       "initrd": "3240e3f04f171324bf805cb4a581a5078553fca0d6d6dc4b52be8083964fab29",
+       "initrd": "74b2f57095002a9770cfdc1fabc4bd4de1b41984d985e9586f1a78d5837e083b",
        "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
       },
       "registers": {
@@ -289,12 +289,12 @@
        "r3": "0x10",
        "r4": "0x8000",
        "r7": "0x0",
-       "sp": "0x10bf18"
+       "sp": "0x10bf20"
       }
      },
      {
       "at_expected_address": true,
-      "blocks_since_uboot_release": 7871090,
+      "blocks_since_uboot_release": 7873135,
       "boundary": "decompression-complete",
       "cp15": {
        "dacr": "0xfffffffd",
@@ -303,9 +303,9 @@
        "ttbr0": "0x4000"
       },
       "decompressed_image": {
-       "expected_sha256": "e800372a4d6460e13e8aedd82f8842752f7afea6848565414265fcddcfc18bbc",
+       "expected_sha256": "21be78cda31cec4fba79aced753ee196fd3fc39189fa755cb924159538f39c93",
        "identical_to_Image": true,
-       "sha256": "e800372a4d6460e13e8aedd82f8842752f7afea6848565414265fcddcfc18bbc"
+       "sha256": "21be78cda31cec4fba79aced753ee196fd3fc39189fa755cb924159538f39c93"
       },
       "expected_pc": "0x266460",
       "gpio_log_entries_since_entry": 0,
@@ -313,9 +313,9 @@
       "mmio_accesses_since_entry": 0,
       "reached_pc": "0x266460",
       "region_sha256": {
-       "dtb": "e852ff50e64f19974a6526a871e6886960829cbff9cb6b6f0ce42c050179a4b1",
+       "dtb": "ec6877d38965ebad577551cd0fe3ce217f6e6a010a9da4d90dc996fcd35fcc67",
        "framebuffer": "461c717c4ce6df8bfda4721ebcc45644e15a549a4a4af3983b0f9264a97ceff0",
-       "initrd": "3240e3f04f171324bf805cb4a581a5078553fca0d6d6dc4b52be8083964fab29",
+       "initrd": "74b2f57095002a9770cfdc1fabc4bd4de1b41984d985e9586f1a78d5837e083b",
        "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
       },
       "registers": {
@@ -328,12 +328,12 @@
        "r3": "0xc",
        "r4": "0x8000",
        "r7": "0x0",
-       "sp": "0x369a58"
+       "sp": "0x369a60"
       }
      },
      {
       "at_expected_address": true,
-      "blocks_since_uboot_release": 7871091,
+      "blocks_since_uboot_release": 7873136,
       "boundary": "kernel-entry",
       "cp15": {
        "dacr": "0xfffffffd",
@@ -347,9 +347,9 @@
       "mmio_accesses_since_entry": 0,
       "reached_pc": "0x8000",
       "region_sha256": {
-       "dtb": "e852ff50e64f19974a6526a871e6886960829cbff9cb6b6f0ce42c050179a4b1",
+       "dtb": "ec6877d38965ebad577551cd0fe3ce217f6e6a010a9da4d90dc996fcd35fcc67",
        "framebuffer": "461c717c4ce6df8bfda4721ebcc45644e15a549a4a4af3983b0f9264a97ceff0",
-       "initrd": "3240e3f04f171324bf805cb4a581a5078553fca0d6d6dc4b52be8083964fab29",
+       "initrd": "74b2f57095002a9770cfdc1fabc4bd4de1b41984d985e9586f1a78d5837e083b",
        "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
       },
       "registers": {
@@ -362,12 +362,12 @@
        "r3": "0xc",
        "r4": "0x8000",
        "r7": "0x0",
-       "sp": "0x369a58"
+       "sp": "0x369a60"
       }
      },
      {
       "at_expected_address": true,
-      "blocks_since_uboot_release": 7872997,
+      "blocks_since_uboot_release": 7875042,
       "boundary": "kernel-virtual",
       "cp15": {
        "dacr": "0x55",
@@ -387,9 +387,9 @@
       },
       "reached_pc": "0xc01ce2d0",
       "region_sha256": {
-       "dtb": "e852ff50e64f19974a6526a871e6886960829cbff9cb6b6f0ce42c050179a4b1",
+       "dtb": "ec6877d38965ebad577551cd0fe3ce217f6e6a010a9da4d90dc996fcd35fcc67",
        "framebuffer": "461c717c4ce6df8bfda4721ebcc45644e15a549a4a4af3983b0f9264a97ceff0",
-       "initrd": "3240e3f04f171324bf805cb4a581a5078553fca0d6d6dc4b52be8083964fab29",
+       "initrd": "74b2f57095002a9770cfdc1fabc4bd4de1b41984d985e9586f1a78d5837e083b",
        "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
       },
       "registers": {
@@ -407,7 +407,7 @@
      },
      {
       "at_expected_address": true,
-      "blocks_since_uboot_release": 7875845,
+      "blocks_since_uboot_release": 7877890,
       "boundary": "start-kernel",
       "cp15": {
        "dacr": "0x55",
@@ -421,9 +421,9 @@
       "mmio_accesses_since_entry": 0,
       "reached_pc": "0xc01ce5ec",
       "region_sha256": {
-       "dtb": "e852ff50e64f19974a6526a871e6886960829cbff9cb6b6f0ce42c050179a4b1",
+       "dtb": "ec6877d38965ebad577551cd0fe3ce217f6e6a010a9da4d90dc996fcd35fcc67",
        "framebuffer": "461c717c4ce6df8bfda4721ebcc45644e15a549a4a4af3983b0f9264a97ceff0",
-       "initrd": "3240e3f04f171324bf805cb4a581a5078553fca0d6d6dc4b52be8083964fab29",
+       "initrd": "74b2f57095002a9770cfdc1fabc4bd4de1b41984d985e9586f1a78d5837e083b",
        "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
       },
       "registers": {
@@ -441,7 +441,7 @@
      },
      {
       "at_expected_address": true,
-      "blocks_since_uboot_release": 7877302,
+      "blocks_since_uboot_release": 7879347,
       "boundary": "setup-arch",
       "cp15": {
        "dacr": "0x55",
@@ -455,9 +455,9 @@
       "mmio_accesses_since_entry": 0,
       "reached_pc": "0xc01d1aa8",
       "region_sha256": {
-       "dtb": "e852ff50e64f19974a6526a871e6886960829cbff9cb6b6f0ce42c050179a4b1",
+       "dtb": "ec6877d38965ebad577551cd0fe3ce217f6e6a010a9da4d90dc996fcd35fcc67",
        "framebuffer": "461c717c4ce6df8bfda4721ebcc45644e15a549a4a4af3983b0f9264a97ceff0",
-       "initrd": "3240e3f04f171324bf805cb4a581a5078553fca0d6d6dc4b52be8083964fab29",
+       "initrd": "74b2f57095002a9770cfdc1fabc4bd4de1b41984d985e9586f1a78d5837e083b",
        "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
       },
       "registers": {
@@ -475,7 +475,7 @@
      },
      {
       "at_expected_address": true,
-      "blocks_since_uboot_release": 7947952,
+      "blocks_since_uboot_release": 7949997,
       "boundary": "paging-init",
       "cp15": {
        "dacr": "0x55",
@@ -489,9 +489,9 @@
       "mmio_accesses_since_entry": 0,
       "reached_pc": "0xc01d3818",
       "region_sha256": {
-       "dtb": "e852ff50e64f19974a6526a871e6886960829cbff9cb6b6f0ce42c050179a4b1",
+       "dtb": "ec6877d38965ebad577551cd0fe3ce217f6e6a010a9da4d90dc996fcd35fcc67",
        "framebuffer": "461c717c4ce6df8bfda4721ebcc45644e15a549a4a4af3983b0f9264a97ceff0",
-       "initrd": "3240e3f04f171324bf805cb4a581a5078553fca0d6d6dc4b52be8083964fab29",
+       "initrd": "74b2f57095002a9770cfdc1fabc4bd4de1b41984d985e9586f1a78d5837e083b",
        "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
       },
       "registers": {
@@ -509,7 +509,7 @@
      },
      {
       "at_expected_address": true,
-      "blocks_since_uboot_release": 8522844,
+      "blocks_since_uboot_release": 8524889,
       "boundary": "unflatten-device-tree",
       "cp15": {
        "dacr": "0x55",
@@ -523,9 +523,9 @@
       "mmio_accesses_since_entry": 0,
       "reached_pc": "0xc01e5220",
       "region_sha256": {
-       "dtb": "e852ff50e64f19974a6526a871e6886960829cbff9cb6b6f0ce42c050179a4b1",
+       "dtb": "ec6877d38965ebad577551cd0fe3ce217f6e6a010a9da4d90dc996fcd35fcc67",
        "framebuffer": "461c717c4ce6df8bfda4721ebcc45644e15a549a4a4af3983b0f9264a97ceff0",
-       "initrd": "3240e3f04f171324bf805cb4a581a5078553fca0d6d6dc4b52be8083964fab29",
+       "initrd": "74b2f57095002a9770cfdc1fabc4bd4de1b41984d985e9586f1a78d5837e083b",
        "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
       },
       "registers": {
@@ -543,7 +543,7 @@
      },
      {
       "at_expected_address": true,
-      "blocks_since_uboot_release": 8628912,
+      "blocks_since_uboot_release": 8630957,
       "boundary": "mm-core-init",
       "cp15": {
        "dacr": "0x55",
@@ -557,9 +557,9 @@
       "mmio_accesses_since_entry": 0,
       "reached_pc": "0xc01db10c",
       "region_sha256": {
-       "dtb": "e852ff50e64f19974a6526a871e6886960829cbff9cb6b6f0ce42c050179a4b1",
+       "dtb": "ec6877d38965ebad577551cd0fe3ce217f6e6a010a9da4d90dc996fcd35fcc67",
        "framebuffer": "461c717c4ce6df8bfda4721ebcc45644e15a549a4a4af3983b0f9264a97ceff0",
-       "initrd": "3240e3f04f171324bf805cb4a581a5078553fca0d6d6dc4b52be8083964fab29",
+       "initrd": "74b2f57095002a9770cfdc1fabc4bd4de1b41984d985e9586f1a78d5837e083b",
        "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
       },
       "registers": {
@@ -577,7 +577,7 @@
      },
      {
       "at_expected_address": true,
-      "blocks_since_uboot_release": 8919144,
+      "blocks_since_uboot_release": 8921191,
       "boundary": "sched-init",
       "cp15": {
        "dacr": "0x55",
@@ -591,9 +591,9 @@
       "mmio_accesses_since_entry": 0,
       "reached_pc": "0xc01d7d64",
       "region_sha256": {
-       "dtb": "e852ff50e64f19974a6526a871e6886960829cbff9cb6b6f0ce42c050179a4b1",
+       "dtb": "ec6877d38965ebad577551cd0fe3ce217f6e6a010a9da4d90dc996fcd35fcc67",
        "framebuffer": "461c717c4ce6df8bfda4721ebcc45644e15a549a4a4af3983b0f9264a97ceff0",
-       "initrd": "3240e3f04f171324bf805cb4a581a5078553fca0d6d6dc4b52be8083964fab29",
+       "initrd": "74b2f57095002a9770cfdc1fabc4bd4de1b41984d985e9586f1a78d5837e083b",
        "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
       },
       "registers": {
@@ -611,7 +611,7 @@
      },
      {
       "at_expected_address": true,
-      "blocks_since_uboot_release": 8934916,
+      "blocks_since_uboot_release": 8936963,
       "boundary": "init-irq",
       "cp15": {
        "dacr": "0x55",
@@ -625,9 +625,9 @@
       "mmio_accesses_since_entry": 0,
       "reached_pc": "0xc01d1538",
       "region_sha256": {
-       "dtb": "e852ff50e64f19974a6526a871e6886960829cbff9cb6b6f0ce42c050179a4b1",
+       "dtb": "ec6877d38965ebad577551cd0fe3ce217f6e6a010a9da4d90dc996fcd35fcc67",
        "framebuffer": "461c717c4ce6df8bfda4721ebcc45644e15a549a4a4af3983b0f9264a97ceff0",
-       "initrd": "3240e3f04f171324bf805cb4a581a5078553fca0d6d6dc4b52be8083964fab29",
+       "initrd": "74b2f57095002a9770cfdc1fabc4bd4de1b41984d985e9586f1a78d5837e083b",
        "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
       },
       "registers": {
@@ -650,7 +650,7 @@
     "kernel_log": {
      "records": [
       "[    0.000000] Booting Linux on physical CPU 0x0",
-      "[    0.000000] Linux version 6.12.0-atm7039s-exp (atm7039s@reproducible) (Ubuntu clang version 18.1.3 (1ubuntu1), Ubuntu LLD 18.1.3) #l2-5196818d8e654 Sun Nov 17 22:15:08 UTC 2024",
+      "[    0.000000] Linux version 6.12.0-atm7039s-exp (atm7039s@reproducible) (Ubuntu clang version 18.1.3 (1ubuntu1), Ubuntu LLD 18.1.3) #l2-2fcc3f8ea0bac Sun Nov 17 22:15:08 UTC 2024",
       "[    0.000000] CPU: ARMv7 Processor [412fc0f1] revision 1 (ARMv7), cr=10c53c7d",
       "[    0.000000] CPU: PIPT / VIPT nonaliasing data cache, PIPT instruction cache",
       "[    0.000000] OF: fdt: Machine model: Anbernic RG35XX (original, Actions ATM7039S) - experimental",
@@ -668,7 +668,7 @@
       "[    0.000000] ------------[ cut here ]------------",
       "[    0.000000] WARNING: CPU: 0 PID: 0 at arch/arm/kernel/devtree.c:131 0xc01d2658",
       "[    0.000000] DT /cpu 2 nodes greater than max cores 1, capping them",
-      "[    0.000000] CPU: 0 UID: 0 PID: 0 Comm: swapper Not tainted 6.12.0-atm7039s-exp #l2-5196818d8e654",
+      "[    0.000000] CPU: 0 UID: 0 PID: 0 Comm: swapper Not tainted 6.12.0-atm7039s-exp #l2-2fcc3f8ea0bac",
       "[    0.000000] Hardware name: Generic DT based system",
       "[    0.000000] Call trace: ",
       "[    0.000000] Function entered at [<c00114c4>] from [<c00105b4>]",
@@ -716,7 +716,7 @@
       ],
       [
        "0x265c00",
-       "0x368a40"
+       "0x368a60"
       ],
       [
        "0xc0008000",
@@ -731,7 +731,7 @@
       ],
       "initrd": [
        "0x2000000",
-       "0x2001551"
+       "0x2002f67"
       ],
       "kinfo": [
        "0xfb00000",
@@ -739,7 +739,7 @@
       ]
      },
      "relocation": {
-      "copy_length": "0x102e40",
+      "copy_length": "0x102e60",
       "copy_start": "0xc0",
       "dest": "0x265c00",
       "offset": "0x265b40",
@@ -764,7 +764,7 @@
     ],
     "stop_reason": "planned stop at the last boundary: going further means the first GIC accesses (init_IRQ) and Owl-timer accesses (time_init), which the PR #10 device models were not built to answer for Linux drivers; kernel virtual-address stores are outside the guard write hook ([0, 2^31)), so deeper runs rely on the observer and region hashes for memory protection",
     "terminal": {
-     "blocks": 8934916,
+     "blocks": 8936963,
      "linked_pc": "0xc01d1538",
      "outcome": "continuation-boundary",
      "pc": "0xc01d1538"
@@ -796,7 +796,7 @@
     },
     {
      "check": "decompressed kernel is byte-identical to arch/arm/boot/Image",
-     "detail": "e800372a4d6460e13e8aedd82f8842752f7afea6848565414265fcddcfc18bbc",
+     "detail": "21be78cda31cec4fba79aced753ee196fd3fc39189fa755cb924159538f39c93",
      "passed": true
     },
     {
@@ -811,7 +811,7 @@
       "r3": "0xc",
       "r4": "0x8000",
       "r7": "0x0",
-      "sp": "0x369a58"
+      "sp": "0x369a60"
      },
      "passed": true
     },
@@ -839,75 +839,75 @@
      "check": "DTB, initrd, framebuffer and kinfo bytes unchanged at every boundary",
      "detail": {
       "decompression-complete": {
-       "dtb": "e852ff50e64f",
+       "dtb": "ec6877d38965",
        "framebuffer": "461c717c4ce6",
-       "initrd": "3240e3f04f17",
+       "initrd": "74b2f5709500",
        "kinfo": "30e14955ebf1"
       },
       "decompressor-relocated": {
-       "dtb": "e852ff50e64f",
+       "dtb": "ec6877d38965",
        "framebuffer": "461c717c4ce6",
-       "initrd": "3240e3f04f17",
+       "initrd": "74b2f5709500",
        "kinfo": "30e14955ebf1"
       },
       "init-irq": {
-       "dtb": "e852ff50e64f",
+       "dtb": "ec6877d38965",
        "framebuffer": "461c717c4ce6",
-       "initrd": "3240e3f04f17",
+       "initrd": "74b2f5709500",
        "kinfo": "30e14955ebf1"
       },
       "kernel-entry": {
-       "dtb": "e852ff50e64f",
+       "dtb": "ec6877d38965",
        "framebuffer": "461c717c4ce6",
-       "initrd": "3240e3f04f17",
+       "initrd": "74b2f5709500",
        "kinfo": "30e14955ebf1"
       },
       "kernel-virtual": {
-       "dtb": "e852ff50e64f",
+       "dtb": "ec6877d38965",
        "framebuffer": "461c717c4ce6",
-       "initrd": "3240e3f04f17",
+       "initrd": "74b2f5709500",
        "kinfo": "30e14955ebf1"
       },
       "linux-entry": {
-       "dtb": "e852ff50e64f",
+       "dtb": "ec6877d38965",
        "framebuffer": "461c717c4ce6",
-       "initrd": "3240e3f04f17",
+       "initrd": "74b2f5709500",
        "kinfo": "30e14955ebf1"
       },
       "mm-core-init": {
-       "dtb": "e852ff50e64f",
+       "dtb": "ec6877d38965",
        "framebuffer": "461c717c4ce6",
-       "initrd": "3240e3f04f17",
+       "initrd": "74b2f5709500",
        "kinfo": "30e14955ebf1"
       },
       "paging-init": {
-       "dtb": "e852ff50e64f",
+       "dtb": "ec6877d38965",
        "framebuffer": "461c717c4ce6",
-       "initrd": "3240e3f04f17",
+       "initrd": "74b2f5709500",
        "kinfo": "30e14955ebf1"
       },
       "sched-init": {
-       "dtb": "e852ff50e64f",
+       "dtb": "ec6877d38965",
        "framebuffer": "461c717c4ce6",
-       "initrd": "3240e3f04f17",
+       "initrd": "74b2f5709500",
        "kinfo": "30e14955ebf1"
       },
       "setup-arch": {
-       "dtb": "e852ff50e64f",
+       "dtb": "ec6877d38965",
        "framebuffer": "461c717c4ce6",
-       "initrd": "3240e3f04f17",
+       "initrd": "74b2f5709500",
        "kinfo": "30e14955ebf1"
       },
       "start-kernel": {
-       "dtb": "e852ff50e64f",
+       "dtb": "ec6877d38965",
        "framebuffer": "461c717c4ce6",
-       "initrd": "3240e3f04f17",
+       "initrd": "74b2f5709500",
        "kinfo": "30e14955ebf1"
       },
       "unflatten-device-tree": {
-       "dtb": "e852ff50e64f",
+       "dtb": "ec6877d38965",
        "framebuffer": "461c717c4ce6",
-       "initrd": "3240e3f04f17",
+       "initrd": "74b2f5709500",
        "kinfo": "30e14955ebf1"
       }
      },
@@ -929,7 +929,7 @@
     }
    ],
    "ramdisk_in_memory_matches": true,
-   "ramdisk_sha256": "b0dd65903b249cf0cf3bf48035026028605746e1460eafba05448c55ce1da11e",
+   "ramdisk_sha256": "91b8a281fd2c54c8f26e2d600bf6de0134047ba4a86bfd1370f99fe454a94d74",
    "reached_entry": true,
    "result": "ACCEPTED",
    "substitution": {
@@ -939,8 +939,8 @@
       "dir_lba": 28689,
       "file": "UIMAGE",
       "original_size": 5541472,
-      "replaced_size": 1060672,
-      "sha256": "025d08bf6da1cb5c120b28f024c6ec1c1afe2c8748acd303192b3c84127d37d2"
+      "replaced_size": 1060680,
+      "sha256": "4ea37b65849e653887bf44f8a064d4e0480d404d4c4d8dcf8de2c340ac7d8717"
      },
      {
       "chain_clusters": 7,
@@ -963,19 +963,19 @@
       "dir_lba": 28688,
       "file": "RAMDISK IMG",
       "original_size": 3818481,
-      "replaced_size": 5521,
-      "sha256": "b0dd65903b249cf0cf3bf48035026028605746e1460eafba05448c55ce1da11e"
+      "replaced_size": 12199,
+      "sha256": "91b8a281fd2c54c8f26e2d600bf6de0134047ba4a86bfd1370f99fe454a94d74"
      }
     ],
     "overlay_identity": {
      "base": "replay-verified koriki-v1.0 image",
-     "overlay_sectors": 2090,
-     "overlay_sha256": "0a056016bd078647c245f19e538e3d1d1e8399d27418d24c6ceb0523a128efde"
+     "overlay_sectors": 2103,
+     "overlay_sha256": "25fcea6a5abee6e06e68c70243603004bef06e2686ba568cf9ef9df15ebe8844"
     },
-    "patched_sector_reads": 2098
+    "patched_sector_reads": 2111
    },
    "terminal": {
-    "blocks": 797269,
+    "blocks": 799221,
     "linked_pc": 32768,
     "outcome": "continuation-boundary",
     "pc": 32768
@@ -1049,7 +1049,7 @@
      "passed": false
     }
    ],
-   "console_tail": "boot from emmc card ...\r\nreading uEnv.txt\r\n206 bytes read in 0 ms\r\nLoaded environment from uEnv.txt\r\nRunning uenvcmd ...\r\nreading boot.scr\r\n** Unable to read file boot.scr **\r\nreading uImage\r\n1060672 bytes read in 0 ms\r\nreading ramdisk.img\r\n5521 bytes read in 1 ms (5.3 MiB/s)\r\nreading kernel.dtb\r\n1929 bytes read in 0 ms\r\n## Booting kernel from Legacy Image at 00007fc0 ...\r\n   Image Name:   ATM7039S Linux 6.12 EXPERIMENTAL\r\n   Image Type:   ARM Linux Kernel Image (uncompressed)\r\n   Data Size:    1060608 Bytes = 1 MiB\r\n   Load Address: 00008000\r\n   Entry Point:  00008000\r\n   Verifying Checksum ... Bad Data CRC\r\nERROR: can't get kernel image!\r\nowl> ",
+   "console_tail": "boot from emmc card ...\r\nreading uEnv.txt\r\n206 bytes read in 0 ms\r\nLoaded environment from uEnv.txt\r\nRunning uenvcmd ...\r\nreading boot.scr\r\n** Unable to read file boot.scr **\r\nreading uImage\r\n1060680 bytes read in 0 ms\r\nreading ramdisk.img\r\n12199 bytes read in 1 ms (11.6 MiB/s)\r\nreading kernel.dtb\r\n1929 bytes read in 0 ms\r\n## Booting kernel from Legacy Image at 00007fc0 ...\r\n   Image Name:   ATM7039S Linux 6.12 EXPERIMENTAL\r\n   Image Type:   ARM Linux Kernel Image (uncompressed)\r\n   Data Size:    1060616 Bytes = 1 MiB\r\n   Load Address: 00008000\r\n   Entry Point:  00008000\r\n   Verifying Checksum ... Bad Data CRC\r\nERROR: can't get kernel image!\r\nowl> ",
    "cpu": {
     "cpsr": 536871251,
     "pc": 267564648,
@@ -1076,17 +1076,17 @@
    "final_dtb": null,
    "firmware_message_seen": true,
    "guard": {
-    "blocks": 599293,
+    "blocks": 599552,
     "boundaries": 0,
     "state": "removed",
     "violations": 0
    },
    "image_in_memory_matches": true,
-   "image_sha256": "ba407bf40a9f4005ca40b84c23f090a5e0c20f7ef25cfe00870a64e3798a66c9",
+   "image_sha256": "95ea4f3dbaabd59a1745df48cba8ed3ceacbb0b0d1f1fd2241a92458dd7544aa",
    "linux_execution": null,
    "linux_execution_checks": null,
    "ramdisk_in_memory_matches": true,
-   "ramdisk_sha256": "b0dd65903b249cf0cf3bf48035026028605746e1460eafba05448c55ce1da11e",
+   "ramdisk_sha256": "91b8a281fd2c54c8f26e2d600bf6de0134047ba4a86bfd1370f99fe454a94d74",
    "reached_entry": false,
    "result": "REJECTED",
    "substitution": {
@@ -1096,8 +1096,8 @@
       "dir_lba": 28689,
       "file": "UIMAGE",
       "original_size": 5541472,
-      "replaced_size": 1060672,
-      "sha256": "ba407bf40a9f4005ca40b84c23f090a5e0c20f7ef25cfe00870a64e3798a66c9"
+      "replaced_size": 1060680,
+      "sha256": "95ea4f3dbaabd59a1745df48cba8ed3ceacbb0b0d1f1fd2241a92458dd7544aa"
      },
      {
       "chain_clusters": 7,
@@ -1120,20 +1120,20 @@
       "dir_lba": 28688,
       "file": "RAMDISK IMG",
       "original_size": 3818481,
-      "replaced_size": 5521,
-      "sha256": "b0dd65903b249cf0cf3bf48035026028605746e1460eafba05448c55ce1da11e"
+      "replaced_size": 12199,
+      "sha256": "91b8a281fd2c54c8f26e2d600bf6de0134047ba4a86bfd1370f99fe454a94d74"
      }
     ],
     "overlay_identity": {
      "base": "replay-verified koriki-v1.0 image",
-     "overlay_sectors": 2090,
-     "overlay_sha256": "10ccd748b46d4c674137d1bff5cfe5fca107c6927fa520e69b50f81a9bdada13"
+     "overlay_sectors": 2103,
+     "overlay_sha256": "fe152dc6450fa06f39ea8ec24fe0fed349d9dad3ad6fe1bc91b89d154b8b398b"
     },
-    "patched_sector_reads": 2098
+    "patched_sector_reads": 2111
    },
    "terminal": {
     "address": 2953994244,
-    "blocks": 599293,
+    "blocks": 599552,
     "linked_pc": 84043432,
     "outcome": "unmodeled-mmio-read",
     "pc": 267564648,
@@ -1208,7 +1208,7 @@
      "passed": false
     }
    ],
-   "console_tail": "boot from emmc card ...\r\nreading uEnv.txt\r\n206 bytes read in 0 ms\r\nLoaded environment from uEnv.txt\r\nRunning uenvcmd ...\r\nreading boot.scr\r\n** Unable to read file boot.scr **\r\nreading uImage\r\n1060672 bytes read in 0 ms\r\nreading ramdisk.img\r\n5521 bytes read in 1 ms (5.3 MiB/s)\r\nreading kernel.dtb\r\n1929 bytes read in 0 ms\r\n## Booting kernel from Legacy Image at 00007fc0 ...\r\nBad Header Checksum\r\nERROR: can't get kernel image!\r\nowl> ",
+   "console_tail": "boot from emmc card ...\r\nreading uEnv.txt\r\n206 bytes read in 0 ms\r\nLoaded environment from uEnv.txt\r\nRunning uenvcmd ...\r\nreading boot.scr\r\n** Unable to read file boot.scr **\r\nreading uImage\r\n1060680 bytes read in 0 ms\r\nreading ramdisk.img\r\n12199 bytes read in 1 ms (11.6 MiB/s)\r\nreading kernel.dtb\r\n1929 bytes read in 0 ms\r\n## Booting kernel from Legacy Image at 00007fc0 ...\r\nBad Header Checksum\r\nERROR: can't get kernel image!\r\nowl> ",
    "cpu": {
     "cpsr": 536871251,
     "pc": 267564648,
@@ -1235,17 +1235,17 @@
    "final_dtb": null,
    "firmware_message_seen": true,
    "guard": {
-    "blocks": 330634,
+    "blocks": 330891,
     "boundaries": 0,
     "state": "removed",
     "violations": 0
    },
    "image_in_memory_matches": true,
-   "image_sha256": "88488df0b67bc2c41c1a122817073555d87399e62fb8c6e13dfd989491c2fde1",
+   "image_sha256": "46806e637ba67d933a0073ad8f4cfd1900e45e1425ce32eed61f12bad916da10",
    "linux_execution": null,
    "linux_execution_checks": null,
    "ramdisk_in_memory_matches": true,
-   "ramdisk_sha256": "b0dd65903b249cf0cf3bf48035026028605746e1460eafba05448c55ce1da11e",
+   "ramdisk_sha256": "91b8a281fd2c54c8f26e2d600bf6de0134047ba4a86bfd1370f99fe454a94d74",
    "reached_entry": false,
    "result": "REJECTED",
    "substitution": {
@@ -1255,8 +1255,8 @@
       "dir_lba": 28689,
       "file": "UIMAGE",
       "original_size": 5541472,
-      "replaced_size": 1060672,
-      "sha256": "88488df0b67bc2c41c1a122817073555d87399e62fb8c6e13dfd989491c2fde1"
+      "replaced_size": 1060680,
+      "sha256": "46806e637ba67d933a0073ad8f4cfd1900e45e1425ce32eed61f12bad916da10"
      },
      {
       "chain_clusters": 7,
@@ -1279,20 +1279,20 @@
       "dir_lba": 28688,
       "file": "RAMDISK IMG",
       "original_size": 3818481,
-      "replaced_size": 5521,
-      "sha256": "b0dd65903b249cf0cf3bf48035026028605746e1460eafba05448c55ce1da11e"
+      "replaced_size": 12199,
+      "sha256": "91b8a281fd2c54c8f26e2d600bf6de0134047ba4a86bfd1370f99fe454a94d74"
      }
     ],
     "overlay_identity": {
      "base": "replay-verified koriki-v1.0 image",
-     "overlay_sectors": 2090,
-     "overlay_sha256": "8653afc4e839d1c1cb5a7e3e1610b2f7f72328bc457775784fbc25f412b74261"
+     "overlay_sectors": 2103,
+     "overlay_sha256": "6ae7229984a3d552228de7d68bc09f7bb65476b6660df68f7c79d57a919c5683"
     },
-    "patched_sector_reads": 2098
+    "patched_sector_reads": 2111
    },
    "terminal": {
     "address": 2953994244,
-    "blocks": 330634,
+    "blocks": 330891,
     "linked_pc": 84043432,
     "outcome": "unmodeled-mmio-read",
     "pc": 267564648,
@@ -1367,7 +1367,7 @@
      "passed": false
     }
    ],
-   "console_tail": "boot from emmc card ...\r\nreading uEnv.txt\r\n206 bytes read in 0 ms\r\nLoaded environment from uEnv.txt\r\nRunning uenvcmd ...\r\nreading boot.scr\r\n** Unable to read file boot.scr **\r\nreading uImage\r\n1060672 bytes read in 0 ms\r\nreading ramdisk.img\r\n5521 bytes read in 1 ms (5.3 MiB/s)\r\nreading kernel.dtb\r\n1929 bytes read in 0 ms\r\n## Booting kernel from Legacy Image at 00007fc0 ...\r\n   Image Name:   ATM7039S Linux 6.12 EXPERIMENTAL\r\n   Image Type:   Intel x86 Linux Kernel Image (uncompressed)\r\n   Data Size:    1060608 Bytes = 1 MiB\r\n   Load Address: 00008000\r\n   Entry Point:  00008000\r\n   Verifying Checksum ... OK\r\nUnsupported Architecture 0x3\r\nERROR: can't get kernel image!\r\nowl> ",
+   "console_tail": "boot from emmc card ...\r\nreading uEnv.txt\r\n206 bytes read in 0 ms\r\nLoaded environment from uEnv.txt\r\nRunning uenvcmd ...\r\nreading boot.scr\r\n** Unable to read file boot.scr **\r\nreading uImage\r\n1060680 bytes read in 0 ms\r\nreading ramdisk.img\r\n12199 bytes read in 1 ms (11.6 MiB/s)\r\nreading kernel.dtb\r\n1929 bytes read in 0 ms\r\n## Booting kernel from Legacy Image at 00007fc0 ...\r\n   Image Name:   ATM7039S Linux 6.12 EXPERIMENTAL\r\n   Image Type:   Intel x86 Linux Kernel Image (uncompressed)\r\n   Data Size:    1060616 Bytes = 1 MiB\r\n   Load Address: 00008000\r\n   Entry Point:  00008000\r\n   Verifying Checksum ... OK\r\nUnsupported Architecture 0x3\r\nERROR: can't get kernel image!\r\nowl> ",
    "cpu": {
     "cpsr": 536871251,
     "pc": 267564648,
@@ -1394,17 +1394,17 @@
    "final_dtb": null,
    "firmware_message_seen": true,
    "guard": {
-    "blocks": 599659,
+    "blocks": 599918,
     "boundaries": 0,
     "state": "removed",
     "violations": 0
    },
    "image_in_memory_matches": true,
-   "image_sha256": "cb7bd99aad6c433bce8c86f2cd8a10b5b5cc6afaf0d2fef53515647b5d946b45",
+   "image_sha256": "4508e8dcbe67a7103c054cf9787b564e6f22b79383f0ad9b2a21a60f3bc9c296",
    "linux_execution": null,
    "linux_execution_checks": null,
    "ramdisk_in_memory_matches": true,
-   "ramdisk_sha256": "b0dd65903b249cf0cf3bf48035026028605746e1460eafba05448c55ce1da11e",
+   "ramdisk_sha256": "91b8a281fd2c54c8f26e2d600bf6de0134047ba4a86bfd1370f99fe454a94d74",
    "reached_entry": false,
    "result": "REJECTED",
    "substitution": {
@@ -1414,8 +1414,8 @@
       "dir_lba": 28689,
       "file": "UIMAGE",
       "original_size": 5541472,
-      "replaced_size": 1060672,
-      "sha256": "cb7bd99aad6c433bce8c86f2cd8a10b5b5cc6afaf0d2fef53515647b5d946b45"
+      "replaced_size": 1060680,
+      "sha256": "4508e8dcbe67a7103c054cf9787b564e6f22b79383f0ad9b2a21a60f3bc9c296"
      },
      {
       "chain_clusters": 7,
@@ -1438,20 +1438,20 @@
       "dir_lba": 28688,
       "file": "RAMDISK IMG",
       "original_size": 3818481,
-      "replaced_size": 5521,
-      "sha256": "b0dd65903b249cf0cf3bf48035026028605746e1460eafba05448c55ce1da11e"
+      "replaced_size": 12199,
+      "sha256": "91b8a281fd2c54c8f26e2d600bf6de0134047ba4a86bfd1370f99fe454a94d74"
      }
     ],
     "overlay_identity": {
      "base": "replay-verified koriki-v1.0 image",
-     "overlay_sectors": 2090,
-     "overlay_sha256": "639d6713473efdb6134d4db8b60b20b6f24d93b536239636c1407131cc866b86"
+     "overlay_sectors": 2103,
+     "overlay_sha256": "08706a1470fa854b38da3259ebb96a1fa8eb1822cac7dfb56271a083a926f495"
     },
-    "patched_sector_reads": 2098
+    "patched_sector_reads": 2111
    },
    "terminal": {
     "address": 2953994244,
-    "blocks": 599659,
+    "blocks": 599918,
     "linked_pc": 84043432,
     "outcome": "unmodeled-mmio-read",
     "pc": 267564648,
@@ -1491,7 +1491,7 @@
      "check": "initrd bounds published",
      "observed": [
       "02000000",
-      "02001551"
+      "02002f67"
      ],
      "passed": true
     },
@@ -1524,7 +1524,7 @@
       ],
       [
        "0x2000000",
-       "0x1551"
+       "0x2f67"
       ]
      ],
      "passed": true
@@ -1586,7 +1586,7 @@
     },
     {
      "check": "initrd end = 0x02000000 + ramdisk payload size",
-     "observed": "02001551",
+     "observed": "02002f67",
      "passed": true
     },
     {
@@ -1598,7 +1598,7 @@
       ],
       [
        "0x2000000",
-       "0x1551"
+       "0x2f67"
       ]
      ],
      "passed": true
@@ -1614,7 +1614,7 @@
      "passed": true
     }
    ],
-   "console_tail": ".scr\r\n** Unable to read file boot.scr **\r\nreading uImage\r\n1060672 bytes read in 0 ms\r\nreading ramdisk.img\r\n5521 bytes read in 1 ms (5.3 MiB/s)\r\nreading kernel.dtb\r\n1929 bytes read in 0 ms\r\n## Booting kernel from Legacy Image at 00007fc0 ...\r\n   Image Name:   ATM7039S Linux 6.12 EXPERIMENTAL\r\n   Image Type:   ARM Linux Kernel Image (uncompressed)\r\n   Data Size:    1060608 Bytes = 1 MiB\r\n   Load Address: 00010000\r\n   Entry Point:  00010000\r\n   Verifying Checksum ... OK\r\n## Loading init Ramdisk from Legacy Image at 01ffffc0 ...\r\n   Image Name:   \r\n   Image Type:   ARM Linux RAMDisk Image (uncompressed)\r\n   Data Size:    5457 Bytes = 5.3 KiB\r\n   Load Address: 00000000\r\n   Entry Point:  00000000\r\n   Verifying Checksum ... OK\r\n## Flattened Device Tree blob at 03800000\r\n   Booting using the fdt blob at 0x3800000\r\n   Loading Kernel Image ... OK\r\n   Using Device Tree in place at 03800000, end 03803788\r\nowl_boot_fdt_setup <NULL>\r\nread_mi_head, line 433, magic 0x0, length 0, item num 0\r\nread Head null\r\nread SN failed\r\ncmdline: console=ttyS3 console=tty0 clk_ignore_unused rdinit=/init loglevel=8 panic=0 androidboot.dvfslevel=0x705x androidboot.bootdev=sd boot_dev=sd2\r\n\r\nStarting kernel ...\r\n\r\n",
+   "console_tail": "\r\n** Unable to read file boot.scr **\r\nreading uImage\r\n1060680 bytes read in 0 ms\r\nreading ramdisk.img\r\n12199 bytes read in 1 ms (11.6 MiB/s)\r\nreading kernel.dtb\r\n1929 bytes read in 0 ms\r\n## Booting kernel from Legacy Image at 00007fc0 ...\r\n   Image Name:   ATM7039S Linux 6.12 EXPERIMENTAL\r\n   Image Type:   ARM Linux Kernel Image (uncompressed)\r\n   Data Size:    1060616 Bytes = 1 MiB\r\n   Load Address: 00010000\r\n   Entry Point:  00010000\r\n   Verifying Checksum ... OK\r\n## Loading init Ramdisk from Legacy Image at 01ffffc0 ...\r\n   Image Name:   \r\n   Image Type:   ARM Linux RAMDisk Image (uncompressed)\r\n   Data Size:    12135 Bytes = 11.9 KiB\r\n   Load Address: 00000000\r\n   Entry Point:  00000000\r\n   Verifying Checksum ... OK\r\n## Flattened Device Tree blob at 03800000\r\n   Booting using the fdt blob at 0x3800000\r\n   Loading Kernel Image ... OK\r\n   Using Device Tree in place at 03800000, end 03803788\r\nowl_boot_fdt_setup <NULL>\r\nread_mi_head, line 433, magic 0x0, length 0, item num 0\r\nread Head null\r\nread SN failed\r\ncmdline: console=ttyS3 console=tty0 clk_ignore_unused rdinit=/init loglevel=8 panic=0 androidboot.dvfslevel=0x705x androidboot.bootdev=sd boot_dev=sd2\r\n\r\nStarting kernel ...\r\n\r\n",
    "cpu": {
     "cpsr": 1610613203,
     "pc": 65536,
@@ -1632,7 +1632,7 @@
     "entry PC = 0x8000 (uImage entry point)"
    ],
    "final_dtb": {
-    "sha256": "e852ff50e64f19974a6526a871e6886960829cbff9cb6b6f0ce42c050179a4b1",
+    "sha256": "ec6877d38965ebad577551cd0fe3ce217f6e6a010a9da4d90dc996fcd35fcc67",
     "size": 4224
    },
    "final_dtb_semantic_changes": [
@@ -1644,7 +1644,7 @@
     },
     {
      "after": [
-      "0x2001551"
+      "0x2002f67"
      ],
      "before": null,
      "change": "property-added",
@@ -1666,7 +1666,7 @@
       ],
       [
        "0x2000000",
-       "0x1551"
+       "0x2f67"
       ]
      ],
      "before": [],
@@ -1676,17 +1676,17 @@
    ],
    "firmware_message_seen": true,
    "guard": {
-    "blocks": 1857903,
+    "blocks": 1859863,
     "boundaries": 0,
     "state": "removed",
     "violations": 0
    },
    "image_in_memory_matches": false,
-   "image_sha256": "71e25c12953b78d0ff6c3dcb064d21f950acb2c6cc919df0d67ee03fe7f7c91e",
+   "image_sha256": "41758912e3497fcc48a8e15d53625fc3e5e4c369c11ad3d6445f72cdcda68805",
    "linux_execution": null,
    "linux_execution_checks": null,
    "ramdisk_in_memory_matches": true,
-   "ramdisk_sha256": "b0dd65903b249cf0cf3bf48035026028605746e1460eafba05448c55ce1da11e",
+   "ramdisk_sha256": "91b8a281fd2c54c8f26e2d600bf6de0134047ba4a86bfd1370f99fe454a94d74",
    "reached_entry": false,
    "result": "REJECTED",
    "substitution": {
@@ -1696,8 +1696,8 @@
       "dir_lba": 28689,
       "file": "UIMAGE",
       "original_size": 5541472,
-      "replaced_size": 1060672,
-      "sha256": "71e25c12953b78d0ff6c3dcb064d21f950acb2c6cc919df0d67ee03fe7f7c91e"
+      "replaced_size": 1060680,
+      "sha256": "41758912e3497fcc48a8e15d53625fc3e5e4c369c11ad3d6445f72cdcda68805"
      },
      {
       "chain_clusters": 7,
@@ -1720,20 +1720,20 @@
       "dir_lba": 28688,
       "file": "RAMDISK IMG",
       "original_size": 3818481,
-      "replaced_size": 5521,
-      "sha256": "b0dd65903b249cf0cf3bf48035026028605746e1460eafba05448c55ce1da11e"
+      "replaced_size": 12199,
+      "sha256": "91b8a281fd2c54c8f26e2d600bf6de0134047ba4a86bfd1370f99fe454a94d74"
      }
     ],
     "overlay_identity": {
      "base": "replay-verified koriki-v1.0 image",
-     "overlay_sectors": 2090,
-     "overlay_sha256": "3fe0a7202b8102c5071155b8450aa91d4b2fe06ca5c6608e89ae3c2fc64e2d86"
+     "overlay_sectors": 2103,
+     "overlay_sha256": "6ba5edab9bdce6ad8d2e20394c2602cc77a058e1a77fe963b63b0077e0ec2e73"
     },
-    "patched_sector_reads": 2098
+    "patched_sector_reads": 2111
    },
    "terminal": {
     "address": 65536,
-    "blocks": 1857903,
+    "blocks": 1859863,
     "linked_pc": 65536,
     "outcome": "unexpected-execution-target",
     "pc": 65536,
@@ -1811,7 +1811,7 @@
      "passed": false
     }
    ],
-   "console_tail": "boot from emmc card ...\r\nreading uEnv.txt\r\n206 bytes read in 0 ms\r\nLoaded environment from uEnv.txt\r\nRunning uenvcmd ...\r\nreading boot.scr\r\n** Unable to read file boot.scr **\r\nreading uImage\r\n1060672 bytes read in 0 ms\r\nreading ramdisk.img\r\n5521 bytes read in 1 ms (5.3 MiB/s)\r\nreading kernel.dtb\r\n1929 bytes read in 0 ms\r\n## Booting kernel from Legacy Image at 00007fc0 ...\r\n   Image Name:   ATM7039S Linux 6.12 EXPERIMENTAL\r\n   Image Type:   ARM Linux Kernel Image (uncompressed)\r\n   Data Size:    1060608 Bytes = 1 MiB\r\n   Load Address: 00008000\r\n   Entry Point:  00008000\r\n   Verifying Checksum ... OK\r\n## Loading init Ramdisk from Legacy Image at 01ffffc0 ...\r\n   Image Name:   \r\n   Image Type:   ARM Linux RAMDisk Image (uncompressed)\r\n   Data Size:    5457 Bytes = 5.3 KiB\r\n   Load Address: 00000000\r\n   Entry Point:  00000000\r\n   Verifying Checksum ... Bad Data CRC\r\nRamdisk image is corrupt or invalid\r\nowl> ",
+   "console_tail": "boot from emmc card ...\r\nreading uEnv.txt\r\n206 bytes read in 0 ms\r\nLoaded environment from uEnv.txt\r\nRunning uenvcmd ...\r\nreading boot.scr\r\n** Unable to read file boot.scr **\r\nreading uImage\r\n1060680 bytes read in 0 ms\r\nreading ramdisk.img\r\n12199 bytes read in 1 ms (11.6 MiB/s)\r\nreading kernel.dtb\r\n1929 bytes read in 0 ms\r\n## Booting kernel from Legacy Image at 00007fc0 ...\r\n   Image Name:   ATM7039S Linux 6.12 EXPERIMENTAL\r\n   Image Type:   ARM Linux Kernel Image (uncompressed)\r\n   Data Size:    1060616 Bytes = 1 MiB\r\n   Load Address: 00008000\r\n   Entry Point:  00008000\r\n   Verifying Checksum ... OK\r\n## Loading init Ramdisk from Legacy Image at 01ffffc0 ...\r\n   Image Name:   \r\n   Image Type:   ARM Linux RAMDisk Image (uncompressed)\r\n   Data Size:    12135 Bytes = 11.9 KiB\r\n   Load Address: 00000000\r\n   Entry Point:  00000000\r\n   Verifying Checksum ... Bad Data CRC\r\nRamdisk image is corrupt or invalid\r\nowl> ",
    "cpu": {
     "cpsr": 536871251,
     "pc": 267564648,
@@ -1838,17 +1838,17 @@
    "final_dtb": null,
    "firmware_message_seen": true,
    "guard": {
-    "blocks": 604985,
+    "blocks": 606936,
     "boundaries": 0,
     "state": "removed",
     "violations": 0
    },
    "image_in_memory_matches": true,
-   "image_sha256": "025d08bf6da1cb5c120b28f024c6ec1c1afe2c8748acd303192b3c84127d37d2",
+   "image_sha256": "4ea37b65849e653887bf44f8a064d4e0480d404d4c4d8dcf8de2c340ac7d8717",
    "linux_execution": null,
    "linux_execution_checks": null,
    "ramdisk_in_memory_matches": true,
-   "ramdisk_sha256": "fb54fbb877b1adda3f043f0ca89780f9b117e4137c0eddc77cab9d0e777af87f",
+   "ramdisk_sha256": "c6ac31d387a0c05131a5fd5a14c9e2d9e22e9167fb7ce76e9d8274203cfb3f03",
    "reached_entry": false,
    "result": "REJECTED",
    "substitution": {
@@ -1858,8 +1858,8 @@
       "dir_lba": 28689,
       "file": "UIMAGE",
       "original_size": 5541472,
-      "replaced_size": 1060672,
-      "sha256": "025d08bf6da1cb5c120b28f024c6ec1c1afe2c8748acd303192b3c84127d37d2"
+      "replaced_size": 1060680,
+      "sha256": "4ea37b65849e653887bf44f8a064d4e0480d404d4c4d8dcf8de2c340ac7d8717"
      },
      {
       "chain_clusters": 7,
@@ -1882,20 +1882,20 @@
       "dir_lba": 28688,
       "file": "RAMDISK IMG",
       "original_size": 3818481,
-      "replaced_size": 5521,
-      "sha256": "fb54fbb877b1adda3f043f0ca89780f9b117e4137c0eddc77cab9d0e777af87f"
+      "replaced_size": 12199,
+      "sha256": "c6ac31d387a0c05131a5fd5a14c9e2d9e22e9167fb7ce76e9d8274203cfb3f03"
      }
     ],
     "overlay_identity": {
      "base": "replay-verified koriki-v1.0 image",
-     "overlay_sectors": 2090,
-     "overlay_sha256": "5ff36e202f2c635143beff15474668f800effe44acb29dfd8dcd86e7e8d1523c"
+     "overlay_sectors": 2103,
+     "overlay_sha256": "8f10245fcd8e243cb5d14abfb072bff9527fc27ccbf5a371458f3a31378d6b8e"
     },
-    "patched_sector_reads": 2098
+    "patched_sector_reads": 2111
    },
    "terminal": {
     "address": 2953994244,
-    "blocks": 604985,
+    "blocks": 606936,
     "linked_pc": 84043432,
     "outcome": "unmodeled-mmio-read",
     "pc": 267564648,
@@ -1969,7 +1969,7 @@
      "passed": false
     }
    ],
-   "console_tail": "boot from emmc card ...\r\nreading uEnv.txt\r\n206 bytes read in 0 ms\r\nLoaded environment from uEnv.txt\r\nRunning uenvcmd ...\r\nreading boot.scr\r\n** Unable to read file boot.scr **\r\nreading uImage\r\n1060672 bytes read in 0 ms\r\nreading ramdisk.img\r\n5521 bytes read in 1 ms (5.3 MiB/s)\r\nreading kernel.dtb\r\n1929 bytes read in 0 ms\r\n## Booting kernel from Legacy Image at 00007fc0 ...\r\n   Image Name:   ATM7039S Linux 6.12 EXPERIMENTAL\r\n   Image Type:   ARM Linux Kernel Image (uncompressed)\r\n   Data Size:    1060608 Bytes = 1 MiB\r\n   Load Address: 00008000\r\n   Entry Point:  00008000\r\n   Verifying Checksum ... OK\r\n## Loading init Ramdisk from Legacy Image at 01ffffc0 ...\r\n   Image Name:   \r\n   Image Type:   ARM Linux RAMDisk Image (uncompressed)\r\n   Data Size:    5457 Bytes = 5.3 KiB\r\n   Load Address: 00000000\r\n   Entry Point:  00000000\r\n   Verifying Checksum ... OK\r\nERROR: Did not find a cmdline Flattened Device Tree\r\nCould not find a valid device tree\r\nowl> ",
+   "console_tail": "boot from emmc card ...\r\nreading uEnv.txt\r\n206 bytes read in 0 ms\r\nLoaded environment from uEnv.txt\r\nRunning uenvcmd ...\r\nreading boot.scr\r\n** Unable to read file boot.scr **\r\nreading uImage\r\n1060680 bytes read in 0 ms\r\nreading ramdisk.img\r\n12199 bytes read in 1 ms (11.6 MiB/s)\r\nreading kernel.dtb\r\n1929 bytes read in 0 ms\r\n## Booting kernel from Legacy Image at 00007fc0 ...\r\n   Image Name:   ATM7039S Linux 6.12 EXPERIMENTAL\r\n   Image Type:   ARM Linux Kernel Image (uncompressed)\r\n   Data Size:    1060616 Bytes = 1 MiB\r\n   Load Address: 00008000\r\n   Entry Point:  00008000\r\n   Verifying Checksum ... OK\r\n## Loading init Ramdisk from Legacy Image at 01ffffc0 ...\r\n   Image Name:   \r\n   Image Type:   ARM Linux RAMDisk Image (uncompressed)\r\n   Data Size:    12135 Bytes = 11.9 KiB\r\n   Load Address: 00000000\r\n   Entry Point:  00000000\r\n   Verifying Checksum ... OK\r\nERROR: Did not find a cmdline Flattened Device Tree\r\nCould not find a valid device tree\r\nowl> ",
    "cpu": {
     "cpsr": 536871251,
     "pc": 267564648,
@@ -1995,17 +1995,17 @@
    "final_dtb": null,
    "firmware_message_seen": true,
    "guard": {
-    "blocks": 605463,
+    "blocks": 607414,
     "boundaries": 0,
     "state": "removed",
     "violations": 0
    },
    "image_in_memory_matches": true,
-   "image_sha256": "025d08bf6da1cb5c120b28f024c6ec1c1afe2c8748acd303192b3c84127d37d2",
+   "image_sha256": "4ea37b65849e653887bf44f8a064d4e0480d404d4c4d8dcf8de2c340ac7d8717",
    "linux_execution": null,
    "linux_execution_checks": null,
    "ramdisk_in_memory_matches": true,
-   "ramdisk_sha256": "b0dd65903b249cf0cf3bf48035026028605746e1460eafba05448c55ce1da11e",
+   "ramdisk_sha256": "91b8a281fd2c54c8f26e2d600bf6de0134047ba4a86bfd1370f99fe454a94d74",
    "reached_entry": false,
    "result": "REJECTED",
    "substitution": {
@@ -2015,8 +2015,8 @@
       "dir_lba": 28689,
       "file": "UIMAGE",
       "original_size": 5541472,
-      "replaced_size": 1060672,
-      "sha256": "025d08bf6da1cb5c120b28f024c6ec1c1afe2c8748acd303192b3c84127d37d2"
+      "replaced_size": 1060680,
+      "sha256": "4ea37b65849e653887bf44f8a064d4e0480d404d4c4d8dcf8de2c340ac7d8717"
      },
      {
       "chain_clusters": 7,
@@ -2039,20 +2039,20 @@
       "dir_lba": 28688,
       "file": "RAMDISK IMG",
       "original_size": 3818481,
-      "replaced_size": 5521,
-      "sha256": "b0dd65903b249cf0cf3bf48035026028605746e1460eafba05448c55ce1da11e"
+      "replaced_size": 12199,
+      "sha256": "91b8a281fd2c54c8f26e2d600bf6de0134047ba4a86bfd1370f99fe454a94d74"
      }
     ],
     "overlay_identity": {
      "base": "replay-verified koriki-v1.0 image",
-     "overlay_sectors": 2090,
-     "overlay_sha256": "24c99e66229efa049a5d2aaa6c6db0366869eb276f5d5e58e1675683482b880a"
+     "overlay_sectors": 2103,
+     "overlay_sha256": "1570f2bed6900d43dd71b7a1c1e84eb4e9365177db10830a8437b7057adf96c6"
     },
-    "patched_sector_reads": 2098
+    "patched_sector_reads": 2111
    },
    "terminal": {
     "address": 2953994244,
-    "blocks": 605463,
+    "blocks": 607414,
     "linked_pc": 84043432,
     "outcome": "unmodeled-mmio-read",
     "pc": 267564648,

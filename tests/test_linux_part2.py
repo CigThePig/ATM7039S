@@ -120,6 +120,19 @@ class InitramfsTests(unittest.TestCase):
         self.assertEqual(names, sorted(names))
         self.assertEqual(gzip.decompress(g1), c1)
 
+    def test_gzip_is_stored_and_implementation_independent(self):
+        for n in (0, 1, 0xFFFF, 0x10000, 0x2FFFF):
+            data = bytes(range(256)) * (n // 256) + bytes(n % 256)
+            g = initramfs.gzip_deterministic(data)
+            self.assertEqual(gzip.decompress(g), data)
+            self.assertEqual(g[:10], b'\x1f\x8b\x08\x00\0\0\0\0\x00\xff')
+            blocks = max(1, -(-n // 0xFFFF))
+            self.assertEqual(len(g), 10 + 5 * blocks + n + 8)        # stored: 5-byte block headers, no compression
+        _, gz = self.build()
+        recompressed = gzip.compress(gzip.decompress(gz), 9, mtime=0)   # a zlib-compressed member of the same cpio
+        self.assertIn('gzip member uses stored deflate blocks (implementation-independent bytes)',
+                      self.failed(recompressed))
+
     @unittest.skipUnless(shutil.which('cpio'), 'GNU cpio not installed')
     def test_gnu_cpio_reads_the_archive(self):
         cpio, _ = self.build()
@@ -424,6 +437,12 @@ class BuildDefinitionTests(unittest.TestCase):
         self.assertEqual(self.lock['sources']['patches']['applied'], [])
 
     def test_reproducibility_environment_is_fixed(self):
+        cmd = lb.make_cmd('/src', '/out', 'zImage')
+        for k in ('RUSTC', 'PAHOLE', 'BINDGEN'):        # host rustc/pahole must not reach .config (IKCONFIG embeds it)
+            self.assertIn(f'{k}={self.lock["reproducibility"]["make_variables"][k]}', cmd)
+            self.assertIsNone(shutil.which(self.lock['reproducibility']['make_variables'][k]))
+        probes = self.lock['reproducibility']['expected_toolchain_probes']
+        self.assertEqual((probes['RUSTC_VERSION'], probes['PAHOLE_VERSION']), ('0', '0'))
         env = lb.make_env(self.lock, 'l2-test')
         self.assertEqual(env['KBUILD_BUILD_VERSION'], 'l2-test')
         for k in ('KBUILD_BUILD_TIMESTAMP', 'KBUILD_BUILD_USER', 'KBUILD_BUILD_HOST', 'LOCALVERSION', 'SOURCE_DATE_EPOCH'):

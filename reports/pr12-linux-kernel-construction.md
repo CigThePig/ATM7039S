@@ -13,16 +13,16 @@ Evidence classes (AGENTS.md): *phys* (physical capture OBS-003), *exec* (origina
 
 ## 1. Summary
 
-The project now has its first real modern Linux image set for the original RG35XX: a Linux 6.12 zImage, a 5.4 KiB initramfs, the Part 1 device tree and boot environment, packaged exactly as the original U-Boot expects. One command builds it from pinned inputs; two independent clean builds are **bit-for-bit identical** in every output.
+The project now has its first real modern Linux image set for the original RG35XX: a Linux 6.12 zImage, a 12 KiB initramfs, the Part 1 device tree and boot environment, packaged exactly as the original U-Boot expects. One command builds it from pinned inputs; two independent clean builds are **bit-for-bit identical** in every output.
 
 | Boot file | Bytes | SHA-256 |
 |---|---:|---|
-| `uImage` (legacy kernel, load = entry = 0x8000) | 1,060,672 | `025d08bf6da1cb5c120b28f024c6ec1c1afe2c8748acd303192b3c84127d37d2` |
-| `ramdisk.img` (legacy RAM disk, gzip newc) | 5,521 | `b0dd65903b249cf0cf3bf48035026028605746e1460eafba05448c55ce1da11e` |
+| `uImage` (legacy kernel, load = entry = 0x8000) | 1,060,680 | `4ea37b65849e653887bf44f8a064d4e0480d404d4c4d8dcf8de2c340ac7d8717` |
+| `ramdisk.img` (legacy RAM disk, newc in a stored-block gzip member) | 12,199 | `91b8a281fd2c54c8f26e2d600bf6de0134047ba4a86bfd1370f99fe454a94d74` |
 | `kernel.dtb` | 1,929 | `e23fdaa6b9ec43581b9c1af574f1d3f7994b3332b2ed65c1f7355f321a550391` (identical to Part 1) |
 | `uEnv.txt` | 206 | `a6ccc69c41275fe0ca9d5daa3ea730460caee67904d79c1b9784a8d5e34665c1` (identical to Part 1) |
 
-Build identity **`l2-5196818d8e654`**; kernel release `6.12.0-atm7039s-exp`. Full identities: [part2-build-manifest.json](../evidence/linux/part2-build-manifest.json).
+Build identity **`l2-2fcc3f8ea0bac`**; kernel release `6.12.0-atm7039s-exp`. Full identities: [part2-build-manifest.json](../evidence/linux/part2-build-manifest.json).
 
 **Deepest independently verified execution milestone (linux-exec):** continuing the *same* guarded execution in which the original Koriki v1.0 U-Boot loaded, verified and booted these files, the real decompressor relocated itself to the address predicted beforehand by the memory model, inflated a kernel byte-identical to `arch/arm/boot/Image`, entered it with r0 = 0 and r2 = DTB, and the kernel turned on its MMU and ran `start_kernel` through `setup_arch`, `paging_init`, `unflatten_device_tree`, `mm_core_init` and `sched_init` to the entry of **`init_IRQ`**, the planned stop before the first interrupt-controller access. It wrote nothing into the DTB, initrd, framebuffer or kinfo regions and made no MMIO, I2C or GPIO access. Its own printk log, decoded from emulated memory, shows the device tree, memory map and reservations parsed as designed. **This is not a Linux boot**, and it ran on Unicorn's CPU model (MIDR `0x412fc0f1`, a Cortex-A15 identity), not on a physically identified Cortex-A9.
 
@@ -42,7 +42,7 @@ Separately, in generic ARM emulation (QEMU, a different machine and DT; **not AT
 | Firmware-backed acceptance with the real image set, real-artifact checks, negative-control suite, continuation into Linux | [tools/linux_uboot_acceptance.py](../tools/linux_uboot_acceptance.py) `candidate`/`suite`, [tools/linux_offline_execution.py](../tools/linux_offline_execution.py) |
 | printk ring-buffer decoder (kernel log without any console driver) | [tools/linux_printk.py](../tools/linux_printk.py) |
 | Generic ARM emulation (separately identified DT) | [tools/linux_generic_emulation.py](../tools/linux_generic_emulation.py), [linux/emulation/qemu-vexpress-a9.dts](../linux/emulation/qemu-vexpress-a9.dts) |
-| Tests (32, with negative controls) | [tests/test_linux_part2.py](../tests/test_linux_part2.py) |
+| Tests (33, with negative controls) | [tests/test_linux_part2.py](../tests/test_linux_part2.py) |
 | CI job `linux-build` (two clean builds, comparison with the committed reference, tests, generic emulation, artifact upload) | [.github/workflows/validate.yml](../.github/workflows/validate.yml) |
 | Evidence | [part2-build-manifest](../evidence/linux/part2-build-manifest.json), [part2-reproducibility](../evidence/linux/part2-reproducibility.json), [part2-firmware-acceptance](../evidence/linux/part2-firmware-acceptance.json), [part2-generic-emulation](../evidence/linux/part2-generic-emulation.json) |
 
@@ -69,22 +69,25 @@ Every stage prints its number, name and elapsed time and writes `build/linux/log
 | Userspace | `linux/initramfs/init.c` against `tools/include/nolibc` and the UAPI headers (`make headers`) of the same Linux commit | static |
 | Configuration | `linux/config/atm7039s-bringup.config` resolved with `allnoconfig`; the compiled `.config` (1,566 lines) passes the policy | static |
 
-**Userspace choice.** BusyBox was not used. The first experiment has no input device, UART or storage, so a shell and a utility suite cannot be used on the device. A single static diagnostic `/init` compiled from the already pinned kernel tree (nolibc, LGPL-2.1 OR MIT) with the already pinned clang adds no source revision and no toolchain (no C library, no GCC) to the reproducibility surface. It is 11,048 bytes; the whole archive is 5,457 bytes compressed.
+**Userspace choice.** BusyBox was not used. The first experiment has no input device, UART or storage, so a shell and a utility suite cannot be used on the device. A single static diagnostic `/init` compiled from the already pinned kernel tree (nolibc, LGPL-2.1 OR MIT) with the already pinned clang adds no source revision and no toolchain (no C library, no GCC) to the reproducibility surface. It is 11,048 bytes; the archive is 12,112 bytes of cpio in a 12,135-byte gzip member.
 
 ## 4. Build environment and reproducibility
 
-Toolchain (Ubuntu 24.04 packages, identity enforced by the build): clang/LLD/LLVM 18.1.3 (`1:18.1.3-1ubuntu1`), dtc 1.7.0 (`1.7.0-2build1`), GNU Make 4.3, flex 2.6.4, bison 3.8.2, bc 1.07.1; Python with zlib 1.3 for gzip. A toolchain mismatch stops the build unless `--allow-toolchain-mismatch` is given, which records the difference in the manifest. No container image is pinned: Docker was not available on the development host, and the GitHub `ubuntu-24.04` runner with the same apt versions is the second reference environment.
+Toolchain (Ubuntu 24.04 packages, identity enforced by the build): clang/LLD/LLVM 18.1.3 (`1:18.1.3-1ubuntu1`), dtc 1.7.0 (`1.7.0-2build1`), GNU Make 4.3, flex 2.6.4, bison 3.8.2, bc 1.07.1; Python (no compressor is used: see below). A toolchain mismatch stops the build unless `--allow-toolchain-mismatch` is given, which records the difference in the manifest. No container image is pinned: Docker was not available on the development host, and the GitHub `ubuntu-24.04` runner with the same apt versions is the second reference environment.
 
-Nondeterminism controls: `KBUILD_BUILD_TIMESTAMP` (pinned commit time), `KBUILD_BUILD_USER`/`HOST`, `KBUILD_BUILD_VERSION` = build identity, explicit `LOCALVERSION` (so `scripts/setlocalversion` never appends `+` depending on how the source was checked out), `SOURCE_DATE_EPOCH`, `LC_ALL=C`, `TZ=UTC`; out-of-tree build (no debug info, kbuild maps the source prefix); legacy image time 0; initramfs mtime 0, uid/gid 0, sorted entries, sequential inodes; gzip mtime 0 and no file name; `/init` linked with `--build-id=none` and `-fno-ident`.
+Nondeterminism controls: `KBUILD_BUILD_TIMESTAMP` (pinned commit time), `KBUILD_BUILD_USER`/`HOST`, `KBUILD_BUILD_VERSION` = build identity, explicit `LOCALVERSION` (so `scripts/setlocalversion` never appends `+` depending on how the source was checked out), `SOURCE_DATE_EPOCH`, `LC_ALL=C`, `TZ=UTC`; out-of-tree build (no debug info, kbuild maps the source prefix); legacy image time 0; initramfs mtime 0, uid/gid 0, sorted entries, sequential inodes; gzip mtime 0 and no file name; `/init` linked with `--build-id=none` and `-fno-ident`; `RUSTC`, `BINDGEN` and `PAHOLE` pointed at nonexistent names, with the resolved toolchain-probe symbols checked before compiling; the initramfs gzip member uses stored deflate blocks.
 
-**Result (demonstrated):** two clean builds from **two separate source fetches in different directories**, different output directories and `-j4` versus `-j2` produced identical bytes for all 14 compared outputs: the four boot files, `.config`, zImage, Image, vmlinux, System.map, the decompressor ELF, `/init`, the cpio, the gzip archive and the DTB ([part2-reproducibility.json](../evidence/linux/part2-reproducibility.json)). Not varied there: the host toolchain packages, host kernel and Python/zlib. The CI job repeats two clean builds on a fresh runner and compares them with the committed reference (`check-reference`); the outcome of that cross-environment comparison is recorded in the PR description, not claimed here.
+**Cross-environment nondeterminism found and removed.** The first CI run (`46790237466`, build `l2-5196818d8e654`) built twice on a fresh runner: its two builds matched each other but differed from the reference here in `.config`, every kernel output and `initramfs.cpio.gz`, while `/init`, the cpio, the DTB and `uEnv.txt` matched. Causes: (1) Kconfig records host tool versions in `.config` even with Rust and BTF off (`CONFIG_RUSTC_VERSION=109700`, `RUSTC_LLVM_VERSION` from a `rustc` installed on this host), and `CONFIG_IKCONFIG` embeds `.config` in the kernel image; (2) the zlib-compressed gzip stream depended on the zlib build (Python 3.11 on the runner versus zlib 1.3 here). Fixes: the probe pinning above, and stored-block gzip, whose bytes follow from RFC 1951/1952 alone (the kernel inflates stored blocks; the archive grows from 5.5 KiB to 12 KiB, which is irrelevant to the layout). The local repeat build below ran with a `PATH` that hides the host `rustc`.
+
+**Result (demonstrated):** two clean builds from **two separate source fetches in different directories**, different output directories and `-j4` versus `-j2` and a `PATH` without the host `rustc` produced identical bytes for all 14 compared outputs: the four boot files, `.config`, zImage, Image, vmlinux, System.map, the decompressor ELF, `/init`, the cpio, the gzip archive and the DTB ([part2-reproducibility.json](../evidence/linux/part2-reproducibility.json)). Not varied there: the host toolchain packages, host kernel and Python/zlib. The CI job repeats two clean builds on a fresh runner and compares them with the committed reference (`check-reference`); the outcome of that cross-environment comparison is recorded in the PR description, not claimed here.
 
 ## 5. Compiled kernel
 
 * `make zImage` compiles with **0 compiler warnings**. The resolved `.config` passes `linux_kconfig_check`: every fragment assignment honoured, all required symbols `y`, no forbidden symbol, the 89 automatically enabled hardware-facing symbols reviewed.
+* `.config`: 1,565 lines; `CONFIG_RUSTC_VERSION`, `RUSTC_LLVM_VERSION` and `PAHOLE_VERSION` are 0 and the clang/LLD versions are 180103 (checked).
 * vmlinux: ELF32 LE ARM, EABI5, entry `stext` = `0xc0008000`, `swapper_pg_dir` = `0xc0004000`, BSS 181,768 bytes; kernel image + BSS ends at physical `0x00291968`.
-* Image: 2,478,944 bytes = `_edata - _text`. zImage: 1,060,608 bytes; eight ARM NOPs then a branch; magic `0x016f2818`, start 0, end = file size; table TEXT_OFFSET `0x8000`, `_kernel_bss_size` = vmlinux BSS, MALLOC_SIZE 64 KiB; one gzip member whose decompressed bytes **equal Image** and whose ISIZE (read by head.S at `input_data_end - 4`) is 2,478,944.
-* Decompressor ELF (linked at 0): `restart` 0xdc, `reloc_code_end` 0x930, `_edata` = zImage size, `.stack` end 0x103f18.
+* Image: 2,478,944 bytes = `_edata - _text`. zImage: 1,060,616 bytes; eight ARM NOPs then a branch; magic `0x016f2818`, start 0, end = file size; table TEXT_OFFSET `0x8000`, `_kernel_bss_size` = vmlinux BSS, MALLOC_SIZE 64 KiB; one gzip member whose decompressed bytes **equal Image** and whose ISIZE (read by head.S at `input_data_end - 4`) is 2,478,944.
+* Decompressor ELF (linked at 0): `restart` 0xdc, `reloc_code_end` 0x930, `_edata` = zImage size, `.stack` end 0x103f20.
 
 **Part 1 defect corrected: `CONFIG_FB_DEVICE`.** In v6.12 `/dev/fb*` needs `FB_DEVICE`, which defaults to `FB` but is forced off by `allnoconfig`. The Part 1 fragment therefore produced no `/dev/fb0`, so neither the `/init` marker nor the Part 3 diagnostic (`specifications/linux-boot-checkpoints.json`: "mmap of /dev/fb0") could reach the framebuffer. Found by the generic emulation (`/dev/fb0: absent`). Added to the fragment and to `required_y`; it adds a character-device interface and no hardware access.
 
@@ -103,12 +106,12 @@ All sizes come from the artifacts; the decompressor relocation uses the exact he
 | Region | [start, end) | Live phases | Source |
 |---|---|---|---|
 | page directory (decompressor, then swapper_pg_dir) | 0x4000–0x8000 | relocate … running | upstream |
-| zImage in place | 0x8000–0x10af00 | load, entry, relocate | measured |
-| decompressor in-place BSS/stack | 0x10af00–0x10bf18 | relocate | measured (new region) |
+| zImage in place | 0x8000–0x10af08 | load, entry, relocate | measured |
+| decompressor in-place BSS/stack | 0x10af08–0x10bf20 | relocate | measured (new region) |
 | decompressed kernel | 0x8000–0x265360 | inflate … running | measured |
 | kernel BSS | 0x265360–0x291968 | kernel_early, running | measured |
-| relocated decompressor + stack + malloc | 0x265c00–0x379a58 | relocate, inflate | measured; **confirmed by execution** |
-| initrd | 0x2000000–0x2001551 | load … kernel_early | measured |
+| relocated decompressor + stack + malloc | 0x265c00–0x379a60 | relocate, inflate | measured; **confirmed by execution** |
+| initrd | 0x2000000–0x2002f67 | load … kernel_early | measured |
 | DTB + growth window | 0x3800000–0x3803789 | all | measured + bound |
 | kinfo / framebuffer | 0xfb00000–0xfc00000 / 0xfc00000–0xfd2c000 | all | phys |
 
@@ -118,7 +121,7 @@ Margins: kernel end → initrd **29.4 MiB**; relocated decompressor end → init
 
 `tools/linux_uboot_acceptance.py suite` replays Koriki v1.0 SD2 (256 MiB) to checkpoint I once (fresh, verified against the committed record) and runs process-isolated branches (`tools/checkpoint_branch.py`). Only `/uImage`, `/ramdisk.img`, `/kernel.dtb` and `/uEnv.txt` are overlaid; every firmware instruction is original. [part2-firmware-acceptance.json](../evidence/linux/part2-firmware-acceptance.json):
 
-* **Real image set: ACCEPTED, 25/25 checks, 0 guard violations.** U-Boot imports `uEnv.txt`, loads all three files, prints `Verifying Checksum ... OK` for the kernel and the RAM disk, boots the DTB in place, applies only the declared fixups (`/chosen` bootargs and initrd bounds, `/memory`, `/memreserve/`), preserves the framebuffer and reserved-memory nodes byte for byte, publishes initrd = [0x02000000, 0x02001551) = the payload size and a matching `/memreserve/`, and enters 0x8000 with r0 = 0, r1 = 0, r2 = 0x03800000, CPSR 0x600001d3 (SVC, IRQ/FIQ masked, ARM), SCTLR 0x00c5087a (MMU and D-cache off). Both images are intact in memory at 0x7fc0 and 0x1ffffc0.
+* **Real image set: ACCEPTED, 25/25 checks, 0 guard violations.** U-Boot imports `uEnv.txt`, loads all three files, prints `Verifying Checksum ... OK` for the kernel and the RAM disk, boots the DTB in place, applies only the declared fixups (`/chosen` bootargs and initrd bounds, `/memory`, `/memreserve/`), preserves the framebuffer and reserved-memory nodes byte for byte, publishes initrd = [0x02000000, 0x02002f67) = the payload size and a matching `/memreserve/`, and enters 0x8000 with r0 = 0, r1 = 0, r2 = 0x03800000, CPSR 0x600001d3 (SVC, IRQ/FIQ masked, ARM), SCTLR 0x00c5087a (MMU and D-cache off). Both images are intact in memory at 0x7fc0 and 0x1ffffc0.
 * **Negative controls, all rejected, five by the original firmware itself:** corrupted kernel payload → `Bad Data CRC`; corrupted kernel header → `Bad Header Checksum`; architecture x86 → `Unsupported Architecture 0x3`; corrupted RAM disk → `Ramdisk image is corrupt or invalid`; DTB with a bad magic → `Could not find a valid device tree`; load/entry 0x10000 → U-Boot copies and jumps (`Loading Kernel Image ... OK`), and the acceptance checks reject it (entry ≠ 0x8000, image not at 0x7fc0).
 * The Part 1 results are reproduced by the refactored tool: baseline final DTB `978a127d…`, Part 1 candidate final DTB `601a5abd…`.
 
@@ -130,12 +133,12 @@ Margins: kernel end → initrd **29.4 MiB**; relocated decompressor end → init
 
 | Boundary | PC | Executed blocks since U-Boot release | Evidence at the boundary |
 |---|---|---:|---|
-| B0 Linux entry | 0x8000 | 797,269 | handoff state above |
-| B1 decompressor relocated | 0x265c1c | 892,359 | **exactly** the predicted `dest + (restart − (restart & ~31))`; TTBR0 0x4000, decompressor MMU and caches on |
-| B2 decompression complete | 0x266460 | 7,871,090 | [0x8000, +Image) **byte-identical** to `arch/arm/boot/Image` |
-| B3 kernel entry | 0x8000 | 7,871,091 | r0 = 0, r1 = 0, r2 = 0x3800000; SCTLR.M = SCTLR.C = 0 |
-| B4 first virtual instruction (`__mmap_switched`) | 0xc01ce2d0 | 7,872,997 | SCTLR 0x10c53c7d (MMU on), TTBR0 0x4059, section 0xc00 mapped |
-| `start_kernel` → `setup_arch` → `paging_init` → `unflatten_device_tree` → `mm_core_init` → `sched_init` → `init_IRQ` | 0xc01d1538 | 8,934,916 | printk log decoded from memory |
+| B0 Linux entry | 0x8000 | 799,221 | handoff state above |
+| B1 decompressor relocated | 0x265c1c | 894,312 | **exactly** the predicted `dest + (restart − (restart & ~31))`; TTBR0 0x4000, decompressor MMU and caches on |
+| B2 decompression complete | 0x266460 | 7,873,135 | [0x8000, +Image) **byte-identical** to `arch/arm/boot/Image` |
+| B3 kernel entry | 0x8000 | 7,873,136 | r0 = 0, r1 = 0, r2 = 0x3800000; SCTLR.M = SCTLR.C = 0 |
+| B4 first virtual instruction (`__mmap_switched`) | 0xc01ce2d0 | 7,875,042 | SCTLR 0x10c53c7d (MMU on), TTBR0 0x4059, section 0xc00 mapped |
+| `start_kernel` → `setup_arch` → `paging_init` → `unflatten_device_tree` → `mm_core_init` → `sched_init` → `init_IRQ` | 0xc01d1538 | 8,936,963 | printk log decoded from memory |
 
 At every boundary the DTB, initrd, framebuffer and kinfo bytes are unchanged; a write observer on their physical and linear-map addresses saw no store after B0; MMIO, I2C and GPIO activity after B0 is zero. The decoded kernel log shows `Machine model: Anbernic RG35XX (original, Actions ATM7039S) - experimental`, the kinfo (map) and framebuffer (nomap) reservations, the 256 MiB zone, the final command line and `NR_IRQS: 16`.
 
@@ -147,7 +150,7 @@ What is genuine and what is not: every instruction from 0x8000 to `init_IRQ` was
 
 ## 10. Generic ARM emulation (generic; not ATM7039S validation)
 
-QEMU 8.2.2 `vexpress-a9`, MIDR set to the physical `0x414fc091`, device tree [linux/emulation/qemu-vexpress-a9.dts](../linux/emulation/qemu-vexpress-a9.dts) (QEMU addresses, four CPU nodes as on the target, ARM global timer in place of the Owl timer at QEMU's 100 MHz, framebuffer in RAM). The *unchanged* zImage and initramfs ([part2-generic-emulation.json](../evidence/linux/part2-generic-emulation.json)) register simplefb/fbcon, run `/init` at 0.20 s, record the CP9 entry at 0.24 s in the kernel log, show the report and two heartbeats with advancing uptime and timer interrupts on the screen (recovered by exact matching against the kernel's 8×16 font), and draw the CP9 tile and word exactly. No panic, oops or BUG; one WARNING (the CPU-count warning above). This exercises the generic ARMv7, GIC, simplefb, fbcon, initramfs and userspace paths of the real binaries; it says nothing about the Owl timer, the ATM7039S GIC instance, the inherited display path or the original handoff.
+QEMU 8.2.2 `vexpress-a9`, MIDR set to the physical `0x414fc091`, device tree [linux/emulation/qemu-vexpress-a9.dts](../linux/emulation/qemu-vexpress-a9.dts) (QEMU addresses, four CPU nodes as on the target, ARM global timer in place of the Owl timer at QEMU's 100 MHz, framebuffer in RAM). The *unchanged* zImage and initramfs ([part2-generic-emulation.json](../evidence/linux/part2-generic-emulation.json)) register simplefb/fbcon, run `/init` at 0.25 s, record the CP9 entry at 0.30 s in the kernel log, show the report and two heartbeats with advancing uptime and timer interrupts on the screen (recovered by exact matching against the kernel's 8×16 font), and draw the CP9 tile and word exactly. No panic, oops or BUG; one WARNING (the CPU-count warning above). This exercises the generic ARMv7, GIC, simplefb, fbcon, initramfs and userspace paths of the real binaries; it says nothing about the Owl timer, the ATM7039S GIC instance, the inherited display path or the original handoff.
 
 ## 11. Remaining hardware uncertainties
 
@@ -192,10 +195,10 @@ Requirements for any stage (derived from §8–9): hand over exactly the measure
 
 | Command | Result |
 |---|---|
-| `python tools/linux_build.py build --clean` (twice, independent sources) + `compare` | PASS; 14/14 outputs identical; build `l2-5196818d8e654` |
+| `python tools/linux_build.py build --clean` (twice, independent sources) + `compare` | PASS; 14/14 outputs identical; build `l2-2fcc3f8ea0bac` |
 | `python tools/linux_build.py verify` | PASS |
 | `python tools/linux_uboot_acceptance.py … suite … --continue-into-linux --deep` | 7/7 branches as expected; real set ACCEPTED (25/25), Linux execution 9/9 checks, deepest boundary `init_IRQ` |
 | `python tools/linux_uboot_acceptance.py … baseline` / Part 1 `candidate` | final DTBs `978a127d…` / `601a5abd…` (Part 1 reproduced) |
 | `python tools/linux_generic_emulation.py run` | PASS 10/10 (generic ARM only) |
-| `python -m unittest tests.test_linux_part2` | 32 tests OK with `ATM7039S_LINUX_BUILD` (6 skips without a build) |
+| `python -m unittest tests.test_linux_part2` | 33 tests OK with `ATM7039S_LINUX_BUILD` |
 | Repository validation and CI | see the PR description |

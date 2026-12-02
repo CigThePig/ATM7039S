@@ -9,6 +9,7 @@
  ],
  "differences_between_builds": [
   "Linux source checkout: two separate fetches at different absolute paths",
+  "PATH: build B ran with PATH=/usr/bin:/bin, so the host rustc (~/.cargo/bin) present for build A was absent",
   "output directory: different absolute paths",
   "parallelism: -j4 versus -j2",
   "wall-clock time of build (KBUILD_BUILD_TIMESTAMP is pinned, so it does not enter the outputs)"
@@ -18,12 +19,15 @@
   "host kernel and CPU",
   "Python and zlib versions"
  ],
+ "history": [
+  "First CI cross-environment comparison (run 46790237466, build l2-5196818d8e654): the runner's two builds were identical to each other but differed from the reference in .config, every kernel output and initramfs.cpio.gz (cpio, /init, DTB, uEnv.txt identical). Causes: (1) Kconfig recorded the host rustc version (CONFIG_RUSTC_VERSION, RUSTC_LLVM_VERSION) and IKCONFIG embeds .config in the kernel; (2) gzip output depended on the zlib build. Fixes: make RUSTC/BINDGEN/PAHOLE point at nonexistent names with the resolved probe symbols checked before compiling, and a stored-block gzip member."
+ ],
  "cross_environment": "The linux-build GitHub Actions job builds twice on a fresh ubuntu-24.04 runner and compares its build with this reference (python tools/linux_build.py check-reference); see the PR description for the run.",
- "build_identity": "l2-5196818d8e654",
+ "build_identity": "l2-2fcc3f8ea0bac",
  "comparison": {
   "build_identity": [
-   "l2-5196818d8e654",
-   "l2-5196818d8e654"
+   "l2-2fcc3f8ea0bac",
+   "l2-2fcc3f8ea0bac"
   ],
   "toolchain": [
    {
@@ -59,14 +63,14 @@
    {
     "file": "boot/uImage",
     "identical": true,
-    "sha256_a": "025d08bf6da1cb5c120b28f024c6ec1c1afe2c8748acd303192b3c84127d37d2",
-    "sha256_b": "025d08bf6da1cb5c120b28f024c6ec1c1afe2c8748acd303192b3c84127d37d2"
+    "sha256_a": "4ea37b65849e653887bf44f8a064d4e0480d404d4c4d8dcf8de2c340ac7d8717",
+    "sha256_b": "4ea37b65849e653887bf44f8a064d4e0480d404d4c4d8dcf8de2c340ac7d8717"
    },
    {
     "file": "boot/ramdisk.img",
     "identical": true,
-    "sha256_a": "b0dd65903b249cf0cf3bf48035026028605746e1460eafba05448c55ce1da11e",
-    "sha256_b": "b0dd65903b249cf0cf3bf48035026028605746e1460eafba05448c55ce1da11e"
+    "sha256_a": "91b8a281fd2c54c8f26e2d600bf6de0134047ba4a86bfd1370f99fe454a94d74",
+    "sha256_b": "91b8a281fd2c54c8f26e2d600bf6de0134047ba4a86bfd1370f99fe454a94d74"
    },
    {
     "file": "boot/kernel.dtb",
@@ -83,56 +87,56 @@
    {
     "file": "kernel/.config",
     "identical": true,
-    "sha256_a": "5ea52b89d03e85cbbd4a1d0e09a22b0bd54fe83534d46a0d75fb1ae4550eaa76",
-    "sha256_b": "5ea52b89d03e85cbbd4a1d0e09a22b0bd54fe83534d46a0d75fb1ae4550eaa76"
+    "sha256_a": "99cf4c03562c4f57eb24ed40a7616807f6f4fb7cc06dad879fdc959842f426c9",
+    "sha256_b": "99cf4c03562c4f57eb24ed40a7616807f6f4fb7cc06dad879fdc959842f426c9"
    },
    {
     "file": "kernel/arch/arm/boot/zImage",
     "identical": true,
-    "sha256_a": "e0c200f6a33d1347785c6516bb2b289a6c8845e7907bd4a0bcb7957ddeca3f49",
-    "sha256_b": "e0c200f6a33d1347785c6516bb2b289a6c8845e7907bd4a0bcb7957ddeca3f49"
+    "sha256_a": "f38157ee29f97d217123515d06b9f440898d618fc2239474df15a2c1c7ed8f98",
+    "sha256_b": "f38157ee29f97d217123515d06b9f440898d618fc2239474df15a2c1c7ed8f98"
    },
    {
     "file": "kernel/arch/arm/boot/Image",
     "identical": true,
-    "sha256_a": "e800372a4d6460e13e8aedd82f8842752f7afea6848565414265fcddcfc18bbc",
-    "sha256_b": "e800372a4d6460e13e8aedd82f8842752f7afea6848565414265fcddcfc18bbc"
+    "sha256_a": "21be78cda31cec4fba79aced753ee196fd3fc39189fa755cb924159538f39c93",
+    "sha256_b": "21be78cda31cec4fba79aced753ee196fd3fc39189fa755cb924159538f39c93"
    },
    {
     "file": "kernel/vmlinux",
     "identical": true,
-    "sha256_a": "c32b350c0fee25ba693ac2ded1f849d1602cea9da3c6a36033eb4fe05c7358da",
-    "sha256_b": "c32b350c0fee25ba693ac2ded1f849d1602cea9da3c6a36033eb4fe05c7358da"
+    "sha256_a": "d1cb453d09e284e350f7fca9fd83eccb8032f0cc982a22b26c81e91375353048",
+    "sha256_b": "d1cb453d09e284e350f7fca9fd83eccb8032f0cc982a22b26c81e91375353048"
    },
    {
     "file": "kernel/System.map",
     "identical": true,
-    "sha256_a": "a19380113bc8a670c990b7ce0afda3e66d392c9d0d211259cac9f94ceae912dc",
-    "sha256_b": "a19380113bc8a670c990b7ce0afda3e66d392c9d0d211259cac9f94ceae912dc"
+    "sha256_a": "82e5af84b157153fa8ebdc87b6cc923b27d24170503b3f3aeb87a65c61f019ac",
+    "sha256_b": "82e5af84b157153fa8ebdc87b6cc923b27d24170503b3f3aeb87a65c61f019ac"
    },
    {
     "file": "kernel/arch/arm/boot/compressed/vmlinux",
     "identical": true,
-    "sha256_a": "3cb680fa7625dd3d3fa6a48ba80672c6f3c89c9e6049e24159450c0584477648",
-    "sha256_b": "3cb680fa7625dd3d3fa6a48ba80672c6f3c89c9e6049e24159450c0584477648"
+    "sha256_a": "eef8a19764ffa0dfd66e4a325166daaa0d442a44f0b17fad597db5638f166f93",
+    "sha256_b": "eef8a19764ffa0dfd66e4a325166daaa0d442a44f0b17fad597db5638f166f93"
    },
    {
     "file": "initramfs/init",
     "identical": true,
-    "sha256_a": "91eaad67dd511aabc9ae033a06e83906e2360e21f7248e8da1c1a297d924d78d",
-    "sha256_b": "91eaad67dd511aabc9ae033a06e83906e2360e21f7248e8da1c1a297d924d78d"
+    "sha256_a": "6187a01f17f6497a5a599acb3643928973b195e68e3143b2b94424e364f1090d",
+    "sha256_b": "6187a01f17f6497a5a599acb3643928973b195e68e3143b2b94424e364f1090d"
    },
    {
     "file": "initramfs/initramfs.cpio",
     "identical": true,
-    "sha256_a": "f35524282d2e69ff5c360dda2f102b30a133ff92b4ddce074cf274b888c5d051",
-    "sha256_b": "f35524282d2e69ff5c360dda2f102b30a133ff92b4ddce074cf274b888c5d051"
+    "sha256_a": "9eae20c4f308f9de801831875f1fd701e3562dfdd5132ea6ee975abd7a8892ec",
+    "sha256_b": "9eae20c4f308f9de801831875f1fd701e3562dfdd5132ea6ee975abd7a8892ec"
    },
    {
     "file": "initramfs/initramfs.cpio.gz",
     "identical": true,
-    "sha256_a": "3240e3f04f171324bf805cb4a581a5078553fca0d6d6dc4b52be8083964fab29",
-    "sha256_b": "3240e3f04f171324bf805cb4a581a5078553fca0d6d6dc4b52be8083964fab29"
+    "sha256_a": "74b2f57095002a9770cfdc1fabc4bd4de1b41984d985e9586f1a78d5837e083b",
+    "sha256_b": "74b2f57095002a9770cfdc1fabc4bd4de1b41984d985e9586f1a78d5837e083b"
    },
    {
     "file": "dts/atm7039s-rg35xx.dtb",

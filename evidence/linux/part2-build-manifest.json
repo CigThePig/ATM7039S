@@ -7,8 +7,8 @@
   },
   "ramdisk.img": {
    "path": "boot/ramdisk.img",
-   "sha256": "b0dd65903b249cf0cf3bf48035026028605746e1460eafba05448c55ce1da11e",
-   "size": 5521
+   "sha256": "91b8a281fd2c54c8f26e2d600bf6de0134047ba4a86bfd1370f99fe454a94d74",
+   "size": 12199
   },
   "uEnv.txt": {
    "path": "boot/uEnv.txt",
@@ -17,11 +17,11 @@
   },
   "uImage": {
    "path": "boot/uImage",
-   "sha256": "025d08bf6da1cb5c120b28f024c6ec1c1afe2c8748acd303192b3c84127d37d2",
-   "size": 1060672
+   "sha256": "4ea37b65849e653887bf44f8a064d4e0480d404d4c4d8dcf8de2c340ac7d8717",
+   "size": 1060680
   }
  },
- "build_identity": "l2-5196818d8e654",
+ "build_identity": "l2-2fcc3f8ea0bac",
  "device_tree": {
   "dtb": {
    "path": "dts/atm7039s-rg35xx.dtb",
@@ -36,15 +36,15 @@
  "identity_rule": "l2- + first 13 hex digits of SHA-256 over {linux commit, tree, input file digests}",
  "inputs": {
   "linux/boot/uEnv.txt": "a6ccc69c41275fe0ca9d5daa3ea730460caee67904d79c1b9784a8d5e34665c1",
-  "linux/build-lock.json": "0ad66c03c2f8adcf9e6980db4d80460af70c9eedf0d5e93cd06a02224cbf72b9",
+  "linux/build-lock.json": "7b0304c46c5f2cd7a95db7114d6dbb6a0939d50a402adfa5ccb9db3cc29b2f4f",
   "linux/config/atm7039s-bringup.config": "44f0989efa87a875050e85f0ee108339f73966425dbdcdf34c6bce2899efbb9c",
   "linux/dts/atm7039s-rg35xx.dts": "aa210e1423f1ff2e9d27626c30c063c6e3cea02e638e6161b61ad4b02d387286",
   "linux/dts/atm7039s.dtsi": "c900c035130204c82ff5fa900f550978c8dfb6b9bda8eea68549abce778da800",
   "linux/initramfs/contents.json": "b79cb8c93a6572447bffc72ac81346e4fc40bcea8da024a29c1c16a433961dcc",
   "linux/initramfs/init.c": "9fff10e756b6b22949e93606a9f60e4c83a30bfe68d00faefbb039510ba95fa5",
-  "tools/initramfs.py": "c9e00bf81879d792081b83868751f4e8e36f6663a1c1238f6bd02c33d6ed8822",
+  "tools/initramfs.py": "709f5663b2febda1141993b8b8489a45cae0ee11b56b6f242dbe0d3e45e28bc7",
   "tools/legacy_uimage.py": "89fb5d21a9f1b1554fef56fab1eee25642f39619822321461babc82781e7c217",
-  "tools/linux_build.py": "d94567bd41301777f9fdc3797321c1d78e1be1eb07ba0147ef65e5182c87eec8"
+  "tools/linux_build.py": "e100dfa71c6dbe109cd1b30b425f0f698a9feadec7dd83554613db787311e089"
  },
  "kernel": {
   "automatically_enabled_symbols": [
@@ -141,32 +141,32 @@
   "compiler_warnings": [],
   "config": {
    "path": "kernel/.config",
-   "sha256": "5ea52b89d03e85cbbd4a1d0e09a22b0bd54fe83534d46a0d75fb1ae4550eaa76",
-   "size": 36159
+   "sha256": "99cf4c03562c4f57eb24ed40a7616807f6f4fb7cc06dad879fdc959842f426c9",
+   "size": 36100
   },
   "decompressor_elf": {
    "path": "kernel/arch/arm/boot/compressed/vmlinux",
-   "sha256": "3cb680fa7625dd3d3fa6a48ba80672c6f3c89c9e6049e24159450c0584477648",
-   "size": 1136072
+   "sha256": "eef8a19764ffa0dfd66e4a325166daaa0d442a44f0b17fad597db5638f166f93",
+   "size": 1136080
   },
   "image": {
    "path": "kernel/arch/arm/boot/Image",
-   "sha256": "e800372a4d6460e13e8aedd82f8842752f7afea6848565414265fcddcfc18bbc",
+   "sha256": "21be78cda31cec4fba79aced753ee196fd3fc39189fa755cb924159538f39c93",
    "size": 2478944
   },
   "inspection": {
    "decompressor": {
-    "bss_start": "0x102f00",
-    "edata": "0x102f00",
-    "end": "0x102f18",
+    "bss_start": "0x102f08",
+    "edata": "0x102f08",
+    "end": "0x102f20",
     "link_address": "0x0",
     "reloc_code_end": "0x930",
     "restart": "0xdc",
-    "stack_end": "0x103f18",
-    "stack_start": "0x102f18"
+    "stack_end": "0x103f20",
+    "stack_start": "0x102f20"
    },
    "image": {
-    "sha256": "e800372a4d6460e13e8aedd82f8842752f7afea6848565414265fcddcfc18bbc",
+    "sha256": "21be78cda31cec4fba79aced753ee196fd3fc39189fa755cb924159538f39c93",
     "size": 2478944
    },
    "vmlinux": {
@@ -314,26 +314,26 @@
     "inflated_size": 2478944,
     "kernel_bss_size": 181768,
     "malloc_size": 65536,
-    "sha256": "e0c200f6a33d1347785c6516bb2b289a6c8845e7907bd4a0bcb7957ddeca3f49",
-    "size": 1060608,
+    "sha256": "f38157ee29f97d217123515d06b9f440898d618fc2239474df15a2c1c7ed8f98",
+    "size": 1060616,
     "text_offset": 32768
    }
   },
   "release": "6.12.0-atm7039s-exp",
   "system_map": {
    "path": "kernel/System.map",
-   "sha256": "a19380113bc8a670c990b7ce0afda3e66d392c9d0d211259cac9f94ceae912dc",
+   "sha256": "82e5af84b157153fa8ebdc87b6cc923b27d24170503b3f3aeb87a65c61f019ac",
    "size": 405011
   },
   "vmlinux": {
    "path": "kernel/vmlinux",
-   "sha256": "c32b350c0fee25ba693ac2ded1f849d1602cea9da3c6a36033eb4fe05c7358da",
+   "sha256": "d1cb453d09e284e350f7fca9fd83eccb8032f0cc982a22b26c81e91375353048",
    "size": 3100968
   },
   "zimage": {
    "path": "kernel/arch/arm/boot/zImage",
-   "sha256": "e0c200f6a33d1347785c6516bb2b289a6c8845e7907bd4a0bcb7957ddeca3f49",
-   "size": 1060608
+   "sha256": "f38157ee29f97d217123515d06b9f440898d618fc2239474df15a2c1c7ed8f98",
+   "size": 1060616
   }
  },
  "limitations": [
@@ -345,9 +345,9 @@
   "margins": {
    "dtb_window_end_to_uboot_runtime": "0xa6b9d2f",
    "highest_image_end_to_kinfo": "0xc2fc877",
-   "initrd_end_to_dtb": "0x17feaaf",
+   "initrd_end_to_dtb": "0x17fd099",
    "kernel_end_to_initrd": "0x1d6e698",
-   "workspace_end_to_initrd": "0x1c865a8"
+   "workspace_end_to_initrd": "0x1c865a0"
   },
   "regions": [
    {
@@ -369,16 +369,16 @@
     "start": "0x7fc0"
    },
    {
-    "end": "0x10af00",
+    "end": "0x10af08",
     "id": "zimage",
     "policy": "dead-after-relocation",
     "start": "0x8000"
    },
    {
-    "end": "0x10bf18",
+    "end": "0x10bf20",
     "id": "decompressor-inplace-stack",
     "policy": "dead-after-relocation",
-    "start": "0x10af00"
+    "start": "0x10af08"
    },
    {
     "end": "0x265360",
@@ -393,7 +393,7 @@
     "start": "0x265360"
    },
    {
-    "end": "0x379a58",
+    "end": "0x379a60",
     "id": "decompressor-workspace",
     "policy": "dead-after-decompression",
     "start": "0x265c00"
@@ -405,7 +405,7 @@
     "start": "0x1ffffc0"
    },
    {
-    "end": "0x2001551",
+    "end": "0x2002f67",
     "id": "initrd",
     "policy": "reserved-by-kernel-until-unpacked",
     "start": "0x2000000"
@@ -460,11 +460,11 @@
    }
   ],
   "relocation": {
-   "bss_start": "0x102f00",
+   "bss_start": "0x102f08",
    "copy_start": "0xc0",
-   "edata": "0x102f00",
+   "edata": "0x102f08",
    "reloc_code_size": "0x900",
-   "stack_end": "0x103f18"
+   "stack_end": "0x103f20"
   },
   "result": "PASS",
   "size_sources": {
@@ -482,18 +482,18 @@
    "decompressor_bss_stack_allowance": "0x1018",
    "dtb_size": "0x789",
    "inflated_size": "0x25d360",
-   "initrd_size": "0x1551",
+   "initrd_size": "0x2f67",
    "kernel_bss_size": "0x2c608",
    "malloc_size": "0x10000",
    "reloc_code_allowance": "0x900",
    "uboot_fdt_growth": "0x3000",
-   "zimage_size": "0x102f00"
+   "zimage_size": "0x102f08"
   }
  },
  "repository": {
   "build_inputs_modified_relative_to_revision": true,
   "note": "Built from the PR #12 part 2 working tree before it was committed; the build inputs are pinned by \"inputs\" (file digests), which tests.test_linux_part2 requires to equal the committed files.",
-  "revision": "07135111b96949996d41eeb6390daa3d654e356e"
+  "revision": "56a1c42f68f26cf6587d185514d6e69bf907f1be"
  },
  "reproducibility": "see tools/linux_build.py compare and evidence/linux/part2-reproducibility.json",
  "schema_version": 1,
@@ -592,22 +592,22 @@
    "-Werror",
    "-Wl,--build-id=none"
   ],
-  "kbuild_build_version": "l2-5196818d8e654"
+  "kbuild_build_version": "l2-2fcc3f8ea0bac"
  },
  "uimage_header": {
   "arch": "0x2",
   "compression": "0x0",
-  "data_crc": "0xe4b78631",
+  "data_crc": "0x1e2fe24a",
   "data_crc_ok": true,
   "entry": "0x8000",
-  "header_crc": "0xfd6c9d0b",
+  "header_crc": "0x858c0b4f",
   "header_crc_ok": true,
   "load": "0x8000",
   "magic": "0x27051956",
   "magic_ok": true,
   "name": "ATM7039S Linux 6.12 EXPERIMENTAL",
   "os": "0x5",
-  "size": "0x102f00",
+  "size": "0x102f08",
   "time": "0x0",
   "total_length_ok": true,
   "type": "0x2"
@@ -615,17 +615,17 @@
  "userspace": {
   "cpio": {
    "path": "initramfs/initramfs.cpio",
-   "sha256": "f35524282d2e69ff5c360dda2f102b30a133ff92b4ddce074cf274b888c5d051",
+   "sha256": "9eae20c4f308f9de801831875f1fd701e3562dfdd5132ea6ee975abd7a8892ec",
    "size": 12112
   },
   "cpio_gz": {
    "path": "initramfs/initramfs.cpio.gz",
-   "sha256": "3240e3f04f171324bf805cb4a581a5078553fca0d6d6dc4b52be8083964fab29",
-   "size": 5457
+   "sha256": "74b2f57095002a9770cfdc1fabc4bd4de1b41984d985e9586f1a78d5837e083b",
+   "size": 12135
   },
   "init": {
    "path": "initramfs/init",
-   "sha256": "91eaad67dd511aabc9ae033a06e83906e2360e21f7248e8da1c1a297d924d78d",
+   "sha256": "6187a01f17f6497a5a599acb3643928973b195e68e3143b2b94424e364f1090d",
    "size": 11048
   }
  },

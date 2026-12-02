@@ -251,6 +251,7 @@ def make_env(lock, build_id):
 
 def make_cmd(src, kdir, *targets, jobs=None):
     cmd = ['make', '-C', str(src), f'O={kdir}', 'ARCH=arm', 'LLVM=1']
+    cmd += [f'{k}={v}' for k, v in sorted(load_lock()['reproducibility']['make_variables'].items())]
     if jobs:
         cmd.append(f'-j{jobs}')
     return cmd + list(targets)
@@ -306,6 +307,11 @@ def build(out, src, jobs, clean=False, allow_mismatch=False):
     baseline = kc.parse_config((base_dir / '.config').read_text())
     shutil.rmtree(base_dir, ignore_errors=True)
     krows, auto = kc.check(resolved, kc.parse_config(FRAGMENT.read_text()), json.loads(POLICY.read_text()), baseline)
+    want = lock['reproducibility']['expected_toolchain_probes']
+    probes = {k: dict(expected=v, resolved=resolved.get(k, 'n')) for k, v in want.items()
+              if resolved.get(k, 'n') != v}
+    krows.append(dict(check='toolchain probe symbols in .config are the pinned values (no host rustc/pahole leak)',
+                      passed=not probes, detail=probes))
     for r in krows:
         pr.note(('PASS ' if r['passed'] else 'FAIL ') + r['check'])
     if not all(r['passed'] for r in krows):

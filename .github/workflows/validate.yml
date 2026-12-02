@@ -231,6 +231,7 @@ jobs:
         with:
           name: atm7039s-linux-image-set-NOT-FOR-PHYSICAL-EXECUTION
           retention-days: 90
+          include-hidden-files: true
           path: |
             build/linux/boot/
             build/linux/manifest.json

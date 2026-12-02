@@ -7,8 +7,9 @@
 FILE may be the gzip archive or the legacy RAM-disk uImage that wraps it (the 64-byte header is checked and
 stripped). The archive is defined completely by linux/initramfs/contents.json plus the compiled /init: entries are
 written in sorted path order (parents first), with uid = gid = 0, mtime = 0, sequential inode numbers, no host
-metadata and a single ``TRAILER!!!``. gzip uses level 9, mtime 0, no file name and OS byte 255 (Python's gzip
-module); its byte stream depends on the zlib version, which the build manifest records.
+metadata and a single ``TRAILER!!!``. The gzip member uses stored (uncompressed) deflate blocks, mtime 0, no file
+name and OS byte 255, so its bytes are fixed by RFC 1951/1952 alone; compressed output had depended on the zlib build
+(PR #12 part 2 cross-environment comparison).
 
 Checks: gzip integrity (single member, CRC and length), newc structure (magic 070701, padding, names, trailer, no
 data after it), exact correspondence with the contents specification (no extra or missing entries, modes, device
@@ -18,8 +19,6 @@ statically linked (no PT_INTERP, no PT_DYNAMIC, no DT_NEEDED) and an entry point
 Host-path leakage is checked by scanning every file for the build host's home and build-directory prefixes.
 """
 import argparse
-import gzip
-import io
 import json
 from pathlib import Path
 import stat
@@ -77,8 +76,20 @@ def build_cpio(entries):
     return bytes(blob)
 
 
+def deflate_stored(data):
+    """RFC 1951 stored blocks (BTYPE 00) of at most 65535 bytes: no compressor, so no implementation dependence."""
+    out = bytearray()
+    blocks = [data[i:i + 0xFFFF] for i in range(0, len(data), 0xFFFF)] or [b'']
+    for i, b in enumerate(blocks):
+        out.append(1 if i == len(blocks) - 1 else 0)            # BFINAL, BTYPE = 00, byte aligned
+        out += struct.pack('<HH', len(b), len(b) ^ 0xFFFF) + b
+    return bytes(out)
+
+
 def gzip_deterministic(data):
-    return gzip.compress(data, compresslevel=9, mtime=0)
+    """RFC 1952 member: magic, CM 8, FLG 0, MTIME 0, XFL 0, OS 255; stored deflate; CRC-32 and ISIZE."""
+    return (b'\x1f\x8b\x08\x00' + b'\0\0\0\0' + b'\x00\xff' + deflate_stored(data)
+            + struct.pack('<II', zlib.crc32(data), len(data) & 0xFFFFFFFF))
 
 
 def build(spec, files):
@@ -183,6 +194,8 @@ def check(blob, spec):
         return rows, None
     add('gzip member intact (CRC, length, no trailing data)', True, f'{len(blob)} -> {len(cpio)} bytes')
     add('gzip header deterministic (mtime 0, no name)', gz['mtime'] == 0 and gz['flags'] == 0, gz)
+    add('gzip member uses stored deflate blocks (implementation-independent bytes)', blob == gzip_deterministic(cpio),
+        f'{len(blob)} bytes')
     try:
         ents = parse_cpio(cpio)
     except (ArchiveError, UnicodeDecodeError) as e:
