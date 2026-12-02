@@ -442,5 +442,28 @@
     }
    ]
   }
+ },
+ "approval_target_image": {
+  "uImage": "49f113eb15018fb1c965122c51e6677ad493d544f5e4b2e562e05df11c7afeda",
+  "note": "the recovery qualification package uImage (same stage bytes, different header name) run in place of R",
+  "cases": {
+   "direct-part2": {
+    "passed": true,
+    "terminal": "continuation-boundary"
+   },
+   "R-confirmed-inert": {
+    "passed": true,
+    "terminal": "recovery-halted"
+   },
+   "R-timeout-pr10-pmic": {
+    "passed": true,
+    "terminal": "recovery-halted"
+   },
+   "R-timeout-obs003-pmic": {
+    "passed": true,
+    "terminal": "recovery-halted"
+   }
+  },
+  "all_passed": true
  }
 }

@@ -132,6 +132,7 @@ H1 implies more. While the key was still held, `power_down()` showed a magenta "
 | Operator workflow (`tests/test_part4_operator.py`, `test_part3_operator.py`) | PASS (Linux; Windows in CI) |
 | Part 2 reference build | unchanged inputs; CI `check-reference` |
 | Firmware-backed validation (original Koriki U-Boot, PR #10 models), all Part 3 cases rebuilt with the new stage (`p3-7190b7ffa9180`) | **9/9 PASS** ([evidence](../evidence/linux/part4-firmware-validation.json)): R confirmed → inert halt, R timeout under both PMIC models (no write / exactly the three writes), L0/L1 to `init_IRQ`, L0 equivalence identical to the direct boot, corrupted kernel refused, L2 to the declared S0 model boundary |
+| Firmware-backed run of the exact approval-target uImage `49f113eb…` (R cases) | **4/4 PASS** (direct boot + R confirmed / timeout under both PMIC models) |
 | Part 2 reference rebuilt locally | identical to the committed reference |
 
 ## 13. Build identities
