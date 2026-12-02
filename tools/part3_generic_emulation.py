@@ -68,7 +68,7 @@ def run_case(name, zimage, initrd, sysmap, src, out, record=None, timeout=300, w
         raise lge.EmulationError('qemu-system-arm not installed')
     version = subprocess.run([qemu, '--version'], capture_output=True, text=True).stdout.splitlines()[0]
     dtb = out / 'qemu-vexpress-a9-part3.dtb'
-    subprocess.run(['dtc', '-q', '-I', 'dts', '-O', 'dtb', '-o', str(dtb), str(DTS)], check=True, cwd=DTS.parent)
+    subprocess.run(['dtc', '-q', '-I', 'dts', '-O', 'dtb', '-o', str(dtb.resolve()), str(DTS)], check=True, cwd=DTS.parent)
     glyphs = lge.font_glyphs(src)
     syms = lge.system_map(sysmap)
     tmp = Path(tempfile.mkdtemp(prefix='atm7039s-p3-'))
@@ -248,6 +248,7 @@ def main(argv=None):
     ap.add_argument('--timeout', type=int, default=400)
     ap.add_argument('--json', type=Path)
     a = ap.parse_args(argv)
+    a.profiles, a.reference, a.src = a.profiles.resolve(), a.reference.resolve(), a.src.resolve()
     print(CLASSIFICATION)
     man = json.loads((a.profiles / 'profiles.json').read_text())
     prof = {p['id']: p for p in man['profiles']}
