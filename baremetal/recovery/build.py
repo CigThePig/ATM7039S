@@ -22,8 +22,9 @@ build identity; the stage refuses to launch a payload that does not match it. Pr
 Static checks (any failure stops the build): pinned diag-2 sources unchanged; ELF 32-bit ARM, entry 0x8000; loaded
 image within [0x8000, 0x48000); .bss/stacks within [0x800000, 0xc00000); no undefined symbols; no FP/SIMD,
 SVC/SMC/HVC/BKPT/UDF or Monitor switch; the only coprocessor write is VBAR in vbar_write; every MRC is a generated
-CP15 stub or a fault-handler DFSR/DFAR read; device stores only in i2c_write32, called only from pmic.c's transport
-functions; legacy header and CRCs valid; the embedded zImage bytes equal the input zImage.
+CP15 stub or a fault-handler DFSR/DFAR read; device stores only in i2c_write32, called only from the termination
+observation wrapper rcv_obs_i2c_write32 (rcv-diag-2, pmic_obs.h force-included into the unchanged pmic.c), which is
+called only from pmic.c's transport functions; legacy header and CRCs valid; the embedded zImage bytes equal the input zImage.
 """
 import argparse
 import hashlib
@@ -52,7 +53,7 @@ PAYLOAD_ALIGN = 0x1000
 PROFILES = {'R': 1, 'L0': 2, 'L1': 3, 'L2': 4}
 TIMEOUT_MS = 15000
 REFERENCE_CLANG_MAJOR = 18
-OWN_SOURCES = ['start.S', 'main.c', 'record.h', 'rcv.ld', 'inventory.py', 'build.py']
+OWN_SOURCES = ['start.S', 'main.c', 'record.h', 'rcv.ld', 'inventory.py', 'build.py', 'pmic_obs.h']
 DIAG_REUSED = {   # path under baremetal/diag -> SHA-256 of the physically tested/reviewed diag-2 source
     'pmic.c': None, 'timer.c': None, 'console.c': None, 'lib.c': None, 'fdt.c': None, 'fdt.h': None, 'rt.h': None,
     'export.c': None, 'export.h': None, 'include/assert.h': None, 'include/stdlib.h': None, 'include/string.h': None,
@@ -209,7 +210,9 @@ def compile_profile(profile, out):
         srcs += [(DIAG / 'export.c', PROFILE_SPLIT_EXPORT), (DIAG / 'third_party/qrcodegen/qrcodegen.c', 1)]
     for src, diag_profile in srcs:
         obj = out / f'{profile}-{src.stem}.o'
-        run([tool('clang'), *CFLAGS, *defs, f'-DDIAG_PROFILE={diag_profile}', *inc, '-c', src, '-o', obj])
+        # rcv-diag-2: the pinned transport is compiled with the termination-observation wrappers (pmic_obs.h)
+        obs = ['-include', str(HERE / 'pmic_obs.h')] if src.name == 'pmic.c' else []
+        run([tool('clang'), *CFLAGS, *defs, f'-DDIAG_PROFILE={diag_profile}', *inc, *obs, '-c', src, '-o', obj])
         objs.append(obj)
     for src in (HERE / 'start.S', out / 'cp15_stubs.S'):
         obj = out / f'{profile}-{src.stem}-s.o'
@@ -307,11 +310,18 @@ def check_instructions(payload, symbols, n_cp15, profile):
         problems.append(f'MRC outside the generated stubs at {a:#x} ({owner(a)}): {ops}')
     if sum(1 for k in symbols if k.startswith('cp15_read_')) != n_cp15:
         problems.append('CP15 stub count differs from the inventory')
-    i2c = symbols['i2c_write32']
-    calls = [i for i in rows if i.mnemonic == 'bl' and i.op_str.lstrip('#') and int(i.op_str.lstrip('#'), 16) == i2c]
-    callers = sorted({owner(i.address) for i in calls})
-    if not set(callers) <= {'pmic_read', 'pmic_write', 'pmic_write_verified', 'recover'}:
-        problems.append(f'i2c_write32 called outside the diag-2 PMIC transport: {callers}')
+    def callers_of(name):
+        target = symbols[name]
+        return sorted({owner(i.address) for i in rows if i.mnemonic == 'bl' and i.op_str.lstrip('#') and
+                       int(i.op_str.lstrip('#'), 16) == target})
+    # rcv-diag-2: device stores go transport -> rcv_obs_i2c_write32 (observation wrapper, pmic_obs.h) -> i2c_write32
+    callers = callers_of('i2c_write32')
+    if callers != ['rcv_obs_i2c_write32']:
+        problems.append(f'i2c_write32 called other than from the observation wrapper: {callers}')
+    wrapped = callers_of('rcv_obs_i2c_write32')
+    if not wrapped or not set(wrapped) <= {'pmic_read', 'pmic_write', 'pmic_write_verified', 'recover'}:
+        problems.append(f'the I2C write wrapper is called outside the diag-2 PMIC transport: {wrapped}')
+    callers = wrapped
     vbar_calls = sorted({owner(i.address) for i in rows if i.mnemonic == 'bl' and i.op_str.lstrip('#') and
                          int(i.op_str.lstrip('#'), 16) == symbols['vbar_write']})
     if vbar_calls != ['linux_handoff', 'rcv_main']:

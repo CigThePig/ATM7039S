@@ -292,7 +292,7 @@ jobs:
       - run: python tools/part3_build.py compare build/part3 build/part3-repeat --json build/part3/reproducibility-in-job.json
       - run: python tools/part3_build.py verify --out build/part3
       - name: Recovery stage, Linux profile and operator tests (isolated emulation; synthetic scenarios)
-        run: ATM7039S_PART3_BUILD=build/part3 ATM7039S_LINUX_BUILD=build/linux ATM7039S_REQUIRE_HISTORY=1 python -m unittest tests.test_part3_recovery tests.test_part3_linux tests.test_part3_operator tests.test_part4_recovery_confirmation tests.test_part4_operator -v
+        run: ATM7039S_PART3_BUILD=build/part3 ATM7039S_LINUX_BUILD=build/linux ATM7039S_REQUIRE_HISTORY=1 python -m unittest tests.test_part3_recovery tests.test_part3_linux tests.test_part3_operator tests.test_part4_recovery_confirmation tests.test_part4_shutdown_reliability tests.test_part4_operator -v
       - name: Generic ARM emulation of L0, L1, L2 and the corrupted-record control (NOT ATM7039S validation)
         run: python tools/part3_generic_emulation.py --profiles build/part3 --json build/part3/generic-emulation.json
       - if: always()
@@ -318,10 +318,10 @@ jobs:
             build/part3/generic-emulation/*/result.json
             build/part3/generic-emulation/*/kernel-log.txt
 
-  # PR #12 part 4: the corrective recovery qualification image (profile R only, diagnostics rcv-diag-1; NOT approved
-  # for physical execution). Two clean builds compared byte for byte, package verification (descriptor: profile R,
-  # no payload; the inactive approval request names this exact uImage), the physically tested image rebuilt from
-  # Git history and checked against its recorded SHA-256, and the isolated-emulation correction suite.
+  # PR #12 part 4: the recovery qualification image (profile R only, diagnostics rcv-diag-2 since corrective phase 2;
+  # NOT approved for physical execution). Two clean builds compared byte for byte, package verification (descriptor:
+  # profile R, no payload; the inactive approval request names this exact uImage), both physically tested images
+  # rebuilt from Git history and checked against their recorded SHA-256, and the isolated-emulation suites.
   recovery-qualification:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -342,8 +342,10 @@ jobs:
       - run: python baremetal/recovery/package.py verify --out build/recovery-qualification
       - name: Rebuild the physically tested image (r3-072b7b9f1b82a) from Git history
         run: python baremetal/recovery/package.py tested --out build/recovery-tested --json build/recovery-qualification/tested-image-rebuild.json
-      - name: Correction and diagnostics (isolated emulation; declared PMIC models; synthetic scenarios)
-        run: ATM7039S_REQUIRE_HISTORY=1 python -m unittest tests.test_part4_recovery_confirmation tests.test_part4_operator -v
+      - name: Rebuild the physically tested image (r3-4fab1e8c876d1, OBS-005) from Git history
+        run: python baremetal/recovery/package.py tested --which rq --out build/recovery-tested-rq --json build/recovery-qualification/tested-image-rebuild-rq.json
+      - name: Correction and diagnostics (isolated emulation; declared PMIC and controller models; synthetic scenarios)
+        run: ATM7039S_REQUIRE_HISTORY=1 python -m unittest tests.test_part4_recovery_confirmation tests.test_part4_shutdown_reliability tests.test_part4_operator -v
       - uses: actions/upload-artifact@v4
         with:
           name: atm7039s-recovery-qualification
@@ -360,3 +362,4 @@ jobs:
             build/recovery-qualification/approval-request-rq.json
             build/recovery-qualification/reproducibility-in-job.json
             build/recovery-qualification/tested-image-rebuild.json
+            build/recovery-qualification/tested-image-rebuild-rq.json

@@ -48,6 +48,7 @@ T0_VAL = 0xB0168010
 T0_PER_MS = 24000
 OBS003_SYS_CTL2 = 0x2680
 OBS003_SYS_CTL1 = 0x004F
+OBS003_I2C1_STAT = 0x94      # I2C1 STAT after U-Boot's last transfer (OBS-003): TCB, STPD, IRQP; BBB clear
 REC_REGION = (0x0FD2C000, 0x0FD3C000)
 
 
@@ -86,6 +87,11 @@ class CompositeContinuation(loe.LinuxContinuation):
                                       'reads it)'),
                            dict(what='PMIC SYS_CTL2 bit 15 (power key)', value=f'pressed during {self.keys} ms',
                                 basis='declared modelled operator timeline (T0 time since recovery entry)')]
+        self.injections.append(dict(what='I2C1 STAT (0xb0174008) reads by the recovery stage', value=hex(OBS003_I2C1_STAT),
+                                    basis='physical OBS-003 value; the PR #10 I2C model holds no STAT (the firmware '
+                                          'never reads it). Read only by the rcv-diag-2 termination observation, '
+                                          'which displays it and makes no decision on it'))
+        self.stat_reads = 0
         if pmic_ctl1 is not None:
             self.injections.append(dict(what='PMIC SYS_CTL1', value=hex(pmic_ctl1),
                                         basis='physical OBS-003 value instead of the PR #10 hypothesis 0'))
@@ -138,6 +144,15 @@ class CompositeContinuation(loe.LinuxContinuation):
                 return [v >> 8, v & 0xFF]
             return original(header, count)
         pm.read = read
+        i2c = rt.i2c
+        i2c_read = i2c.read
+
+        def i2c_read_obs(address):
+            if address - i2c.base == 0x08 and self.phase == 'recovery':
+                self.stat_reads += 1
+                return OBS003_I2C1_STAT
+            return i2c_read(address)
+        i2c.read = i2c_read_obs
         if self.pmic_ctl1 is not None:
             pm.pmic.regs[0x01] = self.pmic_ctl1
             pm.known.add(0x01)
@@ -196,6 +211,7 @@ class CompositeContinuation(loe.LinuxContinuation):
             recovery_phase=dict(framebuffer_word_writes=self.recovery_fb_writes,
                                 protected_region_writes=self.recovery_protected_writes,
                                 key_samples=len(self.key_samples), first_key_sample_ms=self.key_samples[:1],
+                                injected_i2c_stat_reads=self.stat_reads,
                                 last_key_sample_ms=self.key_samples[-1:],
                                 pmic_writes=[list(a) for a in pmic_ops if a[0] == 'w'],
                                 pmic_reads=sorted({a[1] for a in pmic_ops if a[0] == 'r'})),

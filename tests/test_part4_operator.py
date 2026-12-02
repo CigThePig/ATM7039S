@@ -150,6 +150,28 @@ class RecoveryQualificationOperator(unittest.TestCase):
         card.restore(self.args(), ask=lambda p: str(self.boot))
         self.assertEqual(self.card_files(), self.orig)
 
+    def test_previous_approved_image_cannot_satisfy_a_new_request(self):
+        """Corrective phase 2: an approval left on this computer for the previous recovery image must not let
+        option 7 install that image once the request names a newer one."""
+        card.approve_recovery(self.args(), ask=lambda p: self.code())       # old image approved (r3-new here)
+        old_pkg, old_img = self.pkg, self.img
+        new_img = stage_image(tag=b'rq-diag-2')
+        new_pkg = self.make_package(self.tmp / 'rq2', new_img)
+        self.write_request(uImage=sha(new_img), uImage_size=len(new_img), recovery_build='r3-new')
+        before = self.card_files()
+        with self.assertRaises(card.Stop) as e:
+            card.prepare_part3(self.args(package=str(old_pkg)), ask=lambda p: str(self.boot), raw=b'',
+                               kind=card.RQ_KIND)
+        self.assertIn('NOT the image named in the current approval request', str(e.exception))
+        self.assertEqual(self.card_files(), before)
+        # the new image still needs its own explicit approval
+        with self.assertRaises(card.Stop) as e:
+            card.prepare_part3(self.args(package=str(new_pkg)), ask=lambda p: str(self.boot), raw=b'',
+                               kind=card.RQ_KIND)
+        self.assertIn('NOT APPROVED', str(e.exception))
+        self.assertEqual(self.card_files(), before)
+        self.assertNotEqual(sha(old_img), sha(new_img))
+
     def test_packages_cannot_be_confused(self):
         part3 = self.make_package(self.tmp / 'p3', stage_image(tag=b'old'), kind=None)
         with self.assertRaises(card.Stop):

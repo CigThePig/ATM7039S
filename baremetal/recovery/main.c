@@ -23,7 +23,17 @@
  * the live screen shows the last value, read status, reference, difference and separate read-error / configuration
  * counters; an input failure shows a diagnostic screen with the classified reason and the last 16 samples for
  * INPUT_FAIL_HOLD_MS (bounded, confirmation already disabled, no hardware access but T0 reads) before the same
- * single power-down. The deadline (default) power-down path is unchanged. */
+ * single power-down. The deadline (default) power-down path is unchanged.
+ *
+ * PR #12 part 4 corrective phase 2 (rcv-diag-2, after the first no-input control run of r3-4fab1e8c876d1 stopped
+ * with "SYS_CTL3 write/verify failed", 42A0>42A0): DIAGNOSTIC REVISION, no change to any power-down decision. The
+ * same gates, the same three pmic_write_verified() calls in the same order, the same single attempt and the same
+ * stop before EN_S1. Added: a RAM-only termination record (each step's original/intended/observed value, the
+ * status of every transfer it made and whether it was attempted at all), a per-transfer controller observation
+ * (pmic_obs.h wrappers: FIFOSTAT polls, CMD read-back, CMD/STAT right after completion, T0 times), a bounded
+ * read-only re-read window after a failed SYS_CTL0/SYS_CTL3 step (8 reads over 200 ms, then SYS_CTL1/SYS_CTL0;
+ * no write, no retry, the sequence has already stopped), a classified failure screen, and SYS_CTL0/1/3 read once
+ * before the countdown and shown on screen. See reports/pr12-intermittent-pmic-shutdown-investigation.md. */
 #include "rt.h"
 #include "measurements.h"
 #include "fdt.h"
@@ -65,7 +75,7 @@
 _Static_assert((CTL2_KEY | CTL2_PENDING | CTL2_CONFIG) == 0xffffu, "SYS_CTL2 roles must cover all 16 bits");
 _Static_assert(!(CTL2_KEY & CTL2_PENDING) && !(CTL2_KEY & CTL2_CONFIG) && !(CTL2_PENDING & CTL2_CONFIG),
                "SYS_CTL2 roles must be disjoint");
-#define DIAG_FORMAT      "rcv-diag-1"  /* version of the on-screen diagnostic layout and the sample ring */
+#define DIAG_FORMAT      "rcv-diag-2"  /* version of the on-screen diagnostic layout, sample ring and termination record */
 #define RING_N           256u          /* power-key sample history (~5 s at the polling period); power of two */
 #define INPUT_FAIL_HOLD_MS 3000u       /* input-failure diagnostic screen kept visible before the power-down */
 #define ZIMAGE_MAGIC     0x016f2818u
@@ -395,85 +405,6 @@ static int read_ctl2(u16 *v)
     if (!pmic_identified())
         return ST_SKIP_DEPENDENCY;
     return pmic_read(0x02, v);
-}
-
-/* The diag-2 termination (main.c terminate()) with the same gates, writes, order and single attempt; the screen
- * text names the recovery stage. `why_here` explains why the power-down was chosen. Never returns. */
-static NORETURN void power_down(const char *why_here)
-{
-    checkpoint(0x0110u, CP_ST_INFO, 0, 0);
-    /* A key still held would wake the PMIC again (ONOFF_LONG wake): wait, bounded, for its release. */
-    u16 v = 0;
-    bool timed = tb_fault == TB_OK;
-    for (u32 waited = 0; waited < RELEASE_WAIT_MS; waited += 100) {
-        if (read_ctl2(&v) != ST_OK || !(v & CTL2_KEY))
-            break;
-        con_status("POWER-OFF PENDING - RELEASE THE POWER BUTTON", C_MAGENTA);
-        if (timed && tb_wait(100) == TB_OK)
-            continue;
-        timed = false;
-        spin_ms(100);
-    }
-    con_status("POWERING OFF (recovery default action)", C_MAGENTA);
-    con_clear_body();
-    fb_text(40, 100, "POWER OFF", C_WHITE, C_BLACK, 4, 4);
-    con_line(10, why_here, C_WHITE);
-    con_line(12, "The screen should go completely dark within about 1 s and stay dark.", C_WHITE);
-    con_line(13, "If this text is still visible after 30 s: SHUTDOWN FAILED.", C_WHITE);
-    u16 b0 = 0, a0 = 0, b3 = 0, a3 = 0, b1 = 0, a1 = 0, saddr = 0, ctl1 = 0, ctl0 = 0;
-    const char *why = 0;
-    if (!pmic_bus_ready())
-        why = "I2C1 not ready (clock gate/enable/divider): no PMIC write was made";
-    else if (pmic_read(0xff, &saddr) != ST_OK || saddr != 0x00ca)
-        why = "PMIC identity not confirmed: no write was made";
-    else if (pmic_read(0x01, &ctl1) != ST_OK || !(ctl1 & 1u))
-        why = "SYS_CTL1.EN_S1 not read as 1: no write was made";
-    else if (pmic_read(0x00, &ctl0) != ST_OK || !(ctl0 & (1u << 13)))
-        why = "ONOFF_LONG wake not enabled: refusing (could not power on again)";
-    if (!why) {
-        int st = pmic_write_verified(TERM_REG[0], TERM_MASK[0], TERM_VALUE[0], &b0, &a0);
-        if (st != ST_OK)
-            why = "SYS_CTL0 write/verify failed: stopped before EN_S1";
-        if (!why) {
-            st = pmic_write_verified(TERM_REG[1], TERM_MASK[1], TERM_VALUE[1], &b3, &a3);
-            if (st != ST_OK)
-                why = "SYS_CTL3 write/verify failed: stopped before EN_S1";
-        }
-        if (!why) {
-            st = pmic_write_verified(TERM_REG[2], TERM_MASK[2], TERM_VALUE[2], &b1, &a1);
-            if (st != ST_OK)
-                why = "SYS_CTL1 write failed";
-        }
-        if (!why) {
-            if (tb_fault == TB_OK)
-                tb_wait(3000);
-            else
-                spin_ms(3000);
-            why = "still running 3 s after EN_S1 was cleared (charger connected?)";
-        }
-    }
-    con_status("SHUTDOWN FAILED - NOT RETRIED", C_RED);
-    con_clear_body();
-    con_line(2, why, C_WHITE);
-    char *p = fmt_str(line, "SYS_CTL0 ");
-    p = fmt_hex(p, b0, 4); *p++ = '>'; p = fmt_hex(p, a0, 4);
-    p = fmt_str(p, "  SYS_CTL3 ");
-    p = fmt_hex(p, b3, 4); *p++ = '>'; p = fmt_hex(p, a3, 4);
-    p = fmt_str(p, "  SYS_CTL1 ");
-    p = fmt_hex(p, b1, 4); *p++ = '>'; fmt_hex(p, a1, 4);
-    con_line(3, line, C_WHITE);
-    p = fmt_str(line, "SADDR ");
-    p = fmt_hex(p, saddr, 4);
-    p = fmt_str(p, "  CTL0 ");
-    p = fmt_hex(p, ctl0, 4);
-    p = fmt_str(p, "  CTL1 ");
-    fmt_hex(p, ctl1, 4);
-    con_line(4, line, C_WHITE);
-    con_line(5, why_here, C_GREY);
-    con_line(7, "The CPU is halted. No further PMIC command will be sent. Linux was NOT started.", C_WHITE);
-    con_line(8, "Recovery: unplug USB power, photograph this screen, then follow the operator", C_YELLOW);
-    con_line(9, "guide section 'Shutdown failed' (baremetal/recovery/README.md).", C_YELLOW);
-    cpu_wfi_halt();
 }
 
 /* ---------------------------------------------------------------------------------- payload validation */
@@ -939,6 +870,677 @@ static int wait_for_confirmation(void)
     return OUT_TIMER_FAILED;                      /* iteration cap: the counter cannot be trusted */
 }
 
+/* --------------------------------------------------------------- termination observation (rcv-diag-2) */
+/* PR #12 part 4 corrective phase 2. After the first control run of r3-4fab1e8c876d1 stopped with "SYS_CTL3
+ * write/verify failed" (42A0>42A0: the write reported success and the read-back returned the original value), the
+ * termination path records, for every PMIC transfer it makes, what the controller reported. Observation never
+ * changes a decision: power_down() below makes the same gated, ordered, single-attempt calls as before
+ * (pmic_write_verified for SYS_CTL0, SYS_CTL3, SYS_CTL1) and stops before EN_S1 on any failure. RAM only. */
+#define I2C1_CTL_A       0xb0174000u
+#define I2C1_STAT_A      0xb0174008u
+#define I2C1_TXDAT_A     0xb0174010u
+#define I2C1_RXDAT_A     0xb0174014u
+#define I2C1_CMD_A       0xb0174018u
+#define I2C1_FIFOCTL_A   0xb017401cu
+#define I2C1_FIFOSTAT_A  0xb0174020u
+#define I2C_CMD_EXEC     0x8000u       /* self-clears when the command list has executed (OBS-003: CMD 0x0f35) */
+#define I2C_STAT_BBB     0x0040u       /* bus busy (vendor kernel owl I2C header, mainline i2c-owl.c) */
+#define XFER_N           40u
+#define OBS_NONE         0xffffffffu   /* value never observed */
+#define OBS_FAULT        0xfffffffeu   /* observation read faulted */
+/* Shortest physically possible duration of a stock PMIC transfer, for SCL <= 1 MHz (I2C Fast-mode Plus, above any
+ * divider U-Boot sets): write = START + 4 x 9 bits + STOP (>= 37 us), read = START + 2 x 9 + RESTART + 3 x 9 + STOP
+ * (>= 47 us). A completion indication seen sooner cannot belong to this transfer. T0 nominal 24 MHz. */
+#define MIN_WRITE_TICKS  (36u * 24u)
+#define MIN_READ_TICKS   (46u * 24u)
+
+enum { XO_OPEN = 0, XO_OK, XO_NACK, XO_ABORT, XO_TIMEOUT };
+struct xfer {
+    u8 kind;            /* 'R' or 'W' (from the command word), '?' otherwise */
+    u8 reg;             /* register index (second byte queued) */
+    u8 outcome;         /* XO_*: from the poll that ended the transfer (XO_TIMEOUT: none did) */
+    u8 recovered;       /* the transport's error path ran (FIFOSTAT/FIFOCTL writes) */
+    u16 data;           /* W: data queued; R: bytes read from RXDAT */
+    u16 polls;          /* FIFOSTAT reads up to and including the deciding one */
+    u32 cmd;            /* command word written */
+    u32 fs_first;       /* first FIFOSTAT read after the command */
+    u32 fs_last;        /* deciding (or last) FIFOSTAT read */
+    u32 cmd_rb;         /* the transport's own CMD read-back after the command (write path only) */
+    u32 cmd_done;       /* CMD read immediately after the deciding poll (EXEC still set = not finished) */
+    u32 stat_done;      /* STAT read immediately after the deciding poll (BBB = bus still busy) */
+    u32 t_cmd, t_done;  /* T0 after the command write / after the deciding poll */
+    u8 tx_n, rx_n, pad[2];
+};
+_Static_assert(sizeof(struct xfer) == 44, "xfer layout");
+struct xfer term_xfer[XFER_N];       /* global: the isolated emulator reads it by symbol */
+u32 term_xfer_count, term_xfer_dropped;
+static bool obs_on;
+static struct xfer *obs_cur;
+static u8 obs_tx[8];
+static u32 obs_txn;
+
+u32 rcv_obs_probe_read32(u32 address);
+void rcv_obs_i2c_write32(u32 address, u32 value);
+
+/* An observation read or timestamp must not disturb the fault state the transport is about to test. */
+static u32 obs_time(void)
+{
+    struct probe_fault saved = {probe_fault.kind, probe_fault.pc, probe_fault.fsr, probe_fault.far};
+    u32 t = timer_now();
+    probe_fault.kind = saved.kind; probe_fault.pc = saved.pc; probe_fault.fsr = saved.fsr; probe_fault.far = saved.far;
+    return t;
+}
+
+static u32 obs_read(u32 a)
+{
+    struct probe_fault saved = {probe_fault.kind, probe_fault.pc, probe_fault.fsr, probe_fault.far};
+    probe_fault.kind = 0;
+    u32 v = probe_read32(a);
+    if (probe_fault.kind)
+        v = OBS_FAULT;
+    probe_fault.kind = saved.kind; probe_fault.pc = saved.pc; probe_fault.fsr = saved.fsr; probe_fault.far = saved.far;
+    return v;
+}
+
+static void obs_close(void)
+{
+    if (obs_cur && obs_cur->outcome == XO_OPEN)
+        obs_cur->outcome = XO_TIMEOUT;     /* no FIFOSTAT poll ended it (transport timeout or iteration cap) */
+    obs_cur = 0;
+}
+
+void rcv_obs_i2c_write32(u32 address, u32 value)
+{
+    if (obs_on) {
+        if (address == I2C1_CTL_A) {        /* every stock transfer starts with CTL = 0x80 */
+            obs_close();
+            obs_txn = 0;
+        } else if (address == I2C1_TXDAT_A) {
+            if (obs_txn < sizeof(obs_tx))
+                obs_tx[obs_txn] = (u8)value;
+            obs_txn++;
+        } else if ((address == I2C1_FIFOSTAT_A || address == I2C1_FIFOCTL_A) && obs_cur) {
+            obs_cur->recovered = 1;
+        }
+    }
+    i2c_write32(address, value);
+    if (obs_on && address == I2C1_CMD_A) {
+        if (term_xfer_count >= XFER_N) {
+            term_xfer_dropped++;
+            obs_cur = 0;
+            return;
+        }
+        struct xfer *x = &term_xfer[term_xfer_count++];
+        memset(x, 0, sizeof(*x));
+        x->cmd = value;
+        x->kind = value == 0x8d05u ? 'W' : value == 0x8f35u ? 'R' : '?';
+        x->reg = obs_txn > 1 ? obs_tx[1] : 0xff;
+        x->tx_n = (u8)(obs_txn > 255 ? 255 : obs_txn);
+        if (x->kind == 'W' && obs_txn >= 4)
+            x->data = (u16)(obs_tx[2] << 8 | obs_tx[3]);
+        x->fs_first = x->fs_last = x->cmd_rb = x->cmd_done = x->stat_done = OBS_NONE;
+        x->t_cmd = obs_time();
+        obs_cur = x;
+    }
+}
+
+u32 rcv_obs_probe_read32(u32 address)
+{
+    u32 v = probe_read32(address);
+    if (!obs_on || !obs_cur)
+        return v;
+    struct xfer *x = obs_cur;
+    bool fault = probe_fault.kind != 0;
+    if (address == I2C1_FIFOSTAT_A && x->outcome == XO_OPEN) {
+        if (fault) {
+            x->outcome = XO_ABORT;
+            x->t_done = obs_time();
+            return v;
+        }
+        if (!x->polls)
+            x->fs_first = v;
+        if (x->polls < 0xffffu)
+            x->polls++;
+        x->fs_last = v;
+        if (v & 3u) {                       /* the transport tests RNB first, then CECB: the same decision */
+            x->outcome = v & 2u ? XO_NACK : XO_OK;
+            x->t_done = obs_time();
+            x->cmd_done = obs_read(I2C1_CMD_A);
+            x->stat_done = obs_read(I2C1_STAT_A);
+        }
+    } else if (address == I2C1_CMD_A && x->cmd_rb == OBS_NONE && x->outcome == XO_OPEN) {
+        x->cmd_rb = fault ? OBS_FAULT : v;
+    } else if (address == I2C1_RXDAT_A) {
+        if (x->rx_n < 2)
+            x->data = (u16)(x->data << 8 | (v & 0xffu));
+        x->rx_n++;
+    }
+    return v;
+}
+
+/* Termination record: one entry per reviewed operation, the prerequisites, and the read-only window. */
+enum { OPR_NOT_REACHED = 0, OPR_VERIFIED, OPR_ALREADY_SET, OPR_ISSUED, OPR_STILL_RUNNING, OPR_READ_FAIL,
+       OPR_WRITE_FAIL, OPR_READBACK_FAIL, OPR_UNCHANGED, OPR_MASKED_WRONG, OPR_OTHER_BITS, OPR_INCONSISTENT,
+       OPR_COUNT };
+static const char *const OPR_NAME[OPR_COUNT] = {
+    "NOT ATTEMPTED", "verified", "already set (no write)", "issued (no read-back)", "ISSUED, POWER STAYED ON",
+    "INITIAL READ FAILED", "WRITE FAILED", "READ-BACK FAILED", "MISMATCH: UNCHANGED", "MISMATCH: MASKED BITS",
+    "MISMATCH: OTHER BITS", "RECORD INCONSISTENT"};
+enum { PRE_OK = 0, PRE_BUS, PRE_IDENTITY, PRE_EN_S1, PRE_WAKE };
+enum { WIN_NONE = 0, WIN_PERSISTENT, WIN_BECAME_TARGET, WIN_TARGET_AT_FIRST, WIN_UNSTABLE, WIN_READ_ERRORS,
+       WIN_TIMER, WIN_NO_TIMER, WIN_COUNT };
+static const char *const WIN_NAME[WIN_COUNT] = {
+    "not run", "UNCHANGED throughout (write not applied)", "BECAME TARGET LATER (delayed visibility)",
+    "TARGET AT FIRST RE-READ (immediate read-back stale or late)", "VALUES CHANGED (unstable)",
+    "READ ERRORS during window", "STOPPED: time base fault", "SKIPPED: no verified time base"};
+#define WIN_N 8u
+static const u16 WIN_MS[WIN_N] = {1, 2, 5, 10, 20, 50, 100, 200};
+
+struct term_op {
+    u8 reg, result, st, write_needed;
+    u8 x_first, x_count, have_before, have_after;
+    u16 mask, target, before, want, after, pad;
+};
+struct term_record {
+    u32 started;                         /* 1 once power_down() began the PMIC sequence */
+    u32 prereq;                          /* PRE_* */
+    u16 saddr, ctl1, ctl0, pad0;
+    u8 st_saddr, st_ctl1, st_ctl0, failed_op;   /* failed_op: 0 none, 1..3 */
+    struct term_op op[3];
+    u8 win_reg, win_n, win_class, win_read_errors;
+    u16 win_val[WIN_N];
+    u8 win_st[WIN_N];
+    u16 win_ms[WIN_N];
+    u16 post_ctl1, post_ctl0;
+    u8 post_st1, post_st0, post_done, pad1;
+    u32 t_start, t_end;
+    /* starting state read once before the countdown (shown on the countdown screen) */
+    u16 start_ctl0, start_ctl1, start_ctl3, pad2;
+    u8 start_st0, start_st1, start_st3, start_done;
+};
+struct term_record term_rec;             /* global: the isolated emulator reads it by symbol */
+_Static_assert(sizeof(struct term_op) == 20, "term_op layout (emulate.py TERM_OP)");
+_Static_assert(sizeof(struct term_record) == 152, "term_record layout (emulate.py read_termination)");
+
+/* Starting state (rcv-diag-2): SYS_CTL0/1/3 read once after the identity check, before the countdown. Reviewed
+ * read-only registers that the power-down reads anyway; shown so that a run that powers off normally still leaves
+ * its starting values on video. */
+static void read_start_state(void)
+{
+    if (!pmic_bus_ready() || !pmic_identified())
+        return;
+    term_rec.start_st0 = (u8)pmic_read(0x00, &term_rec.start_ctl0);
+    term_rec.start_st1 = (u8)pmic_read(0x01, &term_rec.start_ctl1);
+    term_rec.start_st3 = (u8)pmic_read(0x03, &term_rec.start_ctl3);
+    term_rec.start_done = 1;
+}
+
+static char *fmt_reg(char *p, u8 st, u16 v)
+{
+    return st == ST_OK ? fmt_hex(p, v, 4) : fmt_str(p, st == ST_NACK ? "NACK" : st == ST_TIMEOUT ? "TOUT" : "ERR ");
+}
+
+static void draw_start_state(int row)
+{
+    char *p = fmt_str(line, "PMIC at start: SYS_CTL0 ");
+    if (!term_rec.start_done) {
+        con_line(row, "PMIC at start: not read (bus or identity not available)", C_GREY);
+        return;
+    }
+    p = fmt_reg(p, term_rec.start_st0, term_rec.start_ctl0);
+    p = fmt_str(p, "  SYS_CTL1 ");
+    p = fmt_reg(p, term_rec.start_st1, term_rec.start_ctl1);
+    p = fmt_str(p, "  SYS_CTL3 ");
+    p = fmt_reg(p, term_rec.start_st3, term_rec.start_ctl3);
+    fmt_str(p, "  (read once)");
+    con_line(row, line, C_GREY);
+}
+
+/* The transfers of one operation: initial read, write (if any), read-back (if any). */
+struct op_x { const struct xfer *r0, *w, *rb; };
+static struct op_x op_xfers(const struct term_op *o)
+{
+    struct op_x r = {0, 0, 0};
+    for (u32 i = 0; i < o->x_count && o->x_first + i < term_xfer_count; i++) {
+        const struct xfer *x = &term_xfer[o->x_first + i];
+        if (x->reg != o->reg)
+            continue;
+        if (x->kind == 'W' && !r.w)
+            r.w = x;
+        else if (x->kind == 'R' && !r.r0 && !r.w)
+            r.r0 = x;
+        else if (x->kind == 'R' && !r.rb)
+            r.rb = x;
+    }
+    return r;
+}
+
+/* Classify one operation from pmic_write_verified's status and the transfers it made. A value is marked present
+ * only when a successful transfer returned it; nothing is inferred for a step that was not reached. */
+static void classify_op(struct term_op *o, int st, u16 before, u16 after)
+{
+    struct op_x x = op_xfers(o);
+    o->st = (u8)st;
+    o->have_before = x.r0 && x.r0->outcome == XO_OK && st != ST_SKIP_GATE;
+    o->before = o->have_before ? before : 0;
+    o->want = (u16)((o->before & ~o->mask) | (o->target & o->mask));
+    o->write_needed = o->have_before && o->want != o->before;
+    o->have_after = (st == ST_OK && o->reg != 0x01) || st == ST_INVALID;
+    o->after = o->have_after ? after : 0;
+    if (st == ST_OK)
+        o->result = o->reg == 0x01 ? OPR_ISSUED : x.w ? OPR_VERIFIED : OPR_ALREADY_SET;
+    else if (!o->have_before)
+        o->result = OPR_READ_FAIL;
+    else if (x.w && x.w->outcome != XO_OK)
+        o->result = OPR_WRITE_FAIL;
+    else if (st != ST_INVALID)
+        o->result = x.rb ? OPR_READBACK_FAIL : OPR_INCONSISTENT;
+    else if ((o->after ^ o->want) & o->mask)
+        o->result = o->after == o->before ? OPR_UNCHANGED : OPR_MASKED_WRONG;
+    else
+        o->result = OPR_OTHER_BITS;
+}
+
+static int run_op(int k, u8 reg, u16 mask, u16 target)
+{
+    struct term_op *o = &term_rec.op[k];
+    u16 before = 0, after = 0;
+    o->reg = reg;
+    o->mask = mask;
+    o->target = target;
+    o->x_first = (u8)term_xfer_count;
+    int st = pmic_write_verified(reg, mask, target, &before, &after);
+    obs_close();
+    o->x_count = (u8)(term_xfer_count - o->x_first);
+    classify_op(o, st, before, after);
+    return st;
+}
+
+/* Bounded, read-only observation after a failed SYS_CTL0/SYS_CTL3 operation: the same register re-read at fixed
+ * offsets (1..200 ms), then SYS_CTL1 and SYS_CTL0 once. No write, no retry, no decision depends on it: the
+ * sequence has already stopped before EN_S1. Needs the verified time base (no unverified spin timing). */
+static void observe_after_failure(const struct term_op *o)
+{
+    term_rec.win_reg = o->reg;
+    if (tb_fault != TB_OK) {
+        term_rec.win_class = WIN_NO_TIMER;
+        return;
+    }
+    u32 start = tb_ms;
+    u32 n = 0, unchanged = 0, target = 0, errors = 0, first_target = 0;
+    bool timer = false;
+    for (; n < WIN_N; n++) {
+        u32 now = tb_ms - start;
+        if (now < WIN_MS[n] && tb_wait(WIN_MS[n] - now) != TB_OK) {
+            timer = true;
+            break;
+        }
+        u16 v = 0;
+        int st = pmic_read(o->reg, &v);
+        obs_close();
+        term_rec.win_st[n] = (u8)st;
+        term_rec.win_val[n] = st == ST_OK ? v : 0;
+        term_rec.win_ms[n] = (u16)(tb_ms - start > 0xffffu ? 0xffffu : tb_ms - start);
+        if (st != ST_OK) {
+            errors++;
+            continue;
+        }
+        if (o->have_before && v == o->before)
+            unchanged++;
+        if (v == o->want) {
+            if (!target)
+                first_target = n - errors;      /* index among the successful re-reads */
+            target++;
+        }
+    }
+    term_rec.win_n = (u8)n;
+    term_rec.win_read_errors = (u8)errors;
+    if (!timer) {
+        term_rec.post_st1 = (u8)pmic_read(0x01, &term_rec.post_ctl1);
+        term_rec.post_st0 = (u8)pmic_read(0x00, &term_rec.post_ctl0);
+        obs_close();
+        term_rec.post_done = 1;
+    }
+    u32 good = n - errors;
+    /* BECAME_TARGET: every good sample before the first target value equals the original, every one from it on
+     * equals the target. */
+    bool became = target && first_target > 0 && unchanged == first_target && target == good - first_target;
+    term_rec.win_class = timer ? WIN_TIMER
+                       : errors ? WIN_READ_ERRORS
+                       : !good ? WIN_READ_ERRORS
+                       : unchanged == good ? WIN_PERSISTENT
+                       : target == good ? WIN_TARGET_AT_FIRST
+                       : became ? WIN_BECAME_TARGET
+                       : WIN_UNSTABLE;
+}
+
+static const char *const OP_NAME[3] = {"CTL0", "CTL3", "CTL1"};
+static const char *const XO_NAME[] = {"open", "OK", "NACK", "ABORT", "TIMEOUT"};
+
+static char *pad_to(char *p, char *start, u32 col)
+{
+    while ((u32)(p - start) < col)
+        *p++ = ' ';
+    return p;
+}
+
+static const char *xo_name(const struct xfer *x)
+{
+    return !x ? "--" : x->outcome < 5 ? XO_NAME[x->outcome] : "?";
+}
+
+static void draw_op_row(int row, int k)
+{
+    const struct term_op *o = &term_rec.op[k];
+    static const u16 reg[3] = {0x00, 0x03, 0x01};
+    char *p = line;
+    *p++ = (char)('1' + k);
+    *p++ = ' ';
+    p = fmt_str(p, OP_NAME[k]);
+    p = fmt_str(p, " ");
+    if (o->result == OPR_NOT_REACHED) {
+        p = fmt_str(p, "reg ");
+        p = fmt_hex(p, reg[k], 2);
+        fmt_str(p, "  ---- NOT ATTEMPTED: no transfer was made ----");
+        con_line(row, line, C_GREY);
+        return;
+    }
+    p = fmt_hex(p, o->mask, 4); *p++ = ' ';
+    p = fmt_hex(p, o->target, 4); *p++ = ' ';
+    p = o->have_before ? fmt_hex(p, o->before, 4) : fmt_str(p, "----"); *p++ = ' ';
+    p = o->have_before ? fmt_hex(p, o->want, 4) : fmt_str(p, "----"); *p++ = ' ';
+    p = o->have_after ? fmt_hex(p, o->after, 4) : fmt_str(p, o->reg == 0x01 ? "n/a " : "----"); *p++ = ' ';
+    struct op_x x = op_xfers(o);
+    char *s = p;
+    p = fmt_str(p, xo_name(x.r0));
+    p = pad_to(p, s, 5);
+    s = p;
+    p = fmt_str(p, x.w ? xo_name(x.w) : o->have_before && !o->write_needed ? "skip" : "--");
+    p = pad_to(p, s, 5);
+    s = p;
+    p = fmt_str(p, o->reg == 0x01 ? "none" : xo_name(x.rb));
+    p = pad_to(p, s, 5);
+    fmt_str(p, OPR_NAME[o->result < OPR_COUNT ? o->result : OPR_INCONSISTENT]);
+    bool bad = o->result != OPR_VERIFIED && o->result != OPR_ALREADY_SET && o->result != OPR_ISSUED;
+    con_line(row, line, bad ? C_YELLOW : C_WHITE);
+}
+
+static void draw_xfer_row(int row, const struct xfer *x)
+{
+    char *p = line;
+    *p++ = (char)x->kind;
+    *p++ = ' ';
+    p = fmt_hex(p, x->reg, 2);
+    *p++ = ' ';
+    p = x->kind == 'W' || x->rx_n >= 2 ? fmt_hex(p, x->data, 4) : fmt_str(p, "----");
+    *p++ = ' ';
+    char *s = p;
+    p = fmt_str(p, xo_name(x));
+    p = pad_to(p, s, 8);
+    s = p;
+    p = fmt_dec(p, x->polls);
+    p = pad_to(p, s, 5);
+    p = x->fs_first == OBS_NONE ? fmt_str(p, "------") : fmt_hex(p, x->fs_first, 6);
+    *p++ = '>';
+    p = x->fs_last == OBS_NONE ? fmt_str(p, "------") : fmt_hex(p, x->fs_last, 6);
+    *p++ = ' ';
+    p = x->cmd_rb == OBS_NONE ? fmt_str(p, "----") : fmt_hex(p, x->cmd_rb, 4);
+    *p++ = ' ';
+    p = x->cmd_done == OBS_NONE ? fmt_str(p, "----") : fmt_hex(p, x->cmd_done, 4);
+    *p++ = '/';
+    p = x->stat_done == OBS_NONE ? fmt_str(p, "----") : fmt_hex(p, x->stat_done, 4);
+    *p++ = ' ';
+    u32 dt = x->t_done - x->t_cmd;
+    bool timed = x->outcome != XO_OPEN && x->outcome != XO_TIMEOUT && timer_source == 1;
+    s = p;
+    if (timed)
+        p = fmt_dec(p, dt / 24u);
+    else
+        p = fmt_str(p, "-");
+    p = fmt_str(p, "us");
+    p = pad_to(p, s, 8);
+    if (x->recovered)
+        p = fmt_str(p, " RCV");
+    if (timed && x->outcome == XO_OK && dt < (x->kind == 'W' ? MIN_WRITE_TICKS : MIN_READ_TICKS))
+        p = fmt_str(p, " EARLY");
+    if (x->outcome == XO_OK && x->cmd_done != OBS_NONE && x->cmd_done != OBS_FAULT && (x->cmd_done & I2C_CMD_EXEC))
+        p = fmt_str(p, " EXEC");
+    if (x->outcome == XO_OK && x->stat_done != OBS_NONE && x->stat_done != OBS_FAULT &&
+        (x->stat_done & I2C_STAT_BBB))
+        p = fmt_str(p, " BUSY");
+    if (x->polls == 1 && x->outcome == XO_OK)
+        p = fmt_str(p, " P1");
+    *p = 0;
+    con_line(row, line, C_WHITE);
+}
+
+static bool xfer_anomaly(const struct xfer *x)
+{
+    if (!x || x->outcome != XO_OK)
+        return false;
+    u32 dt = x->t_done - x->t_cmd;
+    return (timer_source == 1 && dt < (x->kind == 'W' ? MIN_WRITE_TICKS : MIN_READ_TICKS)) ||
+           (x->cmd_done != OBS_NONE && x->cmd_done != OBS_FAULT && (x->cmd_done & I2C_CMD_EXEC)) ||
+           (x->stat_done != OBS_NONE && x->stat_done != OBS_FAULT && (x->stat_done & I2C_STAT_BBB));
+}
+
+static const char *const REG_NAME[3] = {"SYS_CTL0", "SYS_CTL3", "SYS_CTL1"};
+
+/* The failure category shown first (rcv-diag-2). */
+static void draw_headline(void)
+{
+    char *p = line;
+    u32 f = term_rec.failed_op;
+    if (!term_rec.started) {
+        fmt_str(p, "FAILURE: power-down not started");
+    } else if (term_rec.prereq) {
+        u8 st = term_rec.prereq == PRE_IDENTITY ? term_rec.st_saddr : term_rec.prereq == PRE_EN_S1 ? term_rec.st_ctl1
+              : term_rec.prereq == PRE_WAKE ? term_rec.st_ctl0 : ST_OK;
+        p = fmt_str(p, term_rec.prereq == PRE_BUS ? "FAILURE: PREREQUISITE - I2C1 controller not ready"
+                       : st != ST_OK ? "FAILURE: INITIAL READ FAILED (prerequisite) - "
+                                     : "FAILURE: INVALID PREREQUISITE - ");
+        if (term_rec.prereq != PRE_BUS && st != ST_OK)
+            fmt_str(p, st_name(st));
+        else if (term_rec.prereq != PRE_BUS)
+            fmt_str(p, term_rec.prereq == PRE_IDENTITY ? "PMIC identity" : term_rec.prereq == PRE_EN_S1
+                       ? "EN_S1 not set" : "ONOFF_LONG wake off");
+    } else if (f >= 1 && f <= 3) {
+        const struct term_op *o = &term_rec.op[f - 1];
+        p = fmt_str(p, "FAILURE: step ");
+        *p++ = (char)('0' + f);
+        *p++ = ' ';
+        p = fmt_str(p, REG_NAME[f - 1]);
+        p = fmt_str(p, " - ");
+        p = fmt_str(p, OPR_NAME[o->result < OPR_COUNT ? o->result : OPR_INCONSISTENT]);
+        struct op_x x = op_xfers(o);
+        if (xfer_anomaly(x.r0) || xfer_anomaly(x.w) || xfer_anomaly(x.rb))
+            fmt_str(p, " + CONTROLLER ANOMALY");
+    } else {
+        fmt_str(p, "FAILURE: unclassified (record inconsistent)");
+    }
+    con_line(2, line, C_YELLOW);
+}
+
+static NORETURN void shutdown_failed_screen(const char *why, const char *why_here)
+{
+    con_status("SHUTDOWN FAILED - NOT RETRIED", C_RED);
+    con_clear_body();
+    draw_headline();
+    con_line(3, why, C_WHITE);
+    con_line(4, why_here, C_GREY);
+    char *p = fmt_str(line, DIAG_FORMAT);
+    p = fmt_str(p, " ");
+    p = fmt_str(p, BUILD_ID);
+    p = fmt_str(p, "  start: CTL0 ");
+    p = term_rec.start_done ? fmt_reg(p, term_rec.start_st0, term_rec.start_ctl0) : fmt_str(p, "----");
+    p = fmt_str(p, " CTL1 ");
+    p = term_rec.start_done ? fmt_reg(p, term_rec.start_st1, term_rec.start_ctl1) : fmt_str(p, "----");
+    p = fmt_str(p, " CTL3 ");
+    term_rec.start_done ? fmt_reg(p, term_rec.start_st3, term_rec.start_ctl3) : fmt_str(p, "----");
+    con_line(5, line, C_GREY);
+    p = fmt_str(line, "prereq: SADDR ");
+    p = term_rec.prereq == PRE_BUS ? fmt_str(p, "----") : fmt_reg(p, term_rec.st_saddr, term_rec.saddr);
+    p = fmt_str(p, "  SYS_CTL1 ");
+    p = term_rec.prereq == PRE_BUS || term_rec.prereq == PRE_IDENTITY ? fmt_str(p, "----")
+                                                                     : fmt_reg(p, term_rec.st_ctl1, term_rec.ctl1);
+    p = fmt_str(p, "  SYS_CTL0 ");
+    p = term_rec.prereq && term_rec.prereq != PRE_WAKE ? fmt_str(p, "----")
+                                                       : fmt_reg(p, term_rec.st_ctl0, term_rec.ctl0);
+    p = fmt_str(p, "  transfers ");
+    p = fmt_dec(p, term_xfer_count);
+    if (term_xfer_dropped) {
+        p = fmt_str(p, " (+");
+        p = fmt_dec(p, term_xfer_dropped);
+        p = fmt_str(p, " unrecorded)");
+    }
+    *p = 0;
+    con_line(6, line, C_WHITE);
+    con_line(8, "step   mask targ before want after read write rbck result", C_CYAN);
+    for (int k = 0; k < 3; k++)
+        draw_op_row(9 + k, k);
+    /* transfers of the failed operation (or, for a prerequisite failure, the last ones made) */
+    con_line(13, "xfer   data result  polls FIFOSTAT      CMDrb CMD/STAT  time   flags", C_CYAN);
+    u32 first = 0, count = 0;
+    if (term_rec.failed_op >= 1 && term_rec.failed_op <= 3) {
+        first = term_rec.op[term_rec.failed_op - 1].x_first;
+        count = term_rec.op[term_rec.failed_op - 1].x_count;
+    } else {
+        count = term_xfer_count < 3 ? term_xfer_count : 3;
+        first = term_xfer_count - count;
+    }
+    if (!count)
+        con_line(14, "(no transfer recorded for this step)", C_GREY);
+    for (u32 i = 0; i < count && i < 4 && first + i < XFER_N; i++)
+        draw_xfer_row(14 + (int)i, &term_xfer[first + i]);
+    if (term_rec.win_class != WIN_NONE) {
+        p = fmt_str(line, "re-read ");
+        p = fmt_str(p, term_rec.win_reg == 0x00 ? "SYS_CTL0" : "SYS_CTL3");
+        p = fmt_str(p, " (ms:value):");
+        for (u32 i = 0; i < term_rec.win_n && i < 4; i++) {
+            *p++ = ' ';
+            p = fmt_dec(p, term_rec.win_ms[i]);
+            *p++ = ':';
+            p = fmt_reg(p, term_rec.win_st[i], term_rec.win_val[i]);
+        }
+        *p = 0;
+        con_line(18, line, C_WHITE);
+        p = line;
+        for (u32 i = 4; i < term_rec.win_n && i < WIN_N; i++) {
+            if (i > 4)
+                *p++ = ' ';
+            p = fmt_dec(p, term_rec.win_ms[i]);
+            *p++ = ':';
+            p = fmt_reg(p, term_rec.win_st[i], term_rec.win_val[i]);
+        }
+        *p = 0;
+        if (term_rec.win_n > 4) {
+            char tmp[96];
+            char *q = fmt_str(tmp, "                    ");
+            fmt_str(q, line);
+            con_line(19, tmp, C_WHITE);
+        }
+        p = fmt_str(line, "window: ");
+        fmt_str(p, WIN_NAME[term_rec.win_class < WIN_COUNT ? term_rec.win_class : WIN_UNSTABLE]);
+        con_line(20, line, term_rec.win_class == WIN_PERSISTENT || term_rec.win_class == WIN_BECAME_TARGET ||
+                           term_rec.win_class == WIN_TARGET_AT_FIRST ? C_YELLOW : C_ORANGE);
+        p = fmt_str(line, "then: SYS_CTL1 ");
+        p = term_rec.post_done ? fmt_reg(p, term_rec.post_st1, term_rec.post_ctl1) : fmt_str(p, "----");
+        p = fmt_str(p, "  SYS_CTL0 ");
+        p = term_rec.post_done ? fmt_reg(p, term_rec.post_st0, term_rec.post_ctl0) : fmt_str(p, "----");
+        fmt_str(p, "   (read-only; no write after the failure)");
+        con_line(21, line, C_WHITE);
+    }
+    p = fmt_str(line, "keys: samples ");
+    p = fmt_dec(p, input_events[EV_SAMPLES]);
+    p = fmt_str(p, "  invalid ");
+    p = fmt_dec(p, input_events[EV_INVALID]);
+    p = fmt_str(p, "  read err ");
+    p = fmt_dec(p, input_events[EV_READ_ERROR] + input_events[EV_UNAVAILABLE]);
+    p = fmt_str(p, "  cfg chg ");
+    p = fmt_dec(p, input_events[EV_CONFIG_CHANGE]);
+    p = fmt_str(p, "  last CTL2 ");
+    rcv_diag.have_raw ? fmt_hex(p, rcv_diag.last_raw, 4) : fmt_str(p, "----");
+    con_line(22, line, C_GREY);
+    con_line(23, "The CPU is halted. No further PMIC command will be sent. Linux was NOT started.", C_WHITE);
+    con_line(24, "Photograph this whole screen. Unplug USB power if connected. Then follow the", C_YELLOW);
+    con_line(25, "section 'If the shutdown fails' of baremetal/recovery/PHYSICAL-TEST-GUIDE.md", C_YELLOW);
+    con_line(26, "EXPERIMENTAL - NOT APPROVED FOR PHYSICAL EXECUTION WITHOUT OWNER APPROVAL", C_ORANGE);
+    cpu_wfi_halt();
+}
+
+/* The diag-2 termination (main.c terminate()) with the same gates, writes, order and single attempt; the screen
+ * text names the recovery stage. `why_here` explains why the power-down was chosen. Never returns. */
+static NORETURN void power_down(const char *why_here)
+{
+    checkpoint(0x0110u, CP_ST_INFO, 0, 0);
+    /* A key still held would wake the PMIC again (ONOFF_LONG wake): wait, bounded, for its release. */
+    u16 v = 0;
+    bool timed = tb_fault == TB_OK;
+    for (u32 waited = 0; waited < RELEASE_WAIT_MS; waited += 100) {
+        if (read_ctl2(&v) != ST_OK || !(v & CTL2_KEY))
+            break;
+        con_status("POWER-OFF PENDING - RELEASE THE POWER BUTTON", C_MAGENTA);
+        if (timed && tb_wait(100) == TB_OK)
+            continue;
+        timed = false;
+        spin_ms(100);
+    }
+    con_status("POWERING OFF (recovery default action)", C_MAGENTA);
+    con_clear_body();
+    fb_text(40, 100, "POWER OFF", C_WHITE, C_BLACK, 4, 4);
+    con_line(10, why_here, C_WHITE);
+    con_line(12, "The screen should go completely dark within about 1 s and stay dark.", C_WHITE);
+    con_line(13, "If this text is still visible after 30 s: SHUTDOWN FAILED.", C_WHITE);
+    draw_start_state(15);
+    const char *why = 0;
+    term_rec.started = 1;
+    term_rec.t_start = timer_now();
+    obs_on = true;                          /* observation only from here; no decision reads it */
+    if (!pmic_bus_ready()) {
+        why = "I2C1 not ready (clock gate/enable/divider): no PMIC write was made";
+        term_rec.prereq = PRE_BUS;
+    } else if ((term_rec.st_saddr = (u8)pmic_read(0xff, &term_rec.saddr)) != ST_OK || term_rec.saddr != 0x00ca) {
+        why = "PMIC identity not confirmed: no write was made";
+        term_rec.prereq = PRE_IDENTITY;
+    } else if ((term_rec.st_ctl1 = (u8)pmic_read(0x01, &term_rec.ctl1)) != ST_OK || !(term_rec.ctl1 & 1u)) {
+        why = "SYS_CTL1.EN_S1 not read as 1: no write was made";
+        term_rec.prereq = PRE_EN_S1;
+    } else if ((term_rec.st_ctl0 = (u8)pmic_read(0x00, &term_rec.ctl0)) != ST_OK || !(term_rec.ctl0 & (1u << 13))) {
+        why = "ONOFF_LONG wake not enabled: refusing (could not power on again)";
+        term_rec.prereq = PRE_WAKE;
+    }
+    obs_close();
+    if (!why) {
+        if (run_op(0, TERM_REG[0], TERM_MASK[0], TERM_VALUE[0]) != ST_OK) {
+            why = "SYS_CTL0 write/verify failed: stopped before EN_S1";
+            term_rec.failed_op = 1;
+        }
+        if (!why && run_op(1, TERM_REG[1], TERM_MASK[1], TERM_VALUE[1]) != ST_OK) {
+            why = "SYS_CTL3 write/verify failed: stopped before EN_S1";
+            term_rec.failed_op = 2;
+        }
+        if (!why && run_op(2, TERM_REG[2], TERM_MASK[2], TERM_VALUE[2]) != ST_OK) {
+            why = "SYS_CTL1 write failed";
+            term_rec.failed_op = 3;
+        }
+        if (!why) {
+            if (tb_fault == TB_OK)
+                tb_wait(3000);
+            else
+                spin_ms(3000);
+            why = "still running 3 s after EN_S1 was cleared (charger connected?)";
+            term_rec.op[2].result = OPR_STILL_RUNNING;
+            term_rec.failed_op = 3;
+        }
+        if (term_rec.failed_op == 1 || term_rec.failed_op == 2)
+            observe_after_failure(&term_rec.op[term_rec.failed_op - 1]);
+    }
+    obs_close();
+    obs_on = false;
+    term_rec.t_end = timer_now();
+    shutdown_failed_screen(why, why_here);
+}
+
 /* ------------------------------------------------------------------------------------- L2 measurements */
 #if RCV_PROFILE == 4
 static void measure_stage(const char *role_flag)
@@ -1178,6 +1780,8 @@ NORETURN void rcv_main(u32 *save)
     p = fmt_str(p, " s (fixed in this build)   diagnostics ");
     fmt_str(p, DIAG_FORMAT);
     con_line(14, line, C_GREY);
+    read_start_state();                          /* rcv-diag-2: SYS_CTL0/1/3 once, shown for the whole countdown */
+    draw_start_state(15);
     checkpoint(CP_R1, CP_ST_REACHED, RCV_TIMEOUT_MS, 0);
     int out = wait_for_confirmation();
     if (out == OUT_TIMER_FAILED) {

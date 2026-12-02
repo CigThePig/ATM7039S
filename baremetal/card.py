@@ -496,6 +496,16 @@ def prepare_part3(args, ask=input, inventory=None, raw=None, kind='part3'):
     for name, data in files.items():
         print(f'  {name:12} {len(data):>9} bytes  {hashlib.sha256(data).hexdigest()}')
     _step(2, total, 'checking the owner approval of this exact build ...')
+    if kind == RQ_KIND:
+        # Only the image named by the CURRENT approval request can be installed with option 7: an approval entry
+        # left on this computer for an earlier recovery image (e.g. r3-4fab1e8c876d1) never satisfies a newer request.
+        req = recovery_request()
+        digest = hashlib.sha256(files['uImage']).hexdigest()
+        if digest != req['uImage'] or man['recovery']['build_identity'] != req['recovery_build']:
+            raise Stop(f'This package (recovery build {man["recovery"]["build_identity"]}, uImage {digest[:16]}...) is '
+                       f'NOT the image named in the current approval request (recovery build {req["recovery_build"]}, '
+                       f'uImage {req["uImage"][:16]}...). Download the artifact of the matching GitHub Actions run. '
+                       'Nothing was changed.')
     approval = part3_approval(profile, files)
     if approval is None:
         raise Stop(f'Profile {profile} with these exact file hashes is NOT APPROVED for physical execution '
