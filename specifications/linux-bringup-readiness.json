@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "id": "atm7039s-linux-bringup-readiness",
- "status": "PR #12 part 1 assessment, updated by part 2 (reports/pr12-linux-kernel-construction.md) part 3 (reports/pr12-recovery-and-instrumented-linux.md) and the RQ2 observation and L0 final review in part 4. No Linux run is authorized by this document.",
+ "status": "PR #12 part 1 assessment, updated by part 2 (reports/pr12-linux-kernel-construction.md), part 3 (reports/pr12-recovery-and-instrumented-linux.md) and the RQ2 observation and L0 final review in part 4. No Linux run is authorized by this document.",
  "classes": ["ready", "ready-with-restrictions", "part2-adaptation", "part3-instrumentation", "separate-physical-verification", "blocks-physical-execution", "deferred-subsystem-pr", "bootloader-primarily"],
  "blocker_kinds": {
   "write_or_compile": "prevents writing or compiling the kernel",

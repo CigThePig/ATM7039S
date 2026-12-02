@@ -2,12 +2,12 @@
 
 Use the **original Actions ATM7039S RG35XX**, the **spare Koriki v1.0 microSD card**, and **battery power only**. Keep USB disconnected during both runs. Leave the known-good card and original backup alone.
 
-Start only after the PR links the verified CI artifact, the matching repository ZIP, and an exact, inactive L0 approval request. The repository ZIP supplies the card tool and the request. The separate CI ZIP supplies the four files to be tested. Keep the CI ZIP zipped.
+Use the [verified CI artifact](https://github.com/CigThePig/ATM7039S/actions/runs/46942735534/artifacts/15643293796) and the exact repository ZIP linked in [PR #12](https://github.com/CigThePig/ATM7039S/pull/12). Review the [inactive L0 approval request](approval-request-l0.json). The repository ZIP supplies the card tool and the request. The separate CI ZIP supplies the four files to be tested. Keep the CI ZIP zipped.
 
 ## Prepare the spare card in Windows
 
 1. Open the [L0 handoff in PR #12](https://github.com/CigThePig/ATM7039S/pull/12). Download the two ZIPs it lists for L0. Extract the repository ZIP to a new folder. Save the CI ZIP into Downloads as `atm7039s-part3-profiles-NOT-FOR-PHYSICAL-EXECUTION.zip`.
-2. **Copy** `baremetal\card-data` from the old repository folder into the new folder's `baremetal` folder. Check that the new folder contains `baremetal\card-data\backup\uImage.koriki-v1.0`. Keep both copies. The spare card still contains RQ2. With the handheld off, remove the spare card and insert it into the PC.
+2. **Copy** `baremetal\card-data` from the old repository folder into the new folder's `baremetal` folder. Check that the new folder contains `baremetal\card-data\backup\uImage.koriki-v1.0`. Keep both copies. The spare card still contains RQ2. With the handheld off, remove the spare card and insert it into the PC. Cancel any Windows request to format the card.
 3. In File Explorer, open the new folder containing `ATM7039S-BareMetal.cmd`. Click the address bar, type `cmd`, and press Enter. Use this Command Prompt for the commands below. Confirm the spare card's actual drive letter when prompted. Allow the Windows administrator prompt for the read-only raw boot check.
 4. Run `ATM7039S-BareMetal.cmd restore`. It should report that the original Koriki uImage is verified. Open the printed restore log and check `"result": "restored"` and that all rows in `raw_checks_after` are `PASS`. If the tool stops or warns about the baseline or raw check, stop and keep the log.
 5. Run the approval command below. Review the profile, package, recovery build, source revision and all four displayed hashes before typing the confirmation you are shown. Approval is local to this folder and covers the listed L0 files.

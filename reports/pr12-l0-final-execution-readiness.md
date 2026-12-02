@@ -1,6 +1,6 @@
 # PR #12 Part 4 · First Linux boot, L0 execution-readiness review
 
-**L0 has no physical Linux observations.** OBS-006 completed the defined PB-1 qualification from INERT HALT. The first L0 run is the no-input control on the exact composite. The next run, if the control passes, permits a fresh POWER press and release to hand off to Linux. See the [operator guide](../baremetal/recovery/L0-PHYSICAL-TEST-GUIDE.md).
+**GO for the owner-approved L0 experiment, starting with the no-input control.** The [exact request](../baremetal/recovery/approval-request-l0.json) is inactive and requires owner confirmation. L0 has no physical Linux observations. OBS-006 completed the defined PB-1 qualification from INERT HALT. The first L0 run is the no-input control on the exact composite. The next run, if the control passes, permits a fresh POWER press and release to hand off to Linux. See the [operator guide](../baremetal/recovery/L0-PHYSICAL-TEST-GUIDE.md).
 
 ## Correction
 
@@ -14,7 +14,7 @@ Profile 0 admits the original board and SoC from complete NUL-delimited DT compa
 
 ## Artifact and recovery provenance
 
-Local pinned build `p3-66fd95f3f73d0`, recovery `r3-96e78a2cbcf8a` / `rcv-diag-2`, Linux `6.12.0-atm7039s-exp` / `l2-2fcc3f8ea0bac`, userspace `i3-afdaf22d24dc8`. The executable correction is [6de7576e3c8b5ccffa17294cb0b3e995878f93a2](https://github.com/CigThePig/ATM7039S/commit/6de7576e3c8b5ccffa17294cb0b3e995878f93a2). The local build used Ubuntu clang 18.1.3 (1ubuntu1), LLD 18.1.3 and DTC 1.7.0. The [previous Part 3 CI artifact](https://github.com/CigThePig/ATM7039S/actions/runs/46876667903/artifacts/15603896078) is the byte comparison baseline. The [corrected build workflow](https://github.com/CigThePig/ATM7039S/actions/runs/46942735534) must complete and its downloaded artifact must match the verified boot files before this review can support physical execution.
+Verified package `p3-66fd95f3f73d0`, recovery `r3-96e78a2cbcf8a` / `rcv-diag-2`, Linux `6.12.0-atm7039s-exp` / `l2-2fcc3f8ea0bac`, userspace `i3-afdaf22d24dc8`. The executable correction is [6de7576e3c8b5ccffa17294cb0b3e995878f93a2](https://github.com/CigThePig/ATM7039S/commit/6de7576e3c8b5ccffa17294cb0b3e995878f93a2). The local build used Ubuntu clang 18.1.3 (1ubuntu1), LLD 18.1.3 and DTC 1.7.0. The [previous Part 3 CI artifact](https://github.com/CigThePig/ATM7039S/actions/runs/46876667903/artifacts/15603896078) is the byte comparison baseline. The [corrected build workflow](https://github.com/CigThePig/ATM7039S/actions/runs/46942735534) passed all eight jobs. The [L0 CI artifact](https://github.com/CigThePig/ATM7039S/actions/runs/46942735534/artifacts/15643293796) was downloaded and checked independently against the local build and the previous CI baseline.
 
 | Boot file | Bytes | Previous SHA-256 | Corrected SHA-256 | Changed? | Explanation |
 | --- | ---: | --- | --- | --- | --- | --- |
@@ -25,7 +25,7 @@ Local pinned build `p3-66fd95f3f73d0`, recovery `r3-96e78a2cbcf8a` / `rcv-diag-2
 
 The measured legacy header and payload CRCs were `eab62b80` / `ff647010` for uImage and `3e12129a` / `7c4112a2` for the ramdisk. The L0 descriptor and zImage CRCs checked independently. The embedded zImage is byte-identical to the Part 2 zImage, SHA-256 `f38157ee29f97d217123515d06b9f440898d618fc2239474df15a2c1c7ed8f98`. The extracted embedded Linux configuration matches the Part 2 compiled configuration. The Part 2 artifact's vmlinux, inflated Image and decompressor ELF also passed the existing reference comparison.
 
-The physically tested [RQ2 package](https://github.com/CigThePig/ATM7039S/actions/runs/46876667903/artifacts/15600314660) has recovery-only uImage SHA-256 `867f2fcba4961e647690cd8f7e0b634e99b4b09325c4ec7649659d5b8b1df27e`. Its patched body matches the rebuilt Part 3 R body byte for byte. Their legacy image name and corresponding header CRC differ. The unpatched R stage is also byte-identical. Both profiles use the same unchanged recovery sources and pinned diag-2 objects. Profile compilation selects the inert halt for R or the validated Linux handoff for L0. The L0 binary and complete L0 composite match the previous reviewed L0 exactly. This preserves the basis for OBS-006. The L0 no-input control checks the physical path through that exact composite.
+The physically tested [RQ2 package](https://github.com/CigThePig/ATM7039S/actions/runs/46876667903/artifacts/15600314660) has recovery-only uImage SHA-256 `867f2fcba4961e647690cd8f7e0b634e99b4b09325c4ec7649659d5b8b1df27e`. Its patched body matches the rebuilt Part 3 R body byte for byte. Their legacy image name and corresponding header CRC differ. The unpatched R stage is also byte-identical. Both profiles use the same unchanged recovery sources. The R and L0 builds emitted identical object files for the PMIC, timer, console, library, FDT, entry and CP15 stub code. The profile-specific main object differs. Profile compilation selects the inert halt for R or the validated Linux handoff for L0. The L0 binary and complete L0 composite match the previous reviewed L0 exactly. This preserves the basis for OBS-006. The L0 no-input control checks the physical path through that exact composite.
 
 ## Compiled hardware and memory review
 
@@ -34,7 +34,7 @@ The physically tested [RQ2 package](https://github.com/CigThePig/ATM7039S/action
 - The kernel has no enabled block, SD/MMC, MTD or storage controller path and loads no modules. USB and networking are disabled. The initramfs contains only `/init`, `/dev/console`, `/dev/null` and directories for `/dev`, `/proc`, `/sys`, `/run` and `/tmp`. The static ARM executable uses framebuffer and console access, volatile filesystems, procfs/sysfs reads, kernel log messages and the reviewed I2C/PMIC path. L2 export and record operations are absent. RAM-backed filesystems, framebuffer pixels and kernel logs are volatile. The Windows tool replaces four boot files using verified backups and temporary replacement names. Its raw-region checks are read-only.
 - The compiled configuration and DT expose no CPU/DDR voltage, PLL, clock-frequency, charger, regulator, battery/thermal, display-power or hardware power-domain control path for L0. The explicit PMIC shutdown sequence is the electrical exception. Prior observations recorded four idle DMA start registers and active inherited display scanout. Comprehensive DMA quiescence remains unestablished.
 
-The measured composite placement validator passed. Ranges below are half-open.
+The measured composite placement validator passed using the downloaded CI files. Ranges below are half-open.
 
 | Region | Start | End |
 | --- | --- | --- |
@@ -51,6 +51,19 @@ The measured composite placement validator passed. Ranges below are half-open.
 | Framebuffer | `0x0fc00000` | `0x0fd2c000` |
 
 The decompressor restarts at `0x00265c1c`. Relocation precedes inflation, and the relocated region is dead before the kernel clears overlapping BSS. After handoff the recovery executable and work RAM are no longer live. Recovery can only run again after a reset and a successful fresh U-Boot load.
+
+## Verification results
+
+| Verification | Result |
+| --- | --- |
+| [GitHub Actions](https://github.com/CigThePig/ATM7039S/actions/runs/46942735534) | 8/8 jobs passed on the artifact source. The Part 3 job reproduced 44 files byte for byte, passed the isolated profile tests and passed four generic ARM cases. |
+| [Downloaded Part 3 artifact](https://github.com/CigThePig/ATM7039S/actions/runs/46942735534/artifacts/15643293796) | All four L0 files matched the pinned local build and the audited package identity. Independent legacy and descriptor CRC, embedded kernel/configuration, DTB policy, initramfs and measured placement checks passed. L1 and L2 were rebuilt with the shared correction. Across R, L0, L1 and L2, only the bundled ramdisk files changed. The R qualification package installs only uImage. Both offline controls matched their previous files. |
+| [Downloaded Part 2](https://github.com/CigThePig/ATM7039S/actions/runs/46942735534/artifacts/15640327617) and [RQ2](https://github.com/CigThePig/ATM7039S/actions/runs/46942735534/artifacts/15640489541) artifacts | Part 2 matched the committed reference. The RQ2 uImage matched the physically tested file byte for byte. The local build reused the earlier verified Part 2 compilation. |
+| Linux and operator tests | 22 passed locally, including 23 failure-injection and boundary cases against the compiled host shutdown path, exact approval checks and simulated four-file restoration. |
+| Firmware-backed execution | 9/9 branches passed using a fresh verified Koriki replay. L0 reached `init_IRQ`, stopping before actual GIC access. L2 reached the expected unmodelled MMIO boundary in S0. |
+| Generic ARM emulation | 4/4 local cases passed with the simulated PMIC. The local runner used QMP over stdio because UNIX sockets were unavailable. |
+| Research validation | Quick passed (771 tests reported, 60 skipped). Affected passed (618 tests reported, 95 skipped) with recovery emulation isolated in the targeted suite, as CI does. The initial combined run hit a shared Python inventory import collision during recovery setup. The separate local recovery run was interrupted during the legacy confirmation suite. The CI run completed the isolated recovery suite. |
+| Deferred | Full historical campaign outside the affected plan. Physical L0, physical power-off from Linux and recovery after Linux remain to be observed. |
 
 ## Residual risks for the first experiment
 
