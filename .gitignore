@@ -26,3 +26,4 @@ baremetal/diag/out/
 
 # PR #12 part 2 Linux build outputs and source cache (tools/linux_build.py)
 build/
+baremetal/recovery/out/
