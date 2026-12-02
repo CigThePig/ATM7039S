@@ -1,0 +1,907 @@
+{
+ "authorization": {
+  "rule": "Part 4 approval names one profile and one exact uImage SHA-256 in baremetal/recovery/approvals.json; a generic marker never authorises a profile and a rebuilt image with a different hash is not approved",
+  "status": "NOT APPROVED FOR PHYSICAL EXECUTION"
+ },
+ "build_identity": "p3-226ec2c1b4dfa",
+ "dtbs": {
+  "L0": {
+   "sha256": "790d968c1ce3d844cf581e4f0a7c4dc34c8d6aafa4a0252f5f65e64655ae2e0b",
+   "size": 1717
+  },
+  "L1": {
+   "sha256": "fe2f3316ff7d3d20cdfe25de49ce0e83092d767d79a5ea4456eda6370385ab9c",
+   "size": 1841
+  },
+  "L2": {
+   "sha256": "cae84f8180b2c072a5ff6113b21867a432d2ad48cd4713d3be442e5c44a86d8b",
+   "size": 1933
+  }
+ },
+ "id": "atm7039s-part3-profiles-build",
+ "init": {
+  "0": {
+   "identity": "i3-ece3d14429ebb",
+   "sha256": "c0466796afc2df082c958d6ecf7ac70611090fb5cdc35fefe1b13581e91aff84",
+   "size": 28076
+  },
+  "2": {
+   "identity": "i3-c1b55ae2825f1",
+   "sha256": "9e559249e00de6f2ffb18dfc9cbae46e8d25fa2403506ffa9aec43f8c110b4e9",
+   "size": 52880
+  }
+ },
+ "inputs": {
+  "linux/initramfs/part3/contents.json": "cc80f139c5fd312f43369ad74f28136b49ebe71751b6e13c5d0507ca8b1d76ad",
+  "linux/initramfs/part3/init.c": "c3bd1def6031b8b8f22f67ff274545cd154b66dec9a59a80c85f5a06e477fbdc",
+  "linux/initramfs/part3/linux-measurements.json": "11dfa2aadf69ceba231ac224b64d02a4bffd4b862991cc7f5b9ee699dffa0104",
+  "linux/part3/dts/atm7039s-rg35xx-l0.dts": "b5abf93e582671f2e07299e436b9209cb3934cf8db37de26297f1d1ded2ad197",
+  "linux/part3/dts/atm7039s-rg35xx-l1.dts": "6a5fc4b792406a6e13d23a18f1df3ba1d22ab4d40f7cad2829cb70c56bbb934d",
+  "linux/part3/dts/atm7039s-rg35xx-l2.dts": "1e64bce7df21553ea119ae69db9bee0afc3326837a17148ec9d73936805e5ff8",
+  "linux/part3/l1-kernel.config": "cb045ec3d8497c41188df4952fc53ad9d19c65df71dfb8d35eaaa57dedfb3c1f",
+  "linux/part3/lock.json": "94a49652fee5c56eeacea3195c300d2bd5686cd013c46e08ca4bc4c0ced7358c",
+  "linux/patches/0001-atm7039s-boot-checkpoints.patch": "e4867d3ac1640a77c7080a541d973ff1c1e087529b0773eb9a44f77274be32e3",
+  "tools/part3_build.py": "6174455da6cdf958dc2f9f7a56ccc4e224c4ff2f5db5888046dc55cc16f4fbaf"
+ },
+ "kernel_l1": {
+  "config_sha256": "c8bef6e696a7f28324be356f33cc91e61c2595bfa3acabadd62b6d4bf5ed3a8b",
+  "identity": "l3-1c70d1e532283",
+  "patches": [
+   {
+    "file": "linux/patches/0001-atm7039s-boot-checkpoints.patch",
+    "sha256": "e4867d3ac1640a77c7080a541d973ff1c1e087529b0773eb9a44f77274be32e3"
+   }
+  ],
+  "zimage": {
+   "sha256": "9cb06d9cf4ec547e027485b7abacfaa565bdf1b70bcc3283e5945fb11db9be7f",
+   "size": 1061312
+  }
+ },
+ "profiles": [
+  {
+   "boot_files": {
+    "kernel.dtb": {
+     "path": "boot/kernel.dtb",
+     "sha256": "e23fdaa6b9ec43581b9c1af574f1d3f7994b3332b2ed65c1f7355f321a550391",
+     "size": 1929
+    },
+    "ramdisk.img": {
+     "path": "boot/ramdisk.img",
+     "sha256": "91b8a281fd2c54c8f26e2d600bf6de0134047ba4a86bfd1370f99fe454a94d74",
+     "size": 12199
+    },
+    "uEnv.txt": {
+     "path": "boot/uEnv.txt",
+     "sha256": "a6ccc69c41275fe0ca9d5daa3ea730460caee67904d79c1b9784a8d5e34665c1",
+     "size": 206
+    },
+    "uImage": {
+     "path": "boot/uImage",
+     "sha256": "4ea37b65849e653887bf44f8a064d4e0480d404d4c4d8dcf8de2c340ac7d8717",
+     "size": 1060680
+    }
+   },
+   "composite": null,
+   "id": "B",
+   "kernel": {
+    "build_identity": "l2-2fcc3f8ea0bac",
+    "zimage_sha256": "f38157ee29f97d217123515d06b9f440898d618fc2239474df15a2c1c7ed8f98"
+   },
+   "name": "Direct Part 2 baseline (offline comparison only)",
+   "physical_execution": "NOT APPROVED",
+   "purpose": "The unchanged Part 2 image set (l2-2fcc3f8ea0bac): firmware-backed reference for every recovery-mediated comparison.",
+   "stage_profile": null,
+   "status": "offline reference; NOT approved and not proposed for physical execution (no recovery stage)"
+  },
+  {
+   "boot_files": {
+    "kernel.dtb": {
+     "sha256": "790d968c1ce3d844cf581e4f0a7c4dc34c8d6aafa4a0252f5f65e64655ae2e0b",
+     "size": 1717
+    },
+    "ramdisk.img": {
+     "sha256": "1d772e5c87c7872f03963a07de74068dcd00a5a7e967236defe50ea7ffd74fa1",
+     "size": 29227
+    },
+    "uEnv.txt": {
+     "sha256": "a6ccc69c41275fe0ca9d5daa3ea730460caee67904d79c1b9784a8d5e34665c1",
+     "size": 206
+    },
+    "uImage": {
+     "sha256": "e9d3032e90ccf60c56aa4c1868e74bfad50adbefdfd057911906fb94e5d072e8",
+     "size": 42368
+    }
+   },
+   "built": true,
+   "composite": {
+    "descriptor": {
+     "address": "0x8400",
+     "sha256": "d3947bc42286bd8b8dc453a5167f7396addf859334f80cbddd172444e6867fba",
+     "size": 100
+    },
+    "header": {
+     "arch": 2,
+     "compression": 0,
+     "data_crc": 4207435282,
+     "data_crc_ok": true,
+     "entry": 32768,
+     "header_crc": 1608854618,
+     "header_crc_ok": true,
+     "load": 32768,
+     "magic": 654645590,
+     "magic_ok": true,
+     "name": "ATM7039S part3 R",
+     "os": 5,
+     "size": 42304,
+     "time": 0,
+     "total_length_ok": true,
+     "type": 2
+    },
+    "image_sha256": "e9d3032e90ccf60c56aa4c1868e74bfad50adbefdfd057911906fb94e5d072e8",
+    "image_size": 42368,
+    "payload": null,
+    "profile": "R",
+    "stage_sha256_patched": "a547f4f8c86f9be28c266d0c543ace452957f3f8862917cdc536e42b5bd3fd4b",
+    "stage_size": 42304
+   },
+   "design": {
+    "components": [
+     "recovery stage profile R (no payload)",
+     "L0 ramdisk.img and kernel.dtb (loaded by U-Boot, never used)",
+     "uEnv.txt"
+    ],
+    "diagnostics": [
+     "recovery screen with countdown, key state and input counters",
+     "failure screens"
+    ],
+    "difference_from_previous": "replaces the Linux payload by nothing: a confirmed press enters the explicitly identified INERT halt; Linux is never started",
+    "expected_milestones": [
+     "R0",
+     "R1",
+     "power-down without confirmation",
+     "R2 + inert halt with confirmation",
+     "re-entry after PMIC reset"
+    ],
+    "hardware_access": "baremetal/recovery/measurements.json control rows: CMU gates, T0 CTL/VAL, I2C1 CTL/CLKDIV, CP15 SCTLR/VBAR/MIDR, PMIC SADDR/SYS_CTL0-3 reads; I2C1 transfer writes; the three termination writes; VBAR install/restore",
+    "id": "R",
+    "kernel": null,
+    "limitations": [
+     "a failure before the stage runs (U-Boot rejection, a hang in the stage before R1) is outside its control",
+     "power removal is not instrumented: operator observation only"
+    ],
+    "memory_reservations": [
+     "stage image [0x8000, ~0x12000)",
+     "stage RAM [0x00800000, 0x00c00000)"
+    ],
+    "name": "Recovery qualification",
+    "purpose": "Qualify the recovery mechanism alone: screen, countdown, default power-down, rejection of held/stale input, the inert payload (a deliberate halt standing for an unsuccessful boot) and the return to recovery after a PMIC long-press reset.",
+    "status": "implemented; offline validated (isolated and firmware-backed); awaiting physical qualification (Part 4 experiment A)"
+   },
+   "device_tree": {
+    "sha256": "790d968c1ce3d844cf581e4f0a7c4dc34c8d6aafa4a0252f5f65e64655ae2e0b",
+    "size": 1717
+   },
+   "id": "R",
+   "init": {
+    "identity": "i3-ece3d14429ebb",
+    "inventory_tag": "0x11dfa2aa",
+    "objects": {
+     "p0-lib.o": "215b99190873c6dbfb7f881c6a92c7c80481badead1b3fdf3081b6c224c160ae",
+     "p0-pmic.o": "ce5bd40d7eefc3b4f73681c2d865dd7e0485348c50711edcde2ffc2efec37759"
+    },
+    "size": 28076
+   },
+   "kernel": null,
+   "memory_plan": {
+    "relocation": null,
+    "result": "PASS"
+   },
+   "name": "Recovery qualification",
+   "physical_execution": "NOT APPROVED",
+   "purpose": "Qualify the recovery mechanism alone: screen, countdown, default power-down, rejection of held/stale input, the inert payload (a deliberate halt standing for an unsuccessful boot) and the return to recovery after a PMIC long-press reset.",
+   "recovery_build": "r3-6cd751ab4b584",
+   "stage_profile": "R",
+   "stage_sha256": "cfc796304552f349880950ea189f05b23bc9ca055ff88318cfd836e696148f9d",
+   "status": "implemented; offline validated (isolated and firmware-backed); awaiting physical qualification (Part 4 experiment A)"
+  },
+  {
+   "boot_files": {
+    "kernel.dtb": {
+     "sha256": "790d968c1ce3d844cf581e4f0a7c4dc34c8d6aafa4a0252f5f65e64655ae2e0b",
+     "size": 1717
+    },
+    "ramdisk.img": {
+     "sha256": "1d772e5c87c7872f03963a07de74068dcd00a5a7e967236defe50ea7ffd74fa1",
+     "size": 29227
+    },
+    "uEnv.txt": {
+     "sha256": "a6ccc69c41275fe0ca9d5daa3ea730460caee67904d79c1b9784a8d5e34665c1",
+     "size": 206
+    },
+    "uImage": {
+     "sha256": "18ecd82df20126dc443c3d46703377b6d1bd0a66ca6e08faaa83ede95af8412a",
+     "size": 1109832
+    }
+   },
+   "built": true,
+   "composite": {
+    "descriptor": {
+     "address": "0x8400",
+     "sha256": "0103f114e231199429bf357a7e11b91888475ef4600f21a43732e22c44ec89df",
+     "size": 100
+    },
+    "header": {
+     "arch": 2,
+     "compression": 0,
+     "data_crc": 2773376851,
+     "data_crc_ok": true,
+     "entry": 32768,
+     "header_crc": 2807338107,
+     "header_crc_ok": true,
+     "load": 32768,
+     "magic": 654645590,
+     "magic_ok": true,
+     "name": "ATM7039S part3 L0",
+     "os": 5,
+     "size": 1109768,
+     "time": 0,
+     "total_length_ok": true,
+     "type": 2
+    },
+    "image_sha256": "18ecd82df20126dc443c3d46703377b6d1bd0a66ca6e08faaa83ede95af8412a",
+    "image_size": 1109832,
+    "payload": {
+     "address": "0x14000",
+     "crc32": "0x1e2fe24a",
+     "end_address": "0x116f08",
+     "kind": "zImage",
+     "linux_build": "l2-2fcc3f8ea0bac",
+     "offset": "0xc000",
+     "padding": 3984,
+     "sha256": "f38157ee29f97d217123515d06b9f440898d618fc2239474df15a2c1c7ed8f98",
+     "size": 1060616
+    },
+    "profile": "L0",
+    "stage_sha256_patched": "0452ed672918170d4643869264db6d9bf65de55b47d116315f6dbe05fa8db79d",
+    "stage_size": 45168
+   },
+   "design": {
+    "components": [
+     "recovery stage profile L0",
+     "Part 2 zImage byte for byte",
+     "L0 /init (report, timer-progression check, heartbeat, CP9 marker, termination)",
+     "L0 DTB = Part 2 DTS minus CPU1-3",
+     "uEnv.txt"
+    ],
+    "diagnostics": [
+     "recovery screen",
+     "R3 handoff screen and R0-R3 tiles",
+     "kernel log on fbcon",
+     "/init report and heartbeats",
+     "CP9 tile"
+    ],
+    "difference_from_previous": "R + the unchanged Part 2 zImage as payload; initramfs /init gains the reviewed userspace termination; the DTB describes CPU0 only (removes the Part 2 CPU-count warning)",
+    "expected_milestones": [
+     "R0-R3",
+     "CP8 (kernel text on screen)",
+     "CP9",
+     "timer interrupts advancing",
+     "CP11 power-down"
+    ],
+    "hardware_access": "recovery control rows; Linux kernel: Part 1 policy (unchanged); /init: CMU_DEVCLKEN0/1 and I2C1 CTL/CLKDIV reads through O_SYNC /dev/mem, I2C1 transfer writes, PMIC reads SADDR/SYS_CTL0-3 and the three termination writes",
+    "id": "L0",
+    "kernel": {
+     "config": "Part 2",
+     "patches": [],
+     "source": "unchanged Part 2 zImage"
+    },
+    "limitations": [
+     "a hang between the jump and fbcon leaves only the R3 screen",
+     "power-off is operator-observed"
+    ],
+    "memory_reservations": [
+     "Part 2 reservations",
+     "stage image and stage RAM before the jump only (Linux-owned afterwards)"
+    ],
+    "name": "Minimal Linux experiment",
+    "purpose": "First physical modern Linux boot: does the UNCHANGED Part 2 kernel reach its console and userspace on the ATM7039S, and does the reviewed termination power it off?",
+    "status": "implemented; offline validated; awaiting recovery qualification and owner approval (Part 4 experiment B)"
+   },
+   "device_tree": {
+    "sha256": "790d968c1ce3d844cf581e4f0a7c4dc34c8d6aafa4a0252f5f65e64655ae2e0b",
+    "size": 1717
+   },
+   "id": "L0",
+   "init": {
+    "identity": "i3-ece3d14429ebb",
+    "inventory_tag": "0x11dfa2aa",
+    "objects": {
+     "p0-lib.o": "215b99190873c6dbfb7f881c6a92c7c80481badead1b3fdf3081b6c224c160ae",
+     "p0-pmic.o": "ce5bd40d7eefc3b4f73681c2d865dd7e0485348c50711edcde2ffc2efec37759"
+    },
+    "size": 28076
+   },
+   "kernel": {
+    "build_identity": "l2-2fcc3f8ea0bac",
+    "patches": [],
+    "unchanged_part2_zimage": true,
+    "zimage_sha256": "f38157ee29f97d217123515d06b9f440898d618fc2239474df15a2c1c7ed8f98"
+   },
+   "memory_plan": {
+    "relocation": {
+     "copy_length": "0x102e60",
+     "copy_source": "0x140c0",
+     "dest": "0x265c00",
+     "relocated_end": "0x379a78",
+     "relocated_restart": "0x265c1c",
+     "source_destination_overlap": false
+    },
+    "result": "PASS"
+   },
+   "name": "Minimal Linux experiment",
+   "physical_execution": "NOT APPROVED",
+   "purpose": "First physical modern Linux boot: does the UNCHANGED Part 2 kernel reach its console and userspace on the ATM7039S, and does the reviewed termination power it off?",
+   "recovery_build": "r3-6cd751ab4b584",
+   "stage_profile": "L0",
+   "stage_sha256": "f1baaeb610a3e9f19db9d5a0350f662f2167d3fbf7daf37f2175c04802dc9c22",
+   "status": "implemented; offline validated; awaiting recovery qualification and owner approval (Part 4 experiment B)"
+  },
+  {
+   "boot_files": {
+    "kernel.dtb": {
+     "sha256": "fe2f3316ff7d3d20cdfe25de49ce0e83092d767d79a5ea4456eda6370385ab9c",
+     "size": 1841
+    },
+    "ramdisk.img": {
+     "sha256": "1d772e5c87c7872f03963a07de74068dcd00a5a7e967236defe50ea7ffd74fa1",
+     "size": 29227
+    },
+    "uEnv.txt": {
+     "sha256": "a6ccc69c41275fe0ca9d5daa3ea730460caee67904d79c1b9784a8d5e34665c1",
+     "size": 206
+    },
+    "uImage": {
+     "sha256": "91b7f79fcf2e1c61174112d4b9d7a0b37b79029de8759c88dfe4ed0d52fb5108",
+     "size": 1110528
+    }
+   },
+   "built": true,
+   "composite": {
+    "descriptor": {
+     "address": "0x8400",
+     "sha256": "8754a77f0cba151e899726fbc24354e6ae2eba3700591537abbb92c57faf7eb9",
+     "size": 100
+    },
+    "header": {
+     "arch": 2,
+     "compression": 0,
+     "data_crc": 1132994411,
+     "data_crc_ok": true,
+     "entry": 32768,
+     "header_crc": 1041154729,
+     "header_crc_ok": true,
+     "load": 32768,
+     "magic": 654645590,
+     "magic_ok": true,
+     "name": "ATM7039S part3 L1",
+     "os": 5,
+     "size": 1110464,
+     "time": 0,
+     "total_length_ok": true,
+     "type": 2
+    },
+    "image_sha256": "91b7f79fcf2e1c61174112d4b9d7a0b37b79029de8759c88dfe4ed0d52fb5108",
+    "image_size": 1110528,
+    "payload": {
+     "address": "0x14000",
+     "crc32": "0x60276dc5",
+     "end_address": "0x1171c0",
+     "kind": "zImage",
+     "linux_build": "l3-1c70d1e532283",
+     "offset": "0xc000",
+     "padding": 3984,
+     "sha256": "9cb06d9cf4ec547e027485b7abacfaa565bdf1b70bcc3283e5945fb11db9be7f",
+     "size": 1061312
+    },
+    "profile": "L1",
+    "stage_sha256_patched": "3f194258129f4ffe91f48c94aeb9d5088bf6d72120f41b56f0158929a4267d85",
+    "stage_size": 45168
+   },
+   "design": {
+    "components": [
+     "recovery stage profile L1 (code identical to L0; descriptor names the L1 kernel)",
+     "L1 zImage = Part 2 source + linux/patches/0001-atm7039s-boot-checkpoints.patch + CONFIG_ATM7039S_BOOT_CHECKPOINTS",
+     "L0 /init (same binary)",
+     "L1 DTB = L0 DTB + atm7039s,boot-checkpoints node"
+    ],
+    "diagnostics": [
+     "L0",
+     "CP4/CP5 (recorded late), CP6, CP7a, CP7 tiles before fbcon"
+    ],
+    "difference_from_previous": "kernel instrumentation (separately built kernel) and its DT node; nothing else",
+    "expected_milestones": [
+     "L0",
+     "CP4-CP7 tiles before the console appears"
+    ],
+    "hardware_access": "L0 + kernel stores to the marker surface only",
+    "id": "L1",
+    "kernel": {
+     "config": "Part 2 fragment + linux/part3/l1-kernel.config",
+     "patches": [
+      "linux/patches/0001-atm7039s-boot-checkpoints.patch"
+     ],
+     "source": "Part 2 source + 1 patch"
+    },
+    "limitations": [
+     "CP0-CP3 (decompressor, head.S) are not visible: they are covered by firmware-backed execution only",
+     "CP8 is not drawn (fbcon owns the screen)"
+    ],
+    "memory_reservations": [
+     "L0",
+     "ioremap_wc of the first 20 framebuffer scanlines (no-map memory, simplefb attributes)"
+    ],
+    "name": "Instrumented Linux experiment",
+    "purpose": "Locate an unsuccessful boot that the framebuffer console cannot explain: visible markers and (L2) record slots for CP4-CP8.",
+    "status": "implemented; offline validated (firmware-backed to init_IRQ, generic emulation); use only if L0 hangs before the console or for confirmation (Part 4 experiment C)"
+   },
+   "device_tree": {
+    "sha256": "fe2f3316ff7d3d20cdfe25de49ce0e83092d767d79a5ea4456eda6370385ab9c",
+    "size": 1841
+   },
+   "id": "L1",
+   "init": {
+    "identity": "i3-ece3d14429ebb",
+    "inventory_tag": "0x11dfa2aa",
+    "objects": {
+     "p0-lib.o": "215b99190873c6dbfb7f881c6a92c7c80481badead1b3fdf3081b6c224c160ae",
+     "p0-pmic.o": "ce5bd40d7eefc3b4f73681c2d865dd7e0485348c50711edcde2ffc2efec37759"
+    },
+    "size": 28076
+   },
+   "kernel": {
+    "build_identity": "l3-1c70d1e532283",
+    "patches": [
+     {
+      "file": "linux/patches/0001-atm7039s-boot-checkpoints.patch",
+      "sha256": "e4867d3ac1640a77c7080a541d973ff1c1e087529b0773eb9a44f77274be32e3"
+     }
+    ],
+    "unchanged_part2_zimage": false,
+    "zimage_sha256": "9cb06d9cf4ec547e027485b7abacfaa565bdf1b70bcc3283e5945fb11db9be7f"
+   },
+   "memory_plan": {
+    "relocation": {
+     "copy_length": "0x103100",
+     "copy_source": "0x140c0",
+     "dest": "0x265c00",
+     "relocated_end": "0x379d18",
+     "relocated_restart": "0x265c1c",
+     "source_destination_overlap": false
+    },
+    "result": "PASS"
+   },
+   "name": "Instrumented Linux experiment",
+   "physical_execution": "NOT APPROVED",
+   "purpose": "Locate an unsuccessful boot that the framebuffer console cannot explain: visible markers and (L2) record slots for CP4-CP8.",
+   "recovery_build": "r3-6cd751ab4b584",
+   "stage_profile": "L1",
+   "stage_sha256": "5514a8f782a946e86896de4cc066c19e0a1231db7c984b60ab3c6701c6a24593",
+   "status": "implemented; offline validated (firmware-backed to init_IRQ, generic emulation); use only if L0 hangs before the console or for confirmation (Part 4 experiment C)"
+  },
+  {
+   "boot_files": {
+    "kernel.dtb": {
+     "sha256": "cae84f8180b2c072a5ff6113b21867a432d2ad48cd4713d3be442e5c44a86d8b",
+     "size": 1933
+    },
+    "ramdisk.img": {
+     "sha256": "707183bd65d1534402fc8ae6a1a4613c81b38dc0415067b95661a94e91c677f4",
+     "size": 54031
+    },
+    "uEnv.txt": {
+     "sha256": "a6ccc69c41275fe0ca9d5daa3ea730460caee67904d79c1b9784a8d5e34665c1",
+     "size": 206
+    },
+    "uImage": {
+     "sha256": "98ab9f2c106c151093435d6ac8f1280a9c61d7a92a33e8c08fab3564f6fac05b",
+     "size": 1131008
+    }
+   },
+   "built": true,
+   "composite": {
+    "descriptor": {
+     "address": "0x8400",
+     "sha256": "85378a36545872f46e8a3807d11e371249cf25bbea6685fdb42ccf14bacea99c",
+     "size": 100
+    },
+    "header": {
+     "arch": 2,
+     "compression": 0,
+     "data_crc": 69380149,
+     "data_crc_ok": true,
+     "entry": 32768,
+     "header_crc": 3629959788,
+     "header_crc_ok": true,
+     "load": 32768,
+     "magic": 654645590,
+     "magic_ok": true,
+     "name": "ATM7039S part3 L2",
+     "os": 5,
+     "size": 1130944,
+     "time": 0,
+     "total_length_ok": true,
+     "type": 2
+    },
+    "image_sha256": "98ab9f2c106c151093435d6ac8f1280a9c61d7a92a33e8c08fab3564f6fac05b",
+    "image_size": 1131008,
+    "payload": {
+     "address": "0x19000",
+     "crc32": "0x60276dc5",
+     "end_address": "0x11c1c0",
+     "kind": "zImage",
+     "linux_build": "l3-1c70d1e532283",
+     "offset": "0x11000",
+     "padding": 1352,
+     "sha256": "9cb06d9cf4ec547e027485b7abacfaa565bdf1b70bcc3283e5945fb11db9be7f",
+     "size": 1061312
+    },
+    "profile": "L2",
+    "stage_sha256_patched": "542221dc3ba1f244a8505d74bbd727314f9e7da15bf71471e6091a6f543e4de3",
+    "stage_size": 68280
+   },
+   "design": {
+    "components": [
+     "recovery stage profile L2 (adds S0/S1 measurements, the A7DR record, one pre-Linux QR export cycle)",
+     "L1 zImage",
+     "L2 /init (record validation, S3/S4 observations, A7DX export x 3 cycles, termination)",
+     "L2 DTB = L1 DTB + no-map diag-record [0x0fd2c000, 0x0fd3c000) + memory-region"
+    ],
+    "diagnostics": [
+     "everything in L1",
+     "S0/S1 record",
+     "pre-Linux QR export",
+     "S3/S4 observations",
+     "A7DX export with kernel log, iomem, FDT"
+    ],
+    "difference_from_previous": "diagnostic record reservation, recovery-stage measurements, record-writing kernel checkpoints, full /init diagnostics and export",
+    "expected_milestones": [
+     "L1",
+     "CP9",
+     "CP10a record validated",
+     "CP10",
+     "CP11"
+    ],
+    "hardware_access": "recovery: S0 (605 rows) and S1 (138 rows) reads of the reviewed diag-2 rows; /init: 110 passive-read rows under Linux (no Linux driver owns those blocks), driver-owned rows never read",
+    "id": "L2",
+    "kernel": {
+     "config": "as L1",
+     "patches": [
+      "linux/patches/0001-atm7039s-boot-checkpoints.patch"
+     ],
+     "source": "as L1"
+    },
+    "limitations": [
+     "the longest and most complex profile: run only after L0 behaved",
+     "export duration depends on the payload size (about 1-2 minutes)"
+    ],
+    "memory_reservations": [
+     "L1",
+     "diag-record [0x0fd2c000, 0x0fd3c000) no-map (same-boot only)"
+    ],
+    "name": "Unified diagnostic experiment",
+    "purpose": "Compare emulated, physical pre-Linux and physical Linux hardware state: S0/S1 snapshots by the recovery stage, Linux checkpoints and observations, optical export, automatic termination.",
+    "status": "implemented; offline validated (isolated, firmware-backed to init_IRQ, generic emulation with an injected record); deferred to Part 4 experiment D"
+   },
+   "device_tree": {
+    "sha256": "cae84f8180b2c072a5ff6113b21867a432d2ad48cd4713d3be442e5c44a86d8b",
+    "size": 1933
+   },
+   "id": "L2",
+   "init": {
+    "identity": "i3-c1b55ae2825f1",
+    "inventory_tag": "0x11dfa2aa",
+    "objects": {
+     "p2-export.o": "9b0540a559a2bcf5a64c05a70be24cf7547f241eab9ec09996ff54c8968b84d1",
+     "p2-lib.o": "215b99190873c6dbfb7f881c6a92c7c80481badead1b3fdf3081b6c224c160ae",
+     "p2-pmic.o": "ce5bd40d7eefc3b4f73681c2d865dd7e0485348c50711edcde2ffc2efec37759",
+     "p2-qrcodegen.o": "f8355bb527d19c46f09684a10efeb8d96f20c4b1391c103e3501a347db297afe"
+    },
+    "size": 52880
+   },
+   "kernel": {
+    "build_identity": "l3-1c70d1e532283",
+    "patches": [
+     {
+      "file": "linux/patches/0001-atm7039s-boot-checkpoints.patch",
+      "sha256": "e4867d3ac1640a77c7080a541d973ff1c1e087529b0773eb9a44f77274be32e3"
+     }
+    ],
+    "unchanged_part2_zimage": false,
+    "zimage_sha256": "9cb06d9cf4ec547e027485b7abacfaa565bdf1b70bcc3283e5945fb11db9be7f"
+   },
+   "memory_plan": {
+    "relocation": {
+     "copy_length": "0x103100",
+     "copy_source": "0x190c0",
+     "dest": "0x265c00",
+     "relocated_end": "0x379d18",
+     "relocated_restart": "0x265c1c",
+     "source_destination_overlap": false
+    },
+    "result": "PASS"
+   },
+   "name": "Unified diagnostic experiment",
+   "physical_execution": "NOT APPROVED",
+   "purpose": "Compare emulated, physical pre-Linux and physical Linux hardware state: S0/S1 snapshots by the recovery stage, Linux checkpoints and observations, optical export, automatic termination.",
+   "recovery_build": "r3-6cd751ab4b584",
+   "stage_profile": "L2",
+   "stage_sha256": "b3d0fa3f77e937ca9e8ee1b173a4e302cd6c2b07b5952e2b777c75be5a4033b4",
+   "status": "implemented; offline validated (isolated, firmware-backed to init_IRQ, generic emulation with an injected record); deferred to Part 4 experiment D"
+  },
+  {
+   "boot_files": {
+    "kernel.dtb": {
+     "sha256": "e23fdaa6b9ec43581b9c1af574f1d3f7994b3332b2ed65c1f7355f321a550391",
+     "size": 1929
+    },
+    "ramdisk.img": {
+     "sha256": "91b8a281fd2c54c8f26e2d600bf6de0134047ba4a86bfd1370f99fe454a94d74",
+     "size": 12199
+    },
+    "uEnv.txt": {
+     "sha256": "a6ccc69c41275fe0ca9d5daa3ea730460caee67904d79c1b9784a8d5e34665c1",
+     "size": 206
+    },
+    "uImage": {
+     "sha256": "ad78d5ee0ee1930a365c6dd3e18a81c939692806604e828929a2582a4e9dcab4",
+     "size": 1109832
+    }
+   },
+   "built": true,
+   "composite": {
+    "descriptor": {
+     "address": "0x8400",
+     "sha256": "0103f114e231199429bf357a7e11b91888475ef4600f21a43732e22c44ec89df",
+     "size": 100
+    },
+    "header": {
+     "arch": 2,
+     "compression": 0,
+     "data_crc": 2773376851,
+     "data_crc_ok": true,
+     "entry": 32768,
+     "header_crc": 635572477,
+     "header_crc_ok": true,
+     "load": 32768,
+     "magic": 654645590,
+     "magic_ok": true,
+     "name": "ATM7039S part3 L0-equivalence",
+     "os": 5,
+     "size": 1109768,
+     "time": 0,
+     "total_length_ok": true,
+     "type": 2
+    },
+    "image_sha256": "ad78d5ee0ee1930a365c6dd3e18a81c939692806604e828929a2582a4e9dcab4",
+    "image_size": 1109832,
+    "payload": {
+     "address": "0x14000",
+     "crc32": "0x1e2fe24a",
+     "end_address": "0x116f08",
+     "kind": "zImage",
+     "linux_build": "l2-2fcc3f8ea0bac",
+     "offset": "0xc000",
+     "padding": 3984,
+     "sha256": "f38157ee29f97d217123515d06b9f440898d618fc2239474df15a2c1c7ed8f98",
+     "size": 1060616
+    },
+    "profile": "L0",
+    "stage_sha256_patched": "0452ed672918170d4643869264db6d9bf65de55b47d116315f6dbe05fa8db79d",
+    "stage_size": 45168
+   },
+   "design": {
+    "components": [
+     "recovery stage profile L0",
+     "Part 2 zImage, ramdisk.img, kernel.dtb"
+    ],
+    "difference_from_previous": "B + recovery stage only",
+    "id": "L0-equivalence",
+    "name": "Control: recovery stage + unchanged Part 2 image set",
+    "purpose": "Offline control isolating the recovery stage: same zImage, ramdisk and DTB as B, so the Linux-side execution must equal the direct boot exactly.",
+    "status": "offline control only; never for physical execution"
+   },
+   "device_tree": {
+    "sha256": "e23fdaa6b9ec43581b9c1af574f1d3f7994b3332b2ed65c1f7355f321a550391",
+    "size": 1929
+   },
+   "id": "L0-equivalence",
+   "init": null,
+   "kernel": {
+    "build_identity": "l2-2fcc3f8ea0bac",
+    "patches": [],
+    "unchanged_part2_zimage": true,
+    "zimage_sha256": "f38157ee29f97d217123515d06b9f440898d618fc2239474df15a2c1c7ed8f98"
+   },
+   "memory_plan": {
+    "relocation": {
+     "copy_length": "0x102e60",
+     "copy_source": "0x140c0",
+     "dest": "0x265c00",
+     "relocated_end": "0x379a78",
+     "relocated_restart": "0x265c1c",
+     "source_destination_overlap": false
+    },
+    "result": "PASS"
+   },
+   "name": "Control: recovery stage + unchanged Part 2 image set",
+   "physical_execution": "NOT APPROVED",
+   "purpose": "Offline control isolating the recovery stage: same zImage, ramdisk and DTB as B, so the Linux-side execution must equal the direct boot exactly.",
+   "recovery_build": "r3-6cd751ab4b584",
+   "stage_profile": "L0",
+   "stage_sha256": "f1baaeb610a3e9f19db9d5a0350f662f2167d3fbf7daf37f2175c04802dc9c22",
+   "status": "offline control only; never for physical execution"
+  },
+  {
+   "boot_files": {
+    "kernel.dtb": {
+     "sha256": "e23fdaa6b9ec43581b9c1af574f1d3f7994b3332b2ed65c1f7355f321a550391",
+     "size": 1929
+    },
+    "ramdisk.img": {
+     "sha256": "91b8a281fd2c54c8f26e2d600bf6de0134047ba4a86bfd1370f99fe454a94d74",
+     "size": 12199
+    },
+    "uEnv.txt": {
+     "sha256": "a6ccc69c41275fe0ca9d5daa3ea730460caee67904d79c1b9784a8d5e34665c1",
+     "size": 206
+    },
+    "uImage": {
+     "sha256": "829d843e251bb78cb564c217ac3c7413973118c5f8a6a468af2938af4b8d9d83",
+     "size": 1109832
+    }
+   },
+   "built": true,
+   "composite": {
+    "descriptor": {
+     "address": "0x8400",
+     "sha256": "0103f114e231199429bf357a7e11b91888475ef4600f21a43732e22c44ec89df",
+     "size": 100
+    },
+    "header": {
+     "arch": 2,
+     "compression": 0,
+     "data_crc": 2773376851,
+     "data_crc_ok": true,
+     "entry": 32768,
+     "header_crc": 635572477,
+     "header_crc_ok": true,
+     "load": 32768,
+     "magic": 654645590,
+     "magic_ok": true,
+     "name": "ATM7039S part3 L0-equivalence",
+     "os": 5,
+     "size": 1109768,
+     "time": 0,
+     "total_length_ok": true,
+     "type": 2
+    },
+    "image_sha256": "829d843e251bb78cb564c217ac3c7413973118c5f8a6a468af2938af4b8d9d83",
+    "image_size": 1109832,
+    "note": "byte flipped at zImage+0x4000; uImage CRCs recomputed so the original U-Boot accepts it",
+    "payload": {
+     "address": "0x14000",
+     "crc32": "0x1e2fe24a",
+     "end_address": "0x116f08",
+     "kind": "zImage",
+     "linux_build": "l2-2fcc3f8ea0bac",
+     "offset": "0xc000",
+     "padding": 3984,
+     "sha256": "f38157ee29f97d217123515d06b9f440898d618fc2239474df15a2c1c7ed8f98",
+     "size": 1060616
+    },
+    "profile": "L0",
+    "stage_sha256_patched": "0452ed672918170d4643869264db6d9bf65de55b47d116315f6dbe05fa8db79d",
+    "stage_size": 45168
+   },
+   "design": {
+    "id": "L0-corrupt-kernel",
+    "name": "Negative control: corrupted embedded kernel",
+    "purpose": "U-Boot accepts the image (CRCs recomputed) but the recovery stage must refuse to launch it.",
+    "status": "offline negative control only"
+   },
+   "device_tree": {
+    "sha256": "e23fdaa6b9ec43581b9c1af574f1d3f7994b3332b2ed65c1f7355f321a550391",
+    "size": 1929
+   },
+   "id": "L0-corrupt-kernel",
+   "init": null,
+   "kernel": {
+    "build_identity": "l2-2fcc3f8ea0bac",
+    "patches": [],
+    "unchanged_part2_zimage": true,
+    "zimage_sha256": "f38157ee29f97d217123515d06b9f440898d618fc2239474df15a2c1c7ed8f98"
+   },
+   "memory_plan": {
+    "relocation": {
+     "copy_length": "0x102e60",
+     "copy_source": "0x140c0",
+     "dest": "0x265c00",
+     "relocated_end": "0x379a78",
+     "relocated_restart": "0x265c1c",
+     "source_destination_overlap": false
+    },
+    "result": "PASS"
+   },
+   "name": "Negative control: corrupted embedded kernel",
+   "physical_execution": "NOT APPROVED",
+   "purpose": "U-Boot accepts the image (CRCs recomputed) but the recovery stage must refuse to launch it.",
+   "recovery_build": "r3-6cd751ab4b584",
+   "stage_profile": "L0",
+   "stage_sha256": "f1baaeb610a3e9f19db9d5a0350f662f2167d3fbf7daf37f2175c04802dc9c22",
+   "status": "offline negative control only"
+  }
+ ],
+ "ramdisks": {
+  "0": {
+   "sha256": "1d772e5c87c7872f03963a07de74068dcd00a5a7e967236defe50ea7ffd74fa1",
+   "size": 29227
+  },
+  "2": {
+   "sha256": "707183bd65d1534402fc8ae6a1a4613c81b38dc0415067b95661a94e91c677f4",
+   "size": 54031
+  }
+ },
+ "recovery": {
+  "build_identity": "r3-6cd751ab4b584",
+  "stages": {
+   "L0": {
+    "sha256": "f1baaeb610a3e9f19db9d5a0350f662f2167d3fbf7daf37f2175c04802dc9c22",
+    "size": 45168
+   },
+   "L1": {
+    "sha256": "5514a8f782a946e86896de4cc066c19e0a1231db7c984b60ab3c6701c6a24593",
+    "size": 45168
+   },
+   "L2": {
+    "sha256": "b3d0fa3f77e937ca9e8ee1b173a4e302cd6c2b07b5952e2b777c75be5a4033b4",
+    "size": 68280
+   },
+   "R": {
+    "sha256": "cfc796304552f349880950ea189f05b23bc9ca055ff88318cfd836e696148f9d",
+    "size": 42304
+   }
+  },
+  "timeout_ms": 15000
+ },
+ "reference": {
+  "boot_files": {
+   "kernel.dtb": {
+    "path": "boot/kernel.dtb",
+    "sha256": "e23fdaa6b9ec43581b9c1af574f1d3f7994b3332b2ed65c1f7355f321a550391",
+    "size": 1929
+   },
+   "ramdisk.img": {
+    "path": "boot/ramdisk.img",
+    "sha256": "91b8a281fd2c54c8f26e2d600bf6de0134047ba4a86bfd1370f99fe454a94d74",
+    "size": 12199
+   },
+   "uEnv.txt": {
+    "path": "boot/uEnv.txt",
+    "sha256": "a6ccc69c41275fe0ca9d5daa3ea730460caee67904d79c1b9784a8d5e34665c1",
+    "size": 206
+   },
+   "uImage": {
+    "path": "boot/uImage",
+    "sha256": "4ea37b65849e653887bf44f8a064d4e0480d404d4c4d8dcf8de2c340ac7d8717",
+    "size": 1060680
+   }
+  },
+  "build_identity": "l2-2fcc3f8ea0bac"
+ },
+ "repository": {
+  "revision": "f29aa1a89d10540199f35436c6aa41b64e94ca61"
+ },
+ "schema_version": 1,
+ "toolchain_note": "built with the Part 2 pinned toolchain (linux/build-lock.json): Ubuntu clang/LLD/LLVM 18.1.3, dtc 1.7.0",
+ "warning": "NOT APPROVED FOR PHYSICAL EXECUTION (ATM7039S PR #12 part 3 development artifact; Part 4 approves a specific profile and image SHA-256 only)"
+}

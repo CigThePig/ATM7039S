@@ -1,0 +1,149 @@
+"""PR #12 part 3 Windows operator workflow (baremetal/card.py prepare-part3 / restore / collect) against a simulated
+card folder and a synthetic package. Not hardware tests; no card is touched. Runs on Windows CI too."""
+import hashlib
+import json
+from pathlib import Path
+import shutil
+import struct
+import sys
+import tempfile
+import unittest
+from unittest import mock
+import zipfile
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / 'baremetal'))
+sys.path.insert(0, str(ROOT / 'tools'))
+import card  # noqa: E402
+import legacy_uimage  # noqa: E402
+
+
+def sha(b):
+    return hashlib.sha256(b).hexdigest()
+
+
+class Part3OperatorTool(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix='p3card-'))
+        self.addCleanup(shutil.rmtree, self.tmp)
+        self.boot = self.tmp / 'card'
+        self.boot.mkdir()
+        self.orig = {'uImage': b'original kernel', 'ramdisk.img': b'ramdisk', 'kernel.dtb': b'dtb', 'uEnv.txt': b'env'}
+        for n, d in self.orig.items():
+            (self.boot / (n.upper() if n != 'uImage' and n != 'uEnv.txt' else n)).write_bytes(d)
+        # synthetic package: a stage-shaped uImage (descriptor magic at payload+0x400) and distinct L0 files
+        body = bytearray(0x2000)
+        body[0x400:0x408] = b'A7RCVDSC'
+        self.pkg = self.tmp / 'pkg'
+        man = dict(build_identity='p3-test', recovery=dict(build_identity='r3-test', timeout_ms=15000), profiles=[])
+        self.files = {}
+        for prof in ('R', 'L0'):
+            files = {'uImage': legacy_uimage.build(bytes(body) + prof.encode(), 'kernel', name=b'test')}
+            if prof == 'L0':
+                files.update({'ramdisk.img': b'l0 ramdisk', 'kernel.dtb': b'l0 dtb', 'uEnv.txt': b'linux env'})
+            d = self.pkg / prof / 'boot'
+            d.mkdir(parents=True)
+            for n, b in files.items():
+                (d / n).write_bytes(b)
+            man['profiles'].append(dict(id=prof, built=True, name=f'profile {prof}', purpose='test',
+                                        boot_files={n: dict(size=len(b), sha256=sha(b)) for n, b in files.items()}))
+            self.files[prof] = files
+        (self.pkg / 'profiles.json').write_text(json.dumps(man))
+        self.approvals = []
+        cat = {n: dict(sha256=sha(d)) for n, d in self.orig.items()}
+        self.found = dict(status='found', card=dict(id='windows-disk-3', number=3, model='Reader', bus='USB',
+                                                    size=32 * 10 ** 9, partitions=[], is_system=False),
+                          stage='booted', boot_mount=str(self.boot), share_mount=None, others=[], problems=[])
+        for p in [mock.patch.object(card, 'catalogue', lambda: cat), mock.patch.object(card, 'DATA', self.tmp / 'data'),
+                  mock.patch.object(card, 'identify', lambda inventory=None: self.found),
+                  mock.patch.object(card, 'check_raw', lambda data: [dict(file='sfvd', status='PASS', detail='ok')]),
+                  mock.patch.object(card, 'base_record', lambda kind, found: dict(kind=kind)),
+                  mock.patch.object(card, 'part3_approvals', lambda: self.approvals)]:
+            p.start()
+            self.addCleanup(p.stop)
+
+    def args(self, profile='L0', **kw):
+        return mock.Mock(**dict(dict(profile=profile, package=str(self.pkg), skip_raw_check=False, original=None), **kw))
+
+    def approve(self, profile, **override):
+        entry = dict(profile=profile, approved_by='test', date='2026-12-02', experiment='test')
+        entry.update({n: sha(b) for n, b in self.files[profile].items()})
+        entry.update(override)
+        self.approvals.append(entry)
+
+    def card_files(self):
+        return {p.name: p.read_bytes() for p in self.boot.iterdir() if p.is_file()}
+
+    def test_committed_approvals_are_empty(self):
+        doc = json.loads((ROOT / 'baremetal/recovery/approvals.json').read_text())
+        self.assertEqual(doc['approvals'], [], 'Part 3 must not approve any profile for physical execution')
+
+    def test_unapproved_profile_changes_nothing(self):
+        before = self.card_files()
+        with self.assertRaises(card.Stop) as e:
+            card.prepare_part3(self.args(), ask=lambda p: str(self.boot), raw=b'')
+        self.assertIn('NOT APPROVED', str(e.exception))
+        self.assertEqual(self.card_files(), before)
+        self.assertFalse((self.tmp / 'data').exists())
+
+    def test_approval_of_another_profile_or_build_is_not_enough(self):
+        self.approve('R')                                        # R approved, L0 requested
+        self.approve('L0', **{'kernel.dtb': '0' * 64})           # L0 approved but for a different DTB
+        before = self.card_files()
+        with self.assertRaises(card.Stop):
+            card.prepare_part3(self.args('L0'), ask=lambda p: str(self.boot), raw=b'')
+        self.assertEqual(self.card_files(), before)
+
+    def test_approved_l0_installs_four_files_and_restore_reverts_all(self):
+        self.approve('L0')
+        card.prepare_part3(self.args('L0'), ask=lambda p: str(self.boot), raw=b'')
+        got = {k.lower(): v for k, v in self.card_files().items()}
+        for n, b in self.files['L0'].items():
+            self.assertEqual(got[n.lower()], b)
+        self.assertFalse(any(n.endswith('.new') for n in self.card_files()))
+        for n in self.orig:
+            self.assertEqual((self.tmp / 'data/backup' / f'{n}.koriki-v1.0').read_bytes(), self.orig[n])
+        card.restore(self.args(), ask=lambda p: str(self.boot))
+        got = {k.lower(): v for k, v in self.card_files().items()}
+        self.assertEqual(got, {k.lower(): v for k, v in self.orig.items()})
+
+    def test_approved_r_replaces_only_uimage(self):
+        self.approve('R')
+        card.prepare_part3(self.args('R'), ask=lambda p: str(self.boot), raw=b'')
+        got = {k.lower(): v for k, v in self.card_files().items()}
+        self.assertEqual(got['uimage'], self.files['R']['uImage'])
+        for n in ('ramdisk.img', 'kernel.dtb', 'uenv.txt'):
+            self.assertEqual(got[n], self.orig[{'uenv.txt': 'uEnv.txt'}.get(n, n)])
+
+    def test_inconsistent_package_refused(self):
+        self.approve('L0')
+        (self.pkg / 'L0/boot/kernel.dtb').write_bytes(b'tampered')
+        with self.assertRaises(card.Stop):
+            card.prepare_part3(self.args('L0'), ask=lambda p: str(self.boot), raw=b'')
+
+    def test_package_from_ci_zip(self):
+        z = self.tmp / card.PART3_PACKAGE
+        with zipfile.ZipFile(z, 'w') as f:
+            for p in self.pkg.rglob('*'):
+                if p.is_file():
+                    f.write(p, 'part3/' + str(p.relative_to(self.pkg)).replace('\\', '/'))
+        src, files, entry, man = card.load_part3_package('L0', str(z))
+        self.assertEqual(files['uImage'], self.files['L0']['uImage'])
+
+    def test_wrong_confirmation_or_baseline_changes_nothing(self):
+        self.approve('L0')
+        before = self.card_files()
+        with self.assertRaises(card.Stop):
+            card.prepare_part3(self.args('L0'), ask=lambda p: 'Z', raw=b'')
+        (self.boot / 'KERNEL.DTB').write_bytes(b'edited')
+        before = self.card_files()
+        with self.assertRaises(card.Stop):
+            card.prepare_part3(self.args('L0'), ask=lambda p: str(self.boot), raw=b'')
+        self.assertEqual(self.card_files(), before)
+
+    def test_menu_offers_part3(self):
+        self.assertEqual(card.menu(ask=lambda p: '5', out=lambda t: None), 'prepare-part3')
+
+
+if __name__ == '__main__':
+    unittest.main()

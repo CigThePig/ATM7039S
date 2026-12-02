@@ -1,0 +1,274 @@
+{
+ "schema_version": 1,
+ "id": "atm7039s-part3-reproducibility",
+ "build_identity": "p3-226ec2c1b4dfa",
+ "method": "two clean builds of tools/part3_build.py: build/part3 (-j4) and build/part3-repeat (-j2, separate output directory, separate L1 kernel object directory) on the same host, Part 2 reference build and pinned source shared (the reference itself is checked against the committed Part 2 manifest by both builds); CI repeats both builds on a fresh runner (job part3-profiles)",
+ "files_compared": 44,
+ "identical": true,
+ "files": [
+  {
+   "file": "L0/boot/NOT-APPROVED-FOR-PHYSICAL-EXECUTION.txt",
+   "identical": true,
+   "sha256_a": "276675720b059971c8f648071df58e8450bf47dc862df202652b015b2b86e211",
+   "sha256_b": "276675720b059971c8f648071df58e8450bf47dc862df202652b015b2b86e211"
+  },
+  {
+   "file": "L0/boot/kernel.dtb",
+   "identical": true,
+   "sha256_a": "790d968c1ce3d844cf581e4f0a7c4dc34c8d6aafa4a0252f5f65e64655ae2e0b",
+   "sha256_b": "790d968c1ce3d844cf581e4f0a7c4dc34c8d6aafa4a0252f5f65e64655ae2e0b"
+  },
+  {
+   "file": "L0/boot/ramdisk.img",
+   "identical": true,
+   "sha256_a": "1d772e5c87c7872f03963a07de74068dcd00a5a7e967236defe50ea7ffd74fa1",
+   "sha256_b": "1d772e5c87c7872f03963a07de74068dcd00a5a7e967236defe50ea7ffd74fa1"
+  },
+  {
+   "file": "L0/boot/uEnv.txt",
+   "identical": true,
+   "sha256_a": "a6ccc69c41275fe0ca9d5daa3ea730460caee67904d79c1b9784a8d5e34665c1",
+   "sha256_b": "a6ccc69c41275fe0ca9d5daa3ea730460caee67904d79c1b9784a8d5e34665c1"
+  },
+  {
+   "file": "L0/boot/uImage",
+   "identical": true,
+   "sha256_a": "18ecd82df20126dc443c3d46703377b6d1bd0a66ca6e08faaa83ede95af8412a",
+   "sha256_b": "18ecd82df20126dc443c3d46703377b6d1bd0a66ca6e08faaa83ede95af8412a"
+  },
+  {
+   "file": "L0-corrupt-kernel/boot/NOT-APPROVED-FOR-PHYSICAL-EXECUTION.txt",
+   "identical": true,
+   "sha256_a": "276675720b059971c8f648071df58e8450bf47dc862df202652b015b2b86e211",
+   "sha256_b": "276675720b059971c8f648071df58e8450bf47dc862df202652b015b2b86e211"
+  },
+  {
+   "file": "L0-corrupt-kernel/boot/kernel.dtb",
+   "identical": true,
+   "sha256_a": "e23fdaa6b9ec43581b9c1af574f1d3f7994b3332b2ed65c1f7355f321a550391",
+   "sha256_b": "e23fdaa6b9ec43581b9c1af574f1d3f7994b3332b2ed65c1f7355f321a550391"
+  },
+  {
+   "file": "L0-corrupt-kernel/boot/ramdisk.img",
+   "identical": true,
+   "sha256_a": "91b8a281fd2c54c8f26e2d600bf6de0134047ba4a86bfd1370f99fe454a94d74",
+   "sha256_b": "91b8a281fd2c54c8f26e2d600bf6de0134047ba4a86bfd1370f99fe454a94d74"
+  },
+  {
+   "file": "L0-corrupt-kernel/boot/uEnv.txt",
+   "identical": true,
+   "sha256_a": "a6ccc69c41275fe0ca9d5daa3ea730460caee67904d79c1b9784a8d5e34665c1",
+   "sha256_b": "a6ccc69c41275fe0ca9d5daa3ea730460caee67904d79c1b9784a8d5e34665c1"
+  },
+  {
+   "file": "L0-corrupt-kernel/boot/uImage",
+   "identical": true,
+   "sha256_a": "829d843e251bb78cb564c217ac3c7413973118c5f8a6a468af2938af4b8d9d83",
+   "sha256_b": "829d843e251bb78cb564c217ac3c7413973118c5f8a6a468af2938af4b8d9d83"
+  },
+  {
+   "file": "L0-equivalence/boot/NOT-APPROVED-FOR-PHYSICAL-EXECUTION.txt",
+   "identical": true,
+   "sha256_a": "276675720b059971c8f648071df58e8450bf47dc862df202652b015b2b86e211",
+   "sha256_b": "276675720b059971c8f648071df58e8450bf47dc862df202652b015b2b86e211"
+  },
+  {
+   "file": "L0-equivalence/boot/kernel.dtb",
+   "identical": true,
+   "sha256_a": "e23fdaa6b9ec43581b9c1af574f1d3f7994b3332b2ed65c1f7355f321a550391",
+   "sha256_b": "e23fdaa6b9ec43581b9c1af574f1d3f7994b3332b2ed65c1f7355f321a550391"
+  },
+  {
+   "file": "L0-equivalence/boot/ramdisk.img",
+   "identical": true,
+   "sha256_a": "91b8a281fd2c54c8f26e2d600bf6de0134047ba4a86bfd1370f99fe454a94d74",
+   "sha256_b": "91b8a281fd2c54c8f26e2d600bf6de0134047ba4a86bfd1370f99fe454a94d74"
+  },
+  {
+   "file": "L0-equivalence/boot/uEnv.txt",
+   "identical": true,
+   "sha256_a": "a6ccc69c41275fe0ca9d5daa3ea730460caee67904d79c1b9784a8d5e34665c1",
+   "sha256_b": "a6ccc69c41275fe0ca9d5daa3ea730460caee67904d79c1b9784a8d5e34665c1"
+  },
+  {
+   "file": "L0-equivalence/boot/uImage",
+   "identical": true,
+   "sha256_a": "ad78d5ee0ee1930a365c6dd3e18a81c939692806604e828929a2582a4e9dcab4",
+   "sha256_b": "ad78d5ee0ee1930a365c6dd3e18a81c939692806604e828929a2582a4e9dcab4"
+  },
+  {
+   "file": "L1/boot/NOT-APPROVED-FOR-PHYSICAL-EXECUTION.txt",
+   "identical": true,
+   "sha256_a": "276675720b059971c8f648071df58e8450bf47dc862df202652b015b2b86e211",
+   "sha256_b": "276675720b059971c8f648071df58e8450bf47dc862df202652b015b2b86e211"
+  },
+  {
+   "file": "L1/boot/kernel.dtb",
+   "identical": true,
+   "sha256_a": "fe2f3316ff7d3d20cdfe25de49ce0e83092d767d79a5ea4456eda6370385ab9c",
+   "sha256_b": "fe2f3316ff7d3d20cdfe25de49ce0e83092d767d79a5ea4456eda6370385ab9c"
+  },
+  {
+   "file": "L1/boot/ramdisk.img",
+   "identical": true,
+   "sha256_a": "1d772e5c87c7872f03963a07de74068dcd00a5a7e967236defe50ea7ffd74fa1",
+   "sha256_b": "1d772e5c87c7872f03963a07de74068dcd00a5a7e967236defe50ea7ffd74fa1"
+  },
+  {
+   "file": "L1/boot/uEnv.txt",
+   "identical": true,
+   "sha256_a": "a6ccc69c41275fe0ca9d5daa3ea730460caee67904d79c1b9784a8d5e34665c1",
+   "sha256_b": "a6ccc69c41275fe0ca9d5daa3ea730460caee67904d79c1b9784a8d5e34665c1"
+  },
+  {
+   "file": "L1/boot/uImage",
+   "identical": true,
+   "sha256_a": "91b7f79fcf2e1c61174112d4b9d7a0b37b79029de8759c88dfe4ed0d52fb5108",
+   "sha256_b": "91b7f79fcf2e1c61174112d4b9d7a0b37b79029de8759c88dfe4ed0d52fb5108"
+  },
+  {
+   "file": "L2/boot/NOT-APPROVED-FOR-PHYSICAL-EXECUTION.txt",
+   "identical": true,
+   "sha256_a": "276675720b059971c8f648071df58e8450bf47dc862df202652b015b2b86e211",
+   "sha256_b": "276675720b059971c8f648071df58e8450bf47dc862df202652b015b2b86e211"
+  },
+  {
+   "file": "L2/boot/kernel.dtb",
+   "identical": true,
+   "sha256_a": "cae84f8180b2c072a5ff6113b21867a432d2ad48cd4713d3be442e5c44a86d8b",
+   "sha256_b": "cae84f8180b2c072a5ff6113b21867a432d2ad48cd4713d3be442e5c44a86d8b"
+  },
+  {
+   "file": "L2/boot/ramdisk.img",
+   "identical": true,
+   "sha256_a": "707183bd65d1534402fc8ae6a1a4613c81b38dc0415067b95661a94e91c677f4",
+   "sha256_b": "707183bd65d1534402fc8ae6a1a4613c81b38dc0415067b95661a94e91c677f4"
+  },
+  {
+   "file": "L2/boot/uEnv.txt",
+   "identical": true,
+   "sha256_a": "a6ccc69c41275fe0ca9d5daa3ea730460caee67904d79c1b9784a8d5e34665c1",
+   "sha256_b": "a6ccc69c41275fe0ca9d5daa3ea730460caee67904d79c1b9784a8d5e34665c1"
+  },
+  {
+   "file": "L2/boot/uImage",
+   "identical": true,
+   "sha256_a": "98ab9f2c106c151093435d6ac8f1280a9c61d7a92a33e8c08fab3564f6fac05b",
+   "sha256_b": "98ab9f2c106c151093435d6ac8f1280a9c61d7a92a33e8c08fab3564f6fac05b"
+  },
+  {
+   "file": "R/boot/NOT-APPROVED-FOR-PHYSICAL-EXECUTION.txt",
+   "identical": true,
+   "sha256_a": "276675720b059971c8f648071df58e8450bf47dc862df202652b015b2b86e211",
+   "sha256_b": "276675720b059971c8f648071df58e8450bf47dc862df202652b015b2b86e211"
+  },
+  {
+   "file": "R/boot/kernel.dtb",
+   "identical": true,
+   "sha256_a": "790d968c1ce3d844cf581e4f0a7c4dc34c8d6aafa4a0252f5f65e64655ae2e0b",
+   "sha256_b": "790d968c1ce3d844cf581e4f0a7c4dc34c8d6aafa4a0252f5f65e64655ae2e0b"
+  },
+  {
+   "file": "R/boot/ramdisk.img",
+   "identical": true,
+   "sha256_a": "1d772e5c87c7872f03963a07de74068dcd00a5a7e967236defe50ea7ffd74fa1",
+   "sha256_b": "1d772e5c87c7872f03963a07de74068dcd00a5a7e967236defe50ea7ffd74fa1"
+  },
+  {
+   "file": "R/boot/uEnv.txt",
+   "identical": true,
+   "sha256_a": "a6ccc69c41275fe0ca9d5daa3ea730460caee67904d79c1b9784a8d5e34665c1",
+   "sha256_b": "a6ccc69c41275fe0ca9d5daa3ea730460caee67904d79c1b9784a8d5e34665c1"
+  },
+  {
+   "file": "R/boot/uImage",
+   "identical": true,
+   "sha256_a": "e9d3032e90ccf60c56aa4c1868e74bfad50adbefdfd057911906fb94e5d072e8",
+   "sha256_b": "e9d3032e90ccf60c56aa4c1868e74bfad50adbefdfd057911906fb94e5d072e8"
+  },
+  {
+   "file": "dts/atm7039s-rg35xx-l0.dtb",
+   "identical": true,
+   "sha256_a": "790d968c1ce3d844cf581e4f0a7c4dc34c8d6aafa4a0252f5f65e64655ae2e0b",
+   "sha256_b": "790d968c1ce3d844cf581e4f0a7c4dc34c8d6aafa4a0252f5f65e64655ae2e0b"
+  },
+  {
+   "file": "dts/atm7039s-rg35xx-l1.dtb",
+   "identical": true,
+   "sha256_a": "fe2f3316ff7d3d20cdfe25de49ce0e83092d767d79a5ea4456eda6370385ab9c",
+   "sha256_b": "fe2f3316ff7d3d20cdfe25de49ce0e83092d767d79a5ea4456eda6370385ab9c"
+  },
+  {
+   "file": "dts/atm7039s-rg35xx-l2.dtb",
+   "identical": true,
+   "sha256_a": "cae84f8180b2c072a5ff6113b21867a432d2ad48cd4713d3be442e5c44a86d8b",
+   "sha256_b": "cae84f8180b2c072a5ff6113b21867a432d2ad48cd4713d3be442e5c44a86d8b"
+  },
+  {
+   "file": "init/init-p0",
+   "identical": true,
+   "sha256_a": "c0466796afc2df082c958d6ecf7ac70611090fb5cdc35fefe1b13581e91aff84",
+   "sha256_b": "c0466796afc2df082c958d6ecf7ac70611090fb5cdc35fefe1b13581e91aff84"
+  },
+  {
+   "file": "init/init-p2",
+   "identical": true,
+   "sha256_a": "9e559249e00de6f2ffb18dfc9cbae46e8d25fa2403506ffa9aec43f8c110b4e9",
+   "sha256_b": "9e559249e00de6f2ffb18dfc9cbae46e8d25fa2403506ffa9aec43f8c110b4e9"
+  },
+  {
+   "file": "kernel-l1/arch/arm/boot/.Image.cmd",
+   "identical": true,
+   "sha256_a": "84fe09e026532e0ea4dd0efa12785bac7989d9f50c9444dc25a087518a5bcec9",
+   "sha256_b": "84fe09e026532e0ea4dd0efa12785bac7989d9f50c9444dc25a087518a5bcec9"
+  },
+  {
+   "file": "kernel-l1/arch/arm/boot/.zImage.cmd",
+   "identical": true,
+   "sha256_a": "0ce1e7b948157e8557f4d79a2cf7d463e221c371fc3b1fec2438a09c85b0d137",
+   "sha256_b": "0ce1e7b948157e8557f4d79a2cf7d463e221c371fc3b1fec2438a09c85b0d137"
+  },
+  {
+   "file": "kernel-l1/arch/arm/boot/Image",
+   "identical": true,
+   "sha256_a": "5a18dd7da415da8c1d46e0171dc552a7dbc29207ad84ccd6edbb2cd59738d26c",
+   "sha256_b": "5a18dd7da415da8c1d46e0171dc552a7dbc29207ad84ccd6edbb2cd59738d26c"
+  },
+  {
+   "file": "kernel-l1/arch/arm/boot/zImage",
+   "identical": true,
+   "sha256_a": "9cb06d9cf4ec547e027485b7abacfaa565bdf1b70bcc3283e5945fb11db9be7f",
+   "sha256_b": "9cb06d9cf4ec547e027485b7abacfaa565bdf1b70bcc3283e5945fb11db9be7f"
+  },
+  {
+   "file": "kernel-l1/drivers/of/empty_root.dtb",
+   "identical": true,
+   "sha256_a": "4ee48e5ae650ede0b5a3548a1fd60e8aea0e71750ea43f8276ceafcd7cb091e0",
+   "sha256_b": "4ee48e5ae650ede0b5a3548a1fd60e8aea0e71750ea43f8276ceafcd7cb091e0"
+  },
+  {
+   "file": "stage/rcv-L0.bin",
+   "identical": true,
+   "sha256_a": "f1baaeb610a3e9f19db9d5a0350f662f2167d3fbf7daf37f2175c04802dc9c22",
+   "sha256_b": "f1baaeb610a3e9f19db9d5a0350f662f2167d3fbf7daf37f2175c04802dc9c22"
+  },
+  {
+   "file": "stage/rcv-L1.bin",
+   "identical": true,
+   "sha256_a": "5514a8f782a946e86896de4cc066c19e0a1231db7c984b60ab3c6701c6a24593",
+   "sha256_b": "5514a8f782a946e86896de4cc066c19e0a1231db7c984b60ab3c6701c6a24593"
+  },
+  {
+   "file": "stage/rcv-L2.bin",
+   "identical": true,
+   "sha256_a": "b3d0fa3f77e937ca9e8ee1b173a4e302cd6c2b07b5952e2b777c75be5a4033b4",
+   "sha256_b": "b3d0fa3f77e937ca9e8ee1b173a4e302cd6c2b07b5952e2b777c75be5a4033b4"
+  },
+  {
+   "file": "stage/rcv-R.bin",
+   "identical": true,
+   "sha256_a": "cfc796304552f349880950ea189f05b23bc9ca055ff88318cfd836e696148f9d",
+   "sha256_b": "cfc796304552f349880950ea189f05b23bc9ca055ff88318cfd836e696148f9d"
+  }
+ ]
+}

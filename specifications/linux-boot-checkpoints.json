@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "id": "atm7039s-linux-boot-checkpoints",
- "status": "PR #12 part 1 design. Part 2 implements CP9 only (linux/initramfs/init.c: kernel-log record, banner, tile and word through /dev/fb0), exercised in generic ARM emulation; CP0-CP8 markers and CP10/CP11 are Part 3. Nothing here has run on hardware.",
+ "status": "PR #12 part 1 design. Part 3 implements R0-R3 (baremetal/recovery), CP4-CP8 in the L1/L2 kernel (linux/patches/0001; CP4/CP5 recorded late at the first point a mapping exists, CP8 as a record slot only), CP9-CP11 in linux/initramfs/part3/init.c, the A7DR record slots and the userspace termination; CP0-CP3 remain uninstrumented (covered by firmware-backed execution). Marker words are complete only for the rightmost tile (neighbouring 32-px words overlap). Part 2 implements CP9 only (linux/initramfs/init.c: kernel-log record, banner, tile and word through /dev/fb0), exercised in generic ARM emulation; CP0-CP8 markers and CP10/CP11 are Part 3. Nothing here has run on hardware.",
  "output_channel": "The inherited framebuffer [0x0fc00000, 0x0fd2c000), 640x480 a8r8g8b8, stride 2560. No UART, USB or storage output is assumed.",
  "marker_design": {
   "form": "A 16x16-pixel coloured tile per checkpoint in the top row (x = 16 * n, y = 0..15), pixel value 0xff000000 | rgb, plus a 32-bit checkpoint word written as 32 one-pixel columns below it (white = 1). Tiles are cumulative: the furthest checkpoint reached is the rightmost tile.",

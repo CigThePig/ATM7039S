@@ -1,0 +1,20 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * PR #12 part 3, profile L0 (and the R/L0 boot DTB): the unchanged Part 2 board description
+ * (linux/dts/atm7039s-rg35xx.dts, included byte for byte) with ONE intentional difference:
+ *
+ *   only CPU0 is described. The experimental kernel is uniprocessor (CONFIG_SMP=n); with four CPU nodes
+ *   arm_dt_init_cpu_maps() prints "DT /cpu 2 nodes greater than max cores 1, capping them" with a call trace
+ *   (Part 2 finding, linux-exec and generic). Describing CPU0 only removes that warning from the first physical
+ *   boot's screen. The complete physical topology (four Cortex-A9 r4p1 cores, SCU_CONFIG 0x5503, OBS-001/OBS-003)
+ *   stays in linux/dts/atm7039s.dtsi and the research evidence; no secondary CPU is ever started either way.
+ */
+/include/ "../../dts/atm7039s-rg35xx.dts"
+
+/delete-node/ &cpu1;
+/delete-node/ &cpu2;
+/delete-node/ &cpu3;
+
+/ {
+	model = "Anbernic RG35XX (original, Actions ATM7039S) - experimental, PR #12 part 3";
+};

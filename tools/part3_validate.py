@@ -224,7 +224,18 @@ class CompositeContinuation(loe.LinuxContinuation):
         return {k: (hex(v) if isinstance(v, int) else v) for k, v in out.items()}
 
 
-def composite_checks(res, direct=None):
+def _s0_address(address):
+    if address is None:
+        return False
+    a = int(address, 16) if isinstance(address, str) else address
+    inv = json.loads((ROOT / 'baremetal/recovery/measurements.json').read_text())['measurements']
+    return any(m.get('address') == a and 's0' in m['roles'] for m in inv)
+
+
+MARKER_SURFACE = (0x0FC00000, 0x0FC00000 + 20 * 2560)
+
+
+def composite_checks(res, direct=None, markers=False):
     rows = []
 
     def add(name, ok, detail=''):
@@ -257,13 +268,25 @@ def composite_checks(res, direct=None):
         b3 is not None and b3['registers']['r0'] == '0x0' and b3['registers']['r2'] == hex(loe.DTB)
         and int(b3['cp15']['sctlr'], 16) & 5 == 0, b3 and b3['registers'])
     linux = [r for r in res['boundaries'] if r['boundary'] not in ('recovery-entry',)]
-    if linux:
+    if linux and not markers:
         add('framebuffer constant from zimage-entry on (Linux early boot draws nothing)',
             len({r['region_sha256']['framebuffer'] for r in linux}) == 1)
         add('DTB, initrd and kinfo constant through every Linux boundary',
             all(len({r['region_sha256'][k] for r in linux}) == 1 for k in ('dtb', 'initrd', 'kinfo')))
-    add('no store into a protected region after the zImage entry', not res['protected_region_writes_after_entry'],
-        res['protected_region_writes_after_entry'][:4])
+    pw = res['protected_region_writes_after_entry']
+    if markers:
+        outside = [w for w in pw if not (w['region'] == 'framebuffer' and
+                                         MARKER_SURFACE[0] <= int(w['physical'], 16) < MARKER_SURFACE[1])]
+        add('Linux stores into protected regions only on the declared marker surface (framebuffer rows 0-19)',
+            not outside, outside[:4])
+        m = res.get('marker_pixels')
+        if m is not None:
+            add('CP4 and CP5 tiles drawn by the instrumented kernel before init_IRQ, and the checkpoint word of the '
+                'latest (rightmost) marker CP5 complete', m.get('CP4') and m.get('CP5') and m.get('word_of_latest_CP5'), m)
+            add('no CP6/CP7 marker before init_IRQ (markers never claim a later step)', not m.get('CP6') and
+                not m.get('CP7'), m)
+    else:
+        add('no store into a protected region after the zImage entry', not pw, pw[:4])
     last = res['boundaries'][-1] if res['boundaries'] else {}
     add('no MMIO, I2C or GPIO access by Linux code', last.get('mmio_accesses_since_entry') == 0
         and last.get('i2c_transactions_since_entry') == 0 and last.get('gpio_log_entries_since_entry') == 0,
@@ -308,6 +331,20 @@ def _branch(rt, record, files, uenv, contract, budget, spec):
                linux_execution=result.get('linux_execution'), guard=result['guard'],
                console_tail=result['console_tail'][-600:], final_dtb=result.get('final_dtb'),
                image_sha256=hashlib.sha256(files['image']).hexdigest())
+    if spec.get('markers') and result.get('linux_execution'):
+        fb = bytes(rt.h.uc.mem_read(MARKER_SURFACE[0], MARKER_SURFACE[1] - MARKER_SURFACE[0]))
+
+        px = lambda x, y: struct.unpack_from('<I', fb, y * 2560 + 4 * x)[0]  # noqa: E731
+
+        def tile(n):
+            return all(px(16 * n + i, y) == 0xFF00C000 for y in range(16) for i in range(16))
+
+        def word(n):       # 32 columns wide: only the rightmost (latest) marker's word is complete by design
+            w = 0x41540000 | n
+            return all(px(16 * n + b, y) == (0xFFFFFFFF if (w >> (31 - b)) & 1 else 0xFF000000)
+                       for y in range(16, 20) for b in range(32))
+        result['linux_execution']['marker_pixels'] = {f'CP{n}': tile(n) for n in (4, 5, 6, 7)}
+        result['linux_execution']['marker_pixels']['word_of_latest_CP5'] = word(5)
     if spec.get('record') and result.get('linux_execution'):
         try:
             raw = bytes(rt.h.uc.mem_read(REC_REGION[0], 0x4900))
@@ -333,7 +370,7 @@ def cases_from(profiles_dir, direct_dir):
     out = [dict(name='direct-part2', mode='direct', files=files(direct / 'boot'), kbuild=str(direct / 'kernel'),
                 expect='init-irq')]
     for p in man['profiles']:
-        if p['id'] == 'B':
+        if p['id'] in ('B', 'L0-equivalence', 'L0-corrupt-kernel') or not p.get('built'):
             continue
         boot = pd / p['id'] / 'boot'
         stage_elf = str(pd / 'stage' / f'rcv-{p["stage_profile"]}.elf')
@@ -348,7 +385,14 @@ def cases_from(profiles_dir, direct_dir):
             out.append(dict(base, name='R-timeout-obs003-pmic', keys=[], pmic_ctl1=OBS003_SYS_CTL1,
                             expect='recovery-halted-after-3-writes', kbuild=str(direct / 'kernel')))
             continue
-        out.append(dict(base, name=f'{p["id"]}-confirmed', keys=[(3000, 3300)], expect='init-irq'))
+        if p['id'] == 'L2':
+            # The S0 snapshot reads registers the PR #10 models never needed (the guard stops rather than invent a
+            # value): the firmware-backed run of L2 ends at that model boundary; its Linux side is the L1 kernel
+            # (validated by L1-confirmed) and its record path is validated in isolation and in generic emulation.
+            out.append(dict(base, name='L2-confirmed', keys=[(3000, 3300)], expect='model-boundary-in-s0'))
+        else:
+            out.append(dict(base, name=f'{p["id"]}-confirmed', keys=[(3000, 3300)], expect='init-irq',
+                            markers=p['id'] == 'L1'))
     eq = pd / 'L0-equivalence' / 'boot'
     if eq.exists():
         lay = json.loads((pd / 'L0-equivalence' / 'layout.json').read_text())
@@ -406,15 +450,31 @@ def main(argv=None):
         rows = []
         if c['mode'] == 'composite' and le:
             if c['expect'] == 'init-irq':
-                rows = composite_checks(le, direct if c.get('compare_direct') else None)
+                rows = composite_checks(le, direct if c.get('compare_direct') else None, markers=c.get('markers', False))
+            elif c['expect'] == 'model-boundary-in-s0':
+                term = le.get('terminal', {})
+                rows = [dict(check='the guard stopped at a register the PR #10 models do not hold (no value invented)',
+                             passed=term.get('outcome') in ('unmodeled-mmio-read', 'unmodeled-peripheral'),
+                             detail={k: term.get(k) for k in ('outcome', 'address', 'detail')}),
+                        dict(check='that register is an S0 row of the reviewed recovery inventory',
+                             passed=_s0_address(term.get('address')), detail=term.get('address')),
+                        dict(check='no PMIC write and no store into the DTB, initrd or kinfo before the boundary',
+                             passed=not le['recovery_phase']['pmic_writes'] and
+                             not le['recovery_phase']['protected_region_writes'], detail='')]
             else:
                 term = le.get('terminal', {}).get('outcome')
                 writes = le.get('recovery_phase', {}).get('pmic_writes', [])
                 rows = [dict(check='recovery stage halted, Linux never entered', passed=term == 'recovery-halted'
                              and 'zimage-entry' not in le['reached'], detail=term)]
-                want = [0, 3, 1] if c['expect'] == 'recovery-halted-after-3-writes' else []
-                rows.append(dict(check=f'PMIC writes exactly {want or "none"}', passed=[w[1] for w in writes] == want,
-                                 detail=writes))
+                regs = [w[1] for w in writes]
+                if c['expect'] == 'recovery-halted-after-3-writes':
+                    # each step writes only if the register does not already hold the target bits (diag-2 rule)
+                    ok = regs == [r for r in (0, 3, 1) if r in regs] and regs[-1:] == [1] and not writes[-1][2] & 1
+                    rows.append(dict(check='PMIC writes: the termination rows in order (a step whose register '
+                                     'already holds its target is skipped), ending with the EN_S1 clear', passed=ok,
+                                     detail=writes))
+                else:
+                    rows.append(dict(check='no PMIC write', passed=not writes, detail=writes))
                 rows.append(dict(check='no recovery-stage store into the DTB, initrd or kinfo',
                                  passed=not le['recovery_phase']['protected_region_writes'], detail=''))
         elif c['mode'] == 'direct' and le:

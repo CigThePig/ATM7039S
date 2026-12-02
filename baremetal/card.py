@@ -8,6 +8,13 @@ Changes exactly one file on the card: /uImage on the BATOCERA boot partition. No
     python baremetal/card.py prepare [--payload diag2-full|diag2-readonly|fb-diag] [--image PATH]
     python baremetal/card.py restore
     python baremetal/card.py collect --media FOLDER    # decode photos/videos, compare, write the evidence ZIP
+    python baremetal/card.py prepare-part3 --profile R|L0|L1|L2 [--package ZIP|DIR]   # PR #12 part 3 profiles
+
+prepare-part3 (PR #12 part 3): verifies every boot file of the chosen profile against the package manifest, then
+REFUSES unless baremetal/recovery/approvals.json names that profile and every file SHA-256 exactly (empty in Part 3:
+nothing is approved); identifies and confirms the card, checks the Koriki baseline and raw boot region, checks free
+space, backs up and replaces uImage (profile R) or uImage, ramdisk.img, kernel.dtb and uEnv.txt (L0/L1/L2) with
+verification. restore puts every changed boot file back from its verified backup.
 
 Payloads: diag2-full (default; second-generation diagnostic with the reviewed PMIC power-down), diag2-readonly
 (no I2C, no power-down) and fb-diag (the historical first payload). Each is accepted only with the SHA-256 in its
@@ -62,6 +69,11 @@ SFVD_OFFSET = 0x202A00
 TOOL_VERSION = 2
 DIAG_MANIFEST = HERE / 'diag' / 'manifest.json'
 PAYLOADS = ('diag2-full', 'diag2-readonly', 'fb-diag')
+# PR #12 part 3 experiment profiles (baremetal/recovery). Each needs an exact-hash owner approval (approvals.json).
+PART3_PROFILES = ('R', 'L0', 'L1', 'L2')
+PART3_APPROVALS = HERE / 'recovery' / 'approvals.json'
+PART3_PACKAGE = 'atm7039s-part3-profiles-NOT-FOR-PHYSICAL-EXECUTION.zip'
+PART3_FILES = {'R': ('uImage',), 'L0': CHECKED, 'L1': CHECKED, 'L2': CHECKED}
 
 
 class Stop(RuntimeError):
@@ -94,6 +106,13 @@ def payload_identity(payload):
     return dict(sha256=i['sha256'], size=i['size'], file=i['file'], zip='bare-metal-diag2.zip')
 
 
+def part3_approvals():
+    try:
+        return json.loads(PART3_APPROVALS.read_text(encoding='utf-8')).get('approvals', [])
+    except (OSError, ValueError):
+        return []
+
+
 def known_diagnostics():
     out = {}
     for p in PAYLOADS:
@@ -101,6 +120,9 @@ def known_diagnostics():
             out[payload_identity(p)['sha256']] = p
         except (OSError, KeyError, ValueError):
             pass
+    for a in part3_approvals():
+        if a.get('uImage'):
+            out[a['uImage']] = f'part3-{a.get("profile")}'
     return out
 
 
@@ -228,19 +250,24 @@ def load_image(path=None, payload='fb-diag'):
 
 def replace_verified(boot, data, expect_sha):
     """Write ``data`` as uImage via uImage.new, verifying before and after the rename."""
-    target = find_ci(boot, 'uImage') or Path(boot) / 'uImage'
-    tmp = Path(boot) / 'uImage.new'
+    return replace_file_verified(boot, 'uImage', data, expect_sha)
+
+
+def replace_file_verified(boot, name, data, expect_sha):
+    """Write ``data`` as ``name`` via ``name``.new, verifying before and after the rename."""
+    target = find_ci(boot, name) or Path(boot) / name
+    tmp = Path(boot) / f'{name}.new'
     with open(tmp, 'wb') as f:
         f.write(data)
         f.flush()
         os.fsync(f.fileno())
     if sha256_file(tmp) != expect_sha:
         tmp.unlink()
-        raise Stop('the copy on the card did not verify; uImage was NOT replaced (uImage.new removed)')
+        raise Stop(f'the copy on the card did not verify; {name} was NOT replaced ({name}.new removed)')
     os.replace(tmp, target)
     final = sha256_file(target)
     if final != expect_sha:
-        raise Stop(f'uImage on the card does not verify after the rename ({final}); run "restore"')
+        raise Stop(f'{name} on the card does not verify after the rename ({final}); run "restore"')
     return final
 
 
@@ -311,6 +338,136 @@ def prepare(args, ask=input, inventory=None, raw=None):
     return record
 
 
+# ------------------------------------------------------------------------------- PR #12 part 3 profiles
+
+def _step(n, total, text):
+    print(f'[{n}/{total}] {text}', flush=True)
+
+
+def load_part3_package(profile, path=None):
+    """The boot files of one profile from a Part 3 package (CI artifact zip or build/part3 directory), each verified
+    against the package's profiles.json. Returns (source, files dict, profile entry, manifest)."""
+    candidates = [Path(path)] if path else [ROOT / 'build' / 'part3', Path.home() / 'Downloads' / PART3_PACKAGE,
+                                             ROOT / PART3_PACKAGE]
+    for c in candidates:
+        if c.is_dir() and (c / 'profiles.json').is_file():
+            read = lambda name, c=c: (c / name).read_bytes()  # noqa: E731
+        elif c.is_file() and c.suffix.lower() == '.zip':
+            z = zipfile.ZipFile(c)
+            names = z.namelist()
+            root = next((n[:-len('profiles.json')] for n in names if n.endswith('profiles.json')), None)
+            if root is None:
+                continue
+            read = lambda name, z=z, root=root: z.read(root + name)  # noqa: E731
+        else:
+            continue
+        man = json.loads(read('profiles.json'))
+        entry = next((p for p in man['profiles'] if p['id'] == profile and p.get('built')), None)
+        if entry is None:
+            raise Stop(f'{c}: profile {profile} is not in this package')
+        files = {}
+        for name in PART3_FILES[profile]:
+            data = read(f'{profile}/boot/{name}')
+            want = entry['boot_files'][name]
+            if hashlib.sha256(data).hexdigest() != want['sha256'] or len(data) != want['size']:
+                raise Stop(f'{c}: {profile}/{name} does not match the package manifest; refusing an inconsistent package')
+            files[name] = data
+        img = files['uImage']
+        magic, _, _, size, load, entry_pt = struct.unpack('>6I', img[:24])
+        if (magic, size, load, entry_pt) != (0x27051956, len(img) - 64, 0x8000, 0x8000):
+            raise Stop('the profile uImage header is not the expected legacy kernel header')
+        if img[64 + 0x400:64 + 0x408] != b'A7RCVDSC':
+            raise Stop('the profile uImage does not start with the recovery stage (descriptor missing)')
+        return c, files, entry, man
+    raise Stop(f'No Part 3 package found. Download "{PART3_PACKAGE[:-4]}" from the pull request\'s GitHub Actions '
+               'run into your Downloads folder (or pass --package PATH).')
+
+
+def part3_approval(profile, files):
+    """The approval entry naming this profile and every file hash exactly, else None."""
+    for a in part3_approvals():
+        if a.get('profile') != profile:
+            continue
+        if all(a.get(name) == hashlib.sha256(data).hexdigest() for name, data in files.items()):
+            return a
+    return None
+
+
+def prepare_part3(args, ask=input, inventory=None, raw=None):
+    total = 9
+    profile = args.profile
+    if profile not in PART3_PROFILES:
+        profile = ask('Profile to install (R, L0, L1 or L2): ').strip().upper()
+        if profile not in PART3_PROFILES:
+            raise Stop('No valid profile chosen. Nothing was changed.')
+    _step(1, total, f'verifying the Part 3 package for profile {profile} ...')
+    source, files, entry, man = load_part3_package(profile, getattr(args, 'package', None))
+    print(f'  package {source}\n  build {man["build_identity"]}, recovery {man["recovery"]["build_identity"]}, '
+          f'confirmation window {man["recovery"]["timeout_ms"] // 1000} s')
+    print(f'  profile {profile}: {entry.get("name")}\n  purpose: {entry.get("purpose")}')
+    for name, data in files.items():
+        print(f'  {name:12} {len(data):>9} bytes  {hashlib.sha256(data).hexdigest()}')
+    _step(2, total, 'checking the owner approval of this exact build ...')
+    approval = part3_approval(profile, files)
+    if approval is None:
+        raise Stop(f'Profile {profile} with these exact file hashes is NOT APPROVED for physical execution '
+                   f'(baremetal/recovery/approvals.json). Part 3 approves nothing; Part 4 adds one entry per approved '
+                   'profile and build. Nothing was changed.')
+    print(f'  approved: {approval.get("experiment")} by {approval.get("approved_by")} on {approval.get("date")}')
+    _step(3, total, 'finding the spare card ...')
+    found = identify(inventory)
+    confirm(found, ask)
+    boot = Path(found['boot_mount'])
+    _step(4, total, 'checking the boot files against the Koriki v1.0 catalogue ...')
+    rows = check_boot_files(boot, 'original')
+    _step(5, total, 'read-only check of the raw boot region ...')
+    raw_rows = ([dict(file='raw boot region', status='SKIPPED', detail='--skip-raw-check')] if args.skip_raw_check
+                else check_raw(raw if raw is not None else raw_head(found)))
+    record = base_record('prepare-part3', found)
+    record.update(profile=profile, package=str(source), build_identity=man['build_identity'], approval=approval,
+                  files={n: hashlib.sha256(d).hexdigest() for n, d in files.items()}, boot_files=rows,
+                  raw_checks=raw_rows)
+    problems = failed(rows) + [r for r in raw_rows if r['status'] not in ('PASS', 'SKIPPED')]
+    if problems:
+        record['result'] = 'stopped: baseline mismatch, nothing written'
+        path, _ = write_log('prepare', record)
+        raise Stop('The card does not match the verified Koriki v1.0 baseline; nothing was written:\n' +
+                   '\n'.join(f"  {r['file']}: {r.get('state') or r.get('detail')}" for r in problems) + f'\nLog: {path}')
+    _step(6, total, 'checking free space on the boot partition ...')
+    import shutil as _sh
+    need = sum(len(d) for d in files.values()) * 2 + (1 << 20)
+    free = _sh.disk_usage(boot).free
+    if free < need:
+        raise Stop(f'Only {free} bytes free on the boot partition; {need} needed. Nothing was changed.')
+    _step(7, total, 'backing up the original boot files to this computer (verified) ...')
+    cat = catalogue()
+    backup_dir = DATA / 'backup'
+    backup_dir.mkdir(parents=True, exist_ok=True)
+    record['backups'] = {}
+    for name in files:
+        backup = backup_dir / f'{name}.koriki-v1.0'
+        if not (backup.exists() and sha256_file(backup) == cat[name]['sha256']):
+            tmp = backup.with_suffix('.partial')
+            tmp.write_bytes(find_ci(boot, name).read_bytes())
+            if sha256_file(tmp) != cat[name]['sha256']:
+                tmp.unlink()
+                raise Stop(f'the backup copy of {name} did not verify; nothing was written to the card')
+            os.replace(tmp, backup)
+        record['backups'][name] = str(backup)
+    _step(8, total, 'writing and verifying the profile files on the card ...')
+    after = {}
+    for i, (name, data) in enumerate(files.items(), 1):
+        after[name] = replace_file_verified(boot, name, data, hashlib.sha256(data).hexdigest())
+        print(f'  {i}/{len(files)} {name} written and verified')
+    record.update(card_files_after=after, result=f'prepared: profile {profile}')
+    _step(9, total, 'writing the preparation log ...')
+    path, digest = write_log('prepare', record)
+    print(f'\nDONE. Profile {profile} is installed on the spare card ({", ".join(files)} replaced, originals backed up '
+          f'in {backup_dir}).\nPreparation log: {path}\nLog SHA-256: {digest}\nFollow baremetal/recovery/README.md for '
+          'the experiment. Eject the card before taking it out.')
+    return record
+
+
 def restore(args, ask=input, inventory=None, raw=None):
     cat = catalogue()
     want = cat['uImage']['sha256']
@@ -333,10 +490,22 @@ def restore(args, ask=input, inventory=None, raw=None):
         record['card_uimage_after'] = final
     else:
         record['card_uimage_after'] = want
-    leftover = find_ci(boot, 'uImage.new')
-    if leftover:
-        leftover.unlink()
-        record['removed'] = 'uImage.new'
+    # Part 3 profiles also replace ramdisk.img, kernel.dtb and uEnv.txt: put each back from its verified backup.
+    restored_other = []
+    for name in CHECKED[1:]:
+        p = find_ci(boot, name)
+        if p is not None and sha256_file(p) == cat[name]['sha256']:
+            continue
+        backup = DATA / 'backup' / f'{name}.koriki-v1.0'
+        if backup.is_file() and sha256_file(backup) == cat[name]['sha256']:
+            replace_file_verified(boot, name, backup.read_bytes(), cat[name]['sha256'])
+            restored_other.append(name)
+    record['restored_other_files'] = restored_other
+    for name in CHECKED:
+        leftover = find_ci(boot, name + '.new')
+        if leftover:
+            leftover.unlink()
+            record.setdefault('removed', []).append(name + '.new')
     after = check_boot_files(boot, 'original')
     record['boot_files_after'] = after
     # Post-run raw verification (read-only): the first run did not re-check the boot region after the test.
@@ -397,11 +566,26 @@ def collect(args, ask=input):
     try:
         import decode_capture
         best, dec = decode_capture.decode([media], progress=True)
+        dec.pop('_verified', None)
     except ImportError as e:
         raise Stop(f'The decoder needs OpenCV and zxing-cpp ({e}). Start the tool with ATM7039S-BareMetal.cmd, '
                    'which installs them into a private folder, or: pip install -r requirements-baremetal-host.txt')
     report['decode'] = dec
-    if best:
+    kind = decode_capture.payload_kind(best[0]) if best else None
+    if best and kind in ('record', 'linux-export'):
+        raw, entry = best
+        summary = decode_capture.write_part3(raw, work / 'decoded')
+        report['capture'] = dict(summary, checkpoint=entry['checkpoint'], sha256=hashlib.sha256(raw).hexdigest())
+        sys.path.insert(0, str(ROOT / 'tools'))
+        import part3_reconcile
+        print('Reconciling the hardware state (emulation, previous physical capture, this run) ...', flush=True)
+        res = part3_reconcile.reconcile(work / 'decoded')
+        (work / 'reconciliation.json').write_text(json.dumps(res, indent=1, default=str) + '\n', encoding='utf-8')
+        (work / 'reconciliation-summary.md').write_text(part3_reconcile.summary_md(res), encoding='utf-8')
+        report['reconciliation'] = dict(unexpected_changes=len(res['unexpected_changes']), coverage=res['coverage'])
+        print(f"Part 3 {kind} recovered and verified ({entry['checkpoint']}); "
+              f"{len(res['unexpected_changes'])} unexpected change(s) listed for review.")
+    elif best:
         raw, entry = best
         parsed = decode_capture.write_outputs(raw, work / 'decoded')
         report['capture'] = dict(sha256=parsed['sha256'], capture_id=parsed['capture_id'], build_id=parsed['build_id'],
@@ -427,7 +611,8 @@ def collect(args, ask=input):
     print('Packaging verified evidence ZIP...', flush=True)
     zdir = Path(args.zip_dir) if args.zip_dir else Path.home() / 'Downloads'
     zdir.mkdir(parents=True, exist_ok=True)
-    zpath = zdir / f'ATM7039S-diag2-results-{stamp}.zip'
+    zpath = zdir / (f'ATM7039S-part3-results-{stamp}.zip' if kind in ('record', 'linux-export')
+                    else f'ATM7039S-diag2-results-{stamp}.zip')
     logs = sorted(DATA.glob('prepare-*.json'))[-1:] + sorted(DATA.glob('restore-*.json'))[-1:]
     with zipfile.ZipFile(zpath, 'w', zipfile.ZIP_DEFLATED) as z:
         for f in logs:
@@ -438,7 +623,7 @@ def collect(args, ask=input):
                 if f.suffix == '.json' or f.suffix == '.txt':
                     data = _sanitize(data.decode('utf-8', 'replace')).encode('utf-8')
                 z.writestr(str(f.relative_to(work)).replace('\\', '/'), data)
-        for name in ('diag/manifest.json', 'manifest.json'):
+        for name in ('diag/manifest.json', 'manifest.json', 'recovery/approvals.json'):
             z.write(HERE / name, f'build/{name.replace("/", "-")}')
         if args.include_media:
             for f in sorted(media.iterdir()):
@@ -457,13 +642,17 @@ def menu(ask=input, out=print):
           '  1  Prepare the spare card with the diag-2 diagnostic (recommended)\n'
           '  2  Restore the spare card (put the original uImage back, then re-check the boot region)\n'
           '  3  Check the spare card\n'
-          '  4  Decode the photos/videos and build the results ZIP\n')
-    return {'1': 'prepare', '2': 'restore', '3': 'check', '4': 'collect'}.get(ask('Choose 1, 2, 3 or 4: ').strip())
+          '  4  Decode the photos/videos and build the results ZIP (diag-2 and Part 3)\n'
+          '  5  Prepare a PR #12 part 3 experiment profile (R, L0, L1, L2; owner approval of the exact build required)\n')
+    return {'1': 'prepare', '2': 'restore', '3': 'check', '4': 'collect', '5': 'prepare-part3'}.get(
+        ask('Choose 1, 2, 3, 4 or 5: ').strip())
 
 
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.split('\n')[0])
-    p.add_argument('command', nargs='?', choices=('prepare', 'restore', 'check', 'collect'))
+    p.add_argument('command', nargs='?', choices=('prepare', 'restore', 'check', 'collect', 'prepare-part3'))
+    p.add_argument('--profile', choices=PART3_PROFILES, help='prepare-part3: R, L0, L1 or L2')
+    p.add_argument('--package', help='prepare-part3: the Part 3 artifact zip or build/part3 directory')
     p.add_argument('--payload', choices=PAYLOADS, default='diag2-full',
                    help='prepare: which reviewed image to install (default diag2-full)')
     p.add_argument('--media', help='collect: folder with the photos/videos (default Downloads\\ATM7039S-diag2-media)')
@@ -490,6 +679,8 @@ def main(argv=None):
             check(a)
         elif command == 'collect':
             collect(a)
+        elif command == 'prepare-part3':
+            prepare_part3(a)
         else:
             print('Nothing chosen.')
             return 2

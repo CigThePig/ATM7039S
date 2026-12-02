@@ -8,7 +8,7 @@ Evidence classes (AGENTS.md): *phys* (physical capture OBS-003), *exec* (origina
 |---|---|---|
 | 1 | Physical evidence reconciliation and Linux implementation preparation | complete |
 | 2 | Reproducible kernel, initramfs and image construction; firmware-backed validation | **this report** |
-| 3 | Recovery stage, instrumented boot diagnostics, physical test preparation | not started |
+| 3 | Recovery stage, instrumented boot diagnostics, physical test preparation | complete offline: [pr12-recovery-and-instrumented-linux.md](pr12-recovery-and-instrumented-linux.md) |
 | 4 | Approved physical Linux boot and evidence reconciliation | not started |
 
 ## 1. Summary

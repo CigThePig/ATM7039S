@@ -8,6 +8,8 @@ Prepared in the PR #10 closeout. The proposed next assignment is **PR #11: Exper
 
 > **PR #12 part 2 update (offline):** the first reproducible image set is built and validated against the original firmware, and its decompressor and early kernel execute offline up to `init_IRQ`: [pr12-linux-kernel-construction.md](pr12-linux-kernel-construction.md). PB-1 remains open; the images are not approved for physical execution.
 
+> **PR #12 part 3 update (offline):** a bare-metal recovery stage now precedes Linux on every experimental boot (default PMIC power-down; Linux only after a fresh power-key press; a PMIC long-press reset re-enters it), with four isolated profiles R/L0/L1/L2, kernel checkpoints, a same-boot diagnostic record and Linux termination: [pr12-recovery-and-instrumented-linux.md](pr12-recovery-and-instrumented-linux.md). PB-1: recovery implemented and validated offline; **physical qualification pending** (Part 4 experiment A). Nothing is approved for physical execution.
+
 ## 1. Target
 
 | Item | Value | Evidence |

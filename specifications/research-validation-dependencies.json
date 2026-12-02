@@ -869,6 +869,37 @@
       ],
       "experiments": [],
       "note": "Kernel compilation (tools/linux_build.py build), the firmware-backed suite (tools/linux_uboot_acceptance.py suite --continue-into-linux --deep) and QEMU emulation are local or CI-job runs; their committed summaries are evidence/linux/part2-*.json (no firmware bytes). Tests that need a build directory read ATM7039S_LINUX_BUILD and report a skip when it is absent"
+    },
+    "part3-recovery": {
+      "description": "PR #12 part 3: bare-metal recovery stage (reusing the diag-2 transport, timer check, drawing and export sources unchanged), composite recovery+zImage images, experimental profiles R/L0/L1/L2, the boot-checkpoint kernel patch, the part 3 /init, the unified A7DR/A7DX diagnostic formats, firmware-backed and generic validation of the profiles, hardware-state reconciliation and the operator workflow. Uses the replay/continuation API and the Part 2 tools unchanged; changes no firmware execution infrastructure or reference evidence",
+      "paths": [
+        "tools/part3_build.py",
+        "tools/part3_validate.py",
+        "tools/part3_generic_emulation.py",
+        "tools/part3_reconcile.py",
+        "tools/diag_record.py",
+        "baremetal/recovery/*",
+        "linux/part3/*",
+        "linux/part3/dts/*",
+        "linux/initramfs/part3/*",
+        "linux/patches/*",
+        "linux/emulation/qemu-vexpress-a9-part3.dts",
+        "specifications/part3-profiles.json",
+        "specifications/part3-reconciliation.json",
+        "evidence/linux/part3-*.json",
+        "tests/test_part3_recovery.py",
+        "tests/test_part3_linux.py",
+        "tests/test_part3_operator.py"
+      ],
+      "impact": "tooling",
+      "downstream": [],
+      "tests": [
+        "tests.test_part3_recovery",
+        "tests.test_part3_linux",
+        "tests.test_part3_operator"
+      ],
+      "experiments": [],
+      "note": "Profile builds (tools/part3_build.py), firmware-backed validation (tools/part3_validate.py, needs Koriki v1.0) and QEMU runs are local or CI-job runs; their committed summaries are evidence/linux/part3-*.json. The recovery emulation tests honour ATM7039S_RECOVERY_EMULATION=0"
     }
   },
   "quick_tests": [

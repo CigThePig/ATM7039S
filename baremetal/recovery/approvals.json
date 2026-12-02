@@ -1,0 +1,6 @@
+{
+ "schema_version": 1,
+ "note": "Owner approvals for PHYSICAL execution of PR #12 part 3 profiles. EMPTY IN PART 3: no profile is approved. A Part 4 approval names exactly one profile and the SHA-256 of every boot file it installs; baremetal/card.py prepare-part3 refuses any package whose files do not match one entry exactly, so a rebuilt image with a different hash is never approved implicitly and no generic marker approves a profile.",
+ "entry_format": {"profile": "R | L0 | L1 | L2", "uImage": "sha256", "ramdisk.img": "sha256 (L0/L1/L2)", "kernel.dtb": "sha256 (L0/L1/L2)", "uEnv.txt": "sha256 (L0/L1/L2)", "approved_by": "owner", "date": "YYYY-MM-DD", "experiment": "Part 4 experiment A/B/C/D", "procedure": "baremetal/recovery/README.md section"},
+ "approvals": []
+}

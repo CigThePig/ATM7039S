@@ -1,4 +1,6 @@
-# First modern Linux experiment (PR #12 parts 1 and 2)
+# First modern Linux experiment (PR #12 parts 1, 2 and 3)
+
+> **Part 3:** the recovery stage, the experimental profiles R/L0/L1/L2, the boot-checkpoint patch, the part 3 `/init` and the unified diagnostics are described in [reports/pr12-recovery-and-instrumented-linux.md](../reports/pr12-recovery-and-instrumented-linux.md); build them with `python tools/part3_build.py build` (inputs: [part3/](part3/), [initramfs/part3/](initramfs/part3/), [patches/](patches/)). The Part 2 files below are unchanged and remain the reference (profile B). Nothing is approved for physical execution.
 
 **Status: Part 2 builds a real, reproducible image set from these inputs ([report](../reports/pr12-linux-kernel-construction.md)). It is NOT APPROVED FOR PHYSICAL EXECUTION (PB-1) and has not run on hardware (Part 4).** Target: the original Anbernic RG35XX (Actions ATM7039S), not the H700 models. Rationale and evidence: [reports/pr12-linux-implementation-foundation.md](../reports/pr12-linux-implementation-foundation.md).
 

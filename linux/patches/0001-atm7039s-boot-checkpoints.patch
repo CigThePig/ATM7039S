@@ -1,0 +1,320 @@
+diff --git a/arch/arm/mach-actions/Kconfig b/arch/arm/mach-actions/Kconfig
+index 00fb4babc..57c4407c7 100644
+--- a/arch/arm/mach-actions/Kconfig
++++ b/arch/arm/mach-actions/Kconfig
+@@ -14,3 +14,13 @@ menuconfig ARCH_ACTIONS
+ 	select OWL_TIMER
+ 	help
+ 	  This enables support for the Actions Semiconductor S500 SoC family.
++
++config ATM7039S_BOOT_CHECKPOINTS
++	bool "ATM7039S experimental boot checkpoints (PR #12 part 3, profile L1/L2)"
++	depends on ARCH_ACTIONS && OF
++	default n
++	help
++	  Draws boot checkpoint markers on a framebuffer surface and appends
++	  checkpoint slots to a reserved diagnostic record, both described by
++	  an "atm7039s,boot-checkpoints" device-tree node. Without that node
++	  nothing is mapped or written. Experimental; not for general use.
+diff --git a/arch/arm/mach-actions/Makefile b/arch/arm/mach-actions/Makefile
+index 8eae9587f..b07a226d6 100644
+--- a/arch/arm/mach-actions/Makefile
++++ b/arch/arm/mach-actions/Makefile
+@@ -1,2 +1,3 @@
+ # SPDX-License-Identifier: GPL-2.0-only
+ obj-${CONFIG_SMP} += platsmp.o
++obj-$(CONFIG_ATM7039S_BOOT_CHECKPOINTS) += atm7039s-checkpoints.o
+diff --git a/arch/arm/mach-actions/atm7039s-checkpoints.c b/arch/arm/mach-actions/atm7039s-checkpoints.c
+new file mode 100644
+index 000000000..24ead2b91
+--- /dev/null
++++ b/arch/arm/mach-actions/atm7039s-checkpoints.c
+@@ -0,0 +1,182 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * ATM7039S experimental boot checkpoints (PR #12 part 3, profiles L1 and L2; disabled in the reference kernel).
++ *
++ * Purpose: make an unsuccessful early boot on the physical RG35XX locatable without a console. Everything is
++ * described by one device-tree node; without it this code maps and writes nothing:
++ *
++ *   atm7039s-checkpoints {
++ *           compatible = "atm7039s,boot-checkpoints";
++ *           atm7039s,marker-surface = <base width height stride>;   (the inherited simple-framebuffer)
++ *           memory-region = <&diag_record>;                         (optional: the A7DR record, profile L2)
++ *   };
++ *
++ * Markers: a 16x16 tile at x = 16 * n, y = 0..15 plus the 32-bit word 0x4154000n as 32 one-pixel columns
++ * (specifications/linux-boot-checkpoints.json marker_design). Mapping: ioremap_wc of the first 20 scanlines only,
++ * created once after mm_core_init (the earliest point ioremap works); the region is no-map memory, the same
++ * attributes simplefb later uses. Every marker is followed by wmb(), so it reaches DRAM even if the CPU then hangs.
++ *
++ * A marker or slot is written only after the step it names has completed:
++ *   CP4 (MMU on) and CP5 (setup_arch + mm_core_init) are recorded "late" by atm7039s_cp_init itself;
++ *   CP6 after init_IRQ() returned (controller initialised; NOT interrupt delivery);
++ *   CP7a (0x71) after time_init() returned (timer initialised; NOT interrupt delivery);
++ *   CP7 at the first do_timer() call: a timer interrupt advanced jiffies (delivery observed);
++ *   CP8 after fbcon took over the console (record slot only: fbcon owns the screen from then on).
++ * Nothing here changes initialisation order, interrupt state or any device register; the only stores are to the
++ * marker surface and the record region named by the device tree.
++ */
++#include <linux/atm7039s_checkpoints.h>
++#include <linux/init.h>
++#include <linux/io.h>
++#include <linux/irqflags.h>
++#include <linux/of.h>
++#include <linux/of_address.h>
++#include <linux/printk.h>
++#include <linux/sched/clock.h>
++#include <linux/string.h>
++#include <linux/unaligned.h>
++
++#define CP_TILE_ROWS	20
++#define REC_HDR		64
++#define REC_CP_OFF	0x4100
++#define REC_CP_SLOTS	64
++#define REC_CP_SLOT	32
++#define CP_MARKER	0xC5
++#define CP_WRITER_KERN	2
++#define CP_TIME_LINUX	2
++#define CP_ST_REACHED	0
++#define CP_ST_LATE	1
++
++bool atm7039s_cp_tick_pending;
++static void __iomem *cp_fb;
++static u32 cp_stride, cp_width;
++static void __iomem *cp_rec;
++
++static u32 cp_crc32(u32 crc, const u8 *p, size_t n)
++{
++	crc = ~crc;
++	while (n--) {
++		crc ^= *p++;
++		for (int k = 0; k < 8; k++)
++			crc = crc & 1 ? 0xedb88320 ^ (crc >> 1) : crc >> 1;
++	}
++	return ~crc;
++}
++
++static void cp_tile(unsigned int n)
++{
++	u32 word = 0x41540000 | n;
++
++	if (!cp_fb || 16 * n + 32 > cp_width)
++		return;
++	for (int y = 0; y < 16; y++)
++		for (int x = 0; x < 16; x++)
++			writel_relaxed(0xff00c000, cp_fb + y * cp_stride + (16 * n + x) * 4);
++	for (int y = 16; y < CP_TILE_ROWS; y++)
++		for (int b = 0; b < 32; b++)
++			writel_relaxed((word >> (31 - b)) & 1 ? 0xffffffff : 0xff000000,
++				       cp_fb + y * cp_stride + (16 * n + b) * 4);
++	wmb();
++}
++
++/* Validate the A7DR header written by the recovery stage before trusting the region (schema 1, header CRC). */
++static bool cp_record_valid(void)
++{
++	u8 h[REC_HDR + 4 * 16];
++	u32 nsec, crc;
++
++	memcpy_fromio(h, cp_rec, sizeof(h));
++	if (memcmp(h, "A7DR", 4) || h[4] != 1 || h[6] != REC_HDR)
++		return false;
++	nsec = h[56] | h[57] << 8;
++	if (nsec != 4)
++		return false;
++	crc = cp_crc32(cp_crc32(0, h, 60), h + REC_HDR, nsec * 16);
++	return crc == (h[60] | h[61] << 8 | h[62] << 16 | (u32)h[63] << 24);
++}
++
++static void cp_slot(unsigned int code, u32 status)
++{
++	u8 s[REC_CP_SLOT];
++	u64 t = local_clock();
++	u32 crc;
++
++	if (!cp_rec)
++		return;
++	for (int i = 0; i < REC_CP_SLOTS; i++) {
++		void __iomem *d = cp_rec + REC_CP_OFF + i * REC_CP_SLOT;
++
++		if (readb(d) == CP_MARKER)
++			continue;
++		memset(s, 0, sizeof(s));
++		s[1] = CP_WRITER_KERN;
++		s[2] = code & 0xff;
++		s[3] = code >> 8;
++		put_unaligned_le32(status, s + 4);
++		put_unaligned_le32(CP_TIME_LINUX, s + 8);
++		put_unaligned_le32((u32)t, s + 12);
++		put_unaligned_le32((u32)(t >> 32), s + 16);
++		s[0] = CP_MARKER;
++		crc = cp_crc32(0, s, 28);
++		put_unaligned_le32(crc, s + 28);
++		memcpy_toio(d + 1, s + 1, REC_CP_SLOT - 1);
++		wmb();
++		writeb(s[0], d);		/* marker last: a torn slot has no marker */
++		wmb();
++		return;
++	}
++}
++
++static void cp_mark(unsigned int code, u32 status)
++{
++	unsigned long flags;
++
++	local_irq_save(flags);
++	if (code < 8)
++		cp_tile(code == 0x71 ? 7 : code);
++	cp_slot(code, status);
++	local_irq_restore(flags);
++}
++
++void atm7039s_cp(unsigned int code)
++{
++	if (cp_fb || cp_rec)
++		cp_mark(code, CP_ST_REACHED);
++}
++
++void atm7039s_cp_first_tick(void)
++{
++	atm7039s_cp_tick_pending = false;
++	atm7039s_cp(7);
++}
++
++void __init atm7039s_cp_init(void)
++{
++	struct device_node *np, *rn;
++	struct resource res;
++	u32 s[4];
++
++	np = of_find_compatible_node(NULL, NULL, "atm7039s,boot-checkpoints");
++	if (!np)
++		return;
++	if (!of_property_read_u32_array(np, "atm7039s,marker-surface", s, 4) && s[1] && s[3] >= 4 * s[1]) {
++		cp_fb = ioremap_wc(s[0], s[3] * CP_TILE_ROWS);
++		cp_width = s[1];
++		cp_stride = s[3];
++	}
++	rn = of_parse_phandle(np, "memory-region", 0);
++	if (rn && !of_address_to_resource(rn, 0, &res) && resource_size(&res) >= REC_CP_OFF + REC_CP_SLOTS * REC_CP_SLOT) {
++		cp_rec = ioremap_wc(res.start, resource_size(&res));
++		if (cp_rec && !cp_record_valid()) {
++			pr_warn("atm7039s-cp: diagnostic record at %pa invalid; record slots disabled\n", &res.start);
++			iounmap(cp_rec);
++			cp_rec = NULL;
++		}
++	}
++	of_node_put(rn);
++	of_node_put(np);
++	pr_info("atm7039s-cp: boot checkpoints: markers %s, record %s\n", cp_fb ? "on" : "off", cp_rec ? "on" : "off");
++	cp_mark(4, CP_ST_LATE);
++	cp_mark(5, CP_ST_LATE);
++	atm7039s_cp_tick_pending = true;
++}
+diff --git a/drivers/video/fbdev/core/fbcon.c b/drivers/video/fbdev/core/fbcon.c
+index e8b4e8c11..fed95940b 100644
+--- a/drivers/video/fbdev/core/fbcon.c
++++ b/drivers/video/fbdev/core/fbcon.c
+@@ -57,6 +57,7 @@
+  */
+ 
+ #include <linux/module.h>
++#include <linux/atm7039s_checkpoints.h>
+ #include <linux/types.h>
+ #include <linux/fs.h>
+ #include <linux/kernel.h>
+@@ -554,6 +555,7 @@ static int do_fbcon_takeover(int show_logo)
+ 			con2fb_map[i] = -1;
+ 		info_idx = -1;
+ 	} else {
++		atm7039s_cp(8);
+ 		fbcon_has_console_bind = 1;
+ 	}
+ 
+diff --git a/include/linux/atm7039s_checkpoints.h b/include/linux/atm7039s_checkpoints.h
+new file mode 100644
+index 000000000..4f5eb9310
+--- /dev/null
++++ b/include/linux/atm7039s_checkpoints.h
+@@ -0,0 +1,24 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++/* ATM7039S experimental boot checkpoints (PR #12 part 3). No-ops unless CONFIG_ATM7039S_BOOT_CHECKPOINTS. */
++#ifndef _LINUX_ATM7039S_CHECKPOINTS_H
++#define _LINUX_ATM7039S_CHECKPOINTS_H
++
++#include <linux/compiler.h>
++#include <linux/types.h>
++
++#ifdef CONFIG_ATM7039S_BOOT_CHECKPOINTS
++void atm7039s_cp_init(void);
++void atm7039s_cp(unsigned int code);
++void atm7039s_cp_first_tick(void);
++extern bool atm7039s_cp_tick_pending;
++static inline void atm7039s_cp_tick(void)
++{
++	if (unlikely(atm7039s_cp_tick_pending))
++		atm7039s_cp_first_tick();
++}
++#else
++static inline void atm7039s_cp_init(void) { }
++static inline void atm7039s_cp(unsigned int code) { }
++static inline void atm7039s_cp_tick(void) { }
++#endif
++#endif
+diff --git a/init/main.c b/init/main.c
+index c4778edae..9a2861a7d 100644
+--- a/init/main.c
++++ b/init/main.c
+@@ -35,6 +35,7 @@
+ #include <linux/kmod.h>
+ #include <linux/kprobes.h>
+ #include <linux/kmsan.h>
++#include <linux/atm7039s_checkpoints.h>
+ #include <linux/vmalloc.h>
+ #include <linux/kernel_stat.h>
+ #include <linux/start_kernel.h>
+@@ -962,6 +963,7 @@ void start_kernel(void)
+ 	sort_main_extable();
+ 	trap_init();
+ 	mm_core_init();
++	atm7039s_cp_init();
+ 	poking_init();
+ 	ftrace_init();
+ 
+@@ -1006,6 +1008,7 @@ void start_kernel(void)
+ 	/* init some links before init_ISA_irqs() */
+ 	early_irq_init();
+ 	init_IRQ();
++	atm7039s_cp(6);
+ 	tick_init();
+ 	rcu_init_nohz();
+ 	init_timers();
+@@ -1014,6 +1017,7 @@ void start_kernel(void)
+ 	softirq_init();
+ 	timekeeping_init();
+ 	time_init();
++	atm7039s_cp(0x71);
+ 
+ 	/* This must be after timekeeping is initialized */
+ 	random_init();
+diff --git a/kernel/time/timekeeping.c b/kernel/time/timekeeping.c
+index 7e6f409bf..5460deca8 100644
+--- a/kernel/time/timekeeping.c
++++ b/kernel/time/timekeeping.c
+@@ -23,6 +23,7 @@
+ #include <linux/pvclock_gtod.h>
+ #include <linux/compiler.h>
+ #include <linux/audit.h>
++#include <linux/atm7039s_checkpoints.h>
+ #include <linux/random.h>
+ 
+ #include "tick-internal.h"
+@@ -2419,6 +2420,7 @@ void do_timer(unsigned long ticks)
+ {
+ 	jiffies_64 += ticks;
+ 	calc_global_load();
++	atm7039s_cp_tick();
+ }
+ 
+ /**

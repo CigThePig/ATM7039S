@@ -68,7 +68,8 @@ class InventoryTests(unittest.TestCase):
         b.check_reuse()
 
 
-@unittest.skipUnless(_toolchain() and HAVE_EMU, 'needs LLVM 18 toolchain, unicorn and capstone')
+@unittest.skipUnless(_toolchain() and HAVE_EMU and os.environ.get('ATM7039S_RECOVERY_EMULATION', '1') != '0',
+                     'needs LLVM 18 toolchain, unicorn and capstone (ATM7039S_RECOVERY_EMULATION=0 skips)')
 class RecoveryExecutionTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

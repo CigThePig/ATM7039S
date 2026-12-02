@@ -1,0 +1,49 @@
+{
+ "schema_version": 1,
+ "id": "atm7039s-part3-reconciliation-rules",
+ "status": "PR #12 part 3: reviewed rules for tools/part3_reconcile.py. Owner and stage of every expected change; protected invariants of the first Linux experiments. Changing a rule needs a stated reason; a rule is never edited to make an observation agree.",
+ "sources": {
+  "emulation": "baremetal/diag/expected-capture.json: the same handoff point predicted by original-firmware execution under the PR #10 models (UNMODELLED rows carry no prediction)",
+  "previous_physical": "baremetal/physical/2026-12-01/raw/capture.bin: OBS-003 diag-2 capture of the same unit and boot chain",
+  "s0": "recovery stage, at the U-Boot handoff before any recovery activity except the control reads",
+  "s1": "recovery stage, immediately before the jump to Linux",
+  "s3": "Linux /init at userspace entry (passive-read rows only)",
+  "s4": "Linux /init before termination (passive-read rows and PMIC SYS_CTL0..3)"
+ },
+ "naturally_changing": {
+  "note": "counters, ADCs, live status words: compared only for plausibility (advancing, in range), never for equality. The diag-2 list (baremetal/diag/compare.py DYNAMIC_PREFIXES) applies in addition.",
+  "prefixes": ["timer.t0_val", "timer.t1_val", "timer.2hz", "gtimer.cnt", "twd.counter", "wdt.counter", "i2c1.fifostat", "i2c1.stat", "pmic.batvadc", "pmic.batiadc", "pmic.wallvadc", "pmic.vbusvadc", "pmic.ictempadc", "rentry.sp", "rentry.lr"]
+ },
+ "masks": {
+  "pmic.sys_ctl2": [4095, "bits 15:12 are the key state and press flags (the operator presses the key between S0 and S1)"],
+  "pmic.sys_ctl1": [1, "only EN_S1 (bit 0) is a configuration; bits 5..15 are wake/reset flags"],
+  "i2c1.cmd": [32767, "EXEC self-clears"],
+  "timer.t0_ctl": [4294967294, "PD is a pending flag"],
+  "timer.t1_ctl": [4294967294, "PD is a pending flag"]
+ },
+ "expected_transitions": [
+  {"stage": "S0->S1", "owner": "recovery stage", "prefixes": ["i2c1.datcnt", "i2c1.cmd", "i2c1.fifoctl"], "why": "the stage performs I2C1 PMIC read transactions (diag-2 transport); the controller registers hold the last transaction"},
+  {"stage": "S1->S3", "owner": "Linux", "prefixes": [], "why": "no Linux driver owns any passive-read block in the experimental kernel: no transition is expected"}
+ ],
+ "protected_invariants": [
+  {"prefixes": ["cmu.coreppll", "cmu.corepll", "cmu.devpll", "cmu.ddrpll", "cmu.displaypll", "cmu.nandpll", "cmu.ethernetpll", "cmu.audiopll", "cmu.tvoutpll", "cmu.cvbspll"], "implication": "critical", "why": "PLL configuration: no clock driver exists (CONFIG_CLK_ACTIONS=n); a change means an unreviewed clock change"},
+  {"prefixes": ["cmu.devclken", "cmu.devrst"], "implication": "high", "why": "clock gates and resets: unmanaged (clk_ignore_unused, no clock/reset driver)"},
+  {"prefixes": ["cmu."], "implication": "high", "why": "clock dividers and selectors: unmanaged"},
+  {"prefixes": ["ddr."], "implication": "critical", "why": "DRAM controller/PHY configuration set by the loader: nothing may change it while running from DRAM"},
+  {"prefixes": ["de.", "lcd."], "implication": "high", "why": "display path inherited by simple-framebuffer; simplefb never programs it"},
+  {"prefixes": ["sps."], "implication": "high", "why": "power domains: no power-domain driver"},
+  {"prefixes": ["scu.power", "scu.ctrl", "scu.config"], "implication": "high", "why": "secondary CPUs stay powered down; UP kernel, no enable-method"},
+  {"prefixes": ["l2c.ctrl", "l2c.aux_ctrl"], "implication": "medium", "why": "outer cache stays as inherited (no l2x0_of_init call)"},
+  {"prefixes": ["i2c1.ctl", "i2c1.clkdiv"], "implication": "high", "why": "PMIC bus configuration: neither the stage nor /init changes it (CTL is rewritten with the same 0x80)"},
+  {"prefixes": ["gpio.mfp_ctl"], "implication": "medium", "why": "pin multiplexing: no pinctrl driver"},
+  {"prefixes": ["sd2.sd_en", "sd2.sd_ctl", "dma.ch"], "implication": "medium", "why": "storage and DMA idle: no MMC/DMA driver, no storage access after the handoff"},
+  {"prefixes": ["pmic.sys_ctl0", "pmic.sys_ctl3"], "implication": "critical", "why": "PMIC wake sources and S-state selection: only the reviewed termination may write them, and it runs after S4"}
+ ],
+ "driver_owned_under_linux": ["gicd.", "gicc.", "timer."],
+ "time_domains": {
+  "t0-ticks-nominal-24MHz": "recovery stage; raw 32-bit SoC T0, nominal 24 MHz (not physically verified); differences only within the domain",
+  "linux-local-clock-ns": "kernel checkpoint slots; local_clock() since kernel start (0 before the clocksource is registered)",
+  "userspace-monotonic-ns": "/init slots; CLOCK_MONOTONIC",
+  "rule": "durations are computed only inside one domain; no synchronisation relationship between domains is assumed"
+ }
+}
