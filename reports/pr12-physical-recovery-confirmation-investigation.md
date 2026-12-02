@@ -131,7 +131,8 @@ H1 implies more. While the key was still held, `power_down()` showed a magenta "
 | Static build checks (single MCR = VBAR, I2C writes only from the transport, memory bounds) | PASS for R, L0, L1, L2 |
 | Operator workflow (`tests/test_part4_operator.py`, `test_part3_operator.py`) | PASS (Linux; Windows in CI) |
 | Part 2 reference build | unchanged inputs; CI `check-reference` |
-| Firmware-backed R validation (original U-Boot, PR #10 models) | see §14 |
+| Firmware-backed validation (original Koriki U-Boot, PR #10 models), all Part 3 cases rebuilt with the new stage (`p3-7190b7ffa9180`) | **9/9 PASS** ([evidence](../evidence/linux/part4-firmware-validation.json)): R confirmed → inert halt, R timeout under both PMIC models (no write / exactly the three writes), L0/L1 to `init_IRQ`, L0 equivalence identical to the direct boot, corrupted kernel refused, L2 to the declared S0 model boundary |
+| Part 2 reference rebuilt locally | identical to the committed reference |
 
 ## 13. Build identities
 
@@ -152,7 +153,6 @@ H1 implies more. While the key was still held, `power_down()` showed a magenta "
 * H2 and H5 are not excluded physically. The new image separates them: a red screen with "read failure" means H2, a black screen without a red or orange screen means H5 or an unknown cause.
 * The 3 s hold assumes T0 runs at the nominal 24 MHz (unmeasured). A slower clock lengthens it proportionally; it stays bounded by `tb_wait`'s iteration cap.
 * Bit 13 and 14 latch instants in the emulation model are assumptions; neither bit affects any decision.
-* Firmware-backed validation of the new R image: run locally when the Koriki image and the Part 2 build are available (`tools/part3_validate.py --cases R-confirmed-inert,R-timeout-pr10-pmic,R-timeout-obs003-pmic`). The change does not touch the entry stub, linker script, descriptor or handoff, and the image stays well inside the reviewed 0x8000–0x48000 window. The result is recorded in the PR description when run.
 * The long-press reset re-entry (PB-1) remains physically unqualified.
 
 ## 15. Next physical experiment
