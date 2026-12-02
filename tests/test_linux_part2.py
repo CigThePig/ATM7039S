@@ -31,7 +31,7 @@ import linux_offline_execution as loe  # noqa: E402
 import linux_printk  # noqa: E402
 import linux_uboot_acceptance as acc  # noqa: E402
 
-BUILD = Path(os.environ['ATM7039S_LINUX_BUILD']) if os.environ.get('ATM7039S_LINUX_BUILD') else None
+BUILD = Path(os.environ['ATM7039S_LINUX_BUILD']).resolve() if os.environ.get('ATM7039S_LINUX_BUILD') else None
 EVIDENCE = ROOT / 'evidence' / 'linux'
 CONTENTS = json.loads((ROOT / 'linux' / 'initramfs' / 'contents.json').read_text())
 # Decompressor symbol offsets of the reference build (arch/arm/boot/compressed/vmlinux), used as a fixture for the
