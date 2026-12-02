@@ -35,9 +35,11 @@ class Part3OperatorTool(unittest.TestCase):
         body = bytearray(0x2000)
         body[0x400:0x408] = b'A7RCVDSC'
         self.pkg = self.tmp / 'pkg'
-        man = dict(build_identity='p3-test', recovery=dict(build_identity='r3-test', timeout_ms=15000), profiles=[])
+        man = dict(build_identity='p3-test', recovery=dict(build_identity='r3-test', timeout_ms=15000),
+                   repository=dict(revision='a' * 40), profiles=[])
         self.files = {}
         for prof in ('R', 'L0'):
+            struct.pack_into('<III', body, 0x408, 1, 1 if prof == 'R' else 2, int(prof == 'L0'))
             files = {'uImage': legacy_uimage.build(bytes(body) + prof.encode(), 'kernel', name=b'test')}
             if prof == 'L0':
                 files.update({'ramdisk.img': b'l0 ramdisk', 'kernel.dtb': b'l0 dtb', 'uEnv.txt': b'linux env'})
@@ -106,6 +108,42 @@ class Part3OperatorTool(unittest.TestCase):
         card.restore(self.args(), ask=lambda p: str(self.boot))
         got = {k.lower(): v for k, v in self.card_files().items()}
         self.assertEqual(got, {k.lower(): v for k, v in self.orig.items()})
+
+    def test_l0_approval_is_explicit_and_tied_to_exact_package(self):
+        reqfile = self.tmp / 'request.json'
+        approvals = self.tmp / 'approvals.json'
+        approvals.write_text('{"approvals": []}')
+        boot_files = {n: dict(sha256=sha(d), size=len(d)) for n, d in self.files['L0'].items()}
+        req = dict(status='inactive', profile='L0', package_build='p3-test', recovery_build='r3-test',
+                   source_revision='a' * 40, experiment='test', procedure='guide.md', limitations=[],
+                   boot_files=boot_files)
+        reqfile.write_text(json.dumps(req))
+        expected = 'APPROVE L0 ' + boot_files['ramdisk.img']['sha256'][:8]
+        before = self.card_files()
+        with mock.patch.object(card, 'L0_REQUEST', reqfile), mock.patch.object(card, 'PART3_APPROVALS', approvals):
+            with self.assertRaises(card.Stop):
+                card.approve_l0(self.args('L1'), ask=lambda _: self.fail('unexpected confirmation'))
+            with self.assertRaises(card.Stop):
+                card.approve_l0(self.args(), ask=lambda _: '')
+            for field in ('package_build', 'recovery_build', 'source_revision'):
+                reqfile.write_text(json.dumps(dict(req, **{field: 'different'})))
+                with self.assertRaises(card.Stop):
+                    card.approve_l0(self.args(), ask=lambda _: self.fail('unexpected confirmation'))
+            for name in boot_files:
+                different = dict(boot_files, **{name: dict(boot_files[name], sha256='0' * 64)})
+                reqfile.write_text(json.dumps(dict(req, boot_files=different)))
+                with self.assertRaises(card.Stop):
+                    card.approve_l0(self.args(), ask=lambda _: self.fail('unexpected confirmation'))
+            self.assertEqual(json.loads(approvals.read_text()), {'approvals': []})
+            reqfile.write_text(json.dumps(req))
+            rec = card.approve_l0(self.args(), ask=lambda _: expected, today='2026-12-02')
+            self.assertEqual(json.loads(approvals.read_text())['approvals'], [rec])
+            self.approvals.append(rec)
+            for profile in ('R', 'B', 'L1', 'L2'):
+                self.assertIsNone(card.part3_approval(profile, self.files['L0']))
+            for name in boot_files:
+                self.assertIsNone(card.part3_approval('L0', dict(self.files['L0'], **{name: bytes()})))
+        self.assertEqual(self.card_files(), before)
 
     def test_approved_r_replaces_only_uimage(self):
         self.approve('R')

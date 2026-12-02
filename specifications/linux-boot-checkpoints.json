@@ -54,7 +54,7 @@
   "tests": "tests/test_linux_bringup.py TimerWrapTests (multiple wraps, exact-period ambiguity, stopped counter, backwards counter)"
  },
  "termination": {
-  "normal": "After CP10 the userspace diagnostic performs the PR #11 PMIC power-down (SYS_CTL0 wake sources, SYS_CTL3 EN_S2/EN_S3 clear, SYS_CTL1 EN_S1 clear; same gates: I2C1 clock on, controller enabled, PMIC identity 0x00ca, ONOFF_LONG_WK_EN already set) through /dev/mem on I2C1.",
+  "normal": "L0/L1 perform termination after their heartbeats. L2 performs it after CP10. After PMIC identity and POWER release checks, userspace performs the PR #11 PMIC power-down (SYS_CTL0 wake sources, SYS_CTL3 EN_S2/EN_S3 clear, SYS_CTL1 EN_S1 clear; same gates: I2C1 clock on, controller enabled, PMIC identity 0x00ca, ONOFF_LONG_WK_EN already set) through /dev/mem on I2C1.",
   "why_this_path": "It is the only power-down physically demonstrated on this unit (OBS-003). The first kernel builds no I2C, PMIC, clock or reset driver, so the controller state PR #11 relied on (I2C1 enabled by U-Boot, idle after a completed read, clock gate on, no other bus master) is preserved by construction.",
   "changed_environment_review": [
    "MMU: registers reached through a device mapping (/dev/mem O_SYNC); 32-bit aligned accesses only",
@@ -64,13 +64,9 @@
    "kernel panic before CP10: no power-down (no kernel PMIC path); the screen keeps the panic text (panic=0)"],
   "upstream_alternative": "atc260x-poweroff (same three writes) needs i2c-owl + atc260x MFD + clock and regulator infrastructure: later, not the first experiment",
   "recovery": {
-   "after_termination_failure": "the diag-2 'SHUTDOWN FAILED' procedure, without card removal",
-   "early_hang_before_CP10": "UNRESOLVED. A hang leaves the device on with the last marker. The 8 s PMIC long-press (SYS_CTL2 0x2680) is a reset, not a power-off; the restart boots the same experiment again (potential loop). The original U-Boot has no i2c/gpio commands, so uEnv.txt cannot detect a post-reset boot. Powered microSD removal is not an approved recovery method. Battery depletion would end it but is not a controlled recovery.",
-   "candidate_resolutions_for_review": [
-    "a pre-kernel recovery stage inside our uImage that, on a boot following a PMIC reset, performs the reviewed power-down instead of starting Linux; needs a reliable discriminator (OBS-003 shows SYS_CTL1 = 0x004f on a normal power-on with the reset-wake flag bit 6 already set, so the flag alone is not one) and separate approval",
-    "a kernel-resident deadline power-down armed at early init (covers hangs after CP7 only)",
-    "operator procedure based on battery depletion with a bounded time estimate (requires measurement)"],
-   "status": "blocks physical execution (PB-1); does not block offline kernel development"
+   "after_termination_failure": "Follow baremetal/recovery/L0-PHYSICAL-TEST-GUIDE.md. Keep USB disconnected and make one bounded POWER hold to attempt hardware recovery.",
+   "early_hang_before_CP10": "A stalled L0 boot may leave R3, a black screen or kernel text. The hardware POWER hold restarts into the recovery stage if the original boot chain can still read and execute the composite. Release POWER and allow default shutdown.",
+   "status": "PB-1 is satisfied by OBS-006 for the deliberately halted CPU path. Recovery after Linux execution and the cause of the OBS-005 intermittent shutdown remain unverified."
   },
   "reboot_loop_avoidance": ["panic=0 (no reboot on panic)", "no watchdog driver", "no reset driver", "kernel never calls the U-Boot reset_cpu path"]
  }

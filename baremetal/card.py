@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """Prepare, check and restore the spare Koriki v1.0 card for the bare-metal tests, and package the results.
 
-Changes exactly one file on the card: /uImage on the BATOCERA boot partition. Nothing else is written to the card
-(no raw sectors, no partition table, no other file). Windows double-click entry point: ATM7039S-BareMetal.cmd.
+Preparation replaces only the selected boot files on the BATOCERA partition. No raw sectors or partitions are written. Windows double-click entry point: ATM7039S-BareMetal.cmd.
 
     python baremetal/card.py check
     python baremetal/card.py prepare [--payload diag2-full|diag2-readonly|fb-diag] [--image PATH]
@@ -11,6 +10,7 @@ Changes exactly one file on the card: /uImage on the BATOCERA boot partition. No
     python baremetal/card.py prepare-part3 --profile R|L0|L1|L2 [--package ZIP|DIR]   # PR #12 part 3 profiles
     python baremetal/card.py approve-recovery [--package ZIP|DIR]    # PR #12 part 4: owner approves the RQ image
     python baremetal/card.py prepare-recovery [--package ZIP|DIR]    # PR #12 part 4: install the RQ image
+    python baremetal/card.py approve-l0 [--package ZIP|DIR]          # owner approves the exact L0 package
 
 Part 4 recovery qualification (corrective image, diagnostics rcv-diag-1): approve-recovery compares the downloaded
 recovery-only package (atm7039s-recovery-qualification.zip) with the INACTIVE request
@@ -87,6 +87,7 @@ PART3_FILES = {'R': ('uImage',), 'L0': CHECKED, 'L1': CHECKED, 'L2': CHECKED}
 RQ_PACKAGE = 'atm7039s-recovery-qualification.zip'
 RQ_KIND = 'recovery-qualification'
 RQ_REQUEST = HERE / 'recovery' / 'approval-request-rq.json'
+L0_REQUEST = HERE / 'recovery' / 'approval-request-l0.json'
 
 
 class Stop(RuntimeError):
@@ -469,6 +470,54 @@ def approve_recovery(args, ask=input, today=None):
     return rec
 
 
+def approve_l0(args, ask=input, today=None):
+    """Record local owner approval of the reviewed L0 artifact after explicit confirmation."""
+    if args.profile not in (None, 'L0'):
+        raise Stop('approve-l0 only accepts profile L0')
+    _step(1, 4, 'reading the inactive L0 request ...')
+    try:
+        req = json.loads(L0_REQUEST.read_text(encoding='utf-8'))
+    except (OSError, ValueError) as e:
+        raise Stop(f'No usable L0 approval request: {e}') from e
+    if req.get('status') != 'inactive' or req.get('profile') != 'L0':
+        raise Stop('The L0 request is not available for owner review')
+    _step(2, 4, 'checking the downloaded package against the L0 request ...')
+    _, files, _, man = load_part3_package('L0', args.package)
+    boot_files = {name: dict(size=len(data), sha256=hashlib.sha256(data).hexdigest())
+                  for name, data in files.items()}
+    if (man.get('build_identity') != req.get('package_build') or
+            man.get('recovery', {}).get('build_identity') != req.get('recovery_build') or
+            man.get('repository', {}).get('revision') != req.get('source_revision') or
+            boot_files != req.get('boot_files') or
+            struct.unpack_from('<III', files['uImage'], 64 + 0x408) != (1, 2, 1)):
+        raise Stop('The downloaded package is not the exact reviewed L0 artifact. Nothing was changed.')
+    if part3_approval('L0', files):
+        print('This exact L0 artifact is already approved on this computer.')
+        return None
+    _step(3, 4, 'owner confirmation ...')
+    print(f'Profile L0, package {req["package_build"]}, recovery {req["recovery_build"]}\n'
+          f'Source {req["source_revision"]}\nExperiment {req["experiment"]}\nProcedure {req["procedure"]}')
+    for name, row in boot_files.items():
+        print(f'  {name:12} {row["size"]:>9} bytes  {row["sha256"]}')
+    for limitation in req['limitations']:
+        print(f'  {limitation}')
+    code = 'APPROVE L0 ' + boot_files['ramdisk.img']['sha256'][:8]
+    if ask(f'Type {code} to approve, or press Enter to cancel: ').strip() != code:
+        raise Stop('Not approved. Nothing was changed.')
+    _step(4, 4, 'recording local L0 approval ...')
+    doc = json.loads(PART3_APPROVALS.read_text(encoding='utf-8'))
+    rec = dict(profile='L0', approved_by='owner', date=today or datetime.date.today().isoformat(),
+               experiment=req['experiment'], procedure=req['procedure'], package_build=req['package_build'],
+               recovery_build=req['recovery_build'], source_revision=req['source_revision'],
+               **{name: row['sha256'] for name, row in boot_files.items()})
+    doc.setdefault('approvals', []).append(rec)
+    tmp = PART3_APPROVALS.with_suffix('.partial')
+    tmp.write_text(json.dumps(doc, indent=1) + '\n', encoding='utf-8')
+    os.replace(tmp, PART3_APPROVALS)
+    print('APPROVED (on this computer only): profile L0, all four reviewed boot files.')
+    return rec
+
+
 def part3_approval(profile, files):
     """The approval entry naming this profile and every file hash exactly, else None."""
     for a in part3_approvals():
@@ -753,9 +802,9 @@ def menu(ask=input, out=print):
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     p.add_argument('command', nargs='?', choices=('prepare', 'restore', 'check', 'collect', 'prepare-part3',
-                                                  'approve-recovery', 'prepare-recovery'))
+                                                  'approve-recovery', 'prepare-recovery', 'approve-l0'))
     p.add_argument('--profile', choices=PART3_PROFILES, help='prepare-part3: R, L0, L1 or L2')
-    p.add_argument('--package', help='prepare-part3/approve-recovery/prepare-recovery: the artifact zip or build directory')
+    p.add_argument('--package', help='prepare-part3/approve-l0/approve-recovery/prepare-recovery: the artifact zip or build directory')
     p.add_argument('--payload', choices=PAYLOADS, default='diag2-full',
                    help='prepare: which reviewed image to install (default diag2-full)')
     p.add_argument('--media', help='collect: folder with the photos/videos (default Downloads\\ATM7039S-diag2-media)')
@@ -786,6 +835,8 @@ def main(argv=None):
             prepare_part3(a)
         elif command == 'approve-recovery':
             approve_recovery(a)
+        elif command == 'approve-l0':
+            approve_l0(a)
         elif command == 'prepare-recovery':
             prepare_part3(a, kind=RQ_KIND)
         else:

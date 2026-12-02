@@ -10,11 +10,12 @@ Start only after the PR links the verified CI artifact, the matching repository 
 2. **Copy** `baremetal\card-data` from the old repository folder into the new folder's `baremetal` folder. Check that the new folder contains `baremetal\card-data\backup\uImage.koriki-v1.0`. Keep both copies. The spare card still contains RQ2. With the handheld off, remove the spare card and insert it into the PC.
 3. In File Explorer, open the new folder containing `ATM7039S-BareMetal.cmd`. Click the address bar, type `cmd`, and press Enter. Use this Command Prompt for the commands below. Confirm the spare card's actual drive letter when prompted. Allow the Windows administrator prompt for the read-only raw boot check.
 4. Run `ATM7039S-BareMetal.cmd restore`. It should report that the original Koriki uImage is verified. Open the printed restore log and check `"result": "restored"` and that all rows in `raw_checks_after` are `PASS`. If the tool stops or warns about the baseline or raw check, stop and keep the log.
-5. Run the approval command given in the L0 handoff. Review the profile, package, recovery build, source revision and all four displayed hashes before typing the confirmation you are shown. Approval is local to this folder and covers the listed L0 files.
+5. Run the approval command below. Review the profile, package, recovery build, source revision and all four displayed hashes before typing the confirmation you are shown. Approval is local to this folder and covers the listed L0 files.
 6. Run the preparation command below. Expect four lines marked `written and verified`, followed by `DONE. Profile L0 is installed on the spare card`. Keep the preparation log. If anything fails or differs from the handoff, stop and keep the card in the PC for diagnosis.
 7. In Windows, eject the spare card and wait until Windows says it is safe to remove. Insert it into the powered-off handheld.
 
 ```cmd
+ATM7039S-BareMetal.cmd approve-l0 --package "%USERPROFILE%\Downloads\atm7039s-part3-profiles-NOT-FOR-PHYSICAL-EXECUTION.zip"
 ATM7039S-BareMetal.cmd prepare-part3 --profile L0 --package "%USERPROFILE%\Downloads\atm7039s-part3-profiles-NOT-FOR-PHYSICAL-EXECUTION.zip"
 ```
 
@@ -32,9 +33,9 @@ Start filming the whole screen before powering on. Use 60 FPS if available. Powe
 | --- | --- |
 | Confirmation accepted, then `R3: STARTING LINUX` | Recovery accepted the press and passed its launch checks. R3 is drawn immediately before the jump. |
 | Linux text replaces the recovery screen | The kernel reached the framebuffer console. |
-| `ATM7039S-USERSPACE-OK (CP9)` | Linux reached the initramfs and ran its `/init`. It identifies the shared userspace as `L0/L1` and should report the `atm7039s` backend. |
+| `ATM7039S-USERSPACE-OK (CP9)` | Linux reached the initramfs and ran its `/init`. It identifies the shared userspace as `L0/L1`. |
 | `ATM7039S-HEARTBEAT 1`, `2`, and `3` | Userspace stayed active. The reported `timer-irqs` should advance across beats, roughly ten seconds apart. |
-| `CP11 TERMINATION` and the ten-second countdown | Userspace reached the shutdown routine. It checks the bus, PMIC identity and POWER release before the reviewed shutdown sequence. |
+| `CP11 TERMINATION` and the ten-second countdown | Userspace reached the shutdown routine and should show `backend: atm7039s`. It checks the bus, PMIC identity and POWER release before the reviewed shutdown sequence. |
 | Screen goes dark and remains dark for 30 seconds | Capture this as the observed shutdown outcome and report any doubt about the power state. |
 
 From CP9, expect about 40 seconds to the end of the countdown, plus any bounded release check. Film the values and messages. Leave L1 and L2 for a separate review.

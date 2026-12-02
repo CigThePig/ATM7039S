@@ -1,6 +1,8 @@
 # PR #12 part 3: bare-metal recovery, instrumented Linux boot and unified hardware diagnostics
 
-**Status: Part 3 complete offline. No physical experiment was run or is authorised. PB-1 remains UNRESOLVED until the recovery stage is physically qualified (Part 4 experiment A). Every image is NOT APPROVED FOR PHYSICAL EXECUTION;** `baremetal/recovery/approvals.json` is empty. Part 2: [pr12-linux-kernel-construction.md](pr12-linux-kernel-construction.md). Operator guide and Part 4 procedure: [baremetal/recovery/README.md](../baremetal/recovery/README.md).
+**Part 4 update.** [OBS-006](../baremetal/physical/2026-12-02-recovery-RQ2/README.md) satisfies PB-1 for recovery from INERT HALT. Linux recovery is physically untested. See the [L0 execution-readiness review](pr12-l0-final-execution-readiness.md).
+
+**Status at Part 3 closeout: Part 3 complete offline. No physical experiment was run or is authorised. PB-1 remains UNRESOLVED until the recovery stage is physically qualified (Part 4 experiment A). Every image is NOT APPROVED FOR PHYSICAL EXECUTION;** `baremetal/recovery/approvals.json` is empty. Part 2: [pr12-linux-kernel-construction.md](pr12-linux-kernel-construction.md). Operator guide and Part 4 procedure: [baremetal/recovery/README.md](../baremetal/recovery/README.md).
 
 Evidence classes (AGENTS.md): *phys* (physical capture OBS-003), *exec* (original Koriki v1.0 firmware instructions under the PR #10 models), **stage-exec** (instructions of the compiled recovery stage, executed by the Unicorn ARM core — either continuing the *exec* state, or in isolation against a declared synthetic scenario), **linux-exec** (instructions of the compiled Linux image continuing the *exec* state), **generic** (QEMU vexpress-a9: same binaries, different machine and DT, simulated PMIC), *static*, *upstream* (Linux v6.12), *derived*, *hyp*, **fixture** (host-built test data, explicitly identified).
 
