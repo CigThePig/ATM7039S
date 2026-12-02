@@ -62,17 +62,17 @@ Identical to PR #11 ([power report](power-management-shutdown.md) §5): I2C1 gat
 
 `tools/part3_build.py` computes the plan from the real stage, zImage and decompressor ELF ([layout.json] per profile; all PASS). The head.S relocation destination depends only on `zreladdr` and the inflated size, so the relocated `restart` is **0x265c1c for every profile, exactly the Part 2 value**, and was reached at that address under the original firmware. Source [0x14000+0x0, …) and destination [0x265c00, …) do not overlap; the in-place decompressor BSS/stack moves up by the payload offset; stage RAM ends below the initrd (0x2000000) and lies above the relocated decompressor (end 0x379a60) and kernel BSS. Diagnostic record [0x0fd2c000, 0x0fd3c000): no overlap in any phase; survives U-Boot fixups (`/reserved-memory` preserved byte for byte, acceptance check, *exec*); no U-Boot, decompressor or kernel-image write reaches it (observer, *exec*).
 
-## 8. Profiles ([specifications/part3-profiles.json](../specifications/part3-profiles.json), build: [part3-build-manifest.json](../evidence/linux/part3-build-manifest.json), build `p3-226ec2c1b4dfa`)
+## 8. Profiles ([specifications/part3-profiles.json](../specifications/part3-profiles.json), build: [part3-build-manifest.json](../evidence/linux/part3-build-manifest.json), build `p3-2a1a244fb5f8d`)
 
 | Profile | uImage | ramdisk / DTB | kernel | difference from previous |
 |---|---|---|---|---|
 | B | Part 2 `4ea37b65…` | Part 2 | `l2-2fcc3f8ea0bac` | reference |
-| R | 42,368 B `e9d3032e…` | (U-Boot loads them; unused) | none | recovery only; INERT halt on confirmation |
-| L0 | 1,109,832 B `18ecd82d…` | `1d772e5c…` / `790d968c…` | **Part 2 zImage byte for byte** | + recovery stage, + termination `/init`, DTB CPU0 only |
-| L1 | 1,110,528 B `91b7f79f…` | same / `fe2f3316…` | `l3-1c70d1e532283` (1 patch) | + checkpoint kernel and DT node |
-| L2 | 1,131,008 B `98ab9f2c…` | `707183bd…` / `cae84f81…` | `l3-1c70d1e532283` | + record reservation, S0/S1, full `/init` diagnostics and export |
+| R | 42,752 B `2d211b0a…` | (U-Boot loads them; unused) | none | recovery only; INERT halt on confirmation |
+| L0 | 1,109,832 B `a7434c63…` | `1d772e5c…` / `790d968c…` | **Part 2 zImage byte for byte** | + recovery stage, + termination `/init`, DTB CPU0 only |
+| L1 | 1,110,528 B `0cea32be…` | same / `fe2f3316…` | `l3-1c70d1e532283` (1 patch) | + checkpoint kernel and DT node |
+| L2 | 1,131,008 B `ae3419e6…` | `707183bd…` / `cae84f81…` | `l3-1c70d1e532283` | + record reservation, S0/S1, full `/init` diagnostics and export |
 
-Recovery build `r3-6cd751ab4b584`; init `i3-ece3d14429ebb` (L0/L1, 28,076 B) and `i3-c1b55ae2825f1` (L2, 52,880 B); `uEnv.txt` unchanged from Part 2 for all. Controls (offline only): `L0-equivalence` (stage + all Part 2 files) and `L0-corrupt-kernel` (one zImage byte flipped, uImage CRCs recomputed).
+Recovery build `r3-072b7b9f1b82a`; init `i3-ece3d14429ebb` (L0/L1, 28,076 B) and `i3-c1b55ae2825f1` (L2, 52,880 B); `uEnv.txt` unchanged from Part 2 for all. Controls (offline only): `L0-equivalence` (stage + all Part 2 files) and `L0-corrupt-kernel` (one zImage byte flipped, uImage CRCs recomputed).
 
 **CPU description.** The L0/L1/L2 DTBs describe CPU0 only ([atm7039s-rg35xx-l0.dts](../linux/part3/dts/atm7039s-rg35xx-l0.dts), an explicit `/delete-node/` delta over the unchanged Part 2 DTS). *linux-exec*: the Part 2 `DT /cpu 2 nodes greater than max cores 1` warning appears in the direct boot and is **absent** for L0/L1 (and in generic emulation). The four-core topology remains in `linux/dts/atm7039s.dtsi` and the evidence; no secondary CPU is ever started.
 
@@ -131,7 +131,7 @@ QEMU 8.2.2 vexpress-a9, [qemu-vexpress-a9-part3.dts](../linux/emulation/qemu-vex
 
 ## 18. Reproducibility
 
-Two clean builds (different output and kernel object directories, `-j4`/`-j2`): identical identity `p3-226ec2c1b4dfa`, **44/44 files identical** (every boot file of every profile, stage binaries, L1 zImage, `/init` binaries, DTBs) — [part3-reproducibility.json](../evidence/linux/part3-reproducibility.json). Both builds first require the Part 2 reference to equal the committed manifest (it does). CI job `part3-profiles` repeats both builds on a fresh runner and uploads `atm7039s-part3-profiles-NOT-FOR-PHYSICAL-EXECUTION` (90 days); afterwards `python tools/part3_build.py build` reproduces the same bytes. The Part 2 reference is untouched: `linux/build-lock.json`, `tools/linux_build.py` and all its identity inputs are unchanged and `check-reference` passes.
+Two clean builds (different output and kernel object directories, `-j4`/`-j2`): identical identity `p3-2a1a244fb5f8d`, **44/44 files identical** (every boot file of every profile, stage binaries, L1 zImage, `/init` binaries, DTBs) — [part3-reproducibility.json](../evidence/linux/part3-reproducibility.json). Both builds first require the Part 2 reference to equal the committed manifest (it does). **Cross-environment:** for the previous revision of the stage (build `p3-226ec2c1b4dfa`) the fresh GitHub `ubuntu-24.04` runner produced the identical build identity and identical image hashes for every profile (CI run 46821072489); the CI job `part3-profiles` repeats both builds on a fresh runner for every push and uploads `atm7039s-part3-profiles-NOT-FOR-PHYSICAL-EXECUTION` (90 days); afterwards `python tools/part3_build.py build` reproduces the same bytes. The Part 2 reference is untouched: `linux/build-lock.json`, `tools/linux_build.py` and all its identity inputs are unchanged and `check-reference` passes.
 
 ## 19. Remaining uncertainties
 
@@ -139,6 +139,7 @@ Two clean builds (different output and kernel object directories, `-j4`/`-j2`): 
 * The T0 rate (24 MHz nominal); the countdown and every bare-metal duration are nominal. Part 4 measures it from the video (README).
 * Whether repeated I2C1 PMIC reads at 50 Hz behave on hardware as the 60 reads of diag-2 did (same transport; volume differs).
 * GIC and Owl-timer behaviour under Linux (CP6/CP7), simplefb on the inherited scanout, Cortex-A9 cache behaviour (not modelled offline).
+* Review history: the first CI run flagged that the power-down path read `SYS_CTL2` once before confirming the PMIC identity (a read, but against the stated rule); every `SYS_CTL2` read now goes through the cached identity check (stage `r3-072b7b9f1b82a`, test `test_pmic_identity_mismatch_no_write`).
 * L2's S0 snapshot under the original firmware is limited by the PR #10 models (first unmodelled register 0xb0020000).
 * The Linux termination's ATM7039S backend has only run against models; physical I2C1 ownership under Linux is by construction (no I2C driver), not observed.
 
@@ -148,7 +149,7 @@ Profile R, battery power, the eight steps in [README](../baremetal/recovery/READ
 
 ## 21. Proposed Part 4 sequence
 
-A (R, recovery qualification) → B (L0, first minimal Linux; needs A and an exact-hash approval) → C (L1, only if B stops before the console or for confirmation) → D (L2, full hardware-state record, after L0 behaved). Decision tree in the README. **Recommended first operator action in Part 4:** owner review of this report and of the R image `e9d3032e90ccf60c56aa4c1868e74bfad50adbefdfd057911906fb94e5d072e8`, then an approval entry for profile R only and experiment A.
+A (R, recovery qualification) → B (L0, first minimal Linux; needs A and an exact-hash approval) → C (L1, only if B stops before the console or for confirmation) → D (L2, full hardware-state record, after L0 behaved). Decision tree in the README. **Recommended first operator action in Part 4:** owner review of this report and of the R image `2d211b0a745fb239ff772ba701a50b198abec318db953fcc9d3fc3babf623c46`, then an approval entry for profile R only and experiment A.
 
 ## Verification
 

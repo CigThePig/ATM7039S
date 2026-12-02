@@ -1,246 +1,236 @@
 {
- "schema_version": 1,
- "id": "atm7039s-part3-generic-emulation",
- "build_identity": "p3-226ec2c1b4dfa",
- "classification": "generic ARM emulation (QEMU vexpress-a9, separate device tree, ARM global timer, simulated PMIC termination backend, injected record from the isolated recovery stage); NOT ATM7039S hardware validation, NOT an ATM7039S boot and NOT a power-off",
- "command": "python tools/part3_generic_emulation.py",
- "device_tree": "linux/emulation/qemu-vexpress-a9-part3.dts",
+ "all_passed": true,
+ "build_identity": "p3-2a1a244fb5f8d",
  "cases": {
   "L0": {
-   "result": "PASS",
-   "outcome": "simulated-power-down-reached",
-   "elapsed_seconds": 41.2,
-   "qemu": "QEMU emulator version 8.2.2 (Debian 1:8.2.2+ds-0ubuntu1.18)",
-   "export_screens": 0,
    "checks": [
     {
      "check": "kernel log decoded from guest RAM",
-     "passed": true,
-     "detail": ""
+     "detail": "",
+     "passed": true
     },
     {
      "check": "kernel version string carries the build identity #l2-2fcc3f8ea0bac",
-     "passed": true,
-     "detail": ""
+     "detail": "",
+     "passed": true
     },
     {
      "check": "kernel ran /init",
-     "passed": true,
-     "detail": ""
+     "detail": "",
+     "passed": true
     },
     {
      "check": "no kernel panic, oops or BUG",
-     "passed": true,
-     "detail": ""
+     "detail": "",
+     "passed": true
     },
     {
      "check": "no CPU-count WARNING (CPU0-only device tree)",
-     "passed": true,
-     "detail": []
+     "detail": [],
+     "passed": true
     },
     {
      "check": "/init CP9 record with profile L0/L1 and build i3-ece3d14429ebb",
-     "passed": true,
-     "detail": ""
+     "detail": "",
+     "passed": true
     },
     {
      "check": "heartbeats with advancing timer interrupts",
-     "passed": true,
+     "detail": [
+      "ATM7039S-HEARTBEAT 1 up 10.40 s timer-irqs 136 advancing",
+      "ATM7039S-HEARTBEAT 2 up 20.42 s timer-irqs 235 advancing",
+      "ATM7039S-HEARTBEAT 3 up 30.43 s timer-irqs 331 advancing"
+     ],
+     "passed": true
+    },
+    {
+     "check": "SIMULATED backend selected on the generic machine",
+     "detail": "",
+     "passed": true
+    },
+    {
+     "check": "termination ran to the simulated power-down after exactly three PMIC writes (not a power-off)",
+     "detail": "simulated-power-down-reached",
+     "passed": true
+    },
+    {
+     "check": "reference kernel has no checkpoint code (unchanged Part 2 zImage)",
+     "detail": "",
+     "passed": true
+    }
+   ],
+   "elapsed_seconds": 41.6,
+   "export_screens": 0,
+   "init_lines": [
+    "ATM7039S-HEARTBEAT 1 up 10.40 s timer-irqs 136 advancing",
+    "ATM7039S-HEARTBEAT 2 up 20.42 s timer-irqs 235 advancing",
+    "ATM7039S-HEARTBEAT 3 up 30.43 s timer-irqs 331 advancing",
+    "wer-off. ATM7039S-SIMULATED-POWER-DOWN-REACHED"
+   ],
+   "kernel_log_tail": [
+    "[    0.256470] Kernel memory protection not selected by kernel config.",
+    "[    0.259119] Run /init as init process",
+    "[    0.261340]   with arguments:",
+    "[    0.263466]     /init",
+    "[    0.265537]   with environment:",
+    "[    0.267925]     HOME=/",
+    "[    0.270075]     TERM=linux",
+    "[    0.272045]     allenS500=1",
+    "[    0.273949]     boot_dev=sd2",
+    "[    0.316291] atm7039s-init: ATM7039S-USERSPACE-OK (CP9) profile L0/L1 build i3-ece3d14429ebb",
+    "[   40.471479] atm7039s-init: CP11 power-down sequence initiated",
+    "[   40.480188] atm7039s-init: SIMULATED power-down reached (generic emulation, not a power-off)"
+   ],
+   "outcome": "simulated-power-down-reached",
+   "qemu": "QEMU emulator version 8.2.2 (Debian 1:8.2.2+ds-0ubuntu1.18)",
+   "result": "PASS"
+  },
+  "L1": {
+   "checks": [
+    {
+     "check": "kernel log decoded from guest RAM",
+     "detail": "",
+     "passed": true
+    },
+    {
+     "check": "kernel version string carries the build identity #l3-1c70d1e532283",
+     "detail": "",
+     "passed": true
+    },
+    {
+     "check": "kernel ran /init",
+     "detail": "",
+     "passed": true
+    },
+    {
+     "check": "no kernel panic, oops or BUG",
+     "detail": "",
+     "passed": true
+    },
+    {
+     "check": "no CPU-count WARNING (CPU0-only device tree)",
+     "detail": [],
+     "passed": true
+    },
+    {
+     "check": "/init CP9 record with profile L0/L1 and build i3-ece3d14429ebb",
+     "detail": "",
+     "passed": true
+    },
+    {
+     "check": "heartbeats with advancing timer interrupts",
+     "detail": [
+      "ATM7039S-HEARTBEAT 1 up 10.31 s timer-irqs 129 advancing",
+      "ATM7039S-HEARTBEAT 2 up 20.32 s timer-irqs 225 advancing",
+      "ATM7039S-HEARTBEAT 3 up 30.34 s timer-irqs 322 advancing"
+     ],
+     "passed": true
+    },
+    {
+     "check": "SIMULATED backend selected on the generic machine",
+     "detail": "",
+     "passed": true
+    },
+    {
+     "check": "termination ran to the simulated power-down after exactly three PMIC writes (not a power-off)",
+     "detail": "simulated-power-down-reached",
+     "passed": true
+    },
+    {
+     "check": "instrumented kernel found the checkpoint node",
+     "detail": [
+      "[    0.000000] atm7039s-cp: diagnostic record at 0x6fd2c000 invalid; record slots disabled",
+      "[    0.000000] atm7039s-cp: boot checkpoints: markers on, record off"
+     ],
+     "passed": true
+    }
+   ],
+   "elapsed_seconds": 41.2,
+   "export_screens": 0,
+   "init_lines": [
+    "ATM7039S-HEARTBEAT 1 up 10.31 s timer-irqs 129 advancing",
+    "ATM7039S-HEARTBEAT 2 up 20.32 s timer-irqs 225 advancing",
+    "ATM7039S-HEARTBEAT 3 up 30.34 s timer-irqs 322 advancing",
+    "wer-off. ATM7039S-SIMULATED-POWER-DOWN-REACHED"
+   ],
+   "kernel_log_tail": [
+    "[    0.208223] Kernel memory protection not selected by kernel config.",
+    "[    0.209346] Run /init as init process",
+    "[    0.210438]   with arguments:",
+    "[    0.211525]     /init",
+    "[    0.212716]   with environment:",
+    "[    0.213731]     HOME=/",
+    "[    0.214713]     TERM=linux",
+    "[    0.215681]     allenS500=1",
+    "[    0.216610]     boot_dev=sd2",
+    "[    0.245290] atm7039s-init: ATM7039S-USERSPACE-OK (CP9) profile L0/L1 build i3-ece3d14429ebb",
+    "[   40.376672] atm7039s-init: CP11 power-down sequence initiated",
+    "[   40.383490] atm7039s-init: SIMULATED power-down reached (generic emulation, not a power-off)"
+   ],
+   "outcome": "simulated-power-down-reached",
+   "qemu": "QEMU emulator version 8.2.2 (Debian 1:8.2.2+ds-0ubuntu1.18)",
+   "result": "PASS"
+  },
+  "L2": {
+   "checks": [
+    {
+     "check": "kernel log decoded from guest RAM",
+     "detail": "",
+     "passed": true
+    },
+    {
+     "check": "kernel version string carries the build identity #l3-1c70d1e532283",
+     "detail": "",
+     "passed": true
+    },
+    {
+     "check": "kernel ran /init",
+     "detail": "",
+     "passed": true
+    },
+    {
+     "check": "no kernel panic, oops or BUG",
+     "detail": "",
+     "passed": true
+    },
+    {
+     "check": "no CPU-count WARNING (CPU0-only device tree)",
+     "detail": [],
+     "passed": true
+    },
+    {
+     "check": "/init CP9 record with profile L2 and build i3-c1b55ae2825f1",
+     "detail": "",
+     "passed": true
+    },
+    {
+     "check": "heartbeats with advancing timer interrupts",
      "detail": [
       "ATM7039S-HEARTBEAT 1 up 10.26 s timer-irqs 123 advancing",
       "ATM7039S-HEARTBEAT 2 up 20.27 s timer-irqs 219 advancing",
       "ATM7039S-HEARTBEAT 3 up 30.28 s timer-irqs 315 advancing"
-     ]
+     ],
+     "passed": true
     },
     {
      "check": "SIMULATED backend selected on the generic machine",
-     "passed": true,
-     "detail": ""
+     "detail": "",
+     "passed": true
     },
     {
      "check": "termination ran to the simulated power-down after exactly three PMIC writes (not a power-off)",
-     "passed": true,
-     "detail": "simulated-power-down-reached"
-    },
-    {
-     "check": "reference kernel has no checkpoint code (unchanged Part 2 zImage)",
-     "passed": true,
-     "detail": ""
-    }
-   ],
-   "init_lines": [
-    "ATM7039S-HEARTBEAT 1 up 10.26 s timer-irqs 123 advancing",
-    "ATM7039S-HEARTBEAT 2 up 20.27 s timer-irqs 219 advancing",
-    "ATM7039S-HEARTBEAT 3 up 30.28 s timer-irqs 315 advancing",
-    "wer-off. ATM7039S-SIMULATED-POWER-DOWN-REACHED"
-   ],
-   "kernel_log_tail": [
-    "[    0.156194] Kernel memory protection not selected by kernel config.",
-    "[    0.157524] Run /init as init process",
-    "[    0.158903]   with arguments:",
-    "[    0.160084]     /init",
-    "[    0.161228]   with environment:",
-    "[    0.162308]     HOME=/",
-    "[    0.163329]     TERM=linux",
-    "[    0.164334]     allenS500=1",
-    "[    0.165364]     boot_dev=sd2",
-    "[    0.194130] atm7039s-init: ATM7039S-USERSPACE-OK (CP9) profile L0/L1 build i3-ece3d14429ebb",
-    "[   40.325870] atm7039s-init: CP11 power-down sequence initiated",
-    "[   40.330368] atm7039s-init: SIMULATED power-down reached (generic emulation, not a power-off)"
-   ]
-  },
-  "L1": {
-   "result": "PASS",
-   "outcome": "simulated-power-down-reached",
-   "elapsed_seconds": 41.1,
-   "qemu": "QEMU emulator version 8.2.2 (Debian 1:8.2.2+ds-0ubuntu1.18)",
-   "export_screens": 0,
-   "checks": [
-    {
-     "check": "kernel log decoded from guest RAM",
-     "passed": true,
-     "detail": ""
-    },
-    {
-     "check": "kernel version string carries the build identity #l3-1c70d1e532283",
-     "passed": true,
-     "detail": ""
-    },
-    {
-     "check": "kernel ran /init",
-     "passed": true,
-     "detail": ""
-    },
-    {
-     "check": "no kernel panic, oops or BUG",
-     "passed": true,
-     "detail": ""
-    },
-    {
-     "check": "no CPU-count WARNING (CPU0-only device tree)",
-     "passed": true,
-     "detail": []
-    },
-    {
-     "check": "/init CP9 record with profile L0/L1 and build i3-ece3d14429ebb",
-     "passed": true,
-     "detail": ""
-    },
-    {
-     "check": "heartbeats with advancing timer interrupts",
-     "passed": true,
-     "detail": [
-      "ATM7039S-HEARTBEAT 1 up 10.27 s timer-irqs 125 advancing",
-      "ATM7039S-HEARTBEAT 2 up 20.28 s timer-irqs 223 advancing",
-      "ATM7039S-HEARTBEAT 3 up 30.29 s timer-irqs 318 advancing"
-     ]
-    },
-    {
-     "check": "SIMULATED backend selected on the generic machine",
-     "passed": true,
-     "detail": ""
-    },
-    {
-     "check": "termination ran to the simulated power-down after exactly three PMIC writes (not a power-off)",
-     "passed": true,
-     "detail": "simulated-power-down-reached"
+     "detail": "simulated-power-down-reached",
+     "passed": true
     },
     {
      "check": "instrumented kernel found the checkpoint node",
-     "passed": true,
-     "detail": [
-      "[    0.000000] atm7039s-cp: diagnostic record at 0x6fd2c000 invalid; record slots disabled",
-      "[    0.000000] atm7039s-cp: boot checkpoints: markers on, record off"
-     ]
-    }
-   ],
-   "init_lines": [
-    "ATM7039S-HEARTBEAT 1 up 10.27 s timer-irqs 125 advancing",
-    "ATM7039S-HEARTBEAT 2 up 20.28 s timer-irqs 223 advancing",
-    "ATM7039S-HEARTBEAT 3 up 30.29 s timer-irqs 318 advancing",
-    "wer-off. ATM7039S-SIMULATED-POWER-DOWN-REACHED"
-   ],
-   "kernel_log_tail": [
-    "[    0.159297] Kernel memory protection not selected by kernel config.",
-    "[    0.160759] Run /init as init process",
-    "[    0.161925]   with arguments:",
-    "[    0.163105]     /init",
-    "[    0.164195]   with environment:",
-    "[    0.165231]     HOME=/",
-    "[    0.166219]     TERM=linux",
-    "[    0.167296]     allenS500=1",
-    "[    0.168302]     boot_dev=sd2",
-    "[    0.197376] atm7039s-init: ATM7039S-USERSPACE-OK (CP9) profile L0/L1 build i3-ece3d14429ebb",
-    "[   40.344568] atm7039s-init: CP11 power-down sequence initiated",
-    "[   40.351439] atm7039s-init: SIMULATED power-down reached (generic emulation, not a power-off)"
-   ]
-  },
-  "L2": {
-   "result": "PASS",
-   "outcome": "simulated-power-down-reached",
-   "elapsed_seconds": 120.3,
-   "qemu": "QEMU emulator version 8.2.2 (Debian 1:8.2.2+ds-0ubuntu1.18)",
-   "export_screens": 85,
-   "checks": [
-    {
-     "check": "kernel log decoded from guest RAM",
-     "passed": true,
-     "detail": ""
-    },
-    {
-     "check": "kernel version string carries the build identity #l3-1c70d1e532283",
-     "passed": true,
-     "detail": ""
-    },
-    {
-     "check": "kernel ran /init",
-     "passed": true,
-     "detail": ""
-    },
-    {
-     "check": "no kernel panic, oops or BUG",
-     "passed": true,
-     "detail": ""
-    },
-    {
-     "check": "no CPU-count WARNING (CPU0-only device tree)",
-     "passed": true,
-     "detail": []
-    },
-    {
-     "check": "/init CP9 record with profile L2 and build i3-c1b55ae2825f1",
-     "passed": true,
-     "detail": ""
-    },
-    {
-     "check": "heartbeats with advancing timer interrupts",
-     "passed": true,
-     "detail": [
-      "ATM7039S-HEARTBEAT 1 up 10.29 s timer-irqs 126 advancing",
-      "ATM7039S-HEARTBEAT 2 up 20.30 s timer-irqs 224 advancing",
-      "ATM7039S-HEARTBEAT 3 up 30.32 s timer-irqs 319 advancing"
-     ]
-    },
-    {
-     "check": "SIMULATED backend selected on the generic machine",
-     "passed": true,
-     "detail": ""
-    },
-    {
-     "check": "termination ran to the simulated power-down after exactly three PMIC writes (not a power-off)",
-     "passed": true,
-     "detail": "simulated-power-down-reached"
-    },
-    {
-     "check": "instrumented kernel found the checkpoint node",
-     "passed": true,
      "detail": [
       "[    0.000000] atm7039s-cp: boot checkpoints: markers on, record on"
-     ]
+     ],
+     "passed": true
     },
     {
      "check": "record slots after the run: R0-R3 (recovery), CP4, CP5, CP6, CP7a, CP7, CP8 (kernel), CP9, CP10a, CP10, CP11 (userspace), in order, every CRC valid",
-     "passed": true,
      "detail": [
       "0x100",
       "0x101",
@@ -256,237 +246,242 @@
       "0xa1",
       "0xa",
       "0xb"
-     ]
+     ],
+     "passed": true
     },
     {
      "check": "kernel slots carry the Linux time domain, userspace slots the monotonic domain",
-     "passed": true,
-     "detail": ""
+     "detail": "",
+     "passed": true
     },
     {
      "check": "S0/S1 sections still complete after Linux ran (immutable bare-metal sections untouched)",
-     "passed": true,
-     "detail": ""
+     "detail": "",
+     "passed": true
     },
     {
      "check": "L2 export decoded from the framebuffer screens and verified",
-     "passed": true,
      "detail": {
-      "frames": 28,
       "checkpoint": "linux-export",
-      "duplicates": 56
-     }
+      "duplicates": 54,
+      "frames": 27
+     },
+     "passed": true
     },
     {
      "check": "export carries RECD, OBSV, LXMM, KLOG, IOMM and FDT_ sections with valid CRCs",
-     "passed": true,
      "detail": {
-      "RECD": {
-       "length": 18688,
-       "crc_ok": true
-      },
-      "OBSV": {
-       "length": 1858,
-       "crc_ok": true
-      },
-      "LXMM": {
-       "length": 4920,
-       "crc_ok": true
-      },
-      "KLOG": {
-       "length": 5120,
-       "crc_ok": true
+      "FDT_": {
+       "crc_ok": true,
+       "length": 16384
       },
       "IOMM": {
-       "length": 159,
-       "crc_ok": true
+       "crc_ok": true,
+       "length": 159
       },
-      "FDT_": {
-       "length": 16384,
-       "crc_ok": true
+      "KLOG": {
+       "crc_ok": true,
+       "length": 5120
+      },
+      "LXMM": {
+       "crc_ok": true,
+       "length": 4920
+      },
+      "OBSV": {
+       "crc_ok": true,
+       "length": 1858
+      },
+      "RECD": {
+       "crc_ok": true,
+       "length": 18688
       }
-     }
+     },
+     "passed": true
     },
     {
      "check": "exported record validated by userspace (CP9 and CP10a present, Linux build matches)",
-     "passed": true,
      "detail": {
       "record.dt_node": "present",
-      "record.state": "valid",
       "record.linux_build_expected": "l3-1c70d1e532283",
-      "record.linux_build_matches": "yes"
-     }
+      "record.linux_build_matches": "yes",
+      "record.state": "valid"
+     },
+     "passed": true
     },
     {
      "check": "Linux-stage register rows reported unsupported (generic machine) or unsafe (driver-owned), never substituted",
-     "passed": true,
      "detail": [
       "ok",
       "unsafe-at-stage",
       "unsupported"
-     ]
+     ],
+     "passed": true
     }
    ],
+   "elapsed_seconds": 117.9,
+   "export_screens": 82,
    "init_lines": [
     "pre-Linux record at 0x6fd2c000: valid",
     "record expects Linux l3-1c70d1e532283 - matches the running kernel",
-    "ATM7039S-HEARTBEAT 1 up 10.29 s timer-irqs 126 advancing",
-    "ATM7039S-HEARTBEAT 2 up 20.30 s timer-irqs 224 advancing",
-    "ATM7039S-HEARTBEAT 3 up 30.32 s timer-irqs 319 advancing",
+    "ATM7039S-HEARTBEAT 1 up 10.26 s timer-irqs 123 advancing",
+    "ATM7039S-HEARTBEAT 2 up 20.27 s timer-irqs 219 advancing",
+    "ATM7039S-HEARTBEAT 3 up 30.28 s timer-irqs 315 advancing",
     "diagnostic export: 47268 bytes, 6 sections",
-    "export: 28 QR frames x 3 cycles (about 76 s); film the screen",
-    "export: complete (79149 ms); termination follows regardless of decoding",
+    "export: 27 QR frames x 3 cycles (about 73 s); film the screen",
+    "export: complete (76488 ms); termination follows regardless of decoding",
     "wer-off. ATM7039S-SIMULATED-POWER-DOWN-REACHED"
    ],
    "kernel_log_tail": [
-    "[    0.178720] Kernel memory protection not selected by kernel config.",
-    "[    0.179981] Run /init as init process",
-    "[    0.181451]   with arguments:",
-    "[    0.182702]     /init",
-    "[    0.183895]   with environment:",
-    "[    0.185013]     HOME=/",
-    "[    0.186084]     TERM=linux",
-    "[    0.187333]     allenS500=1",
-    "[    0.188345]     boot_dev=sd2",
-    "[    0.216090] atm7039s-init: ATM7039S-USERSPACE-OK (CP9) profile L2 build i3-c1b55ae2825f1",
-    "[  119.531435] atm7039s-init: CP11 power-down sequence initiated",
-    "[  119.535544] atm7039s-init: SIMULATED power-down reached (generic emulation, not a power-off)"
-   ]
+    "[    0.153168] Kernel memory protection not selected by kernel config.",
+    "[    0.154364] Run /init as init process",
+    "[    0.155528]   with arguments:",
+    "[    0.156646]     /init",
+    "[    0.157893]   with environment:",
+    "[    0.158949]     HOME=/",
+    "[    0.159945]     TERM=linux",
+    "[    0.160916]     allenS500=1",
+    "[    0.161858]     boot_dev=sd2",
+    "[    0.191190] atm7039s-init: ATM7039S-USERSPACE-OK (CP9) profile L2 build i3-c1b55ae2825f1",
+    "[  116.832788] atm7039s-init: CP11 power-down sequence initiated",
+    "[  116.842385] atm7039s-init: SIMULATED power-down reached (generic emulation, not a power-off)"
+   ],
+   "outcome": "simulated-power-down-reached",
+   "qemu": "QEMU emulator version 8.2.2 (Debian 1:8.2.2+ds-0ubuntu1.18)",
+   "result": "PASS"
   },
   "L2-corrupt-record": {
-   "result": "PASS",
-   "outcome": "simulated-power-down-reached",
-   "elapsed_seconds": 117.9,
-   "qemu": "QEMU emulator version 8.2.2 (Debian 1:8.2.2+ds-0ubuntu1.18)",
-   "export_screens": 81,
    "checks": [
     {
      "check": "kernel log decoded from guest RAM",
-     "passed": true,
-     "detail": ""
+     "detail": "",
+     "passed": true
     },
     {
      "check": "kernel version string carries the build identity #l3-1c70d1e532283",
-     "passed": true,
-     "detail": ""
+     "detail": "",
+     "passed": true
     },
     {
      "check": "kernel ran /init",
-     "passed": true,
-     "detail": ""
+     "detail": "",
+     "passed": true
     },
     {
      "check": "no kernel panic, oops or BUG",
-     "passed": true,
-     "detail": ""
+     "detail": "",
+     "passed": true
     },
     {
      "check": "no CPU-count WARNING (CPU0-only device tree)",
-     "passed": true,
-     "detail": []
+     "detail": [],
+     "passed": true
     },
     {
      "check": "/init CP9 record with profile L2 and build i3-c1b55ae2825f1",
-     "passed": true,
-     "detail": ""
+     "detail": "",
+     "passed": true
     },
     {
      "check": "heartbeats with advancing timer interrupts",
-     "passed": true,
      "detail": [
-      "ATM7039S-HEARTBEAT 1 up 10.29 s timer-irqs 126 advancing",
-      "ATM7039S-HEARTBEAT 2 up 20.30 s timer-irqs 222 advancing",
-      "ATM7039S-HEARTBEAT 3 up 30.31 s timer-irqs 318 advancing"
-     ]
+      "ATM7039S-HEARTBEAT 1 up 10.36 s timer-irqs 133 advancing",
+      "ATM7039S-HEARTBEAT 2 up 20.37 s timer-irqs 231 advancing",
+      "ATM7039S-HEARTBEAT 3 up 30.39 s timer-irqs 327 advancing"
+     ],
+     "passed": true
     },
     {
      "check": "SIMULATED backend selected on the generic machine",
-     "passed": true,
-     "detail": ""
+     "detail": "",
+     "passed": true
     },
     {
      "check": "termination ran to the simulated power-down after exactly three PMIC writes (not a power-off)",
-     "passed": true,
-     "detail": "simulated-power-down-reached"
+     "detail": "simulated-power-down-reached",
+     "passed": true
     },
     {
      "check": "instrumented kernel found the checkpoint node",
-     "passed": true,
      "detail": [
       "[    0.000000] atm7039s-cp: diagnostic record at 0x6fd2c000 invalid; record slots disabled",
       "[    0.000000] atm7039s-cp: boot checkpoints: markers on, record off"
-     ]
+     ],
+     "passed": true
     },
     {
      "check": "kernel refused the corrupted record (no slot written)",
-     "passed": true,
-     "detail": ""
+     "detail": "",
+     "passed": true
     },
     {
      "check": "/init reported the record invalid and continued",
-     "passed": true,
-     "detail": ""
+     "detail": "",
+     "passed": true
     },
     {
      "check": "export still produced and termination still attempted (optional diagnostics isolated)",
-     "passed": true,
-     "detail": "simulated-power-down-reached"
+     "detail": "simulated-power-down-reached",
+     "passed": true
     }
    ],
+   "elapsed_seconds": 117.9,
+   "export_screens": 83,
    "init_lines": [
     "pre-Linux record at 0x6fd2c000: invalid or absent (header/CRC)",
-    "ATM7039S-HEARTBEAT 1 up 10.29 s timer-irqs 126 advancing",
-    "ATM7039S-HEARTBEAT 2 up 20.30 s timer-irqs 222 advancing",
-    "ATM7039S-HEARTBEAT 3 up 30.31 s timer-irqs 318 advancing",
+    "ATM7039S-HEARTBEAT 1 up 10.36 s timer-irqs 133 advancing",
+    "ATM7039S-HEARTBEAT 2 up 20.37 s timer-irqs 231 advancing",
+    "ATM7039S-HEARTBEAT 3 up 30.39 s timer-irqs 327 advancing",
     "diagnostic export: 47312 bytes, 6 sections",
     "export: 27 QR frames x 3 cycles (about 73 s); film the screen",
-    "export: complete (76446 ms); termination follows regardless of decoding",
+    "export: complete (76407 ms); termination follows regardless of decoding",
     "wer-off. ATM7039S-SIMULATED-POWER-DOWN-REACHED"
    ],
    "kernel_log_tail": [
-    "[    0.179963] Kernel memory protection not selected by kernel config.",
-    "[    0.181189] Run /init as init process",
-    "[    0.182336]   with arguments:",
-    "[    0.183651]     /init",
-    "[    0.184739]   with environment:",
-    "[    0.185819]     HOME=/",
-    "[    0.186874]     TERM=linux",
-    "[    0.187855]     allenS500=1",
-    "[    0.188813]     boot_dev=sd2",
-    "[    0.217854] atm7039s-init: ATM7039S-USERSPACE-OK (CP9) profile L2 build i3-c1b55ae2825f1",
-    "[  116.816811] atm7039s-init: CP11 power-down sequence initiated",
-    "[  116.820717] atm7039s-init: SIMULATED power-down reached (generic emulation, not a power-off)"
-   ]
+    "[    0.250911] Kernel memory protection not selected by kernel config.",
+    "[    0.252169] Run /init as init process",
+    "[    0.253359]   with arguments:",
+    "[    0.254544]     /init",
+    "[    0.255710]   with environment:",
+    "[    0.256817]     HOME=/",
+    "[    0.257867]     TERM=linux",
+    "[    0.259127]     allenS500=1",
+    "[    0.260140]     boot_dev=sd2",
+    "[    0.287304] atm7039s-init: ATM7039S-USERSPACE-OK (CP9) profile L2 build i3-c1b55ae2825f1",
+    "[  116.852642] atm7039s-init: CP11 power-down sequence initiated",
+    "[  116.856820] atm7039s-init: SIMULATED power-down reached (generic emulation, not a power-off)"
+   ],
+   "outcome": "simulated-power-down-reached",
+   "qemu": "QEMU emulator version 8.2.2 (Debian 1:8.2.2+ds-0ubuntu1.18)",
+   "result": "PASS"
   }
  },
+ "classification": "generic ARM emulation (QEMU vexpress-a9, separate device tree, ARM global timer, simulated PMIC termination backend, injected record from the isolated recovery stage); NOT ATM7039S hardware validation, NOT an ATM7039S boot and NOT a power-off",
+ "command": "python tools/part3_generic_emulation.py",
+ "device_tree": "linux/emulation/qemu-vexpress-a9-part3.dts",
+ "id": "atm7039s-part3-generic-emulation",
  "l2_export": {
-  "sha256": "8a228f2d1a82a3adb61e417731ee4e81c6d90eba44a3bac2b5f269bfe15e8b24",
   "init_build": "i3-c1b55ae2825f1",
-  "sections": {
-   "RECD": {
-    "length": 18688,
-    "crc_ok": true
-   },
-   "OBSV": {
-    "length": 1858,
-    "crc_ok": true
-   },
-   "LXMM": {
-    "length": 4920,
-    "crc_ok": true
-   },
-   "KLOG": {
-    "length": 5120,
-    "crc_ok": true
-   },
-   "IOMM": {
-    "length": 159,
-    "crc_ok": true
-   },
-   "FDT_": {
-    "length": 16384,
-    "crc_ok": true
-   }
+  "observations": {
+   "S3.clockevent": "arm_global_timer",
+   "S3.clocksource": "arm_global_timer",
+   "S3.consoles": "tty0                 -WU (EC  p  )    4:1",
+   "S3.fb0.name": "simple",
+   "S3.kernel.cmdline": "console=ttyS3 console=tty0 clk_ignore_unused rdinit=/init loglevel=8 panic=0 androidboot.dvfslevel=0x705x allenS500=1 androidboot.bootdev=sd boot_dev=sd2",
+   "S3.kernel.version": "Linux version 6.12.0-atm7039s-l1 (atm7039s@reproducible) (Ubuntu clang version 18.1.3 (1ubuntu1), Ubuntu LLD 18.1.3) #l3-1c70d1e532283 Sun Nov 17 22:15:08 UTC 2024",
+   "S3.monotonic_ms": "251",
+   "S3.timer_irqs": "26",
+   "S3.uptime": "0.25 0.00",
+   "S4.monotonic_ms": "30285",
+   "S4.timer_irqs": "315",
+   "S4.uptime": "30.28 29.92",
+   "backend": "SIMULATED",
+   "collection_ms": "30113",
+   "init.build": "i3-c1b55ae2825f1",
+   "kernel.build": "l3-1c70d1e532283",
+   "record.dt_node": "present",
+   "record.linux_build_expected": "l3-1c70d1e532283",
+   "record.linux_build_matches": "yes",
+   "record.state": "valid"
   },
   "record_checkpoints": [
    "R0 recovery stage entered",
@@ -502,28 +497,33 @@
    "CP9 Linux userspace entered",
    "CP10a pre-Linux record validated by userspace"
   ],
-  "observations": {
-   "record.dt_node": "present",
-   "record.state": "valid",
-   "init.build": "i3-c1b55ae2825f1",
-   "kernel.build": "l3-1c70d1e532283",
-   "backend": "SIMULATED",
-   "record.linux_build_expected": "l3-1c70d1e532283",
-   "record.linux_build_matches": "yes",
-   "S3.kernel.version": "Linux version 6.12.0-atm7039s-l1 (atm7039s@reproducible) (Ubuntu clang version 18.1.3 (1ubuntu1), Ubuntu LLD 18.1.3) #l3-1c70d1e532283 Sun Nov 17 22:15:08 UTC 2024",
-   "S3.kernel.cmdline": "console=ttyS3 console=tty0 clk_ignore_unused rdinit=/init loglevel=8 panic=0 androidboot.dvfslevel=0x705x allenS500=1 androidboot.bootdev=sd boot_dev=sd2",
-   "S3.clocksource": "arm_global_timer",
-   "S3.clockevent": "arm_global_timer",
-   "S3.fb0.name": "simple",
-   "S3.consoles": "tty0                 -WU (EC  p  )    4:1",
-   "S3.uptime": "0.28 0.00",
-   "S3.monotonic_ms": "281",
-   "S3.timer_irqs": "29",
-   "S4.uptime": "30.32 29.93",
-   "S4.monotonic_ms": "30321",
-   "S4.timer_irqs": "320",
-   "collection_ms": "30124"
-  }
+  "sections": {
+   "FDT_": {
+    "crc_ok": true,
+    "length": 16384
+   },
+   "IOMM": {
+    "crc_ok": true,
+    "length": 159
+   },
+   "KLOG": {
+    "crc_ok": true,
+    "length": 5120
+   },
+   "LXMM": {
+    "crc_ok": true,
+    "length": 4920
+   },
+   "OBSV": {
+    "crc_ok": true,
+    "length": 1858
+   },
+   "RECD": {
+    "crc_ok": true,
+    "length": 18688
+   }
+  },
+  "sha256": "67f322a689f7df3d38471b2a5069420667aa78b9b339de23201f982e802970b1"
  },
- "all_passed": true
+ "schema_version": 1
 }

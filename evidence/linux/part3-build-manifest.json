@@ -3,7 +3,7 @@
   "rule": "Part 4 approval names one profile and one exact uImage SHA-256 in baremetal/recovery/approvals.json; a generic marker never authorises a profile and a rebuilt image with a different hash is not approved",
   "status": "NOT APPROVED FOR PHYSICAL EXECUTION"
  },
- "build_identity": "p3-226ec2c1b4dfa",
+ "build_identity": "p3-2a1a244fb5f8d",
  "dtbs": {
   "L0": {
    "sha256": "790d968c1ce3d844cf581e4f0a7c4dc34c8d6aafa4a0252f5f65e64655ae2e0b",
@@ -108,8 +108,8 @@
      "size": 206
     },
     "uImage": {
-     "sha256": "e9d3032e90ccf60c56aa4c1868e74bfad50adbefdfd057911906fb94e5d072e8",
-     "size": 42368
+     "sha256": "2d211b0a745fb239ff772ba701a50b198abec318db953fcc9d3fc3babf623c46",
+     "size": 42752
     }
    },
    "built": true,
@@ -122,27 +122,27 @@
     "header": {
      "arch": 2,
      "compression": 0,
-     "data_crc": 4207435282,
+     "data_crc": 2007847585,
      "data_crc_ok": true,
      "entry": 32768,
-     "header_crc": 1608854618,
+     "header_crc": 1758090717,
      "header_crc_ok": true,
      "load": 32768,
      "magic": 654645590,
      "magic_ok": true,
      "name": "ATM7039S part3 R",
      "os": 5,
-     "size": 42304,
+     "size": 42688,
      "time": 0,
      "total_length_ok": true,
      "type": 2
     },
-    "image_sha256": "e9d3032e90ccf60c56aa4c1868e74bfad50adbefdfd057911906fb94e5d072e8",
-    "image_size": 42368,
+    "image_sha256": "2d211b0a745fb239ff772ba701a50b198abec318db953fcc9d3fc3babf623c46",
+    "image_size": 42752,
     "payload": null,
     "profile": "R",
-    "stage_sha256_patched": "a547f4f8c86f9be28c266d0c543ace452957f3f8862917cdc536e42b5bd3fd4b",
-    "stage_size": 42304
+    "stage_sha256_patched": "0afb2b3e00266d4dd96b1b01c949b5cd9cc90e295121793504542f5cd0bbc806",
+    "stage_size": 42688
    },
    "design": {
     "components": [
@@ -199,9 +199,9 @@
    "name": "Recovery qualification",
    "physical_execution": "NOT APPROVED",
    "purpose": "Qualify the recovery mechanism alone: screen, countdown, default power-down, rejection of held/stale input, the inert payload (a deliberate halt standing for an unsuccessful boot) and the return to recovery after a PMIC long-press reset.",
-   "recovery_build": "r3-6cd751ab4b584",
+   "recovery_build": "r3-072b7b9f1b82a",
    "stage_profile": "R",
-   "stage_sha256": "cfc796304552f349880950ea189f05b23bc9ca055ff88318cfd836e696148f9d",
+   "stage_sha256": "0b39fc1ee73471e28e2d38c5a758c41c742b72891e35f579e0f2a44c1efd4565",
    "status": "implemented; offline validated (isolated and firmware-backed); awaiting physical qualification (Part 4 experiment A)"
   },
   {
@@ -219,7 +219,7 @@
      "size": 206
     },
     "uImage": {
-     "sha256": "18ecd82df20126dc443c3d46703377b6d1bd0a66ca6e08faaa83ede95af8412a",
+     "sha256": "a7434c63e2982421f8b8d72310db2ad9da5525a1f4d87f4dcea01517468180df",
      "size": 1109832
     }
    },
@@ -233,10 +233,10 @@
     "header": {
      "arch": 2,
      "compression": 0,
-     "data_crc": 2773376851,
+     "data_crc": 3711229673,
      "data_crc_ok": true,
      "entry": 32768,
-     "header_crc": 2807338107,
+     "header_crc": 1207100903,
      "header_crc_ok": true,
      "load": 32768,
      "magic": 654645590,
@@ -248,7 +248,7 @@
      "total_length_ok": true,
      "type": 2
     },
-    "image_sha256": "18ecd82df20126dc443c3d46703377b6d1bd0a66ca6e08faaa83ede95af8412a",
+    "image_sha256": "a7434c63e2982421f8b8d72310db2ad9da5525a1f4d87f4dcea01517468180df",
     "image_size": 1109832,
     "payload": {
      "address": "0x14000",
@@ -257,13 +257,13 @@
      "kind": "zImage",
      "linux_build": "l2-2fcc3f8ea0bac",
      "offset": "0xc000",
-     "padding": 3984,
+     "padding": 3600,
      "sha256": "f38157ee29f97d217123515d06b9f440898d618fc2239474df15a2c1c7ed8f98",
      "size": 1060616
     },
     "profile": "L0",
-    "stage_sha256_patched": "0452ed672918170d4643869264db6d9bf65de55b47d116315f6dbe05fa8db79d",
-    "stage_size": 45168
+    "stage_sha256_patched": "21e74b72ffc0cfdb928618a663af60f8a26a4245d99597a0443619b353727553",
+    "stage_size": 45552
    },
    "design": {
     "components": [
@@ -341,9 +341,9 @@
    "name": "Minimal Linux experiment",
    "physical_execution": "NOT APPROVED",
    "purpose": "First physical modern Linux boot: does the UNCHANGED Part 2 kernel reach its console and userspace on the ATM7039S, and does the reviewed termination power it off?",
-   "recovery_build": "r3-6cd751ab4b584",
+   "recovery_build": "r3-072b7b9f1b82a",
    "stage_profile": "L0",
-   "stage_sha256": "f1baaeb610a3e9f19db9d5a0350f662f2167d3fbf7daf37f2175c04802dc9c22",
+   "stage_sha256": "4970ee4fa9bb722858bcc39ac65811589d63026a23817e69061b8d8cca0f878e",
    "status": "implemented; offline validated; awaiting recovery qualification and owner approval (Part 4 experiment B)"
   },
   {
@@ -361,7 +361,7 @@
      "size": 206
     },
     "uImage": {
-     "sha256": "91b7f79fcf2e1c61174112d4b9d7a0b37b79029de8759c88dfe4ed0d52fb5108",
+     "sha256": "0cea32bed0d8bf1041ad79cde6c0578078661daebfc352c364e1a6dff739c176",
      "size": 1110528
     }
    },
@@ -375,10 +375,10 @@
     "header": {
      "arch": 2,
      "compression": 0,
-     "data_crc": 1132994411,
+     "data_crc": 2280794046,
      "data_crc_ok": true,
      "entry": 32768,
-     "header_crc": 1041154729,
+     "header_crc": 2501763297,
      "header_crc_ok": true,
      "load": 32768,
      "magic": 654645590,
@@ -390,7 +390,7 @@
      "total_length_ok": true,
      "type": 2
     },
-    "image_sha256": "91b7f79fcf2e1c61174112d4b9d7a0b37b79029de8759c88dfe4ed0d52fb5108",
+    "image_sha256": "0cea32bed0d8bf1041ad79cde6c0578078661daebfc352c364e1a6dff739c176",
     "image_size": 1110528,
     "payload": {
      "address": "0x14000",
@@ -399,13 +399,13 @@
      "kind": "zImage",
      "linux_build": "l3-1c70d1e532283",
      "offset": "0xc000",
-     "padding": 3984,
+     "padding": 3600,
      "sha256": "9cb06d9cf4ec547e027485b7abacfaa565bdf1b70bcc3283e5945fb11db9be7f",
      "size": 1061312
     },
     "profile": "L1",
-    "stage_sha256_patched": "3f194258129f4ffe91f48c94aeb9d5088bf6d72120f41b56f0158929a4267d85",
-    "stage_size": 45168
+    "stage_sha256_patched": "79476840c8e2c1eeda948b26afcefd2992fd94eaa93dd4655404c52c9d72f71d",
+    "stage_size": 45552
    },
    "design": {
     "components": [
@@ -483,9 +483,9 @@
    "name": "Instrumented Linux experiment",
    "physical_execution": "NOT APPROVED",
    "purpose": "Locate an unsuccessful boot that the framebuffer console cannot explain: visible markers and (L2) record slots for CP4-CP8.",
-   "recovery_build": "r3-6cd751ab4b584",
+   "recovery_build": "r3-072b7b9f1b82a",
    "stage_profile": "L1",
-   "stage_sha256": "5514a8f782a946e86896de4cc066c19e0a1231db7c984b60ab3c6701c6a24593",
+   "stage_sha256": "f1eb662c3854eaabf52b347730ea9d5e98982886180f4c3b6af26dddb92a2949",
    "status": "implemented; offline validated (firmware-backed to init_IRQ, generic emulation); use only if L0 hangs before the console or for confirmation (Part 4 experiment C)"
   },
   {
@@ -503,7 +503,7 @@
      "size": 206
     },
     "uImage": {
-     "sha256": "98ab9f2c106c151093435d6ac8f1280a9c61d7a92a33e8c08fab3564f6fac05b",
+     "sha256": "ae3419e61eb529feb59af3c0c0c36ff4044cdacd563b7022221b6a15bcdde290",
      "size": 1131008
     }
    },
@@ -517,10 +517,10 @@
     "header": {
      "arch": 2,
      "compression": 0,
-     "data_crc": 69380149,
+     "data_crc": 2803837268,
      "data_crc_ok": true,
      "entry": 32768,
-     "header_crc": 3629959788,
+     "header_crc": 3745470413,
      "header_crc_ok": true,
      "load": 32768,
      "magic": 654645590,
@@ -532,7 +532,7 @@
      "total_length_ok": true,
      "type": 2
     },
-    "image_sha256": "98ab9f2c106c151093435d6ac8f1280a9c61d7a92a33e8c08fab3564f6fac05b",
+    "image_sha256": "ae3419e61eb529feb59af3c0c0c36ff4044cdacd563b7022221b6a15bcdde290",
     "image_size": 1131008,
     "payload": {
      "address": "0x19000",
@@ -541,13 +541,13 @@
      "kind": "zImage",
      "linux_build": "l3-1c70d1e532283",
      "offset": "0x11000",
-     "padding": 1352,
+     "padding": 992,
      "sha256": "9cb06d9cf4ec547e027485b7abacfaa565bdf1b70bcc3283e5945fb11db9be7f",
      "size": 1061312
     },
     "profile": "L2",
-    "stage_sha256_patched": "542221dc3ba1f244a8505d74bbd727314f9e7da15bf71471e6091a6f543e4de3",
-    "stage_size": 68280
+    "stage_sha256_patched": "781f46de4ab98f928c35b1199afe4a8823f787760f7a05af743264b0bd0e4d39",
+    "stage_size": 68640
    },
    "design": {
     "components": [
@@ -633,9 +633,9 @@
    "name": "Unified diagnostic experiment",
    "physical_execution": "NOT APPROVED",
    "purpose": "Compare emulated, physical pre-Linux and physical Linux hardware state: S0/S1 snapshots by the recovery stage, Linux checkpoints and observations, optical export, automatic termination.",
-   "recovery_build": "r3-6cd751ab4b584",
+   "recovery_build": "r3-072b7b9f1b82a",
    "stage_profile": "L2",
-   "stage_sha256": "b3d0fa3f77e937ca9e8ee1b173a4e302cd6c2b07b5952e2b777c75be5a4033b4",
+   "stage_sha256": "bd9b2fda82f7491a8f040aa4240f4fbf96e3339d4d5bebb8fa12abd769e56c40",
    "status": "implemented; offline validated (isolated, firmware-backed to init_IRQ, generic emulation with an injected record); deferred to Part 4 experiment D"
   },
   {
@@ -653,7 +653,7 @@
      "size": 206
     },
     "uImage": {
-     "sha256": "ad78d5ee0ee1930a365c6dd3e18a81c939692806604e828929a2582a4e9dcab4",
+     "sha256": "6201ceeca9bda373bc873cac9cf2ea4eb8151cb221718820e5e7f571b31adec9",
      "size": 1109832
     }
    },
@@ -667,10 +667,10 @@
     "header": {
      "arch": 2,
      "compression": 0,
-     "data_crc": 2773376851,
+     "data_crc": 3711229673,
      "data_crc_ok": true,
      "entry": 32768,
-     "header_crc": 635572477,
+     "header_crc": 3309592929,
      "header_crc_ok": true,
      "load": 32768,
      "magic": 654645590,
@@ -682,7 +682,7 @@
      "total_length_ok": true,
      "type": 2
     },
-    "image_sha256": "ad78d5ee0ee1930a365c6dd3e18a81c939692806604e828929a2582a4e9dcab4",
+    "image_sha256": "6201ceeca9bda373bc873cac9cf2ea4eb8151cb221718820e5e7f571b31adec9",
     "image_size": 1109832,
     "payload": {
      "address": "0x14000",
@@ -691,13 +691,13 @@
      "kind": "zImage",
      "linux_build": "l2-2fcc3f8ea0bac",
      "offset": "0xc000",
-     "padding": 3984,
+     "padding": 3600,
      "sha256": "f38157ee29f97d217123515d06b9f440898d618fc2239474df15a2c1c7ed8f98",
      "size": 1060616
     },
     "profile": "L0",
-    "stage_sha256_patched": "0452ed672918170d4643869264db6d9bf65de55b47d116315f6dbe05fa8db79d",
-    "stage_size": 45168
+    "stage_sha256_patched": "21e74b72ffc0cfdb928618a663af60f8a26a4245d99597a0443619b353727553",
+    "stage_size": 45552
    },
    "design": {
     "components": [
@@ -736,9 +736,9 @@
    "name": "Control: recovery stage + unchanged Part 2 image set",
    "physical_execution": "NOT APPROVED",
    "purpose": "Offline control isolating the recovery stage: same zImage, ramdisk and DTB as B, so the Linux-side execution must equal the direct boot exactly.",
-   "recovery_build": "r3-6cd751ab4b584",
+   "recovery_build": "r3-072b7b9f1b82a",
    "stage_profile": "L0",
-   "stage_sha256": "f1baaeb610a3e9f19db9d5a0350f662f2167d3fbf7daf37f2175c04802dc9c22",
+   "stage_sha256": "4970ee4fa9bb722858bcc39ac65811589d63026a23817e69061b8d8cca0f878e",
    "status": "offline control only; never for physical execution"
   },
   {
@@ -756,7 +756,7 @@
      "size": 206
     },
     "uImage": {
-     "sha256": "829d843e251bb78cb564c217ac3c7413973118c5f8a6a468af2938af4b8d9d83",
+     "sha256": "f2427747cd28cb953b1bac9a0337551f358afa0d6589d88e389fa99db43a3b1d",
      "size": 1109832
     }
    },
@@ -770,10 +770,10 @@
     "header": {
      "arch": 2,
      "compression": 0,
-     "data_crc": 2773376851,
+     "data_crc": 3711229673,
      "data_crc_ok": true,
      "entry": 32768,
-     "header_crc": 635572477,
+     "header_crc": 3309592929,
      "header_crc_ok": true,
      "load": 32768,
      "magic": 654645590,
@@ -785,7 +785,7 @@
      "total_length_ok": true,
      "type": 2
     },
-    "image_sha256": "829d843e251bb78cb564c217ac3c7413973118c5f8a6a468af2938af4b8d9d83",
+    "image_sha256": "f2427747cd28cb953b1bac9a0337551f358afa0d6589d88e389fa99db43a3b1d",
     "image_size": 1109832,
     "note": "byte flipped at zImage+0x4000; uImage CRCs recomputed so the original U-Boot accepts it",
     "payload": {
@@ -795,13 +795,13 @@
      "kind": "zImage",
      "linux_build": "l2-2fcc3f8ea0bac",
      "offset": "0xc000",
-     "padding": 3984,
+     "padding": 3600,
      "sha256": "f38157ee29f97d217123515d06b9f440898d618fc2239474df15a2c1c7ed8f98",
      "size": 1060616
     },
     "profile": "L0",
-    "stage_sha256_patched": "0452ed672918170d4643869264db6d9bf65de55b47d116315f6dbe05fa8db79d",
-    "stage_size": 45168
+    "stage_sha256_patched": "21e74b72ffc0cfdb928618a663af60f8a26a4245d99597a0443619b353727553",
+    "stage_size": 45552
    },
    "design": {
     "id": "L0-corrupt-kernel",
@@ -835,9 +835,9 @@
    "name": "Negative control: corrupted embedded kernel",
    "physical_execution": "NOT APPROVED",
    "purpose": "U-Boot accepts the image (CRCs recomputed) but the recovery stage must refuse to launch it.",
-   "recovery_build": "r3-6cd751ab4b584",
+   "recovery_build": "r3-072b7b9f1b82a",
    "stage_profile": "L0",
-   "stage_sha256": "f1baaeb610a3e9f19db9d5a0350f662f2167d3fbf7daf37f2175c04802dc9c22",
+   "stage_sha256": "4970ee4fa9bb722858bcc39ac65811589d63026a23817e69061b8d8cca0f878e",
    "status": "offline negative control only"
   }
  ],
@@ -852,23 +852,23 @@
   }
  },
  "recovery": {
-  "build_identity": "r3-6cd751ab4b584",
+  "build_identity": "r3-072b7b9f1b82a",
   "stages": {
    "L0": {
-    "sha256": "f1baaeb610a3e9f19db9d5a0350f662f2167d3fbf7daf37f2175c04802dc9c22",
-    "size": 45168
+    "sha256": "4970ee4fa9bb722858bcc39ac65811589d63026a23817e69061b8d8cca0f878e",
+    "size": 45552
    },
    "L1": {
-    "sha256": "5514a8f782a946e86896de4cc066c19e0a1231db7c984b60ab3c6701c6a24593",
-    "size": 45168
+    "sha256": "f1eb662c3854eaabf52b347730ea9d5e98982886180f4c3b6af26dddb92a2949",
+    "size": 45552
    },
    "L2": {
-    "sha256": "b3d0fa3f77e937ca9e8ee1b173a4e302cd6c2b07b5952e2b777c75be5a4033b4",
-    "size": 68280
+    "sha256": "bd9b2fda82f7491a8f040aa4240f4fbf96e3339d4d5bebb8fa12abd769e56c40",
+    "size": 68640
    },
    "R": {
-    "sha256": "cfc796304552f349880950ea189f05b23bc9ca055ff88318cfd836e696148f9d",
-    "size": 42304
+    "sha256": "0b39fc1ee73471e28e2d38c5a758c41c742b72891e35f579e0f2a44c1efd4565",
+    "size": 42688
    }
   },
   "timeout_ms": 15000
@@ -899,7 +899,7 @@
   "build_identity": "l2-2fcc3f8ea0bac"
  },
  "repository": {
-  "revision": "f29aa1a89d10540199f35436c6aa41b64e94ca61"
+  "revision": "fcc4bf3b5f0161cfd3e1ff2f9c60767e7d61f97a"
  },
  "schema_version": 1,
  "toolchain_note": "built with the Part 2 pinned toolchain (linux/build-lock.json): Ubuntu clang/LLD/LLVM 18.1.3, dtc 1.7.0",

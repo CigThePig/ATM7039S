@@ -350,10 +350,26 @@ NORETURN void diag_assert_fail(const char *file, int line_no)
 }
 
 /* --------------------------------------------------------------------------------------- shutdown path */
+/* The power-key register is read only from the identified PMIC (the loader's own check, SADDR == 0x00ca), on
+ * every path: confirmation sampling and the release wait before a power-down. */
+static bool pmic_identified(void)
+{
+    static bool checked, identified;
+    if (!checked && pmic_bus_ready()) {
+        u16 saddr = 0;
+        checked = true;
+        identified = pmic_read(0xff, &saddr) == ST_OK && saddr == 0x00ca;
+    }
+    return identified;
+}
+
 static int read_ctl2(u16 *v)
 {
-    int st = pmic_bus_ready() ? pmic_read(0x02, v) : ST_SKIP_GATE;
-    return st;
+    if (!pmic_bus_ready())
+        return ST_SKIP_GATE;
+    if (!pmic_identified())
+        return ST_SKIP_DEPENDENCY;
+    return pmic_read(0x02, v);
 }
 
 /* The diag-2 termination (main.c terminate()) with the same gates, writes, order and single attempt; the screen
@@ -542,9 +558,7 @@ static int wait_for_confirmation(void)
     int last_state = -1;
     bool last_key = false;
     u32 max_iter = (RCV_TIMEOUT_MS / POLL_MS) * 8u + 1000u;
-    /* The key register is trusted only from the identified PMIC (the loader's own check, SADDR == 0x00ca). */
-    u16 saddr = 0;
-    if (!pmic_bus_ready() || pmic_read(0xff, &saddr) != ST_OK || saddr != 0x00ca) {
+    if (!pmic_bus_ready() || !pmic_identified()) {          /* bus not ready or not the identified PMIC */
         input_events[EV_INVALID]++;
         return OUT_INPUT_FAILED;
     }

@@ -1,10 +1,5 @@
 {
- "schema_version": 1,
- "id": "atm7039s-part3-reproducibility",
- "build_identity": "p3-226ec2c1b4dfa",
- "method": "two clean builds of tools/part3_build.py: build/part3 (-j4) and build/part3-repeat (-j2, separate output directory, separate L1 kernel object directory) on the same host, Part 2 reference build and pinned source shared (the reference itself is checked against the committed Part 2 manifest by both builds); CI repeats both builds on a fresh runner (job part3-profiles)",
- "files_compared": 44,
- "identical": true,
+ "build_identity": "p3-2a1a244fb5f8d",
  "files": [
   {
    "file": "L0/boot/NOT-APPROVED-FOR-PHYSICAL-EXECUTION.txt",
@@ -33,8 +28,8 @@
   {
    "file": "L0/boot/uImage",
    "identical": true,
-   "sha256_a": "18ecd82df20126dc443c3d46703377b6d1bd0a66ca6e08faaa83ede95af8412a",
-   "sha256_b": "18ecd82df20126dc443c3d46703377b6d1bd0a66ca6e08faaa83ede95af8412a"
+   "sha256_a": "a7434c63e2982421f8b8d72310db2ad9da5525a1f4d87f4dcea01517468180df",
+   "sha256_b": "a7434c63e2982421f8b8d72310db2ad9da5525a1f4d87f4dcea01517468180df"
   },
   {
    "file": "L0-corrupt-kernel/boot/NOT-APPROVED-FOR-PHYSICAL-EXECUTION.txt",
@@ -63,8 +58,8 @@
   {
    "file": "L0-corrupt-kernel/boot/uImage",
    "identical": true,
-   "sha256_a": "829d843e251bb78cb564c217ac3c7413973118c5f8a6a468af2938af4b8d9d83",
-   "sha256_b": "829d843e251bb78cb564c217ac3c7413973118c5f8a6a468af2938af4b8d9d83"
+   "sha256_a": "f2427747cd28cb953b1bac9a0337551f358afa0d6589d88e389fa99db43a3b1d",
+   "sha256_b": "f2427747cd28cb953b1bac9a0337551f358afa0d6589d88e389fa99db43a3b1d"
   },
   {
    "file": "L0-equivalence/boot/NOT-APPROVED-FOR-PHYSICAL-EXECUTION.txt",
@@ -93,8 +88,8 @@
   {
    "file": "L0-equivalence/boot/uImage",
    "identical": true,
-   "sha256_a": "ad78d5ee0ee1930a365c6dd3e18a81c939692806604e828929a2582a4e9dcab4",
-   "sha256_b": "ad78d5ee0ee1930a365c6dd3e18a81c939692806604e828929a2582a4e9dcab4"
+   "sha256_a": "6201ceeca9bda373bc873cac9cf2ea4eb8151cb221718820e5e7f571b31adec9",
+   "sha256_b": "6201ceeca9bda373bc873cac9cf2ea4eb8151cb221718820e5e7f571b31adec9"
   },
   {
    "file": "L1/boot/NOT-APPROVED-FOR-PHYSICAL-EXECUTION.txt",
@@ -123,8 +118,8 @@
   {
    "file": "L1/boot/uImage",
    "identical": true,
-   "sha256_a": "91b7f79fcf2e1c61174112d4b9d7a0b37b79029de8759c88dfe4ed0d52fb5108",
-   "sha256_b": "91b7f79fcf2e1c61174112d4b9d7a0b37b79029de8759c88dfe4ed0d52fb5108"
+   "sha256_a": "0cea32bed0d8bf1041ad79cde6c0578078661daebfc352c364e1a6dff739c176",
+   "sha256_b": "0cea32bed0d8bf1041ad79cde6c0578078661daebfc352c364e1a6dff739c176"
   },
   {
    "file": "L2/boot/NOT-APPROVED-FOR-PHYSICAL-EXECUTION.txt",
@@ -153,8 +148,8 @@
   {
    "file": "L2/boot/uImage",
    "identical": true,
-   "sha256_a": "98ab9f2c106c151093435d6ac8f1280a9c61d7a92a33e8c08fab3564f6fac05b",
-   "sha256_b": "98ab9f2c106c151093435d6ac8f1280a9c61d7a92a33e8c08fab3564f6fac05b"
+   "sha256_a": "ae3419e61eb529feb59af3c0c0c36ff4044cdacd563b7022221b6a15bcdde290",
+   "sha256_b": "ae3419e61eb529feb59af3c0c0c36ff4044cdacd563b7022221b6a15bcdde290"
   },
   {
    "file": "R/boot/NOT-APPROVED-FOR-PHYSICAL-EXECUTION.txt",
@@ -183,8 +178,8 @@
   {
    "file": "R/boot/uImage",
    "identical": true,
-   "sha256_a": "e9d3032e90ccf60c56aa4c1868e74bfad50adbefdfd057911906fb94e5d072e8",
-   "sha256_b": "e9d3032e90ccf60c56aa4c1868e74bfad50adbefdfd057911906fb94e5d072e8"
+   "sha256_a": "2d211b0a745fb239ff772ba701a50b198abec318db953fcc9d3fc3babf623c46",
+   "sha256_b": "2d211b0a745fb239ff772ba701a50b198abec318db953fcc9d3fc3babf623c46"
   },
   {
    "file": "dts/atm7039s-rg35xx-l0.dtb",
@@ -249,26 +244,31 @@
   {
    "file": "stage/rcv-L0.bin",
    "identical": true,
-   "sha256_a": "f1baaeb610a3e9f19db9d5a0350f662f2167d3fbf7daf37f2175c04802dc9c22",
-   "sha256_b": "f1baaeb610a3e9f19db9d5a0350f662f2167d3fbf7daf37f2175c04802dc9c22"
+   "sha256_a": "4970ee4fa9bb722858bcc39ac65811589d63026a23817e69061b8d8cca0f878e",
+   "sha256_b": "4970ee4fa9bb722858bcc39ac65811589d63026a23817e69061b8d8cca0f878e"
   },
   {
    "file": "stage/rcv-L1.bin",
    "identical": true,
-   "sha256_a": "5514a8f782a946e86896de4cc066c19e0a1231db7c984b60ab3c6701c6a24593",
-   "sha256_b": "5514a8f782a946e86896de4cc066c19e0a1231db7c984b60ab3c6701c6a24593"
+   "sha256_a": "f1eb662c3854eaabf52b347730ea9d5e98982886180f4c3b6af26dddb92a2949",
+   "sha256_b": "f1eb662c3854eaabf52b347730ea9d5e98982886180f4c3b6af26dddb92a2949"
   },
   {
    "file": "stage/rcv-L2.bin",
    "identical": true,
-   "sha256_a": "b3d0fa3f77e937ca9e8ee1b173a4e302cd6c2b07b5952e2b777c75be5a4033b4",
-   "sha256_b": "b3d0fa3f77e937ca9e8ee1b173a4e302cd6c2b07b5952e2b777c75be5a4033b4"
+   "sha256_a": "bd9b2fda82f7491a8f040aa4240f4fbf96e3339d4d5bebb8fa12abd769e56c40",
+   "sha256_b": "bd9b2fda82f7491a8f040aa4240f4fbf96e3339d4d5bebb8fa12abd769e56c40"
   },
   {
    "file": "stage/rcv-R.bin",
    "identical": true,
-   "sha256_a": "cfc796304552f349880950ea189f05b23bc9ca055ff88318cfd836e696148f9d",
-   "sha256_b": "cfc796304552f349880950ea189f05b23bc9ca055ff88318cfd836e696148f9d"
+   "sha256_a": "0b39fc1ee73471e28e2d38c5a758c41c742b72891e35f579e0f2a44c1efd4565",
+   "sha256_b": "0b39fc1ee73471e28e2d38c5a758c41c742b72891e35f579e0f2a44c1efd4565"
   }
- ]
+ ],
+ "files_compared": 44,
+ "id": "atm7039s-part3-reproducibility",
+ "identical": true,
+ "method": "two clean builds of tools/part3_build.py: build/part3 (-j4) and build/part3-repeat (-j2, separate output directory, separate L1 kernel object directory) on the same host; the Part 2 reference is checked against the committed Part 2 manifest by both builds; CI repeats both builds on a fresh runner (job part3-profiles)",
+ "schema_version": 1
 }
