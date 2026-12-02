@@ -188,3 +188,61 @@ jobs:
           git -C "$RUNNER_TEMP/linux" checkout -q FETCH_HEAD
       - run: python tools/linux_kconfig_check.py resolve --linux-src "$RUNNER_TEMP/linux" --build-dir "$RUNNER_TEMP/kcfg"
       - run: ATM7039S_LINUX_SRC="$RUNNER_TEMP/linux" python -m unittest tests.test_linux_bringup -v
+
+  # PR #12 part 2: reproducible build of the experimental Linux image set (NOT approved for physical execution).
+  # Pinned Linux v6.12 source and Ubuntu 24.04 LLVM 18 toolchain (linux/build-lock.json). Two clean builds in this job
+  # are compared byte for byte, and the result is compared with the committed reference build (cross-environment
+  # reproducibility). The generic QEMU run is labelled generic ARM emulation, never ATM7039S hardware validation.
+  linux-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install the pinned toolchain
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends clang-18 lld-18 llvm-18 flex bison make bc device-tree-compiler u-boot-tools cpio qemu-system-arm
+          sudo ln -sf /usr/bin/clang-18 /usr/local/bin/clang && sudo ln -sf /usr/bin/ld.lld-18 /usr/local/bin/ld.lld
+          for t in llvm-ar llvm-nm llvm-objcopy llvm-objdump llvm-readelf llvm-strip; do sudo ln -sf /usr/bin/$t-18 /usr/local/bin/$t; done
+      - run: python -m pip install -r requirements-dev.txt -r requirements-firmware.txt
+      - run: python tools/linux_build.py toolchain
+      - name: Cache the pinned Linux source (exact commit; verified again by the build)
+        uses: actions/cache@v4
+        with:
+          path: build/cache/linux-src
+          key: linux-src-adc218676eef25575469234709c2d87185ca223a
+      - run: python tools/linux_build.py fetch
+      - name: Clean build 1
+        run: python tools/linux_build.py build --clean --out build/linux
+      - name: Clean build 2 (separate output directory)
+        run: python tools/linux_build.py build --clean --out build/linux-repeat
+      - run: python tools/linux_build.py verify --out build/linux
+      - run: python tools/linux_build.py compare build/linux build/linux-repeat --json build/linux/reproducibility-in-job.json
+      - name: Compare with the committed reference build (cross-environment reproducibility)
+        run: python tools/linux_build.py check-reference --out build/linux --json build/linux/reference-comparison.json
+      - run: ATM7039S_LINUX_BUILD=build/linux python -m unittest tests.test_linux_part2 -v
+      - name: Generic ARM emulation (QEMU vexpress-a9; NOT ATM7039S hardware validation)
+        run: python tools/linux_generic_emulation.py run --build build/linux --src build/cache/linux-src --timeout 180
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: atm7039s-linux-image-set-NOT-FOR-PHYSICAL-EXECUTION
+          retention-days: 90
+          path: |
+            build/linux/boot/
+            build/linux/manifest.json
+            build/linux/reproducibility-in-job.json
+            build/linux/reference-comparison.json
+            build/linux/logs/
+            build/linux/kernel/.config
+            build/linux/kernel/System.map
+            build/linux/kernel/vmlinux
+            build/linux/kernel/arch/arm/boot/zImage
+            build/linux/kernel/arch/arm/boot/Image
+            build/linux/kernel/arch/arm/boot/compressed/vmlinux
+            build/linux/initramfs/
+            build/linux/dts/
+            build/linux/generic-emulation/

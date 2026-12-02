@@ -1,11 +1,11 @@
 # PR #12 part 1: physical evidence reconciliation and modern Linux implementation foundation
 
-**Status: complete offline work for Part 1. No physical experiment was run or authorized. No Linux kernel has been built (Part 2) or booted (Part 4).** Evidence classes follow [AGENTS.md](../AGENTS.md): *phys* (OBS-003 capture), *exec* (original firmware instructions under the PR #10 models), *static* (disassembly), *vendor* (pinned `rg35xx-cfw/s500_kernel`), *upstream* (Linux v6.12 `adc21867`), *derived*, *hyp*.
+**Status: complete offline work for Part 1. No physical experiment was run or authorized. No Linux kernel has been built (Part 2) or booted (Part 4).** *Part 2 update: the kernel is built ([report](pr12-linux-kernel-construction.md)); one Part 1 omission was corrected there (`CONFIG_FB_DEVICE`, without which `/dev/fb0` does not exist).* Evidence classes follow [AGENTS.md](../AGENTS.md): *phys* (OBS-003 capture), *exec* (original firmware instructions under the PR #10 models), *static* (disassembly), *vendor* (pinned `rg35xx-cfw/s500_kernel`), *upstream* (Linux v6.12 `adc21867`), *derived*, *hyp*.
 
 | Part | Scope | State |
 |---|---|---|
 | 1 | Physical evidence reconciliation and Linux implementation preparation | this report |
-| 2 | Reproducible kernel, initramfs and uImage construction | not started |
+| 2 | Reproducible kernel, initramfs and uImage construction | complete: [pr12-linux-kernel-construction.md](pr12-linux-kernel-construction.md) |
 | 3 | Instrumented boot diagnostics (markers, userspace diagnostic, export, power-down) | not started |
 | 4 | Separately approved physical modern Linux boot and reconciliation | not started |
 

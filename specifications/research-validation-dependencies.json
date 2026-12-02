@@ -849,6 +849,26 @@
       ],
       "experiments": [],
       "note": "tools/linux_uboot_acceptance.py is a local firmware-backed run (fresh replay of checkpoint I, the stock command loop with /uImage, /kernel.dtb and /uEnv.txt overlaid, stop at the kernel entry); its committed summary is evidence/hardware/firmware-attribution.json (no firmware bytes). tools/linux_kconfig_check.py resolve needs a pinned Linux source checkout; tests skip it when absent and report the skip"
+    },
+    "linux-build": {
+      "description": "PR #12 part 2: reproducible construction of the experimental Linux image set (pinned v6.12 source and LLVM 18 toolchain, nolibc /init, deterministic initramfs, legacy uImage/RAM-disk images, build manifest and reproducibility comparison), artifact inspection, real-artifact memory placement, offline continuation of the firmware-backed boot into the compiled zImage and early kernel, printk ring-buffer decoding and the separately labelled generic ARM (QEMU) emulation. Uses the replay/continuation API unchanged; changes no firmware execution infrastructure or reference evidence",
+      "paths": [
+        "tools/linux_build.py",
+        "tools/initramfs.py",
+        "tools/legacy_uimage.py",
+        "tools/linux_artifacts.py",
+        "tools/linux_offline_execution.py",
+        "tools/linux_printk.py",
+        "tools/linux_generic_emulation.py",
+        "tests/test_linux_part2.py"
+      ],
+      "impact": "tooling",
+      "downstream": [],
+      "tests": [
+        "tests.test_linux_part2"
+      ],
+      "experiments": [],
+      "note": "Kernel compilation (tools/linux_build.py build), the firmware-backed suite (tools/linux_uboot_acceptance.py suite --continue-into-linux --deep) and QEMU emulation are local or CI-job runs; their committed summaries are evidence/linux/part2-*.json (no firmware bytes). Tests that need a build directory read ATM7039S_LINUX_BUILD and report a skip when it is absent"
     }
   },
   "quick_tests": [
@@ -879,7 +899,8 @@
     "tests.test_boot_memory_validation",
     "tests.test_uboot_memory",
     "tests.test_uboot_handoff",
-    "tests.test_linux_bringup"
+    "tests.test_linux_bringup",
+    "tests.test_linux_part2"
   ],
   "quick_excluded": {
     "tests.test_runtime_capture": "about 55 s; selected by capture-and-lab and by ci",

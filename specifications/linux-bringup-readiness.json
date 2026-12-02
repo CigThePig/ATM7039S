@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "id": "atm7039s-linux-bringup-readiness",
- "status": "PR #12 part 1 assessment. Offline; no physical run is authorized by it.",
+ "status": "PR #12 part 1 assessment, updated by part 2 (reports/pr12-linux-kernel-construction.md). Offline; no physical run is authorized by it.",
  "classes": ["ready", "ready-with-restrictions", "part2-adaptation", "part3-instrumentation", "separate-physical-verification", "blocks-physical-execution", "deferred-subsystem-pr", "bootloader-primarily"],
  "blocker_kinds": {
   "write_or_compile": "prevents writing or compiling the kernel",
@@ -10,6 +10,7 @@
   "physical_milestone": "prevents reaching a specific physical milestone"
  },
  "answers": {
+  "part2_result": "Done (offline): reproducible image set built from pinned inputs (build l2-5196818d8e654; two independent clean builds bit-for-bit identical); real .config, DTB, /init, initramfs and legacy images validated; memory placement measured (no estimates); the original Koriki v1.0 U-Boot accepts the real set (25/25 checks) and rejects six negative controls; continued firmware-backed execution runs the real decompressor and early kernel to init_IRQ; generic QEMU emulation reaches /init. Not a Linux boot; not ATM7039S hardware validation.",
   "can_we_begin_building": "Yes. Nothing blocks writing or compiling the kernel. The source revision, configuration fragment (Kconfig-resolved), DTS (compiled and policy-checked), command line and memory rules are specified.",
   "kernel_and_configuration": "Linux v6.12 (adc218676eef25575469234709c2d87185ca223a), ARCH=arm, ARCH_MULTI_V7 + ARCH_ACTIONS, uniprocessor (CONFIG_SMP off), zImage (gzip) in a legacy uImage at 0x8000, initramfs-only root: linux/config/atm7039s-bringup.config, checked by tools/linux_kconfig_check.py",
   "device_tree": "linux/dts/atm7039s-rg35xx.dts: memory, 4 CPUs without enable-method, GIC, Owl timer (fixed 24 MHz hosc), no-map framebuffer reservation, kinfo reservation, /chosen simple-framebuffer; nothing else. Checked by tools/linux_dt_check.py; accepted by emulated original U-Boot",
@@ -26,13 +27,15 @@
  },
  "items": [
   {"id": "R-entry", "item": "ARM entry contract", "class": "ready", "evidence": "evidence/linux/arm-entry-compliance.json"},
-  {"id": "R-dt", "item": "Minimal device tree", "class": "ready-with-restrictions", "evidence": "tools/linux_dt_check.py PASS; emulated U-Boot acceptance ACCEPTED", "restriction": "proposed compatibles actions,atm7039s and actions,atm7039s-timer are experimental, not upstream bindings"},
-  {"id": "R-config", "item": "Kernel configuration", "class": "ready", "evidence": "tools/linux_kconfig_check.py resolve PASS against v6.12 Kconfig"},
+  {"id": "R-dt", "item": "Minimal device tree", "class": "ready-with-restrictions", "evidence": "tools/linux_dt_check.py PASS; emulated U-Boot acceptance ACCEPTED", "restriction": "proposed compatibles actions,atm7039s and actions,atm7039s-timer are experimental, not upstream bindings; four CPU nodes with CONFIG_SMP=n produce a non-fatal kernel WARNING (devtree.c:131), observed in part 2 execution"},
+  {"id": "R-config", "item": "Kernel configuration", "class": "ready", "evidence": "tools/linux_kconfig_check.py resolve PASS against v6.12 Kconfig; part 2: compiled .config PASS, FB_DEVICE added (allnoconfig had disabled /dev/fb0)"},
   {"id": "R-gic", "item": "Interrupt controller", "class": "ready", "evidence": "evidence/linux/subsystem-compatibility.json gic"},
   {"id": "R-timer", "item": "Owl timer at nominal 24 MHz", "class": "ready-with-restrictions", "restriction": "frequency nominal; verify in Part 3/4", "evidence": "subsystem-compatibility owl-timer"},
   {"id": "R-fb", "item": "simplefb/fbcon on the inherited framebuffer", "class": "ready-with-restrictions", "restriction": "alpha interpretation inferred from PR #11 pixels; fbcon clears the screen", "evidence": "subsystem-compatibility simple-framebuffer"},
-  {"id": "R-mem", "item": "Memory placement", "class": "part2-adaptation", "evidence": "tools/linux_memory_layout.py PASS with planning estimates", "action": "rerun with real artifacts"},
-  {"id": "R-initramfs", "item": "Initramfs content and packaging", "class": "part2-adaptation", "evidence": "specifications/linux-bringup-contract.json boot_path"},
+  {"id": "R-mem", "item": "Memory placement", "class": "ready", "evidence": "part 2: tools/linux_memory_layout.py PASS with measured artifact sizes and the exact decompressor relocation (evidence/linux/part2-build-manifest.json); relocation address reached in firmware-backed execution (evidence/linux/part2-firmware-acceptance.json)"},
+  {"id": "R-initramfs", "item": "Initramfs content and packaging", "class": "ready", "evidence": "part 2: linux/initramfs (nolibc /init, contents.json), tools/initramfs.py check; generic emulation reaches /init (evidence/linux/part2-generic-emulation.json)"},
+  {"id": "R-image-set", "item": "Reproducible experimental image set (uImage, ramdisk.img, kernel.dtb, uEnv.txt)", "class": "ready-with-restrictions", "evidence": "evidence/linux/part2-build-manifest.json, part2-reproducibility.json, part2-firmware-acceptance.json", "restriction": "NOT approved for physical execution until PB-1 is resolved and Part 3 provides an approved procedure"},
+  {"id": "R-early-exec", "item": "Execution beyond init_IRQ (GIC, Owl timer, simplefb on the inherited scanout)", "class": "separate-physical-verification", "blocker_kind": "physical_milestone", "note": "offline firmware-backed execution stops before the first GIC access; later stages are evidenced only by generic QEMU emulation"},
   {"id": "R-markers", "item": "Pre-console checkpoint markers", "class": "part3-instrumentation", "evidence": "specifications/linux-boot-checkpoints.json"},
   {"id": "R-diag", "item": "Userspace diagnostic and optical export", "class": "part3-instrumentation"},
   {"id": "R-poweroff", "item": "Reviewed userspace PMIC power-down", "class": "part3-instrumentation", "note": "review_required in the hardware-access policy"},
@@ -48,6 +51,6 @@
   "write_or_compile": [],
   "firmware_acceptance": [],
   "physical_approval": ["PB-1", "userspace power-down review", "owner-approved test plan"],
-  "physical_milestone": ["R-timer-rate (correct timekeeping)", "R-dma (residual DMA risk)"]
+  "physical_milestone": ["R-timer-rate (correct timekeeping)", "R-dma (residual DMA risk)", "R-early-exec (GIC, timer and display after init_IRQ)"]
  }
 }

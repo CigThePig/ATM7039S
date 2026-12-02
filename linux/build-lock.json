@@ -1,0 +1,76 @@
+{
+ "schema_version": 1,
+ "id": "atm7039s-linux-part2-build-lock",
+ "status": "PR #12 part 2: every input of the experimental Linux image set. Read by tools/linux_build.py, which refuses a source that does not match and records any toolchain difference in the build manifest.",
+ "sources": {
+  "linux": {
+   "repository": "https://github.com/torvalds/linux",
+   "commit": "adc218676eef25575469234709c2d87185ca223a",
+   "tree": "ac4266ccaf1cf79e8fb22ad3e0d86deac358ffb9",
+   "describe": "v6.12",
+   "commit_time": 1731881708,
+   "acquisition": "git init; git fetch --depth 1 <repository> <commit>; git checkout FETCH_HEAD. The commit and tree object IDs are verified after checkout and the worktree must be clean.",
+   "license": "GPL-2.0 (COPYING in the source). The zImage and vmlinux are GPL-2.0 binaries of this exact public commit; the corresponding source is the pinned commit plus linux/config, linux/dts and linux/patches of this repository."
+  },
+  "userspace": {
+   "implementation": "linux/initramfs/init.c, compiled against tools/include/nolibc of the pinned Linux commit (no separate libc, no BusyBox)",
+   "rationale": "The first experiment has no input device, no UART and no storage, so an interactive shell and a utility suite have no use; a single static diagnostic /init built from the already pinned kernel source with the already pinned compiler adds no new source revision or toolchain to the reproducibility surface. nolibc is dual licensed LGPL-2.1 OR MIT.",
+   "uapi_headers": "make headers of the pinned Linux commit (O=<build>/kernel, usr/include)"
+  },
+  "patches": {
+   "directory": "linux/patches",
+   "applied": [],
+   "note": "The first image set uses unmodified upstream sources. Any future patch must be listed here with its SHA-256."
+  }
+ },
+ "toolchain": {
+  "environment": "Ubuntu 24.04 (noble), x86_64. Reference hosts: the GitHub Actions ubuntu-24.04 runner and the PR #12 part 2 development container.",
+  "apt_packages": {
+   "clang-18": "1:18.1.3-1ubuntu1",
+   "lld-18": "1:18.1.3-1ubuntu1",
+   "llvm-18": "1:18.1.3-1ubuntu1",
+   "device-tree-compiler": "1.7.0-2build1",
+   "make": "4.3-4.1build2",
+   "flex": "2.6.4-8.2build1",
+   "bison": "2:3.8.2+dfsg-1ubuntu0.24.04.1",
+   "bc": "1.07.1-3ubuntu4"
+  },
+  "identity": {
+   "clang": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+   "ld.lld": "Ubuntu LLD 18.1.3 (compatible with GNU linkers)",
+   "llvm-objcopy": "Ubuntu LLVM version 18.1.3",
+   "dtc": "Version: DTC 1.7.0",
+   "make": "GNU Make 4.3"
+  },
+  "optional": {
+   "mkimage": "u-boot-tools; only used by tests to cross-check tools/legacy_uimage.py (not a build input)",
+   "qemu-system-arm": "1:8.2.2+ds-0ubuntu1.x; only for the separately labelled generic ARM emulation (tools/linux_generic_emulation.py)"
+  }
+ },
+ "reproducibility": {
+  "environment": {
+   "ARCH": "arm",
+   "LLVM": "1",
+   "LOCALVERSION": "-atm7039s-exp",
+   "KBUILD_BUILD_USER": "atm7039s",
+   "KBUILD_BUILD_HOST": "reproducible",
+   "KBUILD_BUILD_TIMESTAMP": "Sun Nov 17 22:15:08 UTC 2024",
+   "SOURCE_DATE_EPOCH": "1731881708",
+   "LC_ALL": "C",
+   "TZ": "UTC"
+  },
+  "notes": [
+   "KBUILD_BUILD_VERSION is the build identity (the '#...' field of /proc/version), computed from the input digests before compiling",
+   "LOCALVERSION is set explicitly so scripts/setlocalversion never appends '+' depending on how the source was checked out",
+   "the timestamp is the pinned commit's committer time, not the build time",
+   "uImage headers use time 0; the initramfs uses mtime 0, uid/gid 0, sorted entries and a gzip header without name or time"
+  ]
+ },
+ "init_cflags": ["--target=armv7a-linux-gnueabihf", "-mcpu=cortex-a9", "-marm", "-mfloat-abi=hard", "-Os", "-static", "-nostdlib", "-nostdinc", "-ffreestanding", "-fno-stack-protector", "-fno-asynchronous-unwind-tables", "-fno-ident", "-fuse-ld=lld", "-Wall", "-Wextra", "-Werror", "-Wl,--build-id=none"],
+ "boot_files": {
+  "uImage": {"from": "arch/arm/boot/zImage", "profile": "kernel (-A arm -O linux -T kernel -C none -a 0x8000 -e 0x8000, time 0)"},
+  "ramdisk.img": {"from": "initramfs.cpio.gz", "profile": "ramdisk (-A arm -O linux -T ramdisk -C none -a 0 -e 0, time 0), as the original Koriki v1.0 ramdisk.img"},
+  "kernel.dtb": {"from": "linux/dts/atm7039s-rg35xx.dts", "profile": "dtc -I dts -O dtb"},
+  "uEnv.txt": {"from": "linux/boot/uEnv.txt", "profile": "copied byte for byte"}
+ }
+}

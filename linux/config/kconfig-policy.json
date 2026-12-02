@@ -33,6 +33,7 @@
   "VT_CONSOLE": "kernel console on tty0",
   "FB": "framebuffer core",
   "FB_SIMPLE": "inherited framebuffer driver",
+  "FB_DEVICE": "/dev/fb0 for the /init CP9 marker and the Part 3 userspace diagnostic (added in part 2: allnoconfig had forced it off)",
   "FRAMEBUFFER_CONSOLE": "visible kernel log",
   "FONT_8x16": "console font",
   "ARM_ERRATA_764319": "Cortex-A9 debug-register erratum workaround (all revisions)",

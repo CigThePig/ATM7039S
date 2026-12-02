@@ -1,0 +1,175 @@
+{
+ "classification": "generic ARM emulation (QEMU vexpress-a9, separate device tree, ARM global timer instead of the Owl timer, no original firmware); NOT ATM7039S hardware validation and NOT an ATM7039S boot",
+ "qemu": "QEMU emulator version 8.2.2 (Debian 1:8.2.2+ds-0ubuntu1.18)",
+ "command": "python tools/linux_generic_emulation.py run --build <build> --src <linux source> --timeout 180",
+ "build_identity": "l2-5196818d8e654",
+ "zimage_sha256": "e0c200f6a33d1347785c6516bb2b289a6c8845e7907bd4a0bcb7957ddeca3f49",
+ "initramfs_sha256": "3240e3f04f171324bf805cb4a581a5078553fca0d6d6dc4b52be8083964fab29",
+ "emulation_dtb": {
+  "source": "linux/emulation/qemu-vexpress-a9.dts",
+  "sha256": "2f9e714c712d065167e3864d1fdcf450378efbbbb41e0abf1f7e567fbf231e2c"
+ },
+ "outcome": "two-heartbeats",
+ "elapsed_seconds": 20.9,
+ "heartbeats": [
+  {
+   "n": 1,
+   "build": "l2-5196818d8e654",
+   "uptime": 10.31,
+   "irqs": 130
+  },
+  {
+   "n": 2,
+   "build": "l2-5196818d8e654",
+   "uptime": 20.33,
+   "irqs": 228
+  }
+ ],
+ "kernel_warnings": [
+  "[    0.000000] WARNING: CPU: 0 PID: 0 at arch/arm/kernel/devtree.c:131 0xc01d2658"
+ ],
+ "checks": [
+  {
+   "check": "kernel log decoded from guest RAM",
+   "passed": true,
+   "detail": "80 records, 1 skipped"
+  },
+  {
+   "check": "kernel version string carries the build identity #l2-5196818d8e654",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "check": "kernel ran /init from the initramfs",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "check": "simplefb registered fb0 and fbcon took over",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "check": "no kernel panic, oops or BUG in the log",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "check": "kernel WARNINGs recorded (reported, not failed)",
+   "passed": true,
+   "detail": [
+    "[    0.000000] WARNING: CPU: 0 PID: 0 at arch/arm/kernel/devtree.c:131 0xc01d2658"
+   ]
+  },
+  {
+   "check": "/init recorded userspace entry in the kernel log with this build identity",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "check": "/init build identity on screen equals the manifest",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "check": "two or more heartbeats with advancing uptime and timer interrupts",
+   "passed": true,
+   "detail": [
+    {
+     "n": 1,
+     "build": "l2-5196818d8e654",
+     "uptime": 10.31,
+     "irqs": 130
+    },
+    {
+     "n": 2,
+     "build": "l2-5196818d8e654",
+     "uptime": 20.33,
+     "irqs": 228
+    }
+   ]
+  },
+  {
+   "check": "CP9 marker tile and checkpoint word drawn through /dev/fb0 exactly as specified",
+   "passed": true,
+   "detail": {
+    "tile": true,
+    "word": true
+   }
+  }
+ ],
+ "kernel_log_head": [
+  "[    0.000000] Booting Linux on physical CPU 0x0",
+  "[    0.000000] Linux version 6.12.0-atm7039s-exp (atm7039s@reproducible) (Ubuntu clang version 18.1.3 (1ubuntu1), Ubuntu LLD 18.1.3) #l2-5196818d8e654 Sun Nov 17 22:15:08 UTC 2024",
+  "[    0.000000] CPU: ARMv7 Processor [414fc091] revision 1 (ARMv7), cr=10c53c7d",
+  "[    0.000000] CPU: PIPT / VIPT nonaliasing data cache, VIPT nonaliasing instruction cache",
+  "[    0.000000] OF: fdt: Machine model: QEMU vexpress-a9 running the ATM7039S experimental kernel (generic ARM emulation only)",
+  "[    0.000000] Memory policy: Data cache writeback",
+  "[    0.000000] OF: reserved mem: 0x6fc00000..0x6fd2bfff (1200 KiB) nomap non-reusable framebuffer@6fc00000",
+  "[    0.000000] Zone ranges:",
+  "[    0.000000]   Normal   [mem 0x0000000060000000-0x000000006fffffff]",
+  "[    0.000000] Movable zone start for each node",
+  "[    0.000000] Early memory node ranges",
+  "[    0.000000]   node   0: [mem 0x0000000060000000-0x000000006fbfffff]"
+ ],
+ "kernel_log_tail": [
+  "[    0.049913] VFP support v0.3: implementor 41 architecture 3 part 30 variant 9 rev 0",
+  "[    0.064181] clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 19112604462750000 ns",
+  "[    0.064683] futex hash table entries: 256 (order: -1, 3072 bytes, linear)",
+  "[    0.068637] DMA: preallocated 256 KiB pool for atomic coherent allocations",
+  "[    0.099113] clocksource: Switched to clocksource arm_global_timer",
+  "[    0.134887] Unpacking initramfs...",
+  "[    0.142643] workingset: timestamp_bits=30 max_order=16 bucket_order=0",
+  "[    0.151178] simple-framebuffer 6fc00000.framebuffer: preferring \"memory-region\" over \"reg\" property",
+  "[    0.152462] simple-framebuffer 6fc00000.framebuffer: framebuffer at 0x6fc00000, 0x12c000 bytes",
+  "[    0.152534] simple-framebuffer 6fc00000.framebuffer: format=a8r8g8b8, mode=640x480x32, linelength=2560",
+  "[    0.155778] Freeing initrd memory: 8K",
+  "[    0.164799] Console: switching to colour frame buffer device 80x30",
+  "[    0.168796] simple-framebuffer 6fc00000.framebuffer: fb0: simplefb registered!",
+  "[    0.179785] clk: Not disabling unused clocks",
+  "[    0.195628] Freeing unused kernel image (initmem) memory: 144K",
+  "[    0.197171] Kernel memory protection not selected by kernel config.",
+  "[    0.198710] Run /init as init process",
+  "[    0.200363]   with arguments:",
+  "[    0.201841]     /init",
+  "[    0.203255]   with environment:",
+  "[    0.204612]     HOME=/",
+  "[    0.205915]     TERM=linux",
+  "[    0.207141]     allenS500=1",
+  "[    0.208374]     boot_dev=sd2",
+  "[    0.237547] atm7039s-init: ATM7039S-USERSPACE-OK (CP9) build l2-5196818d8e654"
+ ],
+ "final_screen": [
+  "  CPU architecture\u00db\u00db7",
+  "  CPU variant   : \ufffd\ufffd\ufffd\ufffd",
+  "  CPU part      : 0xc09",
+  "  CPU revision  : 1",
+  "  Hardware      : Generic DT based system",
+  "memory:",
+  "  MemTotal:         256140 kB",
+  "  MemFree:          254524 kB",
+  "  MemAvailable:     251520 kB",
+  "interrupts:",
+  "           CPU0",
+  " 16:         27 GIC-0  27 Level     gt",
+  "Err:          0",
+  "clocksource: arm_global_timer",
+  "clockevent: arm_global_timer",
+  "consoles: tty0                 -WU (EC  p  )    4:1",
+  "framebuffer /dev/fb0: 640x480 bpp 32 stride 2560",
+  "fb0 driver: simple",
+  "devices: mem null zero full random urandom kmsg tty console tty0 vcs vcsu vcsa v",
+  "cs1 vcsu1 vcsa1 tty1 tty2 tty3 tty4 tty5 tty6 tty7 tty8 tty9 tty10 tty11 tty12 t",
+  "ty13 tty14 tty15 tty16 tty17 tty18 tty19 tty20 tty21 tty22 tty23 tty24 tty25 tty",
+  "26 tty27 tty28 tty29 tty30 tty31 tty32 tty33 tty34 tty35 tty36 tty37 tty38 tty39",
+  " tty40 tty41 tty42 tty43 tty44 tty45 tty46 tty47 tty48 tty49 tty50 tty51 tty52 t",
+  "ty53 tty54 tty55 tty56 tty57 tty58 tty59 tty60 tty61 tty62 tty63 fb0 ptmx",
+  "CP9 marker: drawn (word 0x41540009)",
+  "init: initial report complete; heartbeat every 10 s. No power-down in Part 2: th",
+  "e device stays on.",
+  "ATM7039S-HEARTBEAT 1 build l2-5196818d8e654 uptime 10.31 s timer-irqs 130",
+  "ATM7039S-HEARTBEAT 2 build l2-5196818d8e654 uptime 20.33 s timer-irqs 228",
+  ""
+ ],
+ "result": "PASS"
+}

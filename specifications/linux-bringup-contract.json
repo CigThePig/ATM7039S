@@ -25,7 +25,8 @@
    "reference": "LLVM/Clang 18.1.x with ld.lld (ARCH=arm LLVM=1), the toolchain that reproduced the PR #11 payloads bit for bit",
    "kconfig_resolution": "make O=<dir> ARCH=arm LLVM=1 KCONFIG_ALLCONFIG=linux/config/atm7039s-bringup.config allnoconfig",
    "dtc": "dtc 1.7.0 (Ubuntu device-tree-compiler 1.7.0-2build1); the DTS uses no C preprocessor",
-   "part2_must_record": ["clang --version", "ld.lld --version", "dtc --version", "mkimage or the repository uImage writer version", "host OS"]
+   "part2_must_record": ["clang --version", "ld.lld --version", "dtc --version", "mkimage or the repository uImage writer version", "host OS"],
+   "part2_recorded": "linux/build-lock.json (expected identities) and evidence/linux/part2-build-manifest.json (found identities, apt versions, host); images written by tools/legacy_uimage.py (byte-identical to mkimage, tested)"
   }
  },
  "boot_path": {

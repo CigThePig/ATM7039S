@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "id": "atm7039s-linux-memory-layout",
- "status": "PR #12 part 1: offline-derived ownership model for the first modern Linux boot through the original U-Boot (256 MiB). Not physically validated. Checked by tools/linux_memory_layout.py.",
+ "status": "PR #12 part 1: offline-derived ownership model for the first modern Linux boot through the original U-Boot (256 MiB). Not physically validated. Checked by tools/linux_memory_layout.py. Part 2: dynamic regions are evaluated from the real artifacts and the decompressor ELF (no planning estimate); the predicted relocation address was reached in firmware-backed execution.",
  "ram": {
   "start": "0x00000000",
   "end": "0x10000000",
@@ -70,6 +70,18 @@
    "evidence": "U-Boot 'XIP Kernel Image' (load == data address); compressed/head.S always relocates itself when r4 = 0x8000"
   },
   {
+   "id": "decompressor-inplace-stack",
+   "start": "dynamic: 0x8000 + __bss_start (decompressor ELF)",
+   "end": "dynamic: 0x8000 + end of .stack (decompressor ELF)",
+   "owner": "decompressor running in place (stack for cache_on and the overwrite check, before relocation)",
+   "kind": "transient",
+   "live": [
+    "relocate"
+   ],
+   "linux_policy": "dead-after-relocation",
+   "evidence": "compressed/head.S restart: sp = .L_user_stack_end (LC1), relative to where the zImage runs; measured from arch/arm/boot/compressed/vmlinux in PR #12 part 2 (without it: the allowance after the zImage)"
+  },
+  {
    "id": "kernel-image",
    "start": "0x00008000",
    "end": "dynamic: 0x8000 + inflated_size",
@@ -98,8 +110,8 @@
   },
   {
    "id": "decompressor-workspace",
-   "start": "dynamic: align_up(0x8000 + inflated_size + reloc_code_allowance, 256)",
-   "end": "dynamic: start + zimage_size + decompressor_bss_stack_allowance + malloc_size",
+   "start": "dynamic: (0x8000 + inflated_size + ((reloc_code_end - restart + 256) & ~255)) & ~255",
+   "end": "dynamic: start + (stack_end - (restart & ~31)) + malloc_size",
    "owner": "relocated decompressor",
    "kind": "transient",
    "live": [
@@ -107,7 +119,7 @@
     "inflate"
    ],
    "linux_policy": "dead-after-decompression",
-   "evidence": "compressed/head.S 'Relocate ourselves past the end of the decompressed kernel'; MALLOC_SIZE 65536 above the stack"
+   "evidence": "compressed/head.S (v6.12) 'Relocate ourselves past the end of the decompressed kernel': the copy of [restart & ~31, _edata) lands at start, sp moves by the same offset and malloc (MALLOC_SIZE) sits above sp. PR #12 part 2 evaluates it from the decompressor ELF symbols; the part 1 allowance form (reloc_code_allowance, decompressor_bss_stack_allowance) is used only without that ELF"
   },
   {
    "id": "ramdisk-uimage-header",
@@ -270,11 +282,11 @@
   },
   "reloc_code_allowance": {
    "value": "0x1000",
-   "evidence": "head.S adds (reloc_code_end - restart + 256) & ~255; bounded here by 4 KiB, conservative"
+   "evidence": "head.S adds (reloc_code_end - restart + 256) & ~255; bounded here by 4 KiB, conservative; replaced by the measured (reloc_code_end - restart + 256) & ~255 when --decompressor-elf is given (PR #12 part 2)"
   },
   "decompressor_bss_stack_allowance": {
    "value": "0x10000",
-   "evidence": "decompressor .bss + 4 KiB .stack; conservative 64 KiB bound until Part 2 measures compressed/vmlinux"
+   "evidence": "decompressor .bss + 4 KiB .stack; conservative 64 KiB bound until Part 2 measures compressed/vmlinux; replaced by the measured stack_end - _edata when --decompressor-elf is given (PR #12 part 2)"
   },
   "estimates_without_artifacts": {
    "zimage_size": {

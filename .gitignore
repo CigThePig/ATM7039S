@@ -23,3 +23,6 @@ baremetal/out/
 baremetal/card-data/
 baremetal/diag/out/
 .venv-baremetal/
+
+# PR #12 part 2 Linux build outputs and source cache (tools/linux_build.py)
+build/

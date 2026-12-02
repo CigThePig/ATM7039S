@@ -1,0 +1,642 @@
+{
+ "boot_files": {
+  "kernel.dtb": {
+   "path": "boot/kernel.dtb",
+   "sha256": "e23fdaa6b9ec43581b9c1af574f1d3f7994b3332b2ed65c1f7355f321a550391",
+   "size": 1929
+  },
+  "ramdisk.img": {
+   "path": "boot/ramdisk.img",
+   "sha256": "b0dd65903b249cf0cf3bf48035026028605746e1460eafba05448c55ce1da11e",
+   "size": 5521
+  },
+  "uEnv.txt": {
+   "path": "boot/uEnv.txt",
+   "sha256": "a6ccc69c41275fe0ca9d5daa3ea730460caee67904d79c1b9784a8d5e34665c1",
+   "size": 206
+  },
+  "uImage": {
+   "path": "boot/uImage",
+   "sha256": "025d08bf6da1cb5c120b28f024c6ec1c1afe2c8748acd303192b3c84127d37d2",
+   "size": 1060672
+  }
+ },
+ "build_identity": "l2-5196818d8e654",
+ "device_tree": {
+  "dtb": {
+   "path": "dts/atm7039s-rg35xx.dtb",
+   "sha256": "e23fdaa6b9ec43581b9c1af574f1d3f7994b3332b2ed65c1f7355f321a550391",
+   "size": 1929
+  },
+  "dtc_messages": [
+   "linux/dts/atm7039s-rg35xx.dts:26.9-29.4: Warning (unit_address_vs_reg): /memory: node has a reg or ranges property, but no unit name"
+  ]
+ },
+ "id": "atm7039s-linux-part2-build-manifest",
+ "identity_rule": "l2- + first 13 hex digits of SHA-256 over {linux commit, tree, input file digests}",
+ "inputs": {
+  "linux/boot/uEnv.txt": "a6ccc69c41275fe0ca9d5daa3ea730460caee67904d79c1b9784a8d5e34665c1",
+  "linux/build-lock.json": "0ad66c03c2f8adcf9e6980db4d80460af70c9eedf0d5e93cd06a02224cbf72b9",
+  "linux/config/atm7039s-bringup.config": "44f0989efa87a875050e85f0ee108339f73966425dbdcdf34c6bce2899efbb9c",
+  "linux/dts/atm7039s-rg35xx.dts": "aa210e1423f1ff2e9d27626c30c063c6e3cea02e638e6161b61ad4b02d387286",
+  "linux/dts/atm7039s.dtsi": "c900c035130204c82ff5fa900f550978c8dfb6b9bda8eea68549abce778da800",
+  "linux/initramfs/contents.json": "b79cb8c93a6572447bffc72ac81346e4fc40bcea8da024a29c1c16a433961dcc",
+  "linux/initramfs/init.c": "9fff10e756b6b22949e93606a9f60e4c83a30bfe68d00faefbb039510ba95fa5",
+  "tools/initramfs.py": "c9e00bf81879d792081b83868751f4e8e36f6663a1c1238f6bd02c33d6ed8822",
+  "tools/legacy_uimage.py": "89fb5d21a9f1b1554fef56fab1eee25642f39619822321461babc82781e7c217",
+  "tools/linux_build.py": "d94567bd41301777f9fdc3797321c1d78e1be1eb07ba0147ef65e5182c87eec8"
+ },
+ "kernel": {
+  "automatically_enabled_symbols": [
+   "ALIGNMENT_TRAP",
+   "APERTURE_HELPERS",
+   "ARCH_HAS_CPU_FINALIZE_INIT",
+   "ARCH_HAS_DEBUG_VIRTUAL",
+   "ARCH_HAS_DMA_ALLOC",
+   "ARCH_HAS_STRICT_KERNEL_RWX",
+   "ARCH_HAS_STRICT_MODULE_RWX",
+   "ARCH_HAS_TEARDOWN_DMA_OPS",
+   "ARCH_HIBERNATION_POSSIBLE",
+   "ARCH_MULTI_V6_V7",
+   "ARCH_OPTIONAL_KERNEL_RWX",
+   "ARCH_OPTIONAL_KERNEL_RWX_DEFAULT",
+   "ARCH_SUPPORTS_KEXEC",
+   "ARCH_WANT_DEFAULT_TOPDOWN_MMAP_LAYOUT",
+   "ARM_AMBA",
+   "ARM_DMA_MEM_BUFFERABLE",
+   "ARM_GLOBAL_TIMER",
+   "ARM_HEAVY_MB",
+   "ARM_L1_CACHE_SHIFT_6",
+   "ARM_PATCH_PHYS_VIRT",
+   "ARM_VIRT_EXT",
+   "BUILDTIME_TABLE_SORT",
+   "CACHE_L2X0",
+   "CLKSRC_ARM_GLOBAL_TIMER_SCHED_CLOCK",
+   "CLKSRC_MMIO",
+   "CPU_32v6K",
+   "CPU_32v7",
+   "CPU_ABRT_EV7",
+   "CPU_CACHE_V7",
+   "CPU_CACHE_VIPT",
+   "CPU_COPY_V6",
+   "CPU_CP15",
+   "CPU_CP15_MMU",
+   "CPU_HAS_ASID",
+   "CPU_PABRT_V7",
+   "CPU_SPECTRE",
+   "CPU_TLB_V7",
+   "CPU_V7",
+   "CURRENT_POINTER_IN_TPIDRURO",
+   "DCACHE_WORD_ACCESS",
+   "DEBUG_INFO_NONE",
+   "DEBUG_KERNEL",
+   "DECOMPRESS_GZIP",
+   "ELFCORE",
+   "FB_CFB_COPYAREA",
+   "FB_CFB_FILLRECT",
+   "FB_CFB_IMAGEBLIT",
+   "FB_CORE",
+   "FB_IOMEM_FOPS",
+   "FB_IOMEM_HELPERS",
+   "FB_NOTIFY",
+   "FIX_EARLYCON_MEM",
+   "FONT_AUTOSELECT",
+   "GENERIC_CPU_VULNERABILITIES",
+   "HAS_IOPORT_MAP",
+   "HAVE_ARCH_JUMP_LABEL",
+   "HAVE_ARCH_KASAN",
+   "HAVE_ARCH_KASAN_VMALLOC",
+   "HAVE_ARCH_KFENCE",
+   "HAVE_ARCH_KGDB",
+   "HAVE_ARCH_MMAP_RND_BITS",
+   "HAVE_ARCH_VMAP_STACK",
+   "HAVE_ARM_SMCCC",
+   "HAVE_DMA_CONTIGUOUS",
+   "HAVE_DYNAMIC_FTRACE",
+   "HAVE_DYNAMIC_FTRACE_WITH_REGS",
+   "HAVE_EFFICIENT_UNALIGNED_ACCESS",
+   "HAVE_KPROBES",
+   "HAVE_KRETPROBES",
+   "HAVE_OPTPROBES",
+   "HAVE_PCI",
+   "HAVE_PROC_CPU",
+   "HAVE_SMP",
+   "LOCK_DEBUGGING_SUPPORT",
+   "MEMFD_CREATE",
+   "MIGHT_HAVE_CACHE_L2X0",
+   "NO_HZ_COMMON",
+   "OUTER_CACHE",
+   "OUTER_CACHE_SYNC",
+   "OWL_PM_DOMAINS_HELPER",
+   "SCHED_HRTICK",
+   "TICK_ONESHOT",
+   "TRACE_IRQFLAGS_SUPPORT",
+   "TRACING_SUPPORT",
+   "VFPv3",
+   "VIDEO",
+   "VMSPLIT_3G",
+   "VT_HW_CONSOLE_BINDING",
+   "ZLIB_INFLATE"
+  ],
+  "compiler_warnings": [],
+  "config": {
+   "path": "kernel/.config",
+   "sha256": "5ea52b89d03e85cbbd4a1d0e09a22b0bd54fe83534d46a0d75fb1ae4550eaa76",
+   "size": 36159
+  },
+  "decompressor_elf": {
+   "path": "kernel/arch/arm/boot/compressed/vmlinux",
+   "sha256": "3cb680fa7625dd3d3fa6a48ba80672c6f3c89c9e6049e24159450c0584477648",
+   "size": 1136072
+  },
+  "image": {
+   "path": "kernel/arch/arm/boot/Image",
+   "sha256": "e800372a4d6460e13e8aedd82f8842752f7afea6848565414265fcddcfc18bbc",
+   "size": 2478944
+  },
+  "inspection": {
+   "decompressor": {
+    "bss_start": "0x102f00",
+    "edata": "0x102f00",
+    "end": "0x102f18",
+    "link_address": "0x0",
+    "reloc_code_end": "0x930",
+    "restart": "0xdc",
+    "stack_end": "0x103f18",
+    "stack_start": "0x102f18"
+   },
+   "image": {
+    "sha256": "e800372a4d6460e13e8aedd82f8842752f7afea6848565414265fcddcfc18bbc",
+    "size": 2478944
+   },
+   "vmlinux": {
+    "bss_size": 181768,
+    "bss_start": "0xc0265360",
+    "bss_stop": "0xc0291968",
+    "edata": "0xc0265360",
+    "end": "0xc0291968",
+    "entry": "0xc0008000",
+    "physical_end_at_0x8000": "0x291968",
+    "sections": {
+     ".ARM.unwind_idx": {
+      "addr": "0xc01ba548",
+      "size": 76008
+     },
+     ".ARM.unwind_tab": {
+      "addr": "0xc01cce30",
+      "size": 1008
+     },
+     ".bss": {
+      "addr": "0xc0265380",
+      "size": 181736
+     },
+     ".data": {
+      "addr": "0xc01f2000",
+      "size": 471904
+     },
+     ".exit.text": {
+      "addr": "0xc01e6fec",
+      "size": 152
+     },
+     ".head.text": {
+      "addr": "0xc0008000",
+      "size": 548
+     },
+     ".init.arch.info": {
+      "addr": "0xc01e735c",
+      "size": 100
+     },
+     ".init.data": {
+      "addr": "0xc01e8000",
+      "size": 33260
+     },
+     ".init.proc.info": {
+      "addr": "0xc01e7084",
+      "size": 728
+     },
+     ".init.pv_table": {
+      "addr": "0xc01e73d0",
+      "size": 1184
+     },
+     ".init.tagtable": {
+      "addr": "0xc01e73c0",
+      "size": 16
+     },
+     ".init.text": {
+      "addr": "0xc01ce2d0",
+      "size": 101660
+     },
+     ".notes": {
+      "addr": "0xc01b9f1c",
+      "size": 84
+     },
+     ".pci_fixup": {
+      "addr": "0xc01b9c60",
+      "size": 0
+     },
+     ".rodata": {
+      "addr": "0xc018f000",
+      "size": 175200
+     },
+     ".rodata1": {
+      "addr": "0xc01b9c60",
+      "size": 0
+     },
+     ".sbss": {
+      "addr": "0xc0265360",
+      "size": 0
+     },
+     ".stubs": {
+      "addr": "0xffff1000",
+      "size": 684
+     },
+     ".text": {
+      "addr": "0xc0008240",
+      "size": 1599100
+     },
+     ".vectors": {
+      "addr": "0xffff0000",
+      "size": 32
+     },
+     ".vectors.bhb.bpiall": {
+      "addr": "0xffff0000",
+      "size": 0
+     },
+     ".vectors.bhb.loop8": {
+      "addr": "0xffff0000",
+      "size": 0
+     },
+     "__bug_table": {
+      "addr": "0xc0265360",
+      "size": 0
+     },
+     "__ex_table": {
+      "addr": "0xc01ba000",
+      "size": 1352
+     },
+     "__init_rodata": {
+      "addr": "0xc01b9c60",
+      "size": 0
+     },
+     "__kcrctab": {
+      "addr": "0xc01b9c60",
+      "size": 0
+     },
+     "__kcrctab_gpl": {
+      "addr": "0xc01b9c60",
+      "size": 0
+     },
+     "__ksymtab": {
+      "addr": "0xc01b9c60",
+      "size": 0
+     },
+     "__ksymtab_gpl": {
+      "addr": "0xc01b9c60",
+      "size": 0
+     },
+     "__ksymtab_strings": {
+      "addr": "0xc01b9c60",
+      "size": 0
+     },
+     "__modver": {
+      "addr": "0xc01b9f1c",
+      "size": 0
+     },
+     "__param": {
+      "addr": "0xc01b9c60",
+      "size": 700
+     }
+    },
+    "text": "0xc0008000"
+   },
+   "zimage": {
+    "gzip_offset": 27637,
+    "inflated_size": 2478944,
+    "kernel_bss_size": 181768,
+    "malloc_size": 65536,
+    "sha256": "e0c200f6a33d1347785c6516bb2b289a6c8845e7907bd4a0bcb7957ddeca3f49",
+    "size": 1060608,
+    "text_offset": 32768
+   }
+  },
+  "release": "6.12.0-atm7039s-exp",
+  "system_map": {
+   "path": "kernel/System.map",
+   "sha256": "a19380113bc8a670c990b7ce0afda3e66d392c9d0d211259cac9f94ceae912dc",
+   "size": 405011
+  },
+  "vmlinux": {
+   "path": "kernel/vmlinux",
+   "sha256": "c32b350c0fee25ba693ac2ded1f849d1602cea9da3c6a36033eb4fe05c7358da",
+   "size": 3100968
+  },
+  "zimage": {
+   "path": "kernel/arch/arm/boot/zImage",
+   "sha256": "e0c200f6a33d1347785c6516bb2b289a6c8845e7907bd4a0bcb7957ddeca3f49",
+   "size": 1060608
+  }
+ },
+ "limitations": [
+  "Development artifacts only: not approved for physical execution (PB-1 unresolved).",
+  "Firmware-backed acceptance (tools/linux_uboot_acceptance.py candidate) is a separate local step that needs the pinned Koriki v1.0 image; it is not part of this manifest.",
+  "The 24 MHz timer rate, the alpha-byte inference and residual DMA from unsampled masters remain physically unverified."
+ ],
+ "memory_layout": {
+  "margins": {
+   "dtb_window_end_to_uboot_runtime": "0xa6b9d2f",
+   "highest_image_end_to_kinfo": "0xc2fc877",
+   "initrd_end_to_dtb": "0x17feaaf",
+   "kernel_end_to_initrd": "0x1d6e698",
+   "workspace_end_to_initrd": "0x1c865a8"
+  },
+  "regions": [
+   {
+    "end": "0x4000",
+    "id": "low-page",
+    "policy": "normal",
+    "start": "0x0"
+   },
+   {
+    "end": "0x8000",
+    "id": "page-directory",
+    "policy": "kernel-managed",
+    "start": "0x4000"
+   },
+   {
+    "end": "0x8000",
+    "id": "kernel-uimage-header",
+    "policy": "dead-at-entry",
+    "start": "0x7fc0"
+   },
+   {
+    "end": "0x10af00",
+    "id": "zimage",
+    "policy": "dead-after-relocation",
+    "start": "0x8000"
+   },
+   {
+    "end": "0x10bf18",
+    "id": "decompressor-inplace-stack",
+    "policy": "dead-after-relocation",
+    "start": "0x10af00"
+   },
+   {
+    "end": "0x265360",
+    "id": "kernel-image",
+    "policy": "kernel-managed",
+    "start": "0x8000"
+   },
+   {
+    "end": "0x291968",
+    "id": "kernel-bss",
+    "policy": "kernel-managed",
+    "start": "0x265360"
+   },
+   {
+    "end": "0x379a58",
+    "id": "decompressor-workspace",
+    "policy": "dead-after-decompression",
+    "start": "0x265c00"
+   },
+   {
+    "end": "0x2000000",
+    "id": "ramdisk-uimage-header",
+    "policy": "dead-at-entry",
+    "start": "0x1ffffc0"
+   },
+   {
+    "end": "0x2001551",
+    "id": "initrd",
+    "policy": "reserved-by-kernel-until-unpacked",
+    "start": "0x2000000"
+   },
+   {
+    "end": "0x3803789",
+    "id": "dtb",
+    "policy": "reserved-by-kernel",
+    "start": "0x3800000"
+   },
+   {
+    "end": "0xfb00000",
+    "id": "uboot-runtime",
+    "policy": "normal",
+    "start": "0xdebd4b8"
+   },
+   {
+    "end": "0xfc00000",
+    "id": "kinfo",
+    "policy": "reserve",
+    "start": "0xfb00000"
+   },
+   {
+    "end": "0xfd2c000",
+    "id": "framebuffer",
+    "policy": "reserve-no-map",
+    "start": "0xfc00000"
+   },
+   {
+    "end": "0xff05000",
+    "id": "fb-carveout-rest",
+    "policy": "normal",
+    "start": "0xfd2c000"
+   },
+   {
+    "end": "0xfff0000",
+    "id": "uboot-image",
+    "policy": "normal",
+    "start": "0xff05000"
+   },
+   {
+    "end": "0xfff4000",
+    "id": "uboot-page-table",
+    "policy": "normal",
+    "start": "0xfff0000"
+   },
+   {
+    "end": "0x10000000",
+    "id": "top",
+    "policy": "normal",
+    "start": "0xfff4000"
+   }
+  ],
+  "relocation": {
+   "bss_start": "0x102f00",
+   "copy_start": "0xc0",
+   "edata": "0x102f00",
+   "reloc_code_size": "0x900",
+   "stack_end": "0x103f18"
+  },
+  "result": "PASS",
+  "size_sources": {
+   "decompressor_bss_stack_allowance": "artifact",
+   "dtb_size": "artifact",
+   "inflated_size": "artifact",
+   "initrd_size": "artifact",
+   "kernel_bss_size": "artifact",
+   "malloc_size": "artifact",
+   "reloc_code_allowance": "artifact",
+   "uboot_fdt_growth": "derived bound (PR #10 growth window; measured growth is reported by acceptance)",
+   "zimage_size": "artifact"
+  },
+  "sizes": {
+   "decompressor_bss_stack_allowance": "0x1018",
+   "dtb_size": "0x789",
+   "inflated_size": "0x25d360",
+   "initrd_size": "0x1551",
+   "kernel_bss_size": "0x2c608",
+   "malloc_size": "0x10000",
+   "reloc_code_allowance": "0x900",
+   "uboot_fdt_growth": "0x3000",
+   "zimage_size": "0x102f00"
+  }
+ },
+ "repository": {
+  "build_inputs_modified_relative_to_revision": true,
+  "note": "Built from the PR #12 part 2 working tree before it was committed; the build inputs are pinned by \"inputs\" (file digests), which tests.test_linux_part2 requires to equal the committed files.",
+  "revision": "07135111b96949996d41eeb6390daa3d654e356e"
+ },
+ "reproducibility": "see tools/linux_build.py compare and evidence/linux/part2-reproducibility.json",
+ "schema_version": 1,
+ "sources": {
+  "linux": {
+   "commit": "adc218676eef25575469234709c2d87185ca223a",
+   "makefile_version": "6.12.0",
+   "repository": "https://github.com/torvalds/linux",
+   "tree": "ac4266ccaf1cf79e8fb22ad3e0d86deac358ffb9",
+   "worktree_clean": true
+  },
+  "patches": [],
+  "userspace": {
+   "implementation": "linux/initramfs/init.c + nolibc of the pinned Linux commit",
+   "nolibc_path": "tools/include/nolibc"
+  }
+ },
+ "toolchain": {
+  "apt_version_differences": {},
+  "environment": {
+   "ARCH": "arm",
+   "KBUILD_BUILD_HOST": "reproducible",
+   "KBUILD_BUILD_TIMESTAMP": "Sun Nov 17 22:15:08 UTC 2024",
+   "KBUILD_BUILD_USER": "atm7039s",
+   "LC_ALL": "C",
+   "LLVM": "1",
+   "LOCALVERSION": "-atm7039s-exp",
+   "SOURCE_DATE_EPOCH": "1731881708",
+   "TZ": "UTC"
+  },
+  "found": {
+   "apt_packages": {
+    "bc": "1.07.1-3ubuntu4",
+    "bison": "2:3.8.2+dfsg-1ubuntu0.24.04.1",
+    "clang-18": "1:18.1.3-1ubuntu1",
+    "device-tree-compiler": "1.7.0-2build1",
+    "flex": "2.6.4-8.2build1",
+    "lld-18": "1:18.1.3-1ubuntu1",
+    "llvm-18": "1:18.1.3-1ubuntu1",
+    "make": "4.3-4.1build2"
+   },
+   "clang": {
+    "first_line": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+    "path": "/usr/bin/clang",
+    "resolved": "/usr/lib/llvm-18/bin/clang"
+   },
+   "dtc": {
+    "first_line": "Version: DTC 1.7.0",
+    "path": "/usr/bin/dtc",
+    "resolved": "/usr/bin/dtc"
+   },
+   "host": {
+    "machine": "x86_64",
+    "os_release": "Ubuntu 24.04.5 LTS",
+    "release": "6.18.44-fc-v1098",
+    "system": "Linux"
+   },
+   "ld.lld": {
+    "first_line": "Ubuntu LLD 18.1.3 (compatible with GNU linkers)",
+    "path": "/usr/bin/ld.lld",
+    "resolved": "/usr/lib/llvm-18/bin/lld"
+   },
+   "llvm-objcopy": {
+    "first_line": "Ubuntu LLVM version 18.1.3",
+    "path": "/usr/bin/llvm-objcopy",
+    "resolved": "/usr/lib/llvm-18/bin/llvm-objcopy"
+   },
+   "make": {
+    "first_line": "GNU Make 4.3",
+    "path": "/usr/bin/make",
+    "resolved": "/usr/bin/make"
+   },
+   "python": "3.13.18",
+   "zlib": {
+    "compile": "1.3",
+    "runtime": "1.3"
+   }
+  },
+  "identity_mismatches": {},
+  "init_cflags": [
+   "--target=armv7a-linux-gnueabihf",
+   "-mcpu=cortex-a9",
+   "-marm",
+   "-mfloat-abi=hard",
+   "-Os",
+   "-static",
+   "-nostdlib",
+   "-nostdinc",
+   "-ffreestanding",
+   "-fno-stack-protector",
+   "-fno-asynchronous-unwind-tables",
+   "-fno-ident",
+   "-fuse-ld=lld",
+   "-Wall",
+   "-Wextra",
+   "-Werror",
+   "-Wl,--build-id=none"
+  ],
+  "kbuild_build_version": "l2-5196818d8e654"
+ },
+ "uimage_header": {
+  "arch": "0x2",
+  "compression": "0x0",
+  "data_crc": "0xe4b78631",
+  "data_crc_ok": true,
+  "entry": "0x8000",
+  "header_crc": "0xfd6c9d0b",
+  "header_crc_ok": true,
+  "load": "0x8000",
+  "magic": "0x27051956",
+  "magic_ok": true,
+  "name": "ATM7039S Linux 6.12 EXPERIMENTAL",
+  "os": "0x5",
+  "size": "0x102f00",
+  "time": "0x0",
+  "total_length_ok": true,
+  "type": "0x2"
+ },
+ "userspace": {
+  "cpio": {
+   "path": "initramfs/initramfs.cpio",
+   "sha256": "f35524282d2e69ff5c360dda2f102b30a133ff92b4ddce074cf274b888c5d051",
+   "size": 12112
+  },
+  "cpio_gz": {
+   "path": "initramfs/initramfs.cpio.gz",
+   "sha256": "3240e3f04f171324bf805cb4a581a5078553fca0d6d6dc4b52be8083964fab29",
+   "size": 5457
+  },
+  "init": {
+   "path": "initramfs/init",
+   "sha256": "91eaad67dd511aabc9ae033a06e83906e2360e21f7248e8da1c1a297d924d78d",
+   "size": 11048
+  }
+ },
+ "validation": {
+  "artifacts": "PASS",
+  "dtb": "PASS",
+  "kconfig": "PASS",
+  "memory_layout": "PASS",
+  "ramdisk": "PASS",
+  "uenv": "PASS",
+  "uimage": "PASS"
+ },
+ "warning": "NOT APPROVED FOR PHYSICAL EXECUTION (ATM7039S PR #12 part 2 development artifact; see PB-1)"
+}

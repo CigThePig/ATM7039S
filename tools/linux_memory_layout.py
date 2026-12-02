@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Memory-layout safety validator for the first modern Linux boot through the original U-Boot (PR #12 part 1).
 
-    python tools/linux_memory_layout.py validate [--zimage F] [--initrd F] [--dtb F] [--json]
+    python tools/linux_memory_layout.py validate [--zimage F] [--initrd F] [--dtb F] [--decompressor-elf F] [--json]
     python tools/linux_memory_layout.py show
 
 Inputs: specifications/linux-memory-layout.json (static ownership model and parameters). Dynamic regions are
@@ -12,6 +12,10 @@ report labels as estimates:
   +0x38) gives the table with _kernel_bss_size and MALLOC_SIZE; the inflated size is the little-endian word at the
   table's piggy-size offset. A uImage is accepted too: the 64-byte legacy header is stripped after its magic is
   checked.
+* ``--decompressor-elf``: ``arch/arm/boot/compressed/vmlinux`` of the same build (PR #12 part 2). Its symbols give
+  the exact relocation arithmetic of compressed/head.S (``restart``, ``reloc_code_end``, ``_edata``, end of
+  ``.stack``), replacing ``reloc_code_allowance`` and ``decompressor_bss_stack_allowance``; the in-place
+  decompressor stack used before relocation becomes its own region.
 * ``--initrd``: the ramdisk payload (or its legacy uImage); ``--dtb``: the compiled DTB (also checked for
   reservation coverage against the policy of every region).
 
@@ -74,7 +78,14 @@ def load_spec(path=SPEC):
     return json.loads(Path(path).read_text())
 
 
-def sizes_from(spec, zimage=None, initrd=None, dtb=None):
+def relocation_from(decomp):
+    """compressed/head.S arithmetic (Linux v6.12) from decompressor symbol offsets (linked at 0, runs at 0x8000)."""
+    return dict(reloc_code_size=(decomp['reloc_code_end'] - decomp['restart'] + 256) & ~255,
+                copy_start=decomp['restart'] & ~31, edata=decomp['edata'], bss_start=decomp['bss_start'],
+                stack_end=decomp['stack_end'])
+
+
+def sizes_from(spec, zimage=None, initrd=None, dtb=None, decompressor=None):
     est = spec['parameters']['estimates_without_artifacts']
     p = spec['parameters']
     s = dict(uboot_fdt_growth=num(p['uboot_fdt_growth']['value']), malloc_size=num(p['malloc_size']['value']),
@@ -91,6 +102,17 @@ def sizes_from(spec, zimage=None, initrd=None, dtb=None):
         for k in ('zimage_size', 'inflated_size', 'kernel_bss_size', 'malloc_size'):
             s[k] = z[k]
             sources[k] = 'artifact'
+    if decompressor is not None:
+        r = relocation_from(decompressor)
+        if zimage is not None and r['edata'] != s['zimage_size']:
+            raise LayoutError(f'decompressor _edata {r["edata"]:#x} != zImage size {s["zimage_size"]:#x} (different builds?)')
+        s['relocation'] = r
+        s['reloc_code_allowance'] = r['reloc_code_size']
+        s['decompressor_bss_stack_allowance'] = r['stack_end'] - r['edata']
+        sources['reloc_code_allowance'] = sources['decompressor_bss_stack_allowance'] = 'artifact'
+    else:
+        sources['reloc_code_allowance'] = sources['decompressor_bss_stack_allowance'] = 'planning allowance'
+    sources['uboot_fdt_growth'] = 'derived bound (PR #10 growth window; measured growth is reported by acceptance)'
     if initrd is not None:
         s['initrd_size'] = len(strip_uimage(initrd)[0])
         sources['initrd_size'] = 'artifact'
@@ -105,11 +127,21 @@ def sizes_from(spec, zimage=None, initrd=None, dtb=None):
 def resolve(spec, s):
     """Concrete [start, end) for every region; dynamic expressions are evaluated from the sizes."""
     k_end = 0x8000 + s['inflated_size'] + s['kernel_bss_size']
-    ws_start = (0x8000 + s['inflated_size'] + s['reloc_code_allowance'] + 255) & ~255
-    ws_end = ws_start + s['zimage_size'] + s['decompressor_bss_stack_allowance'] + s['malloc_size']
     i_end = 0x8000 + s['inflated_size']
+    r = s.get('relocation')
+    if r is None:
+        ws_start = (0x8000 + s['inflated_size'] + s['reloc_code_allowance'] + 255) & ~255
+        ws_end = ws_start + s['zimage_size'] + s['decompressor_bss_stack_allowance'] + s['malloc_size']
+        inplace = (0x8000 + s['zimage_size'], 0x8000 + s['zimage_size'] + s['decompressor_bss_stack_allowance'])
+    else:
+        # head.S: r10 = r4 + inflated; r10 += reloc size; r10 &= ~255 -> destination of the copy of
+        # [restart & ~31, _edata) rounded to 32 bytes; sp moves by the same offset; malloc sits above sp.
+        ws_start = (0x8000 + s['inflated_size'] + r['reloc_code_size']) & ~255
+        offset = ws_start - r['copy_start']
+        ws_end = r['stack_end'] + offset + s['malloc_size']
+        inplace = (0x8000 + r['bss_start'], 0x8000 + r['stack_end'])
     dyn = {'zimage': (0x8000, 0x8000 + s['zimage_size']), 'kernel-image': (0x8000, i_end), 'kernel-bss': (i_end, k_end),
-           'decompressor-workspace': (ws_start, ws_end), 'initrd': (0x02000000, 0x02000000 + s['initrd_size']),
+           'decompressor-workspace': (ws_start, ws_end), 'decompressor-inplace-stack': inplace, 'initrd': (0x02000000, 0x02000000 + s['initrd_size']),
            'dtb': (0x03800000, 0x03800000 + s['dtb_size'] + s['uboot_fdt_growth'])}
     out = []
     for r in spec['regions']:
@@ -197,8 +229,8 @@ def check(spec, regions, dtb=None, diagnostic=None):
     return rows
 
 
-def run(spec, zimage=None, initrd=None, dtb=None, with_diagnostic=False):
-    s, sources = sizes_from(spec, zimage, initrd, dtb)
+def run(spec, zimage=None, initrd=None, dtb=None, with_diagnostic=False, decompressor=None):
+    s, sources = sizes_from(spec, zimage, initrd, dtb, decompressor)
     regions = resolve(spec, s)
     diag = None
     if with_diagnostic:
@@ -206,8 +238,20 @@ def run(spec, zimage=None, initrd=None, dtb=None, with_diagnostic=False):
         diag = dict(id=d['id'], start=num(d['start']), end=num(d['end']), live=list(spec['phases']),
                     linux_policy='reserve-no-map', owner='diagnostic', kind='diagnostic')
     rows = check(spec, regions, dtb, diag)
-    return dict(sizes={k: hex(v) for k, v in s.items()}, size_sources=sources,
-                estimates_used=sorted(k for k, v in sources.items() if v != 'artifact'),
+    images = [r for r in regions if r['id'] in ('kernel-bss', 'decompressor-workspace', 'initrd', 'dtb',
+                                                 'decompressor-inplace-stack')]
+    byid = {r['id']: r for r in regions}
+    margins = dict(
+        kernel_end_to_initrd=byid['initrd']['start'] - byid['kernel-bss']['end'],
+        workspace_end_to_initrd=byid['initrd']['start'] - byid['decompressor-workspace']['end'],
+        initrd_end_to_dtb=byid['dtb']['start'] - byid['initrd']['end'],
+        dtb_window_end_to_uboot_runtime=byid['uboot-runtime']['start'] - byid['dtb']['end'],
+        highest_image_end_to_kinfo=byid['kinfo']['start'] - max(r['end'] for r in images))
+    return dict(sizes={k: hex(v) for k, v in s.items() if isinstance(v, int)},
+                relocation={k: hex(v) for k, v in s.get('relocation', {}).items()}, size_sources=sources,
+                estimates_used=sorted(k for k, v in sources.items() if v == 'planning estimate'),
+                allowances_used=sorted(k for k, v in sources.items() if v == 'planning allowance'),
+                margins={k: hex(v) for k, v in margins.items()},
                 regions=[dict(id=r['id'], start=hex(r['start']), end=hex(r['end']), policy=r['linux_policy'])
                          for r in regions], checks=rows, result='PASS' if all(r['passed'] for r in rows) else 'FAIL')
 
@@ -219,6 +263,7 @@ def main(argv=None):
     v.add_argument('--zimage', type=Path)
     v.add_argument('--initrd', type=Path)
     v.add_argument('--dtb', type=Path)
+    v.add_argument('--decompressor-elf', type=Path, help='arch/arm/boot/compressed/vmlinux of the same build')
     v.add_argument('--spec', type=Path, default=SPEC)
     v.add_argument('--with-diagnostic-region', action='store_true')
     v.add_argument('--json', action='store_true')
@@ -233,7 +278,11 @@ def main(argv=None):
     spec = load_spec(a.spec)
     rd = lambda p: p.read_bytes() if p else None  # noqa: E731
     try:
-        res = run(spec, rd(a.zimage), rd(a.initrd), rd(a.dtb), a.with_diagnostic_region)
+        decomp = None
+        if a.decompressor_elf:
+            import linux_artifacts
+            decomp = linux_artifacts.decompressor_measurements(a.decompressor_elf)
+        res = run(spec, rd(a.zimage), rd(a.initrd), rd(a.dtb), a.with_diagnostic_region, decomp)
     except LayoutError as e:
         print(f'FAIL invalid artifact: {e}')
         return 2
@@ -242,6 +291,10 @@ def main(argv=None):
     else:
         for r in res['checks']:
             print(('PASS ' if r['passed'] else 'FAIL ') + r['check'] + f'  [{r["detail"]}]')
+        print('margins: ' + ', '.join(f'{k} {v}' for k, v in res['margins'].items()))
+        if res['allowances_used']:
+            print('NOTE decompressor allowances used for: ' + ', '.join(res['allowances_used'])
+                  + ' (pass --decompressor-elf for the measured relocation)')
         if res['estimates_used']:
             print('NOTE planning estimates used for: ' + ', '.join(res['estimates_used']) + ' (not an artifact check)')
         print(res['result'])
