@@ -75,7 +75,7 @@ CATALOGUE = ROOT / 'evidence/firmware/koriki-v1.0.json'
 # Boot files the stock U-Boot reads on this path (uEnv.txt -> uImage, ramdisk.img, kernel.dtb; boot.scr absent).
 CHECKED = ('uImage', 'ramdisk.img', 'kernel.dtb', 'uEnv.txt')
 SFVD_OFFSET = 0x202A00
-TOOL_VERSION = 2
+TOOL_VERSION = 3
 DIAG_MANIFEST = HERE / 'diag' / 'manifest.json'
 PAYLOADS = ('diag2-full', 'diag2-readonly', 'fb-diag')
 # PR #12 part 3 experiment profiles (baremetal/recovery). Each needs an exact-hash owner approval (approvals.json).
@@ -88,6 +88,7 @@ RQ_PACKAGE = 'atm7039s-recovery-qualification.zip'
 RQ_KIND = 'recovery-qualification'
 RQ_REQUEST = HERE / 'recovery' / 'approval-request-rq.json'
 L0_REQUEST = HERE / 'recovery' / 'approval-request-l0.json'
+L0_PART7_REQUEST = HERE / 'recovery' / 'approval-request-l0-part7.json'
 
 
 class Stop(RuntimeError):
@@ -290,8 +291,8 @@ def write_log(kind, record):
     stamp = datetime.datetime.now().strftime('%Y%m%d-%H%M%S')
     path = DATA / f'{kind}-{stamp}.json'
     text = json.dumps(record, indent=1, sort_keys=True, default=str) + '\n'
-    path.write_text(text, encoding='utf-8')
-    return path, hashlib.sha256(text.encode()).hexdigest()
+    path.write_bytes(text.encode('utf-8'))
+    return path, sha256_file(path)
 
 
 def base_record(kind, found):
@@ -470,19 +471,44 @@ def approve_recovery(args, ask=input, today=None):
     return rec
 
 
+def l0_part7_request():
+    try:
+        req = json.loads(L0_PART7_REQUEST.read_text(encoding='utf-8'))
+    except (OSError, ValueError) as e:
+        raise Stop(f'No usable Part 7 L0 request: {e}') from e
+    if (req.get('status'), req.get('profile'), req.get('diagnostic_format'), req.get('candidate')) != (
+            'inactive', 'L0', 'l0-cp11-1', 'diagnostic-only'):
+        raise Stop('The exact Part 7 diagnostic candidate is not available for review.')
+    return req
+
+
 def approve_l0(args, ask=input, today=None):
     """Record local owner approval of the reviewed L0 artifact after explicit confirmation."""
     if args.profile not in (None, 'L0'):
         raise Stop('approve-l0 only accepts profile L0')
     _step(1, 4, 'reading the inactive L0 request ...')
-    try:
-        req = json.loads(L0_REQUEST.read_text(encoding='utf-8'))
-    except (OSError, ValueError) as e:
-        raise Stop(f'No usable L0 approval request: {e}') from e
+    part7 = getattr(args, 'part7', False) is True
+    if part7:
+        req = l0_part7_request()
+    else:
+        try:
+            req = json.loads(L0_REQUEST.read_text(encoding='utf-8'))
+        except (OSError, ValueError) as e:
+            raise Stop(f'No usable L0 approval request: {e}') from e
     if req.get('status') != 'inactive' or req.get('profile') != 'L0':
         raise Stop('The L0 request is not available for owner review')
     _step(2, 4, 'checking the downloaded package against the L0 request ...')
-    _, files, _, man = load_part3_package('L0', args.package)
+    if part7:
+        path = Path(args.package) if args.package else None
+        if not path or path.suffix.lower() != '.zip' or not path.is_file():
+            raise Stop('Part 7 requires the original downloaded artifact ZIP via --package.')
+        if sha256_file(path) != req.get('artifact_zip_sha256'):
+            raise Stop('Part 7 artifact ZIP SHA-256 does not match the reviewed download.')
+    _, files, profile, man = load_part3_package('L0', args.package)
+    if part7 and (profile.get('init', {}).get('identity'), profile.get('kernel', {}).get('build_identity'),
+                  profile.get('init', {}).get('diagnostic_format')) != (
+                      req.get('userspace_build'), req.get('kernel_build'), req.get('diagnostic_format')):
+        raise Stop('Part 7 userspace, kernel or diagnostic format identity mismatch.')
     boot_files = {name: dict(size=len(data), sha256=hashlib.sha256(data).hexdigest())
                   for name, data in files.items()}
     if (man.get('build_identity') != req.get('package_build') or
@@ -501,7 +527,7 @@ def approve_l0(args, ask=input, today=None):
         print(f'  {name:12} {row["size"]:>9} bytes  {row["sha256"]}')
     for limitation in req['limitations']:
         print(f'  {limitation}')
-    code = 'APPROVE L0 ' + boot_files['ramdisk.img']['sha256'][:8]
+    code = ('APPROVE L0 PART7 ' if part7 else 'APPROVE L0 ') + boot_files['ramdisk.img']['sha256'][:8]
     if ask(f'Type {code} to approve, or press Enter to cancel: ').strip() != code:
         raise Stop('Not approved. Nothing was changed.')
     _step(4, 4, 'recording local L0 approval ...')
@@ -702,6 +728,7 @@ def _sanitize(text):
 def collect(args, ask=input):
     """Decode the operator's photos/videos, compare with the expectation and write one evidence ZIP."""
     sys.path.insert(0, str(HERE / 'diag'))
+    request = l0_part7_request() if getattr(args, 'part7', False) is True else None
     media = Path(args.media) if args.media else Path.home() / 'Downloads' / 'ATM7039S-diag2-media'
     if not media.is_dir():
         raise Stop(f'Put the photos and videos of the handheld screen in {media} (create the folder), then run '
@@ -715,13 +742,23 @@ def collect(args, ask=input):
     try:
         import decode_capture
         best, dec = decode_capture.decode([media], progress=True)
-        dec.pop('_verified', None)
+        verified = dec.pop('_verified', [])
+        if request is not None:
+            best = decode_capture.select_l0(verified, request)
     except ImportError as e:
         raise Stop(f'The decoder needs OpenCV and zxing-cpp ({e}). Start the tool with ATM7039S-BareMetal.cmd, '
                    'which installs them into a private folder, or: pip install -r requirements-baremetal-host.txt')
     report['decode'] = dec
     kind = decode_capture.payload_kind(best[0]) if best else None
-    if best and kind in ('record', 'linux-export'):
+    if best and best[1]['checkpoint'] == 'l0-shutdown':
+        raw, entry = best
+        summary = decode_capture.write_part3(raw, work / 'decoded')
+        kind = 'l0-shutdown'
+        report['capture'] = dict(summary, checkpoint=entry['checkpoint'], sha256=hashlib.sha256(raw).hexdigest(),
+                                 exact_requested_identity=request is not None)
+        print(f"L0 diagnostic record verified: {entry['frames_seen']}/{entry['frames_expected']} frames, "
+              f"{entry['duplicate_symbols']} duplicates, {summary['records']} transactions.")
+    elif best and kind in ('record', 'linux-export'):
         raw, entry = best
         summary = decode_capture.write_part3(raw, work / 'decoded')
         report['capture'] = dict(summary, checkpoint=entry['checkpoint'], sha256=hashlib.sha256(raw).hexdigest())
@@ -749,8 +786,8 @@ def collect(args, ask=input):
         print(f"Capture recovered and verified: id {parsed['capture_id']}, checkpoint {entry['checkpoint']}, "
               f"{len(parsed['records'])} records.")
     else:
-        print('No complete capture could be verified from the media. The ZIP still records what was seen '
-              '(decode-report.json lists missing frames).')
+        print('No complete capture with the required identity could be verified. The ZIP still records what was '
+              'seen (decode-report.json lists missing frames and observed identities).')
     (work / 'decode-report.json').write_text(json.dumps(dec, indent=1) + '\n', encoding='utf-8')
     obs = next((p for p in media.iterdir() if p.name.lower() in ('observation.txt', 'observation-record.txt')), None)
     template = (HERE / 'diag' / 'OBSERVATION-RECORD.txt').read_text(encoding='utf-8')
@@ -760,8 +797,9 @@ def collect(args, ask=input):
     print('Packaging verified evidence ZIP...', flush=True)
     zdir = Path(args.zip_dir) if args.zip_dir else Path.home() / 'Downloads'
     zdir.mkdir(parents=True, exist_ok=True)
-    zpath = zdir / (f'ATM7039S-part3-results-{stamp}.zip' if kind in ('record', 'linux-export')
-                    else f'ATM7039S-diag2-results-{stamp}.zip')
+    label = ('L0-part7' if request is not None or kind == 'l0-shutdown' else
+             'part3' if kind in ('record', 'linux-export') else 'diag2')
+    zpath = zdir / f'ATM7039S-{label}-results-{stamp}.zip'
     logs = sorted(DATA.glob('prepare-*.json'))[-1:] + sorted(DATA.glob('restore-*.json'))[-1:]
     with zipfile.ZipFile(zpath, 'w', zipfile.ZIP_DEFLATED) as z:
         for f in logs:
@@ -803,6 +841,7 @@ def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     p.add_argument('command', nargs='?', choices=('prepare', 'restore', 'check', 'collect', 'prepare-part3',
                                                   'approve-recovery', 'prepare-recovery', 'approve-l0'))
+    p.add_argument('--part7', action='store_true', help='approve-l0 or collect: select the exact Part 7 L0 request')
     p.add_argument('--profile', choices=PART3_PROFILES, help='prepare-part3: R, L0, L1 or L2')
     p.add_argument('--package', help='prepare-part3/approve-l0/approve-recovery/prepare-recovery: the artifact zip or build directory')
     p.add_argument('--payload', choices=PAYLOADS, default='diag2-full',
@@ -822,6 +861,8 @@ def main(argv=None):
         print(choice or '')
         return 0
     command = a.command or menu()
+    if a.part7 and command not in ('approve-l0', 'collect'):
+        p.error('--part7 is available with approve-l0 or collect')
     try:
         if command == 'prepare':
             prepare(a)

@@ -30,6 +30,29 @@ def stage_image(profile_code=1, payload_kind=0, tag=b'rq'):
     return legacy_uimage.build(bytes(body) + tag, 'kernel', name=b'ATM7039S R test')
 
 
+class OperatorLogHashTests(unittest.TestCase):
+    def test_generated_log_digest_is_the_exact_persisted_bytes(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(card, 'DATA', Path(tmp)):
+            path, digest = card.write_log('prepare', {'result': 'verified', 'value': 'line one\nline two'})
+            raw = path.read_bytes()
+            self.assertIn(b'\n', raw)
+            self.assertNotIn(b'\r\n', raw)
+            self.assertEqual(digest, sha(raw))
+            self.assertEqual(card.sha256_file(path), digest)
+            self.assertEqual(json.loads(raw)['value'], 'line one\nline two')
+
+    def test_lf_and_crlf_parse_equally_but_have_different_raw_hashes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'old-log.json'
+            lf = b'{\n "result": "restored"\n}\n'
+            crlf = lf.replace(b'\n', b'\r\n')
+            path.write_bytes(crlf)
+            self.assertEqual(json.loads(lf), json.loads(crlf))
+            self.assertEqual(card.sha256_file(path), sha(crlf))
+            self.assertNotEqual(card.sha256_file(path), sha(lf))
+            self.assertEqual(path.read_bytes(), crlf)
+
+
 class RecoveryQualificationOperator(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix='p4card-'))
