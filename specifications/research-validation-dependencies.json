@@ -617,6 +617,19 @@
       ],
       "experiments": []
     },
+    "adb-research": {
+      "description": "Host-only ADB research toolkit, reviewed plans and simulated transport tests",
+      "paths": [
+        "ATM7039S-Research.cmd",
+        "adb_research/**"
+      ],
+      "impact": "tooling",
+      "downstream": [],
+      "tests": [
+        "tests.test_adb_research"
+      ],
+      "experiments": []
+    },
     "research-ledgers": {
       "description": "Findings, sources, observations, register model and generated references",
       "paths": [
