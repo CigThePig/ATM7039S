@@ -20,7 +20,8 @@
   "source": "linux/initramfs/part3/init.c",
   "inventory": "linux/initramfs/part3/linux-measurements.json",
   "reused_diag2_objects": ["baremetal/diag/pmic.c", "baremetal/diag/lib.c", "baremetal/diag/export.c (L2)", "baremetal/diag/third_party/qrcodegen/qrcodegen.c (L2)"],
-  "profiles": {"0": "L0 and L1 (identical binary)", "2": "L2"},
+  "profiles": {"l0": "L0-only diagnostic candidate", "0": "L1", "2": "L2"},
+  "l0_diagnostics": ["term_trace.h", "l0_diagnostics.h"],
   "object_cflags": ["--target=armv7a-linux-gnueabihf", "-mcpu=cortex-a9", "-marm", "-mfloat-abi=hard", "-Os", "-ffreestanding", "-fno-builtin", "-nostdlibinc", "-fno-stack-protector", "-fno-asynchronous-unwind-tables", "-fno-ident", "-Wall", "-Wextra", "-Wno-unused-parameter", "-Wno-sign-compare"]
  },
  "dts": {

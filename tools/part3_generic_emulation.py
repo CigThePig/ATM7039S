@@ -76,6 +76,9 @@ def run_case(name, zimage, initrd, sysmap, src, out, record=None, timeout=300, w
     cmd = [qemu, '-M', 'vexpress-a9', '-cpu', f'cortex-a9,midr={lge.MIDR:#x}', '-m', '256M', '-nodefaults',
            '-display', 'none', '-audio', 'none', '-serial', 'none', '-monitor', 'none', '-kernel', str(zimage),
            '-initrd', str(initrd), '-dtb', str(dtb), '-qmp', f'unix:{sock},server,nowait']
+    if name == 'L0-ctl3-fault':
+        bootargs = subprocess.check_output(['fdtget', str(dtb), '/chosen', 'bootargs'], text=True).strip()
+        cmd += ['-append', bootargs + ' atm7039s.sim_fault=drop-ctl3']
     if record is not None:
         rp = out / 'injected-record.bin'
         rp.write_bytes(record)
@@ -168,9 +171,17 @@ def checks_for(case, r, profile_init_id, kernel_id, init_profile_name):
         beats)
     add('SIMULATED backend selected on the generic machine', any('SIMULATED backend' in x for x in seen) or
         any('backend: SIMULATED' in x for x in seen))
-    add('termination ran to the simulated power-down after exactly three PMIC writes (not a power-off)',
-        r['outcome'] == 'simulated-power-down-reached' and any('after exactly 3 PMIC writes' in x for x in seen),
-        r['outcome'])
+    if case == 'L0-ctl3-fault':
+        add('fault is terminal and classified on screen', r['outcome'] == 'termination-failed' and
+            any('unchanged read-back' in x for x in seen) and any('EN_S1 controller command not issued' in x for x in seen),
+            r['outcome'])
+    else:
+        add('termination ran to the simulated power-down after exactly three PMIC writes (not a power-off)',
+            r['outcome'] == 'simulated-power-down-reached' and any('after exactly 3 PMIC writes' in x for x in seen),
+            r['outcome'])
+    if case.startswith('L0'):
+        add('Linux /init retained early kernel messages',
+            any('early kernel log: retained' in x or 'early kernel log: truncated' in x for x in seen))
     if case.startswith('L1') or case.startswith('L2'):
         add('instrumented kernel found the checkpoint node', 'atm7039s-cp: boot checkpoints: markers on' in klog,
             [x for x in r['kernel_log'] if 'atm7039s-cp' in x])
@@ -220,7 +231,7 @@ def record_checks(case, r, export):
     return rows
 
 
-def decode_export(snapdir, out):
+def decode_export(snapdir, out, checkpoint="linux-export"):
     import importlib.util
     spec = importlib.util.spec_from_file_location('atm7039s_dec_g', ROOT / 'baremetal/diag/decode_capture.py')
     dec = importlib.util.module_from_spec(spec)
@@ -235,7 +246,7 @@ def decode_export(snapdir, out):
     parsed.pop('_raw_sections', None)
     (out / 'export.bin').write_bytes(raw)
     (out / 'export.json').write_text(json.dumps(parsed, indent=1, default=str) + '\n')
-    return dict(ok=entry['checkpoint'] == 'linux-export', detail=dict(frames=entry['frames'],
+    return dict(ok=entry['checkpoint'] == checkpoint, detail=dict(frames=entry['frames'],
                 checkpoint=entry['checkpoint'], duplicates=entry.get('duplicate_symbols')), parsed=parsed)
 
 
@@ -244,7 +255,7 @@ def main(argv=None):
     ap.add_argument('--profiles', type=Path, default=ROOT / 'build' / 'part3')
     ap.add_argument('--reference', type=Path, default=ROOT / 'build' / 'linux')
     ap.add_argument('--src', type=Path, default=Path(os.environ.get('ATM7039S_LINUX_SRC', ROOT / 'build/cache/linux-src')))
-    ap.add_argument('--cases', default='L0,L1,L2,L2-corrupt-record')
+    ap.add_argument('--cases', default='L0,L0-ctl3-fault,L1,L2,L2-corrupt-record')
     ap.add_argument('--timeout', type=int, default=400)
     ap.add_argument('--json', type=Path)
     a = ap.parse_args(argv)
@@ -254,10 +265,11 @@ def main(argv=None):
     prof = {p['id']: p for p in man['profiles']}
     results, record = {}, None
     for case in a.cases.split(','):
-        pid = 'L2' if case.startswith('L2') else case
+        pid = case.split('-', 1)[0]
         p = prof[pid]
         kdir = Path(p['kbuild_dir'])
-        init_gz = a.profiles / 'init' / f'initramfs-p{2 if pid == "L2" else 0}.cpio.gz'
+        init_profile = {'L0': 'l0', 'L1': '0', 'L2': '2'}[pid]
+        init_gz = a.profiles / 'init' / f'initramfs-p{init_profile}.cpio.gz'
         rec_bytes = None
         if pid == 'L2':
             if record is None:
@@ -271,13 +283,25 @@ def main(argv=None):
         if out.exists():
             shutil.rmtree(out)
         r = run_case(case, kdir / 'arch/arm/boot/zImage', init_gz, kdir / 'System.map', a.src, out, rec_bytes,
-                     a.timeout, want_export=pid == 'L2')
+                     a.timeout, want_export=pid == 'L2' or case == 'L0-ctl3-fault')
         rows = checks_for(case, r, p['init']['identity'], p['kernel']['build_identity'],
-                          'L2' if pid == 'L2' else 'L0/L1')
+                          'L0/L1' if pid == 'L1' else pid)
         export = None
         if pid == 'L2':
             export = decode_export(r['snapdir'], out) if r['snapdir'] else dict(ok=False, detail='no export screens')
             rows += record_checks(case, r, export)
+        if case == 'L0-ctl3-fault':
+            export = decode_export(r['snapdir'], out, 'l0-shutdown') if r['snapdir'] else {}
+            parsed = export.get('parsed', {})
+            trace = parsed.get('l0_termination', {})
+            ops = trace.get('operations', [])
+            rows.append(dict(check='L0 optical trace verifies, identifies the running build, and preserves the failure',
+                             passed=bool(export.get('ok') and trace.get('simulated') and
+                                         not trace.get('en_s1_command_issued') and
+                                         parsed['init_build'] == p['init']['identity'] and
+                                         'Linux version' in parsed.get('kernel_log', '') and
+                                         [x['classification'] for x in ops] == ['verified', 'unchanged', 'unattempted']),
+                             detail=export.get('detail')))
         res = dict(case=case, classification=CLASSIFICATION, outcome=r['outcome'], elapsed_seconds=r['elapsed_seconds'],
                    qemu=r['qemu'], export_screens=r['export_screens'], checks=rows,
                    result='PASS' if all(x['passed'] for x in rows) else 'FAIL',

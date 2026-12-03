@@ -16,3 +16,6 @@ int msleep(unsigned ms);
 unsigned test_sleep(unsigned sec);
 long my_syscall2(long nr, long clock, void *ts);
 #define sleep test_sleep
+
+#define __NR_syslog 103
+long my_syscall3(long nr, long action, void *p, long size);

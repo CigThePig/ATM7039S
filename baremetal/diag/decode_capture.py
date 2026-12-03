@@ -26,8 +26,8 @@ import capture_format as cf  # noqa: E402
 
 # Frame-header checkpoint field (protocol v1). 0/1 are diag-2; 2/3 are the PR #12 part 3 versioned extension: the
 # same frames carrying an A7DR record (recovery stage, before Linux) or an A7DX export (L2 /init).
-CHECKPOINTS = {0: 'A', 1: 'final', 2: 'pre-linux-record', 3: 'linux-export'}
-PREFERENCE = {1: 0, 3: 1, 2: 2, 0: 3}
+CHECKPOINTS = {0: 'A', 1: 'final', 2: 'pre-linux-record', 3: 'linux-export', 4: 'l0-shutdown'}
+PREFERENCE = {4: -1, 1: 0, 3: 1, 2: 2, 0: 3}
 
 
 def checkpoint_name(value):
@@ -165,6 +165,28 @@ def decode(paths, video_step=3, progress=False):
                       verified_captures=len(verified), build_ids_seen=builds, _verified=verified)
 
 
+def select_l0(verified, request):
+    """Select only a complete Part 7 capture with the requested experiment and identities."""
+    sys.path.insert(0, str(HERE.parent.parent / 'tools'))
+    import diag_record
+
+    for raw, entry in verified:
+        if entry['checkpoint'] != 'l0-shutdown' or entry['build_id'] != request['userspace_build']:
+            continue
+        try:
+            parsed = diag_record.parse_export(raw)
+        except diag_record.FormatError:
+            continue
+        observations = parsed.get('observations', {})
+        if (parsed.get('l0_termination') and not parsed['l0_termination']['simulated'] and
+                parsed['init_build'] == request['userspace_build'] and
+                observations.get('kernel.build') == request['kernel_build'] and
+                observations.get('experiment') == request['experiment'] and
+                observations.get('format') == request['diagnostic_format']):
+            return raw, entry
+    return None
+
+
 def require_empty_output(out):
     """Do not mix sessions or delete operator files."""
     if out.exists() and (not out.is_dir() or any(out.iterdir())):
@@ -197,6 +219,29 @@ def write_part3(raw, out):
         (out / 'linux-fdt.dtb').write_bytes(sections['FDT_'])
     (out / 'export.json').write_text(json.dumps(parsed, indent=1, default=str) + '\n')
     rec = parsed.get('record') or {}
+    if 'l0_termination' in parsed:
+        term = parsed['l0_termination']
+        obs = parsed['observations']
+        lines = ['# L0 shutdown evidence', '', f'Experiment {obs["experiment"]}', '',
+                 f'Userspace {parsed["init_build"]} · kernel {obs.get("kernel.build", "unavailable")}',
+                 '', f'Backend {obs["backend"]}', '', obs.get('reason', 'Failure reason unavailable'), '',
+                 '| Register | Outcome | Before | Expected | Observed |',
+                 '| --- | --- | --- | --- | --- |']
+        for op in term['operations']:
+            values = ['unavailable' if op[k] is None else f'{op[k]:04X}' for k in ('before', 'expected', 'observed')]
+            lines.append(f'| SYS_CTL{op["register"]} | {op["classification"]} | ' + ' | '.join(values) + ' |')
+        lines += ['', f'EN_S1 command issued {term["en_s1_command_issued"]}.',
+                  f'Transfer rows {len(term["transfers"])}. Dropped {term["dropped"]}.',
+                  f'Early kernel log {term["boot_log"]}.']
+        for t in term['transfers']:
+            if t['anomalies'] or t['result'] != 'completed':
+                reasons = ', '.join([t['result'], *t['anomalies']])
+                lines.append(f'- Transfer {t["sequence"]} ({t["phase"]}) · {reasons}.')
+        (out / 'shutdown-summary.md').write_text('\n'.join(lines) + '\n', encoding='utf-8')
+        if 'KLOG' in sections:
+            (out / 'early-kernel-log.txt').write_bytes(sections['KLOG'])
+        return dict(kind='l0-shutdown', build_id=parsed['init_build'], profile='L0',
+                    experiment=obs['experiment'], records=len(term['transfers']), dropped=term['dropped'])
     return dict(kind='linux-export', build_id=parsed['init_build'], profile=rec.get('profile'),
                 flags=rec.get('flags'), inventory_matches=rec.get('inventory_matches'), capture_id=None,
                 records=len(parsed.get('linux_measurements', [])))
@@ -269,7 +314,7 @@ def main(argv=None):
         print('NOTE: only checkpoint A verified; the final export is missing frames (see attempts).')
     missing = [f'{x["checkpoint"]} {x["capture_id"]}: missing {x["missing"]}' for x in report['attempts'] if x['missing']]
     for m in missing:
-        print(f'MISSING FRAMES {m} - re-film that export cycle if it matters')
+        print(f'MISSING FRAMES {m} - retain the original recording and report incomplete coverage')
     print(f'DECODING FINISHED: {report["result"]}; {report["verified_captures"]} verified capture(s); '
           f'outputs in {a.out}', flush=True)
     return 0 if best else 1

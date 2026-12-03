@@ -31,7 +31,11 @@
 #ifndef ATM_PROFILE
 #error "ATM_PROFILE must be defined (0 = L0/L1, 2 = L2)"
 #endif
+#ifdef ATM_L0_DIAG
+#define PROFILE_NAME "L0"
+#else
 #define PROFILE_NAME (ATM_PROFILE == 2 ? "L2" : "L0/L1")
+#endif
 
 #define HEARTBEATS 3
 #define HEARTBEAT_SECONDS 10
@@ -209,14 +213,16 @@ static void marker(int n, u32 word)
 		fb_rect(16 * n + b, 16, 1, 4, (word >> (31 - b)) & 1 ? 0xffffffffu : 0xff000000u);
 }
 
-static __attribute__((unused)) void graphics_mode(int on)
+static __attribute__((unused)) int graphics_mode(int on)
 {
 	int fd = open("/dev/tty0", O_RDWR);
 
-	if (fd >= 0) {
-		ioctl(fd, KDSETMODE, (void *)(long)(on ? 1 : 0));
-		close(fd);
-	}
+	if (fd < 0)
+		return 0;
+	int rc = ioctl(fd, KDSETMODE, (void *)(long)(on ? 1 : 0));
+
+	close(fd);
+	return rc == 0;
 }
 
 /* ------------------------------------------------------------------------------- register backends */
@@ -257,6 +263,18 @@ static u32 sim_fifostat, sim_tx[8], sim_ntx, sim_rx[4], sim_nrx, sim_rxpos;
 static u16 sim_pmic[256];
 static int sim_powered_off, sim_writes;
 
+#ifdef ATM_L0_DIAG
+/* These are injected model alternatives, never used for ATM7039S hardware. */
+enum sim_fault {
+	SIM_NORMAL, SIM_DROP_CTL3, SIM_DELAY_CTL3, SIM_STALE_RX, SIM_STICKY_CECB, SIM_PREMATURE_CECB,
+	SIM_BUSY, SIM_LOST_CMD, SIM_NACK, SIM_NACK_WITH_CECB, SIM_READBACK_NACK, SIM_INITIAL_NACK,
+	SIM_FIFO, SIM_PROTECTED_BITS, SIM_POWER_STAYS
+};
+static enum sim_fault sim_fault;
+static u32 sim_exec, sim_reads_ctl3;
+static u16 sim_ctl3_before, sim_ctl3_pending;
+#endif
+
 static void sim_init(void)
 {
 	sim_pmic[0xff] = 0x00ca;
@@ -268,6 +286,14 @@ static void sim_init(void)
 
 static u32 sim_read(u32 off)
 {
+#ifdef ATM_L0_DIAG
+	if (off == 0x18)
+		return sim_exec ? 0x8d05 : 0;
+	if (off == 0x08)
+		return sim_exec || (sim_fault == SIM_BUSY && sim_ntx == 4 && sim_tx[1] == 3) ? 0xd4 : 0x94;
+	if (off == 0x20 && sim_fault == SIM_PREMATURE_CECB && sim_ntx == 4 && sim_tx[1] == 3)
+		return sim_fifostat & ~1u;
+#endif
 	if (off == 0x20)
 		return sim_fifostat;
 	if (off == 0x14)
@@ -279,8 +305,64 @@ static u32 sim_read(u32 off)
 	return 0;
 }
 
+#ifdef ATM_L0_DIAG
+static u32 sim_ctl3_read(u16 *value)
+{
+	sim_reads_ctl3++;
+	if (sim_reads_ctl3 == 1 && sim_fault == SIM_INITIAL_NACK)
+		return 2;
+	if (sim_reads_ctl3 == 2) {
+		if (sim_fault == SIM_READBACK_NACK)
+			return 2;
+		if (sim_fault == SIM_DELAY_CTL3)
+			sim_pmic[3] = sim_ctl3_pending; /* Visible after bytes for this read were selected. */
+		if (sim_fault == SIM_STALE_RX || sim_fault == SIM_FIFO)
+			*value = sim_ctl3_before;
+		if (sim_fault == SIM_FIFO)
+			return 5;  /* Inject contradictory FIFO metadata alongside two bytes. */
+	}
+	return 0x201;
+}
+
+static u32 sim_ctl3_write(u16 value)
+{
+	sim_ctl3_before = sim_pmic[3];
+	switch (sim_fault) {
+	case SIM_DROP_CTL3:
+		return 1;
+	case SIM_DELAY_CTL3:
+		sim_ctl3_pending = value;
+		return 1;
+	case SIM_STICKY_CECB:
+	case SIM_PREMATURE_CECB:
+		sim_exec = 1;
+		return 1;
+	case SIM_BUSY:
+		sim_exec = 1;
+		return 0;
+	case SIM_LOST_CMD:
+		return 0;
+	case SIM_NACK:
+		return 2;
+	case SIM_NACK_WITH_CECB:
+		return 3;
+	case SIM_PROTECTED_BITS:
+		sim_pmic[3] = value ^ 0x20u;
+		return 1;
+	default:
+		sim_pmic[3] = value;
+		return 1;
+	}
+}
+#endif
+
 static void sim_write(u32 off, u32 v)
 {
+#ifdef ATM_L0_DIAG
+	if (off == 0x00 && sim_exec &&
+	    (sim_fault == SIM_STICKY_CECB || sim_fault == SIM_PREMATURE_CECB))
+		sim_exec = 0; /* Assumption: the next transfer aborts the unfinished command. */
+#endif
 	if (off == 0x10 && sim_ntx < 8)
 		sim_tx[sim_ntx++] = v & 0xff;
 	else if (off == 0x20)
@@ -292,17 +374,35 @@ static void sim_write(u32 off, u32 v)
 		if (v == 0x8f35 && sim_ntx == 3 && sim_tx[0] == 0xca) {
 			u16 r = sim_pmic[sim_tx[1]];
 
+#ifdef ATM_L0_DIAG
+			sim_fifostat = sim_tx[1] == 3 ? sim_ctl3_read(&r) : 0x201;
+#else
+			sim_fifostat |= 1;
+#endif
 			sim_rx[0] = r >> 8;
 			sim_rx[1] = r & 0xff;
 			sim_nrx = 2;
 			sim_rxpos = 0;
-			sim_fifostat |= 1;
 		} else if (v == 0x8d05 && sim_ntx == 4 && sim_tx[0] == 0xca) {
-			sim_pmic[sim_tx[1]] = (u16)(sim_tx[2] << 8 | sim_tx[3]);
+			u8 reg = sim_tx[1];
+			u16 value = (u16)(sim_tx[2] << 8 | sim_tx[3]);
+
 			sim_writes++;
-			if (sim_tx[1] == 0x01 && !(sim_pmic[1] & 1))
+#ifdef ATM_L0_DIAG
+			if (reg == 3)
+				sim_fifostat = sim_ctl3_write(value);
+			else
+#endif
+			{
+				sim_pmic[reg] = value;
+				sim_fifostat |= 1;
+			}
+			if (reg == 0x01 && !(sim_pmic[1] & 1))
+#ifdef ATM_L0_DIAG
+				sim_powered_off = sim_fault != SIM_POWER_STAYS;
+#else
 				sim_powered_off = 1;
-			sim_fifostat |= 1;
+#endif
 		} else {
 			sim_fifostat |= 3;
 		}
@@ -327,7 +427,19 @@ static int allowlisted(u32 a)
 #endif
 }
 
-u32 probe_read32(u32 a)
+#ifdef ATM_L0_DIAG
+#include "term_trace.h"
+#define READ_PRIMITIVE raw_read32
+#define WRITE_PRIMITIVE raw_i2c_write32
+#else
+#define READ_PRIMITIVE probe_read32
+#define WRITE_PRIMITIVE i2c_write32
+#endif
+
+#ifdef ATM_L0_DIAG
+static
+#endif
+u32 READ_PRIMITIVE(u32 a)
 {
 	volatile u32 *p;
 
@@ -351,7 +463,10 @@ u32 probe_read32(u32 a)
 
 static const u32 I2C_WRITABLE[] = { 0x00, 0x10, 0x18, 0x1c, 0x20, 0x24 };   /* diag-2 allowed_writes */
 
-void i2c_write32(u32 a, u32 v)
+#ifdef ATM_L0_DIAG
+static
+#endif
+void WRITE_PRIMITIVE(u32 a, u32 v)
 {
 	volatile u32 *p;
 	int ok = 0;
@@ -377,6 +492,21 @@ void i2c_write32(u32 a, u32 v)
 	*p = v;
 	__sync_synchronize();
 }
+
+#ifdef ATM_L0_DIAG
+u32 probe_read32(u32 address)
+{
+	return trace_phase ? trace_read32(address) : raw_read32(address);
+}
+
+void i2c_write32(u32 address, u32 value)
+{
+	if (trace_phase)
+		trace_write32(address, value);
+	else
+		raw_i2c_write32(address, value);
+}
+#endif
 
 u32 hw_read(int index, int *status)
 {
@@ -777,20 +907,37 @@ static int run_export(void)
 }
 #endif
 
+#ifdef ATM_L0_DIAG
+#include "l0_diagnostics.h"
+#define TRACE_PHASE(p) trace_begin(p)
+#define TRACE_GATE(f, s, v) trace_gate(f, s, v)
+#define TERM_UPDATE(i, r, m, v, b, a) trace_write_verified(i, r, m, v, b, a)
+#else
+#define TRACE_PHASE(p) ((void)0)
+#define TRACE_GATE(f, s, v) ((void)0)
+#define TERM_UPDATE(i, r, m, v, b, a) pmic_write_verified(r, m, v, b, a)
+#endif
+
 /* -------------------------------------------------------------------------------------- termination */
 /* The diag-2 transport caches bus readiness. Termination needs a fresh gate check before
  * each key sample and each shutdown step. Check the gate before touching I2C1 itself. */
 static int termination_bus_ready(void)
 {
 	int status;
+#ifdef ATM_L0_DIAG
+	trace_finish();
+#endif
 	u32 v = hw_read(LM_CMU_DEVCLKEN1, &status);
 
+	TRACE_GATE(0, status, v);
 	if (status != ST_OK || !(v & (1u << 15)))
 		return 0;
 	v = hw_read(LM_I2C1_CTL, &status);
+	TRACE_GATE(1, status, v);
 	if (status != ST_OK || !(v & 0x80u))
 		return 0;
 	v = hw_read(LM_I2C1_CLKDIV, &status);
+	TRACE_GATE(2, status, v);
 	return status == ST_OK && v != 0;
 }
 
@@ -831,19 +978,37 @@ static void termination(void)
 	for (int s = TERMINATION_COUNTDOWN; s > 0; s--) {
 		out("automatic power-off in ");
 		out_u(s);
+#ifdef ATM_L0_DIAG
+		out(" s   \r");
+#else
 		out(" s\n");
+#endif
 		sleep(1);
 	}
+#ifdef ATM_L0_DIAG
+	out("\n");
+#endif
+	TRACE_PHASE(PH_IDENTITY);
 	if (!termination_bus_ready())
 		why = "I2C1 not ready (clock gate/enable/divider)";
 	else if (pmic_read(0xff, &saddr) != ST_OK || saddr != 0x00ca)
 		why = "PMIC identity not confirmed";
-	else
+	else {
+		TRACE_PHASE(PH_POWER);
 		why = verify_power_release();
-	if (!why && (pmic_read(0x01, &ctl1) != ST_OK || !(ctl1 & 1u)))
-		why = "SYS_CTL1.EN_S1 not read as 1";
-	if (!why && (pmic_read(0x00, &ctl0) != ST_OK || !(ctl0 & (1u << 13))))
-		why = "ONOFF_LONG wake not enabled";
+	}
+	if (!why) {
+		TRACE_PHASE(PH_CTL1);
+		if (pmic_read(0x01, &ctl1) != ST_OK || !(ctl1 & 1u))
+			why = "SYS_CTL1.EN_S1 not read as 1";
+	}
+	if (!why) {
+		TRACE_PHASE(PH_CTL0);
+		if (pmic_read(0x00, &ctl0) != ST_OK || !(ctl0 & (1u << 13)))
+			why = "ONOFF_LONG wake not enabled";
+	}
+	if (!why)
+		TRACE_PHASE(PH_UPDATE0);
 	if (!why && !termination_bus_ready())
 		why = "I2C1 unavailable before the shutdown sequence";
 #if ATM_PROFILE == 2
@@ -852,18 +1017,28 @@ static void termination(void)
 	if (!why) {
 		kmsg("atm7039s-init: CP11 power-down sequence initiated\n");
 		out("CP11: power-down sequence initiated (SYS_CTL0 wake sources, SYS_CTL3 S4, SYS_CTL1 EN_S1)\n");
-		if (pmic_write_verified(TERM_REG0, TERM_MASK0, TERM_VALUE0, &b0, &a0) != ST_OK)
+		if (TERM_UPDATE(0, TERM_REG0, TERM_MASK0, TERM_VALUE0, &b0, &a0) != ST_OK)
 			why = "SYS_CTL0 write/verify failed: stopped before EN_S1";
+		if (!why)
+			TRACE_PHASE(PH_UPDATE3);
 		if (!why && !termination_bus_ready())
 			why = "I2C1 unavailable before SYS_CTL3: stopped before EN_S1";
-		if (!why && pmic_write_verified(TERM_REG1, TERM_MASK1, TERM_VALUE1, &b3, &a3) != ST_OK)
+		if (!why && TERM_UPDATE(1, TERM_REG1, TERM_MASK1, TERM_VALUE1, &b3, &a3) != ST_OK)
 			why = "SYS_CTL3 write/verify failed: stopped before EN_S1";
+		if (!why)
+			TRACE_PHASE(PH_FINAL);
 		if (!why && !termination_bus_ready())
 			why = "I2C1 unavailable before SYS_CTL1: stopped before EN_S1";
-		if (!why && pmic_write_verified(TERM_REG2, TERM_MASK2, TERM_VALUE2, &b1, &a1) != ST_OK)
+		if (!why && TERM_UPDATE(2, TERM_REG2, TERM_MASK2, TERM_VALUE2, &b1, &a1) != ST_OK)
 			why = "SYS_CTL1 write failed";
 		if (!why) {
-			if (sim) {
+			if (sim && sim_powered_off) {
+#ifdef ATM_L0_DIAG
+				TRACE_PHASE(0);
+				trace_reason = "simulated termination";
+				l0_build_export();
+				kmsg("atm7039s-init: L0 diagnostic record built in RAM\n");
+#endif
 				out("SIMULATED: the model removed power after exactly ");
 				out_u(sim_writes);
 				out(" PMIC writes. This is NOT a power-off. ATM7039S-SIMULATED-POWER-DOWN-REACHED\n");
@@ -872,9 +1047,18 @@ static void termination(void)
 					sleep(60);
 			}
 			sleep(3);
+#ifdef ATM_L0_DIAG
+			why = trace_issued ? "still running 3 s after EN_S1 request" : "EN_S1 already clear; device still running";
+#else
 			why = "still running 3 s after EN_S1 was cleared (charger connected?)";
+#endif
 		}
 	}
+#ifdef ATM_L0_DIAG
+	TRACE_PHASE(0);
+	kmsg("atm7039s-init: termination failed (not retried)\n");
+	l0_report_failure(why);
+#else
 	out("SHUTDOWN FAILED - NOT RETRIED: ");
 	out(why);
 	out("\nSYS_CTL0 ");
@@ -892,6 +1076,7 @@ static void termination(void)
 	out("\nNo further PMIC command will be sent. Keep USB disconnected. Record this screen and\n"
 	    "follow the operator guide's hardware recovery procedure.\n");
 	kmsg("atm7039s-init: termination failed (not retried)\n");
+#endif
 }
 
 /* ----------------------------------------------------------------------------------------------- main */
@@ -941,6 +1126,13 @@ int main(void)
 	out(", init build " ATM_BUILD_ID "\n");
 	out("EXPERIMENTAL - NOT approved for physical execution without owner approval of this build\n");
 	read_kernel_build();
+#ifdef ATM_L0_DIAG
+	l0_capture_klog();
+	l0_capture_hardware_report();
+	out("early kernel log: ");
+	out(l0_klog_state == 1 ? "retained ring captured\n" :
+	    l0_klog_state == 2 ? "truncated\n" : "unavailable\n");
+#endif
 	out("kernel build identity: ");
 	out(kernel_build[0] ? kernel_build : "unknown");
 	out("\n");
@@ -958,6 +1150,25 @@ int main(void)
 	}
 	if (sim) {
 		sim_init();
+#ifdef ATM_L0_DIAG
+		if (slurp("/proc/cmdline", buf, sizeof(buf)) > 0) {
+			static const char key[] = "atm7039s.sim_fault=drop-ctl3";
+
+			for (const char *arg = buf; arg && *arg; ) {
+				if (!strncmp(arg, key, sizeof(key) - 1)) {
+					char end = arg[sizeof(key) - 1];
+
+					if (!end || end == ' ' || end == '\n') {
+						sim_fault = SIM_DROP_CTL3;
+						break;
+					}
+				}
+				arg = strchr(arg, ' ');
+				if (arg)
+					arg++;
+			}
+		}
+#endif
 		out("GENERIC MACHINE: register accesses and the power-down use the SIMULATED backend\n");
 	}
 	show_file("cpu", "/proc/cpuinfo", 600);
@@ -1019,6 +1230,11 @@ int main(void)
 		} else {
 			strcpy(buf, "?");
 		}
+#ifdef ATM_L0_DIAG
+		for (unsigned i = 0; i < sizeof(l0_up[0]) - 1 && buf[i]; i++)
+			l0_up[beat - 1][i] = buf[i];
+		l0_irq[beat - 1] = irq1;
+#endif
 		out("ATM7039S-HEARTBEAT ");
 		out_u(beat);
 		out(" up ");

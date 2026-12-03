@@ -156,6 +156,106 @@ def _checkpoints(b):
     return dict(state='complete', count=len(slots), slots=slots, end=end_reason)
 
 
+L0_EXPERIMENT = 'PR12-P7-L0-shutdown-diagnostics'
+L0_OP_CLASSES = ('unattempted', 'initial-read-failed', 'write-failed', 'readback-failed', 'unchanged',
+                 'unexpected-modified', 'preserved-bits-changed', 'verified', 'final-request-reported-complete',
+                 'final-already-clear')
+L0_PHASES = ('identity', 'power-release', 'en-s1-prerequisite', 'wake-prerequisite', 'sys-ctl0', 'sys-ctl3', 'sys-ctl1')
+
+
+def parse_l0_termination(sections, observations):
+    """Decode the versioned L0 record carried by A7DX. Controller status is observational."""
+    required = {'OBSV', 'CTHD', 'CTOP', 'CTXF', 'CTGT'}
+    if not required <= sections.keys() or any(not v['crc_ok'] for v in sections.values()):
+        raise FormatError('missing L0 section or section CRC mismatch')
+    if (observations.get('experiment'), observations.get('format'), observations.get('profile')) != (
+            L0_EXPERIMENT, 'l0-cp11-1', 'L0'):
+        raise FormatError('L0 experiment/format/profile mismatch')
+    header = sections['CTHD']['data']
+    if len(header) != 40:
+        raise FormatError('L0 trace header size')
+    version, n, dropped, issued, klog, sim, xsize, osize, gsize, ngate = struct.unpack('<10I', header)
+    if (version, xsize, osize, gsize, ngate) != (1, 72, 40, 24, 7) or n > 112 or issued > 1 or sim > 1 or klog > 2:
+        raise FormatError('unsupported L0 trace header')
+    if observations.get('backend') != ('SIMULATED' if sim else 'atm7039s'):
+        raise FormatError('inconsistent L0 backend')
+    log_len = sections.get('KLOG', {}).get('length', 0)
+    if bool(klog) != bool(log_len) or log_len > 16384:
+        raise FormatError('inconsistent L0 kernel log')
+    if (sections['CTXF']['length'], sections['CTOP']['length'], sections['CTGT']['length']) != (n * 72, 120, 168):
+        raise FormatError('L0 section length mismatch')
+
+    transfers = []
+    for number, row in enumerate(struct.iter_unpack('<18I', sections['CTXF']['data']), 1):
+        phase, flags, ntx, nrx, tx, rx, cmd, rb, pre, spre, first, last, done, sdone, polls, begin, end, addr = row
+        if not 1 <= phase <= ngate or flags & ~0x1ff or ntx > 4 or nrx > 2 or polls > 4000000:
+            raise FormatError('invalid L0 transfer row')
+        if tx >= 1 << (ntx * 8) or rx >= 1 << (nrx * 8):
+            raise FormatError('invalid L0 FIFO bytes')
+        if flags & 1 and (cmd, ntx) not in ((0x8f35, 3), (0x8d05, 4)):
+            raise FormatError('invalid L0 command framing')
+        completed = bool(flags & 64 and last & 1 and not last & 2)
+        anomalies = []
+        if completed and flags & 16:
+            if done & 0x8000 or sdone & 0x40:
+                anomalies.append('completion-with-exec-or-busy')
+            if cmd == 0x8f35 and (last & 4 or (last >> 8 & 0xff) < 2):
+                anomalies.append('read-completion-without-two-reported-rx-bytes')
+        if completed and flags & 8 and pre & 1 and polls == 1:
+            anomalies.append('cecb-already-set-before-first-poll')
+        elapsed = (end - begin) & 0xffffffff if flags & 384 == 384 else None
+        if completed and elapsed is not None and elapsed == 0:
+            anomalies.append('no-measured-time-advance')
+        result = ('access-failed' if flags & 2 else 'nack' if flags & 64 and last & 2 else
+                  'completed' if completed else 'poll-cap' if polls == 4000000 else 'timeout')
+        data = tx.to_bytes(ntx, 'big')
+        transfers.append(dict(sequence=number, phase=L0_PHASES[phase - 1], result=result, anomalies=anomalies,
+                              command=cmd if flags & 1 else None, tx_bytes=data.hex(), rx_bytes=rx.to_bytes(nrx, 'big').hex(),
+                              slave_7bit=data[0] >> 1 if ntx else None, register=data[1] if ntx >= 2 else None,
+                              write_value=int.from_bytes(data[2:], 'big') if cmd == 0x8d05 else None,
+                              read_value=rx if nrx == 2 and not flags & 2 else None,
+                              fifo_before=pre if flags & 8 else None, stat_before=spre if flags & 8 else None,
+                              fifo_first=first if flags & 64 else None, fifo_last=last if flags & 64 else None,
+                              command_readback=rb if flags & 32 else None, command_after=done if flags & 16 else None,
+                              stat_after=sdone if flags & 16 else None, polls=polls, error_cleanup=bool(flags & 4),
+                              command_time_us=begin if flags & 128 else None, end_time_us=end if flags & 256 else None,
+                              elapsed_us=elapsed, access_error_address=addr if flags & 2 else None))
+    final_seen = any(t['phase'] == 'sys-ctl1' and t['command'] == 0x8d05 for t in transfers)
+    if not dropped and final_seen != bool(issued):
+        raise FormatError('inconsistent L0 final command flag')
+
+    operations = []
+    for i, row in enumerate(struct.iter_unpack('<10I', sections['CTOP']['data'])):
+        reg, mask, requested, start, count, rc, classification, before, expected, observed = row
+        if classification >= len(L0_OP_CLASSES) or start + count > n:
+            raise FormatError('invalid L0 operation row')
+        if not classification and any(row):
+            raise FormatError('non-empty unattempted L0 row')
+        if classification and (reg, mask, requested) != ((0, 0xffe0, 0xe040), (3, 0xc000, 0), (1, 1, 0))[i]:
+            raise FormatError('unexpected L0 register or write mask')
+        if any(v > 0xffff and v != 0xffffffff for v in (before, expected, observed)):
+            raise FormatError('invalid L0 operation value')
+        operations.append(dict(register=(0, 3, 1)[i], classification=L0_OP_CLASSES[classification],
+                               mask=mask if classification else None, first_sequence=start + 1 if count else None,
+                               transfer_count=count, status=rc if classification else None,
+                               before=before if classification and before != 0xffffffff else None,
+                               expected=expected if classification and expected != 0xffffffff else None,
+                               observed=observed if classification and observed != 0xffffffff else None))
+
+    gates = {}
+    for i, row in enumerate(struct.iter_unpack('<6I', sections['CTGT']['data']), 1):
+        phase, count, valid, gate, ctl, div = row
+        if phase not in (0, i) or valid & ~7 or bool(phase) != bool(count):
+            raise FormatError('invalid L0 prerequisite row')
+        if count:
+            gates[L0_PHASES[i - 1]] = dict(checks=count, clock_gate=gate if valid & 1 else None,
+                                          ctl=ctl if valid & 2 else None, divider=div if valid & 4 else None)
+    return dict(schema='l0-cp11-1', time_domain='CLOCK_MONOTONIC microseconds modulo 2^32',
+                transfers=transfers, dropped=dropped, gates=gates, operations=operations,
+                en_s1_command_issued=bool(issued), simulated=bool(sim),
+                boot_log=('unavailable', 'retained-ring-captured', 'truncated')[klog])
+
+
 def parse_export(raw):
     """A7DX bytes -> dict with the embedded record parsed. Raises FormatError for an unusable container."""
     if len(raw) < 64 or raw[:4] != b'A7DX':
@@ -169,11 +269,16 @@ def parse_export(raw):
     nsec = struct.unpack_from('<I', raw, 28)[0]
     off, sections = 32, {}
     for _ in range(nsec):
+        if off + 12 > total:
+            raise FormatError('section header beyond the export')
         typ, n, crc = struct.unpack_from('<4sII', raw, off)
+        name = typ.decode('latin-1')
+        if name in sections:
+            raise FormatError('duplicate export section')
         data = raw[off + 12:off + 12 + n]
         if len(data) != n:
             raise FormatError('section beyond the export')
-        sections[typ.decode('latin-1')] = dict(length=n, crc_ok=zlib.crc32(data) == crc, data=data)
+        sections[name] = dict(length=n, crc_ok=zlib.crc32(data) == crc, data=data)
         off += 12 + ((n + 3) & ~3)
     if off != total:
         raise FormatError('sections do not end at the declared length')
@@ -191,6 +296,8 @@ def parse_export(raw):
                 k, v = line.split('=', 1)
                 obs[k.strip()] = v.strip()
         out['observations'] = obs
+    if 'CTHD' in sections or out.get('observations', {}).get('format') == 'l0-cp11-1':
+        out['l0_termination'] = parse_l0_termination(sections, out.get('observations', {}))
     if 'LXMM' in sections:
         inv = _inventory(LINUX_INVENTORY)
         d = sections['LXMM']['data']
@@ -201,7 +308,7 @@ def parse_export(raw):
             rows.append(dict(index=idx, id=m['id'] if m else None, status=STATUS.get(status, status),
                              stage=f'S{stage}', raw=value, timestamp_ms=ts, address=m.get('address') if m else None))
         out['linux_measurements'] = rows
-    for key, name in (('KLOG', 'kernel_log'), ('IOMM', 'iomem'), ('TERM', 'termination')):
+    for key, name in (('KLOG', 'kernel_log'), ('KEND', 'kernel_log_tail'), ('USRP', 'userspace_report'), ('IOMM', 'iomem'), ('TERM', 'termination')):
         if key in sections:
             out[name] = sections[key]['data'].decode('utf-8', 'replace')
     if 'FDT_' in sections:

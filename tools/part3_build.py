@@ -108,6 +108,7 @@ def lock():
 def identity_inputs():
     files = [LOCK, ROOT / 'linux/part3/l1-kernel.config', *sorted(DTS.glob('*.dts')), INITDIR / 'init.c',
              INITDIR / 'contents.json', INITDIR / 'linux-measurements.json', ROOT / 'tools/part3_build.py',
+             *(INITDIR / name for name in lock()['init']['l0_diagnostics']),
              *sorted((ROOT / 'linux/patches').glob('*.patch'))]
     return {rel(p): fsha(p) for p in files}
 
@@ -216,33 +217,41 @@ def gen_init_headers(gen):
 
 
 def build_init(out, ref_src, ref_kdir, profile, pr):
-    """profile 0 (L0/L1) or 2 (L2). Returns (bytes, identity, objects)."""
+    """Build the L0 diagnostic init or the existing L1/L2 profiles."""
+    l0_diag = profile == 'l0'
+    atm_profile = 0 if l0_diag else profile
     lk = lock()
     l2lock = lb.load_lock()
     idir = out / 'init'
     gen = idir / 'gen'
     gen.mkdir(parents=True, exist_ok=True)
     tag = gen_init_headers(gen)
-    reused = ['pmic.c', 'lib.c'] + (['export.c', 'third_party/qrcodegen/qrcodegen.c'] if profile == 2 else [])
-    ident = short_id('i3-', dict(init=fsha(INITDIR / 'init.c'), inventory=fsha(INITDIR / 'linux-measurements.json'),
-                                 reused={r: fsha(DIAG / r) for r in reused}, record=fsha(RECOVERY / 'record.h'),
-                                 profile=profile, cflags=l2lock['init_cflags'], ocflags=lk['init']['object_cflags']))
+    reused = ['pmic.c', 'lib.c'] + (['export.c', 'third_party/qrcodegen/qrcodegen.c'] if l0_diag or profile == 2 else [])
+    inputs = dict(init=fsha(INITDIR / 'init.c'), inventory=fsha(INITDIR / 'linux-measurements.json'),
+                  reused={r: fsha(DIAG / r) for r in reused}, record=fsha(RECOVERY / 'record.h'),
+                  profile=profile, cflags=l2lock['init_cflags'], ocflags=lk['init']['object_cflags'])
+    if l0_diag:
+        inputs['diagnostics'] = {name: fsha(INITDIR / name) for name in lk['init']['l0_diagnostics']}
+    ident = short_id('i3-', inputs)
     clang = shutil.which('clang-18') or shutil.which('clang')
     objs = []
     oflags = lk['init']['object_cflags'] + ['-ffile-prefix-map=' + str(ROOT) + '=.']
     for r in reused:
         o = idir / f'p{profile}-{Path(r).stem}.o'
-        dp = 3 if r == 'export.c' else 1
+        dp = (4 if l0_diag else 3) if r == 'export.c' else 1
         run([clang, *oflags, f'-DDIAG_PROFILE={dp}', '-I', gen, '-I', DIAG / 'include', '-I', DIAG, '-c', DIAG / r,
              '-o', o])
         objs.append(o)
     exe = idir / f'init-p{profile}'
     cflags = list(l2lock['init_cflags'])
+    if l0_diag:
+        cflags.append('-DATM_L0_DIAG')
     run([clang, *cflags, '-isystem', Path(ref_src) / 'tools/include/nolibc', '-isystem', Path(ref_kdir) / 'usr/include',
          '-I', gen, '-I', RECOVERY, '-I', DIAG / 'third_party/font8x8', f'-DATM_BUILD_ID="{ident}"',
-         f'-DATM_PROFILE={profile}', '-ffile-prefix-map=' + str(ROOT) + '=.', '-o', exe, INITDIR / 'init.c', *objs])
+         f'-DATM_PROFILE={atm_profile}', '-ffile-prefix-map=' + str(ROOT) + '=.', '-o', exe, INITDIR / 'init.c', *objs])
     data = exe.read_bytes()
-    return data, ident, dict(objects={o.name: fsha(o) for o in objs}, inventory_tag=f'{tag:#010x}', size=len(data))
+    return data, ident, dict(objects={o.name: fsha(o) for o in objs}, inventory_tag=f'{tag:#010x}', size=len(data),
+                             **({'diagnostic_format': 'l0-cp11-1'} if l0_diag else {}))
 
 
 # -------------------------------------------------------------------------------------------- layout
@@ -345,7 +354,7 @@ def build(out, ref, jobs, skip_l1=False):
 
     pr.begin('init')
     inits = {}
-    for p in (0, 2):
+    for p in (0, 2, 'l0'):
         data, ident, info = build_init(out, ref_src, ref / 'kernel', p, pr)
         inits[p] = dict(data=data, identity=ident, **info)
         pr.note(f'init profile {p}: {len(data)} bytes ({ident})')
@@ -353,7 +362,7 @@ def build(out, ref, jobs, skip_l1=False):
     pr.begin('initramfs')
     cspec = json.loads((INITDIR / 'contents.json').read_text())
     rds = {}
-    for p in (0, 2):
+    for p in (0, 2, 'l0'):
         cpio, gz = initramfs.build(cspec, {'/init': inits[p]['data']})
         rd = legacy_uimage.build(gz, 'ramdisk')
         rows, _ = initramfs.check(rd, cspec)
@@ -383,7 +392,7 @@ def build(out, ref, jobs, skip_l1=False):
     kz = {'L0': (zimage_ref, refman['build_identity'], ref / 'kernel')}
     if k1:
         kz['L1'] = kz['L2'] = ((k1['kdir'] / 'arch/arm/boot/zImage').read_bytes(), k1['identity'], k1['kdir'])
-    plan = [('R', 'R', None, 0, 'L0'), ('L0', 'L0', 'L0', 0, 'L0'), ('L1', 'L1', 'L1', 0, 'L1'),
+    plan = [('R', 'R', None, 0, 'L0'), ('L0', 'L0', 'L0', 'l0', 'L0'), ('L1', 'L1', 'L1', 0, 'L1'),
             ('L2', 'L2', 'L2', 2, 'L2')]
     composed = {}
     for pid, sprof, kkey, initp, dkey in plan:
@@ -480,7 +489,9 @@ def manifest(out, ref, refman, composed, layouts, stages, k1, inits, rds, dtbs):
             kbuild_dir=str(c['kdir']) if c['kdir'] else None,
             init=None if not c.get('init') else dict(identity=c['init']['identity'], size=c['init']['size'],
                                                      objects=c['init']['objects'],
-                                                     inventory_tag=c['init']['inventory_tag']),
+                                                     inventory_tag=c['init']['inventory_tag'],
+                                                     **({'diagnostic_format': c['init']['diagnostic_format']}
+                                                        if 'diagnostic_format' in c['init'] else {})),
             device_tree=dict(sha256=sha256(c['dtb']), size=len(c['dtb'])),
             memory_plan=dict(result=layouts[pid]['result'], relocation=layouts[pid]['relocation']),
             design=design)
@@ -505,7 +516,7 @@ def compare(a, b):
     rows = []
     for f in sorted(p.relative_to(a) for p in a.rglob('*') if p.is_file() and 'generic-emulation' not in p.parts and (
             p.parts[-2] == 'boot' or p.name in ('rcv-R.bin', 'rcv-L0.bin', 'rcv-L1.bin', 'rcv-L2.bin', 'init-p0',
-                                                 'init-p2', 'zImage') or p.suffix == '.dtb')):
+                                                 'init-p2', 'init-pl0', 'zImage') or p.suffix == '.dtb')):
         pb = b / f
         rows.append(dict(file=str(f), identical=pb.exists() and fsha(a / f) == fsha(pb), sha256_a=fsha(a / f),
                          sha256_b=fsha(pb) if pb.exists() else None))

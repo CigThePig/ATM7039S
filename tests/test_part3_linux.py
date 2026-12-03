@@ -60,6 +60,99 @@ class TerminationTests(unittest.TestCase):
                         self.assertIn('SHUTDOWN FAILED - NOT RETRIED: ' + failure, result.stdout)
 
 
+@unittest.skipUnless(sys.platform.startswith('linux') and shutil.which('cc'), 'needs a Linux host C compiler')
+class L0TraceTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        from part3_build import gen_init_headers
+
+        cls.work = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(cls.work.cleanup)
+        tmp = Path(cls.work.name)
+        gen_init_headers(tmp)
+        cls.exe = tmp / 'trace'
+        fixture = ROOT / 'tests' / 'fixtures' / 'part3-termination'
+        diag = ROOT / 'baremetal' / 'diag'
+        result = subprocess.run(
+            ['cc', '-O2', '-fno-builtin', '-ffunction-sections', '-fdata-sections', '-DDIAG_PROFILE=1',
+             '-I', fixture, '-I', tmp, '-iquote', diag, '-I', diag / 'third_party/font8x8',
+             fixture / 'trace.c', diag / 'pmic.c', diag / 'lib.c', diag / 'export.c',
+             diag / 'third_party/qrcodegen/qrcodegen.c', '-Wl,--gc-sections', '-o', cls.exe],
+            cwd=tmp, capture_output=True)
+        if result.returncode:
+            raise RuntimeError(result.stderr.decode())
+
+    def run_fixture(self, fault, before='4080'):
+        result = subprocess.run([self.exe, str(fault), before], capture_output=True, timeout=12)
+        self.assertEqual(result.returncode, 0, result.stderr[:400])
+        parsed = diag_record.parse_export(result.stderr)
+        self.assertEqual(parsed['init_build'], 'host-trace')
+        self.assertIn('synthetic fixture', parsed['kernel_log'])
+        self.assertEqual(parsed['l0_termination']['simulated'], fault != 100)
+        return parsed['l0_termination']
+
+    def test_same_observed_screen_under_independent_assumptions(self):
+        for before in ('4080', '42a0'):
+            for fault in (1, 2, 3, 4, 5, 12):
+                with self.subTest(before=before, fault=fault):
+                    t = self.run_fixture(fault, before)
+                    ctl0, ctl3, final = t['operations']
+                    self.assertEqual((ctl0['before'], ctl0['observed']), (0xe0cb, 0xe04b))
+                    self.assertEqual(ctl3['classification'], 'unchanged')
+                    self.assertEqual(ctl3['observed'], int(before, 16))
+                    self.assertEqual(final['classification'], 'unattempted')
+                    self.assertIsNone(final['before'])
+                    self.assertFalse(t['en_s1_command_issued'])
+                    writes = [x for x in t['transfers'] if x['command'] == 0x8d05]
+                    self.assertEqual([x['register'] for x in writes], [0, 3])
+                    flags = {flag for x in t['transfers'] for flag in x['anomalies']}
+                    self.assertEqual('completion-with-exec-or-busy' in flags, fault in (4, 5))
+                    self.assertEqual('read-completion-without-two-reported-rx-bytes' in flags, fault == 12)
+                    if fault == 4:
+                        self.assertIn('cecb-already-set-before-first-poll', writes[-1]['anomalies'])
+                    if fault == 5:
+                        self.assertNotIn('cecb-already-set-before-first-poll', writes[-1]['anomalies'])
+
+    def test_failure_stages_gate_final_command(self):
+        for fault, classification, result in (
+                (6, 'write-failed', 'timeout'), (7, 'write-failed', 'timeout'),
+                (8, 'write-failed', 'nack'), (9, 'write-failed', 'nack'),
+                (10, 'readback-failed', 'nack'), (11, 'initial-read-failed', 'nack'),
+                (13, 'preserved-bits-changed', 'completed'), (101, 'write-failed', 'poll-cap')):
+            with self.subTest(fault=fault):
+                t = self.run_fixture(fault)
+                self.assertFalse(t['en_s1_command_issued'])
+                self.assertEqual(t['operations'][1]['classification'], classification)
+                self.assertEqual(t['transfers'][-1]['result'], result)
+                if fault == 9:
+                    self.assertEqual(t['transfers'][-1]['fifo_last'] & 3, 3)
+                if fault == 101:
+                    self.assertEqual(t['transfers'][-1]['polls'], 4000000)
+
+    def test_l0_payload_rejects_corruption_even_with_a_new_container_digest(self):
+        data = subprocess.run([self.exe, '1', '4080'], capture_output=True, check=True, timeout=3).stderr
+        corrupted = bytearray(data)
+        corrupted[52] ^= 1
+        with self.assertRaisesRegex(diag_record.FormatError, 'trailer'):
+            diag_record.parse_export(corrupted)
+        corrupted[-32:] = hashlib.sha256(corrupted[:-32]).digest()
+        with self.assertRaisesRegex(diag_record.FormatError, 'CRC|experiment'):
+            diag_record.parse_export(corrupted)
+
+    def test_success_final_remains_on_and_prechecks(self):
+        for fault in (0, 14):
+            t = self.run_fixture(fault)
+            self.assertTrue(t['en_s1_command_issued'])
+            self.assertEqual([x['register'] for x in t['transfers'] if x['command'] == 0x8d05], [0, 3, 1])
+            self.assertIsNone(t['operations'][2]['observed'])
+            self.assertIsNone(t['transfers'][-1]['command_after'])
+        for fault in (100, 102, 103):
+            t = self.run_fixture(fault)
+            self.assertFalse(t['en_s1_command_issued'])
+            self.assertFalse(any(x['command'] == 0x8d05 for x in t['transfers']))
+        subprocess.run([self.exe, '104', '4080'], check=True, timeout=3)
+
+
 class StaticTests(unittest.TestCase):
     def test_linux_inventory_current_and_safe(self):
         import importlib.util
@@ -213,7 +306,10 @@ class ProfileManifestTests(unittest.TestCase):
         uenv = (ROOT / 'linux/boot/uEnv.txt').read_bytes()
         for pid in ('L0', 'L1', 'L2'):
             self.assertEqual((BUILD / pid / 'boot/uEnv.txt').read_bytes(), uenv)
-        self.assertEqual((BUILD / 'L0/boot/ramdisk.img').read_bytes(), (BUILD / 'L1/boot/ramdisk.img').read_bytes())
+        self.assertNotEqual((BUILD / 'L0/boot/ramdisk.img').read_bytes(), (BUILD / 'L1/boot/ramdisk.img').read_bytes())
+        self.assertEqual(self.p['L0']['init']['diagnostic_format'], 'l0-cp11-1')
+        for pid in ('L1', 'L2'):
+            self.assertNotIn('diagnostic_format', self.p[pid]['init'])
         self.assertNotEqual((BUILD / 'L0/boot/ramdisk.img').read_bytes(), (BUILD / 'L2/boot/ramdisk.img').read_bytes())
         self.assertEqual(self.p['L0']['stage_sha256'] != self.p['L1']['stage_sha256'], True)  # descriptor differs
 
