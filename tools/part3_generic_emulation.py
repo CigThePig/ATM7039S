@@ -181,7 +181,7 @@ def checks_for(case, r, profile_init_id, kernel_id, init_profile_name):
             r['outcome'])
     if case.startswith('L0'):
         add('Linux /init retained early kernel messages',
-            any('early kernel log: retained' in x or 'early kernel log: truncated' in x for x in seen))
+            any('L0 early kernel log ' + state in klog for state in ('retained', 'truncated')))
     if case.startswith('L1') or case.startswith('L2'):
         add('instrumented kernel found the checkpoint node', 'atm7039s-cp: boot checkpoints: markers on' in klog,
             [x for x in r['kernel_log'] if 'atm7039s-cp' in x])

@@ -525,6 +525,8 @@ def approve_l0(args, ask=input, today=None):
           f'Source {req["source_revision"]}\nExperiment {req["experiment"]}\nProcedure {req["procedure"]}')
     for name, row in boot_files.items():
         print(f'  {name:12} {row["size"]:>9} bytes  {row["sha256"]}')
+    if part7:
+        print(f'Artifact ZIP SHA-256: {req["artifact_zip_sha256"]}')
     for limitation in req['limitations']:
         print(f'  {limitation}')
     code = ('APPROVE L0 PART7 ' if part7 else 'APPROVE L0 ') + boot_files['ramdisk.img']['sha256'][:8]

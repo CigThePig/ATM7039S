@@ -1129,6 +1129,9 @@ int main(void)
 #ifdef ATM_L0_DIAG
 	l0_capture_klog();
 	l0_capture_hardware_report();
+	kmsg(l0_klog_state == 1 ? "atm7039s-init: L0 early kernel log retained\n" :
+	     l0_klog_state == 2 ? "atm7039s-init: L0 early kernel log truncated\n" :
+	     "atm7039s-init: L0 early kernel log unavailable\n");
 	out("early kernel log: ");
 	out(l0_klog_state == 1 ? "retained ring captured\n" :
 	    l0_klog_state == 2 ? "truncated\n" : "unavailable\n");
