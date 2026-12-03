@@ -40,6 +40,8 @@ The remote shell runs existing device utilities. Utility and shell execution can
 
 ## Measurement admission
 
+The [ADB measurement safety register](safety-register.md) centralizes excluded interfaces, known related-source side effects, uncertain hazards, privacy restrictions and the evidence required for individual qualification. It is documentation only; it does not expand the executable registry or physical approval scope.
+
 | ID | Part 1 disposition and access basis |
 | --- | --- |
 | ID-01 | UTS and current effective UID, plus kernel-generated private boot UUID for continuity. Gated by owner approval and USB proof. |
