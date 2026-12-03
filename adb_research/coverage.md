@@ -14,4 +14,6 @@ Use stage labels as independent evidence indicators. A working diagnostic path d
 | Input, GPIO and pinctrl | Registered device types and related polled-input source | Registration only | Review driver/provider identities and exact first-open effects |
 | Audio, RTC, watchdog and media | Source/boot names and dependency leads | Registration subset only | Attribute exact release callbacks before adding measurement candidates |
 
+The [ADB measurement safety register](safety-register.md) tracks the deferred interfaces and method-level exclusions with stable IDs, evidence grades, attribution gaps and proposed qualification steps. It does not authorize live access.
+
 Part 2 should start with the owner-operated identity and quick validation, then diagnose any legacy transport and parser discrepancies offline. Add stable, versioned provider metadata or a proven software counter one at a time. Add comparison adapters using confirmed artifact formats. Keep the PMIC, battery and thermal paths non-executable until exact attribution and qualification. An agent facade needs effective OS isolation and a separate review. Maintain the CLI's practical progress, privacy and evidence controls as the profile grows.
