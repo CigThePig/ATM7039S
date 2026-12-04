@@ -25,6 +25,8 @@ On an unexpected response, deadline, output overrun, transport loss, device chan
 
 ### Follow-up proposal only
 
+The [qualification roadmap](measurement-qualification-plan.md) lists later research scopes. Use only the exact first-session scope above for this baseline.
+
 After closeout, propose one PR #12-relevant measurement that is supported by a specific unresolved question. Prefer offline attribution first. If that leaves a real gap, propose a separately approved one-shot LOG-01 review of existing I²C/PMIC registration lines under documented USB conditions. Define the exact source and build, controls, bounds, evidence expected, interpretation limits and stop conditions. Leave all new physical measurements pending separate approval. The observed Linux shutdown failure and any battery-only shutdown experiment belong to PR #12.
 
 ---

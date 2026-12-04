@@ -17,6 +17,10 @@ Related vendor normal operation serializes regmap access through an IRQ-driven O
 
 The related vendor halt sequence distinguishes externally supplied S3 and deeper battery-only S4. Exact shipped policy remains to be attributed. Preserve cable presence, driver-reported charge state, USB state, operator-visible off/recovery and electrical rail state as independent evidence. USB disconnection alone does not establish physical shutdown. Related battery voltage multiplies millivolts into microvolts, while related wall/USB voltage getters return stored millivolt fields directly. No normalization or telemetry admission should use generic attribute units without reviewing the shipped path. [Vendor halt policy](https://github.com/rg35xx-cfw/s500_kernel/blob/81cc77b59250341b9abe90ed4188cde7b7aa1eeb/arch/arm/mach-owl/pm-owl.c#L156-L186) · [Vendor property callbacks](https://github.com/rg35xx-cfw/s500_kernel/blob/81cc77b59250341b9abe90ed4188cde7b7aa1eeb/drivers/power/atc260x_power/atc260x_power_main.c)
 
+## Independent follow-up
+
+The [independent audit](measurement-safety-research.md#shutdown-implications) adds shipped #75 evidence for the supply-dependent halt path and compares manufacturer documentation for the ATC2603C power-state bits and S500 controller status. A set completion bit needs context from command progress, bus busy state and FIFO evidence. The SYS_CTL3 failure mechanism remains open.
+
 ## Initial research campaign
 
 | Priority | Question and method | What would change the investigation |

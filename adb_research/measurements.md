@@ -1,6 +1,6 @@
 # Koriki #75 measurement registry
 
-These are stable Part 1 measurement IDs translated into individually reviewed operations. The [safety register](safety-register.md) controls exclusions. Only the first-session items in the [session prompt](physical-validation.md) are candidates for that experiment. Approval applies to exact operations and the specified build.
+These are stable Part 1 measurement IDs translated into individually reviewed operations. The [safety register](safety-register.md) controls exclusions. Only the first-session items in the [session prompt](physical-validation.md) are candidates for that experiment. Approval applies to exact operations and the specified build. The [research catalogue](measurement-register.md) lists future candidates and the [ID crosswalk](INTEGRATION.md#measurement-id-crosswalk) maps the two documents.
 
 ## Evidence grades
 

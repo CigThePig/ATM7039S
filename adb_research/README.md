@@ -4,6 +4,7 @@ This procedure uses Windows PowerShell and ordinary Android Debug Bridge (ADB) t
 
 - [First Codex session prompt](physical-validation.md) for the bounded identity and baseline experiment.
 - [Measurement registry](measurements.md) for exact paths, limits and evidence grades, and the [safety register](safety-register.md) for restrictions and qualification.
+- [Independent research summary](RESEARCH-SUMMARY.md), [technical audit](measurement-safety-research.md), [measurement candidates](measurement-register.md) and [staged qualification roadmap](measurement-qualification-plan.md). Use the first-session procedure for the exact proposed scope.
 - [Hardware roadmap](coverage.md) and [shutdown dossier](shutdown-report.md) for research priorities.
 
 ## Historical evidence
