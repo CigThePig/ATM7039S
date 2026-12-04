@@ -1,0 +1,1237 @@
+{
+  "source_session_id": "stage-ab-20261204T091339160Z",
+  "revision": "f8ae4de49d2c2cd240e8e15bd0e5936126bbf056",
+  "status": "complete against approved scope",
+  "adb_version": "1.0.41 / platform-tools 37.0.3-16887417",
+  "operations": [
+    {
+      "number": 1,
+      "id": "USB-01",
+      "deadline_seconds": 5,
+      "combined_limit_bytes": 8192,
+      "elapsed_ms": 78,
+      "host_exit": 0,
+      "host_intervention": null,
+      "remote_status": "host only",
+      "outcome": "Expected host output",
+      "utc": "2026-12-04T09:13:42.601903+00:00",
+      "arguments": [
+        "version"
+      ],
+      "original_streams": {
+        "stdout": {
+          "name": "01-USB-01.stdout.bin",
+          "bytes": 163,
+          "sha256": "1d3ec64415c36d9b5265d20715e3e16542e2f375ca97ca619e618990a11a3229"
+        },
+        "stderr": {
+          "name": "01-USB-01.stderr.bin",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      }
+    },
+    {
+      "number": 2,
+      "id": "USB-01",
+      "deadline_seconds": 30,
+      "combined_limit_bytes": 8192,
+      "elapsed_ms": 63,
+      "host_exit": 0,
+      "host_intervention": null,
+      "remote_status": "host only",
+      "outcome": "Expected host output",
+      "utc": "2026-12-04T09:13:42.697333+00:00",
+      "arguments": [
+        "devices",
+        "-l"
+      ],
+      "original_streams": {
+        "stdout": {
+          "name": "02-USB-01.stdout.bin",
+          "bytes": 114,
+          "sha256": "b0b284bb7f19d9b283f28a51e78bfef41b51f9cd850e458f19898432a75a2080"
+        },
+        "stderr": {
+          "name": "02-USB-01.stderr.bin",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      }
+    },
+    {
+      "number": 3,
+      "id": "ID-01",
+      "deadline_seconds": 5,
+      "combined_limit_bytes": 8192,
+      "elapsed_ms": 78,
+      "host_exit": 0,
+      "host_intervention": null,
+      "remote_status": "unknown",
+      "outcome": "Complete expected output; remote exit status unavailable",
+      "utc": "2026-12-04T09:13:42.770557+00:00",
+      "arguments": [
+        "-s",
+        "<USB_SERIAL>",
+        "shell",
+        "uname",
+        "-r"
+      ],
+      "original_streams": {
+        "stdout": {
+          "name": "03-ID-01.stdout.bin",
+          "bytes": 10,
+          "sha256": "951eaf1e527fd047a3fb87cab3d17937a50087ccf536e98b6f9913a4940a3408"
+        },
+        "stderr": {
+          "name": "03-ID-01.stderr.bin",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      }
+    },
+    {
+      "number": 4,
+      "id": "ID-01",
+      "deadline_seconds": 5,
+      "combined_limit_bytes": 8192,
+      "elapsed_ms": 62,
+      "host_exit": 0,
+      "host_intervention": null,
+      "remote_status": "unknown",
+      "outcome": "Complete expected output; remote exit status unavailable",
+      "utc": "2026-12-04T09:13:42.850484+00:00",
+      "arguments": [
+        "-s",
+        "<USB_SERIAL>",
+        "shell",
+        "uname",
+        "-v"
+      ],
+      "original_streams": {
+        "stdout": {
+          "name": "04-ID-01.stdout.bin",
+          "bytes": 47,
+          "sha256": "db310f897859a0ec6bf34e5f1ff32825b18374d47de6df904985c84dbd8f29fa"
+        },
+        "stderr": {
+          "name": "04-ID-01.stderr.bin",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      }
+    },
+    {
+      "number": 5,
+      "id": "ID-01",
+      "deadline_seconds": 5,
+      "combined_limit_bytes": 8192,
+      "elapsed_ms": 63,
+      "host_exit": 0,
+      "host_intervention": null,
+      "remote_status": "unknown",
+      "outcome": "Complete expected output; remote exit status unavailable",
+      "utc": "2026-12-04T09:13:42.918988+00:00",
+      "arguments": [
+        "-s",
+        "<USB_SERIAL>",
+        "shell",
+        "uname",
+        "-m"
+      ],
+      "original_streams": {
+        "stdout": {
+          "name": "05-ID-01.stdout.bin",
+          "bytes": 9,
+          "sha256": "9b79b61412462ba389d4560aa503ae44ec48365d0e552d8fb205639877308746"
+        },
+        "stderr": {
+          "name": "05-ID-01.stderr.bin",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      }
+    },
+    {
+      "number": 6,
+      "id": "ID-01",
+      "deadline_seconds": 5,
+      "combined_limit_bytes": 8192,
+      "elapsed_ms": 62,
+      "host_exit": 0,
+      "host_intervention": null,
+      "remote_status": "unknown",
+      "outcome": "Complete expected output; remote exit status unavailable",
+      "utc": "2026-12-04T09:13:42.985254+00:00",
+      "arguments": [
+        "-s",
+        "<USB_SERIAL>",
+        "shell",
+        "id",
+        "-u"
+      ],
+      "original_streams": {
+        "stdout": {
+          "name": "06-ID-01.stdout.bin",
+          "bytes": 4,
+          "sha256": "f2d62dd1c12dda667e548cb6b0f83581e5428fedbbcdc216da1b87c4be9889cf"
+        },
+        "stderr": {
+          "name": "06-ID-01.stderr.bin",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      }
+    },
+    {
+      "number": 7,
+      "id": "ID-02",
+      "deadline_seconds": 5,
+      "combined_limit_bytes": 8192,
+      "elapsed_ms": 62,
+      "host_exit": 0,
+      "host_intervention": null,
+      "remote_status": "unknown",
+      "outcome": "Complete expected output; remote exit status unavailable",
+      "utc": "2026-12-04T09:13:43.052019+00:00",
+      "arguments": [
+        "-s",
+        "<USB_SERIAL>",
+        "shell",
+        "od",
+        "-An",
+        "-v",
+        "-tx1",
+        "/proc/device-tree/model"
+      ],
+      "original_streams": {
+        "stdout": {
+          "name": "07-ID-02.stdout.bin",
+          "bytes": 165,
+          "sha256": "5690930f8a1d7f8ea042c90759f4c61415e49a49759d6100b422fec62a9ba846"
+        },
+        "stderr": {
+          "name": "07-ID-02.stderr.bin",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      }
+    },
+    {
+      "number": 8,
+      "id": "ID-02",
+      "deadline_seconds": 5,
+      "combined_limit_bytes": 8192,
+      "elapsed_ms": 62,
+      "host_exit": 0,
+      "host_intervention": null,
+      "remote_status": "unknown",
+      "outcome": "Complete expected output; remote exit status unavailable",
+      "utc": "2026-12-04T09:13:43.128781+00:00",
+      "arguments": [
+        "-s",
+        "<USB_SERIAL>",
+        "shell",
+        "od",
+        "-An",
+        "-v",
+        "-tx1",
+        "/proc/device-tree/compatible"
+      ],
+      "original_streams": {
+        "stdout": {
+          "name": "08-ID-02.stdout.bin",
+          "bytes": 102,
+          "sha256": "0c861015dff014bcf9014224a90c5a8e3e8c688e09420e952ed23b303c5594d2"
+        },
+        "stderr": {
+          "name": "08-ID-02.stderr.bin",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      }
+    },
+    {
+      "number": 9,
+      "id": "USB-01",
+      "deadline_seconds": 5,
+      "combined_limit_bytes": 8192,
+      "elapsed_ms": 78,
+      "host_exit": 0,
+      "host_intervention": null,
+      "remote_status": "host only",
+      "outcome": "Expected host output",
+      "utc": "2026-12-04T09:14:06.712635+00:00",
+      "arguments": [
+        "devices",
+        "-l"
+      ],
+      "original_streams": {
+        "stdout": {
+          "name": "09-USB-01.stdout.bin",
+          "bytes": 114,
+          "sha256": "b0b284bb7f19d9b283f28a51e78bfef41b51f9cd850e458f19898432a75a2080"
+        },
+        "stderr": {
+          "name": "09-USB-01.stderr.bin",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      }
+    },
+    {
+      "number": 10,
+      "id": "CPU-01",
+      "deadline_seconds": 5,
+      "combined_limit_bytes": 8192,
+      "elapsed_ms": 78,
+      "host_exit": 0,
+      "host_intervention": null,
+      "remote_status": "unknown",
+      "outcome": "Complete expected output; remote exit status unavailable",
+      "utc": "2026-12-04T09:14:06.809835+00:00",
+      "arguments": [
+        "-s",
+        "<USB_SERIAL>",
+        "shell",
+        "cat",
+        "/sys/devices/system/cpu/possible"
+      ],
+      "original_streams": {
+        "stdout": {
+          "name": "10-CPU-01.stdout.bin",
+          "bytes": 6,
+          "sha256": "0e4ea1759460e7ba0541a08dad50e3fe5aeb84674afeb8cfa8e03e548c524bd5"
+        },
+        "stderr": {
+          "name": "10-CPU-01.stderr.bin",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      }
+    },
+    {
+      "number": 11,
+      "id": "CPU-01",
+      "deadline_seconds": 5,
+      "combined_limit_bytes": 8192,
+      "elapsed_ms": 62,
+      "host_exit": 0,
+      "host_intervention": null,
+      "remote_status": "unknown",
+      "outcome": "Complete expected output; remote exit status unavailable",
+      "utc": "2026-12-04T09:14:06.887166+00:00",
+      "arguments": [
+        "-s",
+        "<USB_SERIAL>",
+        "shell",
+        "cat",
+        "/sys/devices/system/cpu/present"
+      ],
+      "original_streams": {
+        "stdout": {
+          "name": "11-CPU-01.stdout.bin",
+          "bytes": 6,
+          "sha256": "0e4ea1759460e7ba0541a08dad50e3fe5aeb84674afeb8cfa8e03e548c524bd5"
+        },
+        "stderr": {
+          "name": "11-CPU-01.stderr.bin",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      }
+    },
+    {
+      "number": 12,
+      "id": "CPU-01",
+      "deadline_seconds": 5,
+      "combined_limit_bytes": 8192,
+      "elapsed_ms": 63,
+      "host_exit": 0,
+      "host_intervention": null,
+      "remote_status": "unknown",
+      "outcome": "Complete expected output; remote exit status unavailable",
+      "utc": "2026-12-04T09:14:06.963895+00:00",
+      "arguments": [
+        "-s",
+        "<USB_SERIAL>",
+        "shell",
+        "cat",
+        "/sys/devices/system/cpu/online"
+      ],
+      "original_streams": {
+        "stdout": {
+          "name": "12-CPU-01.stdout.bin",
+          "bytes": 6,
+          "sha256": "0e4ea1759460e7ba0541a08dad50e3fe5aeb84674afeb8cfa8e03e548c524bd5"
+        },
+        "stderr": {
+          "name": "12-CPU-01.stderr.bin",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      }
+    },
+    {
+      "number": 13,
+      "id": "MEM-01",
+      "deadline_seconds": 5,
+      "combined_limit_bytes": 8192,
+      "elapsed_ms": 78,
+      "host_exit": 0,
+      "host_intervention": null,
+      "remote_status": "unknown",
+      "outcome": "Complete expected output; remote exit status unavailable",
+      "utc": "2026-12-04T09:14:07.026994+00:00",
+      "arguments": [
+        "-s",
+        "<USB_SERIAL>",
+        "shell",
+        "cat",
+        "/proc/meminfo"
+      ],
+      "original_streams": {
+        "stdout": {
+          "name": "13-MEM-01.stdout.bin",
+          "bytes": 1140,
+          "sha256": "b9a5ca16ad619d78b63aa46a1265e04a80ae79f7a22f526cba0a647d86045f1c"
+        },
+        "stderr": {
+          "name": "13-MEM-01.stderr.bin",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      }
+    },
+    {
+      "number": 14,
+      "id": "ID-03",
+      "deadline_seconds": 5,
+      "combined_limit_bytes": 8192,
+      "elapsed_ms": 78,
+      "host_exit": 0,
+      "host_intervention": null,
+      "remote_status": "unknown",
+      "outcome": "Complete expected output; remote exit status unavailable",
+      "utc": "2026-12-04T09:14:07.113362+00:00",
+      "arguments": [
+        "-s",
+        "<USB_SERIAL>",
+        "shell",
+        "cat",
+        "/proc/cmdline"
+      ],
+      "original_streams": {
+        "stdout": {
+          "name": "14-ID-03.stdout.bin",
+          "bytes": 146,
+          "sha256": "694d402766d14dc975fb415709c2f8100efc21a1f085e7809b8d8e9a7d7c81c3"
+        },
+        "stderr": {
+          "name": "14-ID-03.stderr.bin",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      }
+    },
+    {
+      "number": 15,
+      "id": "USB-01",
+      "deadline_seconds": 5,
+      "combined_limit_bytes": 8192,
+      "elapsed_ms": 47,
+      "host_exit": 0,
+      "host_intervention": null,
+      "remote_status": "host only",
+      "outcome": "Expected host output",
+      "utc": "2026-12-04T09:14:07.198073+00:00",
+      "arguments": [
+        "devices",
+        "-l"
+      ],
+      "original_streams": {
+        "stdout": {
+          "name": "15-USB-01.stdout.bin",
+          "bytes": 114,
+          "sha256": "b0b284bb7f19d9b283f28a51e78bfef41b51f9cd850e458f19898432a75a2080"
+        },
+        "stderr": {
+          "name": "15-USB-01.stderr.bin",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      }
+    },
+    {
+      "number": 16,
+      "id": "MEM-02",
+      "deadline_seconds": 5,
+      "combined_limit_bytes": 8192,
+      "elapsed_ms": 94,
+      "host_exit": 0,
+      "host_intervention": null,
+      "remote_status": "unknown",
+      "outcome": "Complete expected output; remote exit status unavailable",
+      "utc": "2026-12-04T09:14:44.906258+00:00",
+      "arguments": [
+        "-s",
+        "<USB_SERIAL>",
+        "shell",
+        "od",
+        "-An",
+        "-v",
+        "-tx1",
+        "/proc/device-tree/#address-cells"
+      ],
+      "original_streams": {
+        "stdout": {
+          "name": "16-MEM-02.stdout.bin",
+          "bytes": 15,
+          "sha256": "c48671d0aa18a698b5bfeaa90edcfa612441038ab5ba8a4146664aba724208ab"
+        },
+        "stderr": {
+          "name": "16-MEM-02.stderr.bin",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      }
+    },
+    {
+      "number": 17,
+      "id": "MEM-02",
+      "deadline_seconds": 5,
+      "combined_limit_bytes": 8192,
+      "elapsed_ms": 62,
+      "host_exit": 0,
+      "host_intervention": null,
+      "remote_status": "unknown",
+      "outcome": "Complete expected output; remote exit status unavailable",
+      "utc": "2026-12-04T09:14:45.022016+00:00",
+      "arguments": [
+        "-s",
+        "<USB_SERIAL>",
+        "shell",
+        "od",
+        "-An",
+        "-v",
+        "-tx1",
+        "/proc/device-tree/#size-cells"
+      ],
+      "original_streams": {
+        "stdout": {
+          "name": "17-MEM-02.stdout.bin",
+          "bytes": 15,
+          "sha256": "c48671d0aa18a698b5bfeaa90edcfa612441038ab5ba8a4146664aba724208ab"
+        },
+        "stderr": {
+          "name": "17-MEM-02.stderr.bin",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      }
+    },
+    {
+      "number": 18,
+      "id": "MEM-02",
+      "deadline_seconds": 5,
+      "combined_limit_bytes": 8192,
+      "elapsed_ms": 78,
+      "host_exit": 0,
+      "host_intervention": null,
+      "remote_status": "unknown",
+      "outcome": "Complete expected output; remote exit status unavailable",
+      "utc": "2026-12-04T09:14:45.085991+00:00",
+      "arguments": [
+        "-s",
+        "<USB_SERIAL>",
+        "shell",
+        "od",
+        "-An",
+        "-v",
+        "-tx1",
+        "/proc/device-tree/memory/reg"
+      ],
+      "original_streams": {
+        "stdout": {
+          "name": "18-MEM-02.stdout.bin",
+          "bytes": 27,
+          "sha256": "1595c5fa89928f0f1abc953fbd6c37d7ae05f8ec07a123b55e438d94ea43bda3"
+        },
+        "stderr": {
+          "name": "18-MEM-02.stderr.bin",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      }
+    },
+    {
+      "number": 19,
+      "id": "MEM-02",
+      "deadline_seconds": 15,
+      "combined_limit_bytes": 32768,
+      "elapsed_ms": 94,
+      "host_exit": 0,
+      "host_intervention": null,
+      "remote_status": "unknown",
+      "outcome": "Complete expected output; remote exit status unavailable",
+      "utc": "2026-12-04T09:14:45.174239+00:00",
+      "arguments": [
+        "-s",
+        "<USB_SERIAL>",
+        "shell",
+        "cat",
+        "/proc/iomem"
+      ],
+      "original_streams": {
+        "stdout": {
+          "name": "19-MEM-02.stdout.bin",
+          "bytes": 648,
+          "sha256": "de42fb6f68a436fa8a9fbbbc6402556d5dd08a4da7906609dd9dd732e717a229"
+        },
+        "stderr": {
+          "name": "19-MEM-02.stderr.bin",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      }
+    },
+    {
+      "number": 20,
+      "id": "STO-01",
+      "deadline_seconds": 5,
+      "combined_limit_bytes": 32768,
+      "elapsed_ms": 78,
+      "host_exit": 0,
+      "host_intervention": null,
+      "remote_status": "unknown",
+      "outcome": "Complete expected output; remote exit status unavailable",
+      "utc": "2026-12-04T09:14:45.272751+00:00",
+      "arguments": [
+        "-s",
+        "<USB_SERIAL>",
+        "shell",
+        "cat",
+        "/proc/partitions"
+      ],
+      "original_streams": {
+        "stdout": {
+          "name": "20-STO-01.stdout.bin",
+          "bytes": 244,
+          "sha256": "1536d209440e89e858f23705e6992fef6c7fdf84cf01c7638488c0800793a3e7"
+        },
+        "stderr": {
+          "name": "20-STO-01.stderr.bin",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      }
+    },
+    {
+      "number": 21,
+      "id": "STO-01",
+      "deadline_seconds": 15,
+      "combined_limit_bytes": 32768,
+      "elapsed_ms": 93,
+      "host_exit": 0,
+      "host_intervention": null,
+      "remote_status": "unknown",
+      "outcome": "Complete expected output; remote exit status unavailable",
+      "utc": "2026-12-04T09:14:45.360349+00:00",
+      "arguments": [
+        "-s",
+        "<USB_SERIAL>",
+        "shell",
+        "cat",
+        "/proc/mounts"
+      ],
+      "original_streams": {
+        "stdout": {
+          "name": "21-STO-01.stdout.bin",
+          "bytes": 886,
+          "sha256": "3d6d38a65d7515152bb4b1d7fd8cab39a819cf487f99da6fd7d48437362c0255"
+        },
+        "stderr": {
+          "name": "21-STO-01.stderr.bin",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      }
+    },
+    {
+      "number": 22,
+      "id": "STO-01",
+      "deadline_seconds": 5,
+      "combined_limit_bytes": 32768,
+      "elapsed_ms": 79,
+      "host_exit": 0,
+      "host_intervention": null,
+      "remote_status": "uncertain",
+      "outcome": "The fixed mmcblk0 link did not confirm MMC registration ancestry.",
+      "utc": "2026-12-04T09:14:45.447871+00:00",
+      "arguments": [
+        "-s",
+        "<USB_SERIAL>",
+        "shell",
+        "readlink",
+        "/sys/block/mmcblk0"
+      ],
+      "original_streams": {
+        "stdout": {
+          "name": "22-STO-01.stdout.bin",
+          "bytes": 69,
+          "sha256": "47bbf3bddb15adb1c55233f150b41c40b4631f0d8e50b66fa6a81d93043a8acf"
+        },
+        "stderr": {
+          "name": "22-STO-01.stderr.bin",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      }
+    },
+    {
+      "number": 23,
+      "id": "STO-01",
+      "deadline_seconds": 5,
+      "combined_limit_bytes": 32768,
+      "elapsed_ms": 94,
+      "host_exit": 0,
+      "host_intervention": null,
+      "remote_status": "unknown",
+      "outcome": "Complete expected output; remote exit status unavailable",
+      "utc": "2026-12-04T09:15:20.985431+00:00",
+      "arguments": [
+        "-s",
+        "<USB_SERIAL>",
+        "shell",
+        "cat",
+        "/sys/block/mmcblk0/device/type"
+      ],
+      "original_streams": {
+        "stdout": {
+          "name": "23-STO-01.stdout.bin",
+          "bytes": 5,
+          "sha256": "a3e7478b63ebb7fd3bb1d6cf2e4e99c0817dd8cbaa417b1830f3067f8fc24149"
+        },
+        "stderr": {
+          "name": "23-STO-01.stderr.bin",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      }
+    },
+    {
+      "number": 24,
+      "id": "USB-01",
+      "deadline_seconds": 5,
+      "combined_limit_bytes": 8192,
+      "elapsed_ms": 78,
+      "host_exit": 0,
+      "host_intervention": null,
+      "remote_status": "host only",
+      "outcome": "Expected host output",
+      "utc": "2026-12-04T09:15:21.091900+00:00",
+      "arguments": [
+        "devices",
+        "-l"
+      ],
+      "original_streams": {
+        "stdout": {
+          "name": "24-USB-01.stdout.bin",
+          "bytes": 114,
+          "sha256": "b0b284bb7f19d9b283f28a51e78bfef41b51f9cd850e458f19898432a75a2080"
+        },
+        "stderr": {
+          "name": "24-USB-01.stderr.bin",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      }
+    },
+    {
+      "number": 25,
+      "id": "CPU-02",
+      "deadline_seconds": 5,
+      "combined_limit_bytes": 8192,
+      "elapsed_ms": 93,
+      "host_exit": 0,
+      "host_intervention": null,
+      "remote_status": "unknown",
+      "outcome": "Complete expected output; remote exit status unavailable",
+      "utc": "2026-12-04T09:15:56.227298+00:00",
+      "arguments": [
+        "-s",
+        "<USB_SERIAL>",
+        "shell",
+        "cat",
+        "/sys/devices/system/cpu/cpu0/cpufreq/scaling_min_freq"
+      ],
+      "original_streams": {
+        "stdout": {
+          "name": "25-CPU-02.stdout.bin",
+          "bytes": 9,
+          "sha256": "61158e81396396d279d1a48fca3ecd48b600fb7af0c694f1ec7c5e473cb27a57"
+        },
+        "stderr": {
+          "name": "25-CPU-02.stderr.bin",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      }
+    },
+    {
+      "number": 26,
+      "id": "CPU-02",
+      "deadline_seconds": 5,
+      "combined_limit_bytes": 8192,
+      "elapsed_ms": 63,
+      "host_exit": 0,
+      "host_intervention": null,
+      "remote_status": "unknown",
+      "outcome": "Complete expected output; remote exit status unavailable",
+      "utc": "2026-12-04T09:15:56.335863+00:00",
+      "arguments": [
+        "-s",
+        "<USB_SERIAL>",
+        "shell",
+        "cat",
+        "/sys/devices/system/cpu/cpu0/cpufreq/scaling_max_freq"
+      ],
+      "original_streams": {
+        "stdout": {
+          "name": "26-CPU-02.stdout.bin",
+          "bytes": 10,
+          "sha256": "59633126e3855b6862bdd9e0adc6000b022f47a5382011dcd889e70cfceff007"
+        },
+        "stderr": {
+          "name": "26-CPU-02.stderr.bin",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      }
+    },
+    {
+      "number": 27,
+      "id": "CPU-02",
+      "deadline_seconds": 5,
+      "combined_limit_bytes": 8192,
+      "elapsed_ms": 78,
+      "host_exit": 0,
+      "host_intervention": null,
+      "remote_status": "unknown",
+      "outcome": "Complete expected output; remote exit status unavailable",
+      "utc": "2026-12-04T09:15:56.407049+00:00",
+      "arguments": [
+        "-s",
+        "<USB_SERIAL>",
+        "shell",
+        "cat",
+        "/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor"
+      ],
+      "original_streams": {
+        "stdout": {
+          "name": "27-CPU-02.stdout.bin",
+          "bytes": 14,
+          "sha256": "4a7c8927b7997aaa6a7525bae2b31d7797f8b5039ce95ecd15f24597ca1d8e26"
+        },
+        "stderr": {
+          "name": "27-CPU-02.stderr.bin",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      }
+    },
+    {
+      "number": 28,
+      "id": "MR-008",
+      "deadline_seconds": 5,
+      "combined_limit_bytes": 32768,
+      "elapsed_ms": 94,
+      "host_exit": 0,
+      "host_intervention": null,
+      "remote_status": "unknown",
+      "outcome": "Complete expected output; remote exit status unavailable",
+      "utc": "2026-12-04T09:15:56.493768+00:00",
+      "arguments": [
+        "-s",
+        "<USB_SERIAL>",
+        "shell",
+        "cat",
+        "/proc/modules"
+      ],
+      "original_streams": {
+        "stdout": {
+          "name": "28-MR-008.stdout.bin",
+          "bytes": 244,
+          "sha256": "254f40e1594ef3fbb58d572f77dcbd0dd947b524710141689073ffe96ed1b44b"
+        },
+        "stderr": {
+          "name": "28-MR-008.stderr.bin",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      }
+    },
+    {
+      "number": 29,
+      "id": "FB-01",
+      "deadline_seconds": 5,
+      "combined_limit_bytes": 8192,
+      "elapsed_ms": 94,
+      "host_exit": 0,
+      "host_intervention": null,
+      "remote_status": "unknown",
+      "outcome": "Complete expected output; remote exit status unavailable",
+      "utc": "2026-12-04T09:15:56.591965+00:00",
+      "arguments": [
+        "-s",
+        "<USB_SERIAL>",
+        "shell",
+        "cat",
+        "/proc/fb"
+      ],
+      "original_streams": {
+        "stdout": {
+          "name": "29-FB-01.stdout.bin",
+          "bytes": 20,
+          "sha256": "5593e049cb2d9a1221fdb5ef9556bdb808d7bf7b620c8ed360a15ca03f70dd67"
+        },
+        "stderr": {
+          "name": "29-FB-01.stderr.bin",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      }
+    },
+    {
+      "number": 30,
+      "id": "FB-01",
+      "deadline_seconds": 5,
+      "combined_limit_bytes": 8192,
+      "elapsed_ms": 63,
+      "host_exit": 0,
+      "host_intervention": null,
+      "remote_status": "unknown",
+      "outcome": "Complete expected output; remote exit status unavailable",
+      "utc": "2026-12-04T09:15:56.691160+00:00",
+      "arguments": [
+        "-s",
+        "<USB_SERIAL>",
+        "shell",
+        "cat",
+        "/sys/class/graphics/fb0/virtual_size"
+      ],
+      "original_streams": {
+        "stdout": {
+          "name": "30-FB-01.stdout.bin",
+          "bytes": 10,
+          "sha256": "201fadc1dd1ef757c08689b2096a3b6c3e19f8ca9b22542b3053ba69dc836ea9"
+        },
+        "stderr": {
+          "name": "30-FB-01.stderr.bin",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      }
+    },
+    {
+      "number": 31,
+      "id": "FB-01",
+      "deadline_seconds": 5,
+      "combined_limit_bytes": 8192,
+      "elapsed_ms": 78,
+      "host_exit": 0,
+      "host_intervention": null,
+      "remote_status": "unknown",
+      "outcome": "Complete expected output; remote exit status unavailable",
+      "utc": "2026-12-04T09:15:56.767362+00:00",
+      "arguments": [
+        "-s",
+        "<USB_SERIAL>",
+        "shell",
+        "cat",
+        "/sys/class/graphics/fb0/bits_per_pixel"
+      ],
+      "original_streams": {
+        "stdout": {
+          "name": "31-FB-01.stdout.bin",
+          "bytes": 5,
+          "sha256": "1f95877b903020954e71f7ba5671ebec66c07c48190dc9df373d40210a4170ae"
+        },
+        "stderr": {
+          "name": "31-FB-01.stderr.bin",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      }
+    },
+    {
+      "number": 32,
+      "id": "USB-01",
+      "deadline_seconds": 5,
+      "combined_limit_bytes": 8192,
+      "elapsed_ms": 62,
+      "host_exit": 0,
+      "host_intervention": null,
+      "remote_status": "host only",
+      "outcome": "Expected host output",
+      "utc": "2026-12-04T09:15:56.851142+00:00",
+      "arguments": [
+        "devices",
+        "-l"
+      ],
+      "original_streams": {
+        "stdout": {
+          "name": "32-USB-01.stdout.bin",
+          "bytes": 114,
+          "sha256": "b0b284bb7f19d9b283f28a51e78bfef41b51f9cd850e458f19898432a75a2080"
+        },
+        "stderr": {
+          "name": "32-USB-01.stderr.bin",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      }
+    }
+  ],
+  "conditions": "Original RG35XX with owner-declared standard Koriki #75 spare TF1 card; idle menu and charging indication; no visible anomaly reported.",
+  "originals_policy": "Original private bytes were rehashed locally. Digests identify those bytes, which are omitted here.",
+  "skipped_steps": [],
+  "observations": {
+    "identity": {
+      "release": "3.10.37",
+      "build": "#75 SMP PREEMPT Mon Jul 17 20:23:47 UTC 2023",
+      "arch": "armv7l",
+      "uid": 0,
+      "model": "RG35XX ATM7039 based handheld gaming console (V6C)",
+      "compatible": [
+        "actions,gs705a",
+        "actions,atm7059a"
+      ]
+    },
+    "masks": {
+      "observed": {
+        "possible": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "present": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "online": [
+          0,
+          1,
+          2,
+          3
+        ]
+      },
+      "reference": {
+        "possible": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "present": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "online": [
+          0,
+          1,
+          2,
+          3
+        ]
+      },
+      "steps": [
+        10,
+        11,
+        12
+      ]
+    },
+    "memory_kib": {
+      "observed": {
+        "MemTotal": 237548,
+        "MemAvailable": null,
+        "MemFree": 92180,
+        "CmaTotal": null,
+        "CmaFree": 23504
+      },
+      "reference": {
+        "MemTotal": 237548,
+        "MemAvailable": null,
+        "MemFree": 125836,
+        "CmaTotal": null,
+        "CmaFree": 37572
+      },
+      "step": 13
+    },
+    "selected_boot_args": {
+      "observed": {
+        "boot_dev": "sd2",
+        "bootdev": "sd",
+        "console": [
+          "ttyS3"
+        ],
+        "initrd": null,
+        "maxcpus": null,
+        "nr_cpus": null
+      },
+      "reference": {
+        "boot_dev": "sd2",
+        "bootdev": "sd",
+        "console": [
+          "ttyS3"
+        ],
+        "initrd": null,
+        "maxcpus": null,
+        "nr_cpus": null
+      },
+      "step": 14
+    },
+    "memory_map": {
+      "address_cells": 1,
+      "size_cells": 1,
+      "dt_banks": [
+        {
+          "base": 0,
+          "size": 268435456
+        }
+      ],
+      "ref_dt_banks": [
+        {
+          "base": 0,
+          "size": 268435456
+        }
+      ],
+      "system_ram": [
+        {
+          "start": 0,
+          "end": 268435455,
+          "size": 268435456
+        }
+      ],
+      "ref_system_ram": [
+        {
+          "start": 0,
+          "end": 268435455,
+          "size": 268435456
+        }
+      ],
+      "addresses_zeroed": false,
+      "steps": [
+        16,
+        17,
+        18,
+        19
+      ]
+    },
+    "boot_media": {
+      "controller": "b0238000",
+      "ref_controller": "b0238000",
+      "type": "SD",
+      "partition_blocks": {
+        "mmcblk0": 61069312,
+        "mmcblk0p1": 3145728,
+        "mmcblk0p2": 524288,
+        "mmcblk0p3": 57391104
+      },
+      "boot_mount": {
+        "device": "/dev/mmcblk0p1",
+        "mountpoint": "/boot",
+        "fstype": "vfat"
+      },
+      "ref_boot_mount": {
+        "device": "/dev/mmcblk0p1",
+        "mountpoint": "/boot",
+        "fstype": "vfat"
+      },
+      "steps": [
+        20,
+        21,
+        22,
+        23
+      ]
+    },
+    "policy": {
+      "observed": {
+        "min_kHz": 240000,
+        "max_kHz": 1008000,
+        "governor": "performance"
+      },
+      "reference": {
+        "min_kHz": 240000,
+        "max_kHz": 1008000,
+        "governor": "performance"
+      },
+      "steps": [
+        25,
+        26,
+        27
+      ]
+    },
+    "modules": {
+      "observed": {
+        "pvrsrvkm": "Live",
+        "joydev": "Live",
+        "drm": "Live",
+        "ethernet": "Live",
+        "gpio_keys_polled": "Live",
+        "atc260x_cap_gauge": "Live"
+      },
+      "reference": {
+        "pvrsrvkm": "Live",
+        "joydev": "Live",
+        "drm": "Live",
+        "ethernet": "Live",
+        "gpio_keys_polled": "Live",
+        "atc260x_cap_gauge": "Live"
+      },
+      "added_names": [],
+      "missing_names": [],
+      "changed_states": [],
+      "step": 28
+    },
+    "display": {
+      "observed": {
+        "registrations": [
+          "0 owlfb",
+          "1 owlfb"
+        ],
+        "fb0_virtual_size": "640,960",
+        "fb0_bpp": 32
+      },
+      "reference": {
+        "registrations": [
+          "0 owlfb",
+          "1 owlfb"
+        ],
+        "fb0_virtual_size": "640,960",
+        "fb0_bpp": 32
+      },
+      "steps": [
+        29,
+        30,
+        31
+      ]
+    }
+  },
+  "earlier_cpuinfo": {
+    "session": "A03-identity-and-cpuinfo.json",
+    "operation": 10
+  },
+  "host_review": "Step 22 link was valid and matched OBS-001. The released vendor child name emmc_boot_card differed from the initial host pattern. No command was repeated.",
+  "physical_checkpoints": {
+    "owner_pre_identity": "Owner confirms the same original RG35XX and standard Koriki spare-card setup, with TF2 empty, same cable and port, no other ADB devices, idle and charging with no visible change.",
+    "owner_post_identity_pre_baseline": "Owner confirms stable idle menu and charging, no visible change, same cable and port after identity and before remaining Stage A.",
+    "owner_post_stage_a_pre_b2": "Owner confirms idle and charging, same cable and port with no visible change.",
+    "owner_post_b2_pre_b1": "Owner confirms idle and charging, same cable and port with no visible change.",
+    "owner_post_b1": "Owner confirms idle and charging, no visible change."
+  }
+}

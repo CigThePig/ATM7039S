@@ -6,6 +6,7 @@ This procedure uses Windows PowerShell and ordinary Android Debug Bridge (ADB) t
 - [Measurement registry](measurements.md) for exact paths, limits and evidence grades, and the [safety register](safety-register.md) for restrictions and qualification.
 - [Independent research summary](RESEARCH-SUMMARY.md), [technical audit](measurement-safety-research.md), [measurement candidates](measurement-register.md) and [staged qualification roadmap](measurement-qualification-plan.md). Use the first-session procedure for the exact proposed scope.
 - [Hardware roadmap](coverage.md) and [shutdown dossier](shutdown-report.md) for research priorities.
+- [December 4 direct ADB record](physical-validation-record.md), [Koriki #75 hardware characterization](koriki-75-characterization.md), and [measurement qualification findings](measurement-qualification-findings.md).
 
 ## Historical evidence
 
@@ -17,7 +18,7 @@ The [Part 1 survey record](https://github.com/CigThePig/ATM7039S/blob/9cb05a3985
 | Identify attempt 1, 9cb05a3 | Owner-supplied Codex report from a clean checkout. Host discovery and USB selection succeeded. ID-01 ended with `remote-state-uncertain / remote-exit-unavailable`. Exit 2, partial capture, ID-02 skipped, no Quick capture and no verified device or firmware identity. Integrity checking reportedly passed and OBS-001 comparison found missing values. The original manifest and diagnostics are unavailable. |
 | Identify attempt 2, session `c1155df9a04f492da0943246e97a0aba` | Owner-pasted manifest reports 0.1.1 and 9cb05a3. All 12 listed host checks succeeded, although the recorded ADB version is null. ID-01 used `legacy-pty` and ended with `remote-state-uncertain / unexpected-framing`. ID-02 was skipped. The session was partial, with no measurement data or verified identity. Local source changes are unknown. Power and USB conditions are unknown in the manifest. |
 
-Neither attempt establishes exact shell bytes, remote completion, an ADB-induced hardware fault or a comparable hardware result. The second manifest is reproduced in the discussion. Its original file, hashes and diagnostic streams were unavailable for independent verification. The former PR description's offline statement refers to initial implementation testing. Historical code, simulated tests and typed projection are preserved at [the Part 1 revision](https://github.com/CigThePig/ATM7039S/tree/9cb05a3985bdf0c196a02ee791f97b4f917a10b0/adb_research).
+Neither attempt establishes exact shell bytes, remote completion, an ADB-induced hardware fault or a comparable hardware result. The second manifest is reproduced in the discussion. Its original file, hashes and diagnostic streams were unavailable for independent verification. The former PR description's offline statement refers to initial implementation testing. Historical code, simulated tests and typed projection are preserved at [the Part 1 revision](https://github.com/CigThePig/ATM7039S/tree/9cb05a3985bdf0c196a02ee791f97b4f917a10b0/adb_research). The later direct sessions are documented separately in the [December 4 record](physical-validation-record.md).
 
 ## Windows procedure
 
@@ -33,6 +34,8 @@ Neither attempt establishes exact shell bytes, remote completion, an ADB-induced
 Use the exact registry path and separately reviewed scope. Registration discovery examines names or path existence without opening attributes or following entry symlinks. In particular, exclude power-supply `uevent` and runtime PM accounting files. For CPU-02 use only stored policy fields. A later LOG-01 proposal requires the attributed, argument-free BusyBox `/bin/dmesg` snapshot. Parser and optical-decoder examples below operate on saved host evidence. [Measurement registry](measurements.md) · [qualification plan](measurement-qualification-plan.md)
 
 ### Host deadlines and raw output
+
+For USB-01 on this Windows host, plan 15 s for the initial cold `devices -l` call. An approved plan may name a higher initial bound up to 30 s. Keep the 5 s deadlines for `version` and selector rechecks and use the registry limits for all other commands. A startup notice followed by a client timeout documents host discovery failure before target shell dispatch. The retained host log may explain a late startup ACK on a closed pipe without another device command. Record the server state as unknown if the host record does not establish it.
 
 On Windows, PowerShell `Start-Process` can launch the native executable with stdout and stderr redirected straight to separate local files. Use fresh paths outside the checkout. Redirect stdin from an empty, host-local file to prevent an interactive session. Use `-PassThru` to check the **client** process. Avoid PowerShell text pipelines for raw capture. On older ADB shells, target stderr can be merged into client stdout, regardless of separate host files. [PowerShell process documentation](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.management/start-process).
 
@@ -57,6 +60,8 @@ Record host exit status immediately if the client exits normally, or the interve
 
 An empty host stderr file alone cannot establish remote success. Keep transport anomalies and negative device observations distinct.
 
+Normalize CR CR LF and CR LF to LF in a decoded host view before checking line shapes. Preserve and hash the native stdout and stderr bytes. Use the original host/client result, the complete expected content, and the available remote status as separate evidence. A reviewed formatting defect can be reconciled offline from saved complete bytes. Preserve the original disposition and record the correction separately. Stop on genuinely uncertain completion. The target command needs no added framing.
+
 ### Evidence record
 
 Use one private host folder per session. A plain-text or Markdown record alongside the native output files is sufficient:
@@ -65,7 +70,8 @@ Use one private host folder per session. A plain-text or Markdown record alongsi
 - Board and firmware witnesses, confidence per claim, ADB executable/version, exact target selector in the private record, cable/host power and USB conditions, card/slot, apps or load and owner-visible behavior. Record unknown conditions explicitly.
 - Per command, stable measurement ID plus path or field, exact executable/arguments, time/window, deadlines and byte limit, stdout/stderr files and byte counts, host status, any kill/transport event, remote status with basis, and whether output was complete enough to interpret. Use distinct file paths and retain failures.
 - Session outcome (`complete against approved scope` or `partial`), skipped items, observations, comparison, confidence, anomalies and remaining questions. Even a complete session can have unavailable remote exit codes or unverified release provenance. A partial session can contain interpretable earlier items.
-- Preserve original bytes and optional SHA-256 hashes locally. Keep the private capture outside Git. Publish only reviewed fields, with a record of omissions or redactions. Remove serials, USB paths, UUIDs, raw stderr, builder or host identifiers, credentials, unrelated file or log content and personal data. Keep derived copies separate from raw evidence. Follow the [contribution and evidence review policy](../CONTRIBUTING.md).
+- Preserve original bytes and SHA-256 hashes locally. Keep the private capture outside Git. Publish only reviewed fields, with a record of omissions or redactions. Remove serials, USB paths, UUIDs, raw stderr, builder or host identifiers, credentials, unrelated file or log content and personal data. Keep derived copies separate from raw evidence. Follow the [contribution and evidence review policy](../CONTRIBUTING.md).
+- To finish remaining work in a separately reviewed session, recheck identity, stable prerequisites, and owner controls. Link any reused result by source session ID, raw filename, hash, and capture conditions. Keep current and historical comparator timestamps separate, retain partial records, and leave previous commands out of the continuation unless explicitly reviewed as new observations. A continuation is never an automatic retry.
 
 ## Offline analysis and comparison
 

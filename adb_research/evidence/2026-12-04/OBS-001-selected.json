@@ -1,0 +1,213 @@
+{
+  "scope": "Hash-matched original historical physical V3. Selected extracts and projections only.",
+  "manifest_sha256": "99989da7414ee54489d74aa3523044fde9efe81489a8a626b41a8dc4b3c2e27a",
+  "originals": {
+    "dmesg": {
+      "file": "dmesg.out",
+      "bytes": 34922,
+      "sha256": "711819f7fddee41dfac001c075fb68634aca41612a1deec607e948d8ab8e45ec"
+    },
+    "device-tree": {
+      "file": "device-tree.tar",
+      "bytes": 1176576,
+      "sha256": "abcc1468e38cc0ac03e1a8ecd685012216e9f4d93d098f2ca8109a9bdad77fea"
+    },
+    "device-tree-index": {
+      "file": "device-tree-index.out",
+      "bytes": 49889,
+      "sha256": "8a8b9a190a88fe7d16f831a28b7389967a33e4fe08722f90a4c61910f64d53c8"
+    },
+    "interrupts": {
+      "file": "interrupts.out",
+      "bytes": 2122,
+      "sha256": "7083f262e66f425d29bb46541571db879ccec953c295a422c2444ca486bfaf81"
+    }
+  },
+  "boot_log_excerpts": {
+    "memory": [
+      {
+        "line": 9,
+        "text": "[    0.000000] owl_reserve: pyhsical memory size 268435456 bytes, end @0x10000000"
+      },
+      {
+        "line": 10,
+        "text": "[    0.000000] find owl_fb_size=0x900000"
+      },
+      {
+        "line": 11,
+        "text": "[    0.000000] find owl_kinfo_size=0x100000"
+      },
+      {
+        "line": 12,
+        "text": "[    0.000000] find owl_ion0_size=0x0"
+      },
+      {
+        "line": 13,
+        "text": "[    0.000000] find owl_ion1_size=0x2000000"
+      },
+      {
+        "line": 14,
+        "text": "[    0.000000] ion_reserve: ion_pmem reserved base d600000 size 33554432"
+      },
+      {
+        "line": 15,
+        "text": "[    0.000000] Reserved memory 32MB"
+      },
+      {
+        "line": 16,
+        "text": "[    0.000000]    FB:     0x0f700000, 9MB"
+      },
+      {
+        "line": 17,
+        "text": "[    0.000000]    KINFO:  0x0f600000, 1MB"
+      },
+      {
+        "line": 18,
+        "text": "[    0.000000]    ION0:   0x0f600000, 0MB"
+      },
+      {
+        "line": 19,
+        "text": "[    0.000000]    ION1:   0x0d600000, 32MB"
+      },
+      {
+        "line": 20,
+        "text": "[    0.000000] cma: CMA: reserved 48 MiB at 0a400000"
+      },
+      {
+        "line": 40,
+        "text": "[    0.000000] Memory: 150452k/150452k available, 111692k reserved, 0K highmem"
+      },
+      {
+        "line": 123,
+        "text": "[    0.526116] free reserve pages 256 to buddy system"
+      },
+      {
+        "line": 205,
+        "text": "[    1.060843] cma_activate: id=0, type=4, base=224395264, size=33554432"
+      },
+      {
+        "line": 231,
+        "text": "[    1.531389] Freeing initrd memory: 3728K (c2000000 - c23a4000)"
+      },
+      {
+        "line": 488,
+        "text": "[    3.266347] Freeing unused kernel memory: 424K (c0a13000 - c0a7d000)"
+      }
+    ],
+    "binding": [
+      {
+        "line": 129,
+        "text": "[    0.556018] owl-i2c b0170000.i2c: owl_i2c_module_init failed"
+      },
+      {
+        "line": 130,
+        "text": "[    0.561709] owl-i2c: probe of b0170000.i2c failed with error 12"
+      },
+      {
+        "line": 138,
+        "text": "[    0.619007] atc260x_i2c 1-0065: Probing..."
+      },
+      {
+        "line": 141,
+        "text": "[    0.636765] atc260x_i2c 1-0065: detect PMU chip type 1 ver B"
+      },
+      {
+        "line": 182,
+        "text": "[    0.905353] atc260x_i2c 1-0065: atc260x_core_dev_init() exit"
+      },
+      {
+        "line": 183,
+        "text": "[    0.911299] atc260x-pm atc2603c-pm.0: Probing..."
+      },
+      {
+        "line": 187,
+        "text": "[    0.944852] atc260x-pm atc2603c-pm.0: _atc260x_pm_set_wakeup_src_inner() setup reg=0x3 msk=0xc val=0x0 readback=0x4080"
+      },
+      {
+        "line": 194,
+        "text": "[    1.002711] atc260x-pm atc2603c-pm.0: #####atc260x_pm_probe PMU_SYS_CTL0:0xe0cb ####"
+      },
+      {
+        "line": 335,
+        "text": "[    2.111099] input: atc260x_onoff as /devices/b0174000.i2c/i2c-1/1-0065/atc2603c-onoff.0/input/input0"
+      }
+    ],
+    "clock_and_display": [
+      {
+        "line": 217,
+        "text": "[    1.126805] Switching to clocksource timer0"
+      },
+      {
+        "line": 484,
+        "text": "[    3.252114] clk: Not disabling unused clocks"
+      },
+      {
+        "line": 586,
+        "text": "[   11.831537] omaplfb OMAPLFBInitFBDev: Device 1: Couldn't open framebuffer(-1)"
+      },
+      {
+        "line": 587,
+        "text": "[   11.839660] [drm] Initialized pvrsrvkm 1.14.3625561 20110701 on minor 0"
+      },
+      {
+        "line": 589,
+        "text": "[   12.355280] PVR_K: UM DDK-(3625561) and KM DDK-(3625561) match. [ OK ]"
+      }
+    ]
+  },
+  "dt_projection": {
+    "/i2c@b0174000": {
+      "compatible": [
+        "actions,owl-i2c"
+      ],
+      "reg": "b017400000004000",
+      "status": [
+        "okay"
+      ]
+    },
+    "/i2c@b0174000/atc2603c@65": {
+      "compatible": [
+        "actions,atc2603c"
+      ],
+      "reg": "00000065"
+    },
+    "/mmc@b0238000": {
+      "compatible": [
+        "actions,owl-mmc"
+      ],
+      "reg": "b023800000000038",
+      "status": [
+        "okay"
+      ]
+    },
+    "/memory": {
+      "reg": "0000000010000000"
+    }
+  },
+  "irq_selection": [
+    "29:       6818       6699       4748       4229       GIC  twd",
+    "43:          9          0          0          0       GIC  timer1_tick",
+    "58:      13357          0          0          0       GIC  b0174000.i2c",
+    "59:          0          0          0          0       GIC  b0178000.i2c",
+    "215:          0          0          0          0  owl_sirq_irq  atc2603c",
+    "216:          0          0          0          0  atc2603c  atc260x_onoff",
+    "217:          0          0          0          0  atc2603c  RTC alarm",
+    "218:          0          0          0          0  atc2603c  atc2603c-sgpio-irqc"
+  ],
+  "memory_accounting_kib": {
+    "early_available": 150452,
+    "later_memtotal": 237548,
+    "increase": 87096,
+    "two_pool_accounting_increments": [
+      49152,
+      32768
+    ],
+    "kinfo_released": 1024,
+    "initrd_released": 3728,
+    "init_released": 424,
+    "declared": 262144,
+    "later_gap": 24596,
+    "framebuffer_reservation": 9216,
+    "residual_without_per_pfn_attribution": 15380
+  }
+}

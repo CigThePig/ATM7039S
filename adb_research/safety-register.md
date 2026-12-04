@@ -182,7 +182,7 @@ The #75 auxadc_dbg callback loops through translated channels. Related helpers t
 
 **cpuinfo_cur_freq** · Corrected · D/R/B\
 **Risk** Software synchronization, possible provider register read\
-**Disposition** Defer; use policy fields for initial baseline
+**Disposition** Defer the actual-frequency getter and provider diagnostics. With separate Stage B approval, CPU-02 covers only `scaling_min_freq`, `scaling_max_freq` and `scaling_governor`. The separate `scaling_cur_freq` field is outside CPU-02.
 
 #75 calls __cpufreq_get, with mismatch-triggered transition reconciliation and queued work. Its Owl getter goes through clk_get_rate, with a conditional recalc branch and rate-cache updates. A release-specific game-mode check also affects the show result. No physical frequency counter was identified.
 

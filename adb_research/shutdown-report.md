@@ -19,7 +19,7 @@ The related vendor halt sequence distinguishes externally supplied S3 and deeper
 
 ## Independent follow-up
 
-The [independent audit](measurement-safety-research.md#shutdown-implications) adds shipped #75 evidence for the supply-dependent halt path and compares manufacturer documentation for the ATC2603C power-state bits and S500 controller status. A set completion bit needs context from command progress, bus busy state and FIFO evidence. The SYS_CTL3 failure mechanism remains open.
+The [independent audit](measurement-safety-research.md#shutdown-implications) adds shipped #75 evidence for the supply-dependent halt path and compares manufacturer documentation for the ATC2603C power-state bits and S500 controller status. A set completion bit needs context from command progress, bus busy state and FIFO evidence. The SYS_CTL3 failure mechanism remains open. The [OBS-001 B3 closeout](physical-validation-record.md#historical-b3-closeout) establishes the normal legacy chain from Owl I²C1 at `0xb0174000` to adapter 1, client `1-0065`, ATC2603C, driver `atc260x_i2c` and its ATC2603C power-management child. The separate probe error at `0xb0170000` belongs to I²C0. This historical comparator establishes registration and binding. Live completion in the L0 backend remains a separate question.
 
 ## Initial research campaign
 
