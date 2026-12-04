@@ -65,7 +65,7 @@ UTS and current task credentials are software metadata. Expect 3.10.37 / #75 SMP
 
 ### MR-011
 
-**Non-clearing kernel ring snapshot** · **Physically exercised** in V3. One plain `dmesg` using the exact existing BusyBox applet with reviewed resolution, 10 s and 256 KiB. Expected time-stamped retained ring lines, commonly including boot identity, MMC/GPU and CPU bring-up. Read size and snapshot via syslog; the read shell itself can affect ordinary activity. Ring truncation, cap, wrap and merged error output must be recorded. Private retaining/linkage only, with selected binding lines and no raw dumps in shared results. Useful for early clock, IRQ, regulator and PMIC attribution if relevant messages survive. [SR-037](safety-register.md#sr-037) · [SR-044](safety-register.md#sr-044) · [log path](measurement-safety-research.md#diagnostic-plumbing-and-transport)
+**Non-clearing kernel ring snapshot** · **Physically exercised** in V3. One `/bin/dmesg` with zero arguments after offline attribution to the released BusyBox applet, 10 s and 256 KiB. Expected time-stamped retained ring lines, commonly including boot identity, MMC/GPU and CPU bring-up. Read size and snapshot via syslog; the read shell itself can affect ordinary activity. Ring truncation, cap, wrap and merged error output must be recorded. Private retaining/linkage only, with selected binding lines and no raw dumps in shared results. Useful for early clock, IRQ, regulator and PMIC attribution if relevant messages survive. [SR-037](safety-register.md#sr-037) · [SR-044](safety-register.md#sr-044) · [log path](measurement-safety-research.md#diagnostic-plumbing-and-transport)
 
 ### MR-012
 
