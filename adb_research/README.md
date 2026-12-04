@@ -41,7 +41,16 @@ $client = Start-Process -FilePath $adb -ArgumentList $arguments -NoNewWindow -Pa
 
 Enforce the registry deadline from dispatch. Use a host stopwatch and short bounded `WaitForExit(milliseconds)` intervals so file sizes can be checked while the process runs. At each interval check the sum of stdout/stderr lengths and check it again at exit. A periodically observed size limit is a stop threshold, with possible brief overshoot. Use the conservative size expectations in the registry and retain bytes already written. On deadline or overrun, stop only the just-launched client if it is still running, with a bounded wait. Record host kill outcome and any bytes captured. Never terminate the shared ADB server. An interrupted or failed client can leave remote completion uncertain.
 
-Record host exit status immediately if the client exits normally, or the intervention separately if it was stopped. A client success and expected complete output support the observation. They cannot supply an unavailable remote exit code. Record a remote status only when the path provides evidence of it. Mark client-side timeouts, malformed or incomplete output, suspected truncation and disconnects partial. An empty stderr file alone cannot establish success.
+Record host exit status immediately if the client exits normally, or the intervention separately if it was stopped. Record remote completion independently:
+
+| Remote completion | Evidence to record |
+| --- | --- |
+| Status reported | The transport is known to propagate the remote status for this invocation. Record the status and how it was obtained. |
+| Output observed, status unavailable | Complete expected output arrived through the selected target and the host client returned normally, with no completion ambiguity beyond the unavailable status. Preserve the output as an observation and leave remote exit status unknown. |
+| Uncertain | The attempt timed out, lost its transport, exceeded the output budget, or returned malformed or incomplete data. Stop, preserve the streams and mark the session partial. |
+| Host only or skipped | Record the host outcome or reason for skipping. No device execution was requested for that item. |
+
+An empty host stderr file alone cannot establish remote success. Keep transport anomalies and negative device observations distinct.
 
 ### Evidence record
 
