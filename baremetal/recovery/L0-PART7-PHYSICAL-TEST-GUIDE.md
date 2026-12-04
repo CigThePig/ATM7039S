@@ -1,6 +1,6 @@
 # Part 7 · One L0 shutdown diagnostic run
 
-**Current disposition: NO-GO until the Part 6 verification section in [PR #12](https://github.com/CigThePig/ATM7039S/pull/12) identifies the exact reviewed download and the Part 7 request.** This experiment investigates the SYS_CTL3 failure. The same safe shutdown decision can still fail and require one hardware reset.
+**Current disposition: NO-GO.** The [Part 7 verification report](../../reports/pr12-part7-verification.md) records the artifact checks and remaining gates. Before starting, wait for [PR #12](https://github.com/CigThePig/ATM7039S/pull/12) to identify the exact reviewed download and its Part 7 request. This experiment investigates the SYS_CTL3 failure. The same shutdown check can still fail and require one hardware reset.
 
 Use the original Actions ATM7039S RG35XX, a verified **spare** Koriki v1.0 card and battery power. Keep USB disconnected during handheld execution and leave the known-good card alone. The existing [L0 guide](L0-PHYSICAL-TEST-GUIDE.md) remains the source for the demonstrated power and recovery procedure. Part 7 adds a review checkpoint after the no-input control.
 
@@ -28,7 +28,7 @@ Frame the whole screen and power indicator. Use 60 FPS and lock camera exposure 
 
 1. With the handheld off and USB disconnected, start a separate video. Power on normally, release POWER, and check the same recovery and payload identities.
 2. Wait for **ARMED**. Press POWER once for about a quarter-second and release. Leave the buttons alone afterward.
-3. Look for `R3: STARTING LINUX`, CP9, the exact /init build, three heartbeats with advancing timer IRQ counts, and CP11 with backend `atm7039s`. Film continuously. Linux uptime and the camera clock are separate observations.
+3. Look for `R3: STARTING LINUX`, CP9, the exact /init build, three heartbeats with advancing timer IRQ counts, and CP11 with backend `atm7039s` and a roughly ten-second countdown. Film continuously. Linux uptime and the camera clock are separate observations. Record a zero with `NOT-ADVANCING` exactly as shown. The screen uses the same zero for a missing counter, which a complete failure export labels `unavailable`.
 4. If the screen goes dark, keep filming for 30 seconds. Record whether the power indicator and any other ordinary power signals suggest an off state. There are no post-power-off QR frames.
 5. If CP11 ends in a failure, keep filming. Its two QR passes show **FRAME / TOTAL | PASS**. Keep the full QR in frame, and keep recording until the stable shutdown failure screen returns. The sequence can take roughly 90 seconds at the cap, plus encoding. Photograph the entire stable screen. If QR is unavailable, collect the screen anyway. A video with missing QR frames is still evidence.
 6. After the terminal screen returns, allow 30 seconds before the one recovery attempt. For a stuck QR with no progress, use the stall rule below. No repeat Linux attempt is part of this experiment.
@@ -68,7 +68,7 @@ The decoder reports video progress, recovered QR frames versus expected, duplica
 | Outcome | Engineering decision |
 | --- | --- |
 | Shutdown appears successful through the diagnostic candidate | Record the observed power state and compare boot and timer milestones. This single success does not verify a transport mechanism or qualify automatic shutdown. |
-| SYS_CTL3 failure and new CECB/EXEC/BBB or FIFO anomaly | Review the current and preceding transfers against the pinned code. Consider a narrowly scoped change only after the observations discriminate the mechanism. |
+| SYS_CTL3 failure and new CECB/EXEC/BBB or FIFO anomaly | A complete trace can meet the diagnostic objective while shutdown remains unqualified. Review the original bytes and the write and verification-read rows together against the pinned code before deciding whether a correction is justified. |
 | SYS_CTL3 failure and coherent controller trace | Keep delayed visibility, stale data and target-side write loss open. Decide whether a separate observation would distinguish them. |
 | Different termination failure | Investigate the reported prerequisite or transfer stage first. |
 | Diagnostic failure with working Linux | Preserve the milestone and document recording or display limitation. No immediate repeat is warranted. |

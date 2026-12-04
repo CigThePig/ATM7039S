@@ -153,6 +153,48 @@ class L0TraceTests(unittest.TestCase):
         subprocess.run([self.exe, '104', '4080'], check=True, timeout=3)
 
 
+class L0DecoderTests(unittest.TestCase):
+    @staticmethod
+    def parse_fifo(status, simulated=False, extra=None):
+        row = struct.pack('<18I', 6, 1 | 64 | 128 | 256, 3, 2, 0xca03cb, 0x4080, 0x8f35, 0,
+                          0, 0, status, status, 0, 0, 1, 0xfffffffe, 1, 0)
+        observations = dict(experiment=diag_record.L0_EXPERIMENT, format='l0-cp11-1', profile='L0',
+                            backend='SIMULATED' if simulated else 'atm7039s')
+        payloads = dict(OBSV=b'', CTHD=struct.pack('<10I', 1, 1, 0, 0, 0, simulated, 72, 40, 24, 7),
+                        CTOP=bytes(120), CTXF=row, CTGT=bytes(168))
+        payloads.update(extra or {})
+        sections = {name: dict(data=data, length=len(data), crc_ok=True) for name, data in payloads.items()}
+        return diag_record.parse_l0_termination(sections, observations)['transfers'][0]
+
+    def test_rx_level_and_not_empty_flag_are_distinct(self):
+        for status, level, ready, anomalies in (
+            (0x0205, 2, True, []),
+            (0x0201, 2, False, ['rx-not-empty-flag-disagrees-with-level']),
+            (0x0105, 1, True, ['read-completion-without-two-reported-rx-bytes']),
+            (0x0005, 0, True, ['read-completion-without-two-reported-rx-bytes',
+                               'rx-not-empty-flag-disagrees-with-level']),
+        ):
+            with self.subTest(status=hex(status)):
+                row = self.parse_fifo(status)
+                self.assertEqual(row['fifo_last'], status)
+                self.assertEqual(row['fifo_rx_level'], level)
+                self.assertIs(row['fifo_rx_not_empty'], ready)
+                self.assertEqual(row['anomalies'], anomalies)
+                self.assertEqual(row['elapsed_us'], 3)
+
+    def test_legacy_simulator_leaves_fifo_flag_unmodelled(self):
+        row = self.parse_fifo(0x0201, simulated=True)
+        self.assertIsNone(row['fifo_rx_not_empty'])
+        self.assertEqual(row['anomalies'], [])
+        self.assertEqual(self.parse_fifo(0x0005, simulated=True)['anomalies'],
+                         ['read-completion-without-two-reported-rx-bytes'])
+
+    def test_optional_sections_stay_within_producer_limits(self):
+        for name, size in (('OBSV', 513), ('USRP', 2049), ('KEND', 2049)):
+            with self.subTest(section=name), self.assertRaisesRegex(diag_record.FormatError, name):
+                self.parse_fifo(0x0205, extra={name: bytes(size)})
+
+
 class StaticTests(unittest.TestCase):
     def test_linux_inventory_current_and_safe(self):
         import importlib.util
@@ -255,9 +297,10 @@ class ReconciliationFixtureTests(unittest.TestCase):
                         v ^= 0x2                                # declared transition (recovery I2C reads)
                     s1.append((m['index'], 0, v))
         rec, idx = synthetic_record(s0, s1, slots=[(0x100, 1, 1), (0x101, 1, 1)])
-        path = Path(os.environ.get('TMPDIR', '/tmp')) / 'atm7039s-fixture-record.bin'
-        path.write_bytes(rec)
-        res = part3_reconcile.reconcile(path)
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / 'atm7039s-fixture-record.bin'
+            path.write_bytes(rec)
+            res = part3_reconcile.reconcile(path)
         by = {r['id']: r for r in res['rows']}
         self.assertEqual(by['cmu.corepll']['recovery_S0_S1']['cls'], 'unexpected-change')
         self.assertEqual(by['cmu.corepll']['recovery_S0_S1']['implication'], 'critical')

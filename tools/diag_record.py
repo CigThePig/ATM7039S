@@ -182,6 +182,9 @@ def parse_l0_termination(sections, observations):
     log_len = sections.get('KLOG', {}).get('length', 0)
     if bool(klog) != bool(log_len) or log_len > 16384:
         raise FormatError('inconsistent L0 kernel log')
+    for name, limit in (('OBSV', 512), ('USRP', 2048), ('KEND', 2048)):
+        if sections.get(name, {}).get('length', 0) > limit:
+            raise FormatError(f'L0 {name} exceeds its capture limit')
     if (sections['CTXF']['length'], sections['CTOP']['length'], sections['CTGT']['length']) != (n * 72, 120, 168):
         raise FormatError('L0 section length mismatch')
 
@@ -195,12 +198,19 @@ def parse_l0_termination(sections, observations):
         if flags & 1 and (cmd, ntx) not in ((0x8f35, 3), (0x8d05, 4)):
             raise FormatError('invalid L0 command framing')
         completed = bool(flags & 64 and last & 1 and not last & 2)
+        # S500 TWI FIFO status bit 2 is set when RX is not empty. The
+        # historical simulator models RX level but not this flag's polarity.
+        rx_level = (last >> 8) & 0xff if flags & 64 else None
+        rx_not_empty = bool(last & 4) if flags & 64 and not sim else None
         anomalies = []
         if completed and flags & 16:
             if done & 0x8000 or sdone & 0x40:
                 anomalies.append('completion-with-exec-or-busy')
-            if cmd == 0x8f35 and (last & 4 or (last >> 8 & 0xff) < 2):
+        if completed and cmd == 0x8f35:
+            if rx_level < 2:
                 anomalies.append('read-completion-without-two-reported-rx-bytes')
+            if rx_not_empty is not None and rx_not_empty != bool(rx_level):
+                anomalies.append('rx-not-empty-flag-disagrees-with-level')
         if completed and flags & 8 and pre & 1 and polls == 1:
             anomalies.append('cecb-already-set-before-first-poll')
         elapsed = (end - begin) & 0xffffffff if flags & 384 == 384 else None
@@ -216,6 +226,7 @@ def parse_l0_termination(sections, observations):
                               read_value=rx if nrx == 2 and not flags & 2 else None,
                               fifo_before=pre if flags & 8 else None, stat_before=spre if flags & 8 else None,
                               fifo_first=first if flags & 64 else None, fifo_last=last if flags & 64 else None,
+                              fifo_rx_level=rx_level, fifo_rx_not_empty=rx_not_empty,
                               command_readback=rb if flags & 32 else None, command_after=done if flags & 16 else None,
                               stat_after=sdone if flags & 16 else None, polls=polls, error_cleanup=bool(flags & 4),
                               command_time_us=begin if flags & 128 else None, end_time_us=end if flags & 256 else None,

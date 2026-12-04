@@ -225,18 +225,22 @@ def write_part3(raw, out):
         lines = ['# L0 shutdown evidence', '', f'Experiment {obs["experiment"]}', '',
                  f'Userspace {parsed["init_build"]} · kernel {obs.get("kernel.build", "unavailable")}',
                  '', f'Backend {obs["backend"]}', '', obs.get('reason', 'Failure reason unavailable'), '',
-                 '| Register | Outcome | Before | Expected | Observed |',
-                 '| --- | --- | --- | --- | --- |']
+                 '| Register | Outcome | Before | Expected | Observed | Transfer rows |',
+                 '| --- | --- | --- | --- | --- | --- |']
         for op in term['operations']:
             values = ['unavailable' if op[k] is None else f'{op[k]:04X}' for k in ('before', 'expected', 'observed')]
-            lines.append(f'| SYS_CTL{op["register"]} | {op["classification"]} | ' + ' | '.join(values) + ' |')
+            first = op['first_sequence']
+            rows = f'{first}–{first + op["transfer_count"] - 1}' if first is not None else '—'
+            lines.append(f'| SYS_CTL{op["register"]} | {op["classification"]} | ' + ' | '.join(values) + f' | {rows} |')
         lines += ['', f'EN_S1 command issued {term["en_s1_command_issued"]}.',
                   f'Transfer rows {len(term["transfers"])}. Dropped {term["dropped"]}.',
                   f'Early kernel log {term["boot_log"]}.']
         for t in term['transfers']:
             if t['anomalies'] or t['result'] != 'completed':
                 reasons = ', '.join([t['result'], *t['anomalies']])
-                lines.append(f'- Transfer {t["sequence"]} ({t["phase"]}) · {reasons}.')
+                command = f'CMD 0x{t["command"]:04X}' if t['command'] is not None else 'CMD unavailable'
+                fifo = f'FIFOSTAT 0x{t["fifo_last"]:08X}' if t['fifo_last'] is not None else 'FIFOSTAT unavailable'
+                lines.append(f'- Transfer {t["sequence"]} ({t["phase"]}) · {command}, {fifo} · {reasons}.')
         (out / 'shutdown-summary.md').write_text('\n'.join(lines) + '\n', encoding='utf-8')
         if 'KLOG' in sections:
             (out / 'early-kernel-log.txt').write_bytes(sections['KLOG'])
