@@ -618,15 +618,16 @@
       "experiments": []
     },
     "adb-research": {
-      "description": "Host-only ADB research toolkit, reviewed plans and simulated transport tests",
+      "description": "Direct ADB research procedures and their shared offline V3 analysis. The retired launcher path accounts for removal from the Part 1 revision.",
       "paths": [
         "ATM7039S-Research.cmd",
         "adb_research/**"
       ],
-      "impact": "tooling",
+      "impact": "presentation",
       "downstream": [],
       "tests": [
-        "tests.test_adb_research"
+        "tests.test_adb_research",
+        "tests.test_runtime_capture"
       ],
       "experiments": []
     },
@@ -700,7 +701,7 @@
         "tests/windows_fallback_smoke.ps1"
       ],
       "impact": "tooling",
-      "downstream": [],
+      "downstream": ["adb-research"],
       "tests": [
         "tests.test_runtime_capture",
         "tests.test_lab",

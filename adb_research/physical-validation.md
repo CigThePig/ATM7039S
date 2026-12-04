@@ -1,27 +1,30 @@
-# First owner-operated physical validation plan
+# First physical session prompt for Codex
 
-Status: offline-verified candidate. This plan requires fresh owner authorization. PR #12 and all other firmware experiments stay separate. The purpose is to validate bounded transport and typed capture on the previously identified original RG35XX with the standard Koriki v1.0 build #75, existing USB ADB and existing UID 0. No software installation or device changes are part of the plan.
+Give the text below to a **local Codex session on the owner's Windows PC** with this repository as its working directory. The owner supplies the original RG35XX with the working Koriki spare card, connects it and observes the device as needed. This first session tests whether the direct connection reproduces useful baseline data. Physical research is separate from the offline PR #13 work.
 
-## Preconditions and stop conditions
+---
 
-- Verify the checkout and reviewed commit. Use the owner-approved spare Koriki reference configuration. Confirm the same cable and port, the correct running system, the expected USB-powered context and that the unit is stable. Close other ADB clients and disconnect unrelated ADB targets. Keep the device in its existing working state.
-- Review the approved registry and confirm the scope **identify, then quick only**. The quick plan collects CPU masks/proc CPU metadata, memory accounting and projected boot arguments. Verify trusted local ADB 1.0.41+ and Python 3.11+. Keep USB and power unchanged. The ADB client may start a local ADB server if one is absent. It never requests daemon elevation or server restart.
-- Stop on ambiguous target, changed identity, unavailable boot guard, abnormal device behavior, uncertainty about remote completion, cancellation, a cap or timeout. Preserve partial results. Do not reconnect or retry automatically. Do not change boot media, USB role or settings to make the candidate pass.
+## Task and scope
 
-## Sequence
+Operate a single, bounded direct ADB baseline on the original ATM7039S RG35XX using PowerShell and the existing trusted `adb.exe`. Read [the procedure and historical validation record](README.md), [registry](measurements.md), [safety register](safety-register.md), [OBS-001 report](../reports/v3-first-hardware-capture.md) and [shutdown dossier](shutdown-report.md). Record the checkout revision and any dirty files. Use [OBS-001.json](../evidence/observations/OBS-001.json) as the comparison source. The two historical toolkit Identify attempts were partial and supply no baseline measurements.
 
-1. From the reviewed checkout, double-click ATM7039S-Research.cmd and choose **1 Identify**. Review the plan before entering the owner confirmation phrase shown by the launcher. Supply the trusted ADB executable path if needed. The exact expected identity is Linux 3.10.37 build #75 SMP PREEMPT, armv7l, UID 0 and the RG35XX model plus both Actions compatible strings. USB product identity on its own is insufficient.
-2. Save the host output directory. Use offline **12 Inspect** or the CLI validate command. An expected result contains two successful identity items, one typed audit per probe, no exported serial or boot UUID, and a complete manifest. Stop on any other result.
-3. Under the same approved conditions choose **2 Quick** and explicitly confirm again. USB and boot identity are re-established for the new session. Expect five successful items. CPU masks will normally show four cores, boot metadata should report the known SD2 runtime, and MemTotal should be consistent with the Koriki baseline. Legitimate runtime metric changes are evidence to review rather than a cause inferred by the tool.
-4. Validate and compare against the offline OBS-001 projection, and record the device behavior, closeout, Windows ADB version, elapsed time, conditions, reviewer and scope. The local capture contains no raw logs. Export selectively only after checking the output and obtaining any needed evidence publication approval.
-5. A comprehensive passive capture is a later decision. If the initial session is insufficient, report the exact unsupported operation and stop. Do not fill the gaps with ad-hoc commands.
+Before ADB discovery, present the plan below with the exact scope, host limits and stop criteria. Proceed only with the owner's explicit approval for this session. Confirm the owner has a working standard Koriki spare TF1 card, other ADB devices are disconnected, and the handheld is behaving normally. When the owner authorizes both stages in that plan, a matching identity gate permits the planned baseline. A change in commands, target, conditions or scope requires a new decision. Ask the owner for physical observations or decisions only. Operate the keyboard and terminal yourself.
 
-Command-line equivalent for the owner after reading and approving this plan:
+### Approved scope to present
 
-```powershell
-python -m adb_research identify --owner-confirm "APPROVE KORIKI S0"
-python -m adb_research capture quick --owner-confirm "APPROVE KORIKI S0"
-python -m adb_research validate "C:\path\reported-by-the-tool"
-```
+1. **USB-01, host setup.** Locate the existing trusted `adb.exe`, capture its version and run `devices -l`. Confirm a single online USB target and record its selector privately. Use the initial discovery for the identity stage, and recheck immediately before and after the baseline stage. Stop on any discrepancy or connection change. Do not probe over a network or start a second ADB server.
+2. **Identity gate.** Run the four ID-01 and two ID-02 commands in the [registry](measurements.md) individually, with explicit `-s`, host deadline, local streams and exit record for each. Verify observed kernel, architecture, DT identity and that `id -u` returned 0. Stop on a mismatch or incomplete identity. Match status is profile consistency. State the owner's firmware declaration and any independent offline release evidence separately. Report unverified release provenance when hashes or equivalent evidence are unavailable.
+3. **Baseline.** Run only the four explicit CPU-01 reads (omit optional DT existence probes), MEM-01 and ID-03. Compare the three CPU masks, enumerated CPU indices, CPU part, stable memory accounting and selected boot arguments with OBS-001. Treat free memory and online state as sampled, time-dependent values. This baseline excludes additional candidates such as log collection, power or temperature attributes, and IRQ or timer reads. Limit each command to the listed deadline and stop threshold and the aggregate ADB activity to 180 seconds.
+4. **Closeout.** Keep raw host files private. Use the existing parser helpers in [Offline analysis and comparison](README.md#offline-analysis-and-comparison). Report each approved item with reference value, observed value, result (consistent, different, or unavailable), raw-file pointer and limitations. Record exact device/firmware evidence, ADB version, conditions, host status versus remote status, unexpected events, skipped items and session outcome. Distinguish uncertainty about remote exit metadata from uncertainty that an operation finished. Use a sanitized research summary for review. Run no further device commands during analysis.
 
-Add --adb followed by the absolute trusted adb.exe path if discovery fails. The exact phrase records a local operator confirmation. It is not a cryptographic privilege grant or a substitute for separate scope review.
+### Hard limits
+
+Use individual, noninteractive read-only commands only. Keep one host client in flight. Execute no arbitrary root shell commands, raw register/MMIO or PMIC/I²C reads, device-node opens, changes to the handheld, firmware flashing, target file writes, uploads or alternate boot images. Do not elevate or restart a daemon, reboot, change permissions, change settings or run the V3 device capture script. Treat an unavailable command or unexpected format as a result. Do not try a replacement after a failure.
+
+On an unexpected response, deadline, output overrun, transport loss, device change, apparent hang, unexpected device behavior or doubt about completion, stop and report. Preserve failure streams before interpreting anything. Mark the session partial and leave remaining commands skipped. Stopping an ADB client is a host operation. No automatic retries, alternate transports, resets or follow-up probes.
+
+### Follow-up proposal only
+
+After closeout, propose one PR #12-relevant measurement that is supported by a specific unresolved question. Prefer offline attribution first. If that leaves a real gap, propose a separately approved one-shot LOG-01 review of existing I²C/PMIC registration lines under documented USB conditions. Define the exact source and build, controls, bounds, evidence expected, interpretation limits and stop conditions. Leave all new physical measurements pending separate approval. The observed Linux shutdown failure and any battery-only shutdown experiment belong to PR #12.
+
+---
