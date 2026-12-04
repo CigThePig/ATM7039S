@@ -1,0 +1,989 @@
+{
+  "scope": "Offline analysis of release-matched backup. No claim that live firmware files were hashed. Selected textual instructions only.",
+  "uImage_sha256": "1b792401ae06904c85441a07f7e3b7fe32e80aef2a85211ef529fefee461f174",
+  "gzip_offset_bytes": 17588,
+  "Image_sha256": "5883f67328823b10e2e82576d5e043a3ff4c78b2095644250008bf640622fc5e",
+  "Image_bytes": 11533588,
+  "symbols_recovered": 71514,
+  "method": "First embedded gzip member, repository tools/kallsyms.py, ARM little-endian Capstone, virtual Image base 0xc0008000.",
+  "cpu0_table_virtual_address": "0xc0ad5b70",
+  "cpu0_table_layout": "Consecutive little-endian u32 kHz and microvolt pairs. Nominal OPP entries, not measured or approved settings.",
+  "cpu0_table": [
+    {
+      "kHz": 1488000,
+      "uV": 1375000
+    },
+    {
+      "kHz": 1392000,
+      "uV": 1325000
+    },
+    {
+      "kHz": 1296000,
+      "uV": 1275000
+    },
+    {
+      "kHz": 1200000,
+      "uV": 1200000
+    },
+    {
+      "kHz": 1104000,
+      "uV": 1175000
+    },
+    {
+      "kHz": 1008000,
+      "uV": 1100000
+    },
+    {
+      "kHz": 840000,
+      "uV": 1075000
+    },
+    {
+      "kHz": 720000,
+      "uV": 1025000
+    },
+    {
+      "kHz": 504000,
+      "uV": 1000000
+    },
+    {
+      "kHz": 240000,
+      "uV": 975000
+    }
+  ],
+  "selected_functions": {
+    "sysfs_show_current_clocksources": {
+      "address": "0xc0083fc0",
+      "selected_instructions": [
+        {
+          "address": "0xc0083fc0",
+          "mnemonic_and_operands": "push {r4, r5, r6, lr}",
+          "named_target": null
+        },
+        {
+          "address": "0xc0083fc4",
+          "mnemonic_and_operands": "mov r5, r2",
+          "named_target": null
+        },
+        {
+          "address": "0xc0083fc8",
+          "mnemonic_and_operands": "ldr r4, [pc, #0x3c]",
+          "named_target": null
+        },
+        {
+          "address": "0xc0083fcc",
+          "mnemonic_and_operands": "mov r0, r4",
+          "named_target": null
+        },
+        {
+          "address": "0xc0083fd0",
+          "mnemonic_and_operands": "bl #0xc073fcec",
+          "named_target": "mutex_lock"
+        },
+        {
+          "address": "0xc0083fd4",
+          "mnemonic_and_operands": "movw r3, #0xff48",
+          "named_target": null
+        },
+        {
+          "address": "0xc0083fd8",
+          "mnemonic_and_operands": "movw r2, #0xfcf4",
+          "named_target": null
+        },
+        {
+          "address": "0xc0083fdc",
+          "mnemonic_and_operands": "movt r3, #0xc0b2",
+          "named_target": null
+        },
+        {
+          "address": "0xc0083fe0",
+          "mnemonic_and_operands": "movt r2, #0xc098",
+          "named_target": null
+        },
+        {
+          "address": "0xc0083fe4",
+          "mnemonic_and_operands": "ldr r3, [r3]",
+          "named_target": null
+        },
+        {
+          "address": "0xc0083fe8",
+          "mnemonic_and_operands": "mov r1, #0x1000",
+          "named_target": null
+        },
+        {
+          "address": "0xc0083fec",
+          "mnemonic_and_operands": "mov r0, r5",
+          "named_target": null
+        },
+        {
+          "address": "0xc0083ff0",
+          "mnemonic_and_operands": "ldr r3, [r3, #0x2c]",
+          "named_target": null
+        },
+        {
+          "address": "0xc0083ff4",
+          "mnemonic_and_operands": "bl #0xc02fdb08",
+          "named_target": "snprintf"
+        },
+        {
+          "address": "0xc0083ff8",
+          "mnemonic_and_operands": "mov r5, r0",
+          "named_target": null
+        },
+        {
+          "address": "0xc0083ffc",
+          "mnemonic_and_operands": "mov r0, r4",
+          "named_target": null
+        },
+        {
+          "address": "0xc0084000",
+          "mnemonic_and_operands": "bl #0xc073f950",
+          "named_target": "mutex_unlock"
+        },
+        {
+          "address": "0xc0084004",
+          "mnemonic_and_operands": "mov r0, r5",
+          "named_target": null
+        },
+        {
+          "address": "0xc0084008",
+          "mnemonic_and_operands": "pop {r4, r5, r6, pc}",
+          "named_target": null
+        },
+        {
+          "address": "0xc008400c",
+          "mnemonic_and_operands": "adcgt lr, sl, r0, asr #3",
+          "named_target": null
+        }
+      ]
+    },
+    "rtpm_status_show": {
+      "address": "0xc0389368",
+      "selected_instructions": [
+        {
+          "address": "0xc0389368",
+          "mnemonic_and_operands": "ldr r3, [r0, #0xf0]",
+          "named_target": null
+        },
+        {
+          "address": "0xc038936c",
+          "mnemonic_and_operands": "cmp r3, #0",
+          "named_target": null
+        },
+        {
+          "address": "0xc0389370",
+          "mnemonic_and_operands": "bne #0xc03893b0",
+          "named_target": null
+        },
+        {
+          "address": "0xc0389374",
+          "mnemonic_and_operands": "ldrb r3, [r0, #0xe4]",
+          "named_target": null
+        },
+        {
+          "address": "0xc0389378",
+          "mnemonic_and_operands": "tst r3, #7",
+          "named_target": null
+        },
+        {
+          "address": "0xc038937c",
+          "mnemonic_and_operands": "beq #0xc0389390",
+          "named_target": null
+        },
+        {
+          "address": "0xc0389380",
+          "mnemonic_and_operands": "movw r1, #0xbec4",
+          "named_target": null
+        },
+        {
+          "address": "0xc0389384",
+          "mnemonic_and_operands": "movt r1, #0xc08f",
+          "named_target": null
+        },
+        {
+          "address": "0xc0389388",
+          "mnemonic_and_operands": "mov r0, r2",
+          "named_target": null
+        },
+        {
+          "address": "0xc038938c",
+          "mnemonic_and_operands": "b #0xc02fdb90",
+          "named_target": null
+        },
+        {
+          "address": "0xc0389390",
+          "mnemonic_and_operands": "ldr r3, [r0, #0xec]",
+          "named_target": null
+        },
+        {
+          "address": "0xc0389394",
+          "mnemonic_and_operands": "cmp r3, #3",
+          "named_target": null
+        },
+        {
+          "address": "0xc0389398",
+          "mnemonic_and_operands": "ldrls pc, [pc, r3, lsl #2]",
+          "named_target": null
+        },
+        {
+          "address": "0xc038939c",
+          "mnemonic_and_operands": "b #0xc03893f0",
+          "named_target": null
+        },
+        {
+          "address": "0xc03893a0",
+          "mnemonic_and_operands": "ldrsbtgt sb, [r8], -r8",
+          "named_target": null
+        },
+        {
+          "address": "0xc03893a4",
+          "mnemonic_and_operands": "eorsgt sb, r8, ip, asr #7",
+          "named_target": null
+        },
+        {
+          "address": "0xc03893a8",
+          "mnemonic_and_operands": "eorsgt sb, r8, r0, asr #7",
+          "named_target": null
+        },
+        {
+          "address": "0xc03893ac",
+          "mnemonic_and_operands": "eorsgt sb, r8, r4, ror #7",
+          "named_target": null
+        },
+        {
+          "address": "0xc03893b0",
+          "mnemonic_and_operands": "movw r1, #0xa18",
+          "named_target": null
+        },
+        {
+          "address": "0xc03893b4",
+          "mnemonic_and_operands": "mov r0, r2",
+          "named_target": null
+        },
+        {
+          "address": "0xc03893b8",
+          "mnemonic_and_operands": "movt r1, #0xc097",
+          "named_target": null
+        },
+        {
+          "address": "0xc03893bc",
+          "mnemonic_and_operands": "b #0xc02fdb90",
+          "named_target": null
+        },
+        {
+          "address": "0xc03893c0",
+          "mnemonic_and_operands": "movw r1, #0x420c",
+          "named_target": null
+        },
+        {
+          "address": "0xc03893c4",
+          "mnemonic_and_operands": "movt r1, #0xc094",
+          "named_target": null
+        },
+        {
+          "address": "0xc03893c8",
+          "mnemonic_and_operands": "b #0xc0389388",
+          "named_target": null
+        },
+        {
+          "address": "0xc03893cc",
+          "mnemonic_and_operands": "movw r1, #0x4224",
+          "named_target": null
+        },
+        {
+          "address": "0xc03893d0",
+          "mnemonic_and_operands": "movt r1, #0xc094",
+          "named_target": null
+        },
+        {
+          "address": "0xc03893d4",
+          "mnemonic_and_operands": "b #0xc0389388",
+          "named_target": null
+        },
+        {
+          "address": "0xc03893d8",
+          "mnemonic_and_operands": "movw r1, #0xb880",
+          "named_target": null
+        },
+        {
+          "address": "0xc03893dc",
+          "mnemonic_and_operands": "movt r1, #0xc091",
+          "named_target": null
+        },
+        {
+          "address": "0xc03893e0",
+          "mnemonic_and_operands": "b #0xc0389388",
+          "named_target": null
+        },
+        {
+          "address": "0xc03893e4",
+          "mnemonic_and_operands": "movw r1, #0x4218",
+          "named_target": null
+        },
+        {
+          "address": "0xc03893e8",
+          "mnemonic_and_operands": "movt r1, #0xc094",
+          "named_target": null
+        },
+        {
+          "address": "0xc03893ec",
+          "mnemonic_and_operands": "b #0xc0389388",
+          "named_target": null
+        },
+        {
+          "address": "0xc03893f0",
+          "mnemonic_and_operands": "mvn r0, #4",
+          "named_target": null
+        },
+        {
+          "address": "0xc03893f4",
+          "mnemonic_and_operands": "bx lr",
+          "named_target": null
+        }
+      ]
+    },
+    "rtpm_active_time_show": {
+      "address": "0xc0389574",
+      "selected_instructions": [
+        {
+          "address": "0xc0389588",
+          "mnemonic_and_operands": "bl #0xc0741be4",
+          "named_target": "_raw_spin_lock_irq"
+        },
+        {
+          "address": "0xc0389590",
+          "mnemonic_and_operands": "bl #0xc038fd9c",
+          "named_target": "update_pm_runtime_accounting"
+        },
+        {
+          "address": "0xc0389598",
+          "mnemonic_and_operands": "bl #0xc0036464",
+          "named_target": "jiffies_to_msecs"
+        },
+        {
+          "address": "0xc03895ac",
+          "mnemonic_and_operands": "bl #0xc02fdb90",
+          "named_target": "sprintf"
+        },
+        {
+          "address": "0xc03895b8",
+          "mnemonic_and_operands": "bl #0xc0741e0c",
+          "named_target": "_raw_spin_unlock_irq"
+        }
+      ]
+    },
+    "rtpm_suspended_time_show": {
+      "address": "0xc03895c4",
+      "selected_instructions": [
+        {
+          "address": "0xc03895d8",
+          "mnemonic_and_operands": "bl #0xc0741be4",
+          "named_target": "_raw_spin_lock_irq"
+        },
+        {
+          "address": "0xc03895e0",
+          "mnemonic_and_operands": "bl #0xc038fd9c",
+          "named_target": "update_pm_runtime_accounting"
+        },
+        {
+          "address": "0xc03895e8",
+          "mnemonic_and_operands": "bl #0xc0036464",
+          "named_target": "jiffies_to_msecs"
+        },
+        {
+          "address": "0xc03895fc",
+          "mnemonic_and_operands": "bl #0xc02fdb90",
+          "named_target": "sprintf"
+        },
+        {
+          "address": "0xc0389608",
+          "mnemonic_and_operands": "bl #0xc0741e0c",
+          "named_target": "_raw_spin_unlock_irq"
+        }
+      ]
+    },
+    "cpu0_add_opp_table": {
+      "address": "0xc0498af8",
+      "selected_instructions": [
+        {
+          "address": "0xc0498b40",
+          "mnemonic_and_operands": "bl #0xc03905d4",
+          "named_target": "opp_add"
+        },
+        {
+          "address": "0xc0498b64",
+          "mnemonic_and_operands": "bl #0xc073b15c",
+          "named_target": "printk"
+        },
+        {
+          "address": "0xc0498b78",
+          "mnemonic_and_operands": "bl #0xc073b15c",
+          "named_target": "printk"
+        }
+      ]
+    },
+    "cpu0_set_target": {
+      "address": "0xc0498730",
+      "selected_instructions": [
+        {
+          "address": "0xc049874c",
+          "mnemonic_and_operands": "bl #0xc073f778",
+          "named_target": "mutex_lock_interruptible"
+        },
+        {
+          "address": "0xc0498778",
+          "mnemonic_and_operands": "bl #0xc073f950",
+          "named_target": "mutex_unlock"
+        },
+        {
+          "address": "0xc04987a0",
+          "mnemonic_and_operands": "bl #0xc0498210",
+          "named_target": "cpufreq_frequency_table_target"
+        },
+        {
+          "address": "0xc04987d8",
+          "mnemonic_and_operands": "bl #0xc04f8d0c",
+          "named_target": "clk_round_rate"
+        },
+        {
+          "address": "0xc04987f4",
+          "mnemonic_and_operands": "bl #0xc04f8394",
+          "named_target": "clk_get_rate"
+        },
+        {
+          "address": "0xc049881c",
+          "mnemonic_and_operands": "bl #0xc04916a0",
+          "named_target": "cpufreq_notify_transition"
+        },
+        {
+          "address": "0xc049882c",
+          "mnemonic_and_operands": "bl #0xc004ef0c",
+          "named_target": "__rcu_read_lock"
+        },
+        {
+          "address": "0xc049883c",
+          "mnemonic_and_operands": "bl #0xc0390480",
+          "named_target": "opp_find_freq_ceil"
+        },
+        {
+          "address": "0xc049884c",
+          "mnemonic_and_operands": "bl #0xc03900e4",
+          "named_target": "opp_get_voltage"
+        },
+        {
+          "address": "0xc0498854",
+          "mnemonic_and_operands": "bl #0xc004f0bc",
+          "named_target": "__rcu_read_unlock"
+        },
+        {
+          "address": "0xc049885c",
+          "mnemonic_and_operands": "bl #0xc0358ec4",
+          "named_target": "regulator_get_voltage"
+        },
+        {
+          "address": "0xc0498898",
+          "mnemonic_and_operands": "bl #0xc04f8ee0",
+          "named_target": "clk_set_rate"
+        },
+        {
+          "address": "0xc04988d0",
+          "mnemonic_and_operands": "bl #0xc035ad78",
+          "named_target": "regulator_set_voltage"
+        },
+        {
+          "address": "0xc04988ec",
+          "mnemonic_and_operands": "bl #0xc073b15c",
+          "named_target": "printk"
+        },
+        {
+          "address": "0xc0498900",
+          "mnemonic_and_operands": "bl #0xc04f8ee0",
+          "named_target": "clk_set_rate"
+        },
+        {
+          "address": "0xc0498918",
+          "mnemonic_and_operands": "bl #0xc04916a0",
+          "named_target": "cpufreq_notify_transition"
+        },
+        {
+          "address": "0xc0498938",
+          "mnemonic_and_operands": "bl #0xc04f8ee0",
+          "named_target": "clk_set_rate"
+        },
+        {
+          "address": "0xc0498950",
+          "mnemonic_and_operands": "bl #0xc073b15c",
+          "named_target": "printk"
+        },
+        {
+          "address": "0xc0498968",
+          "mnemonic_and_operands": "bl #0xc035ad78",
+          "named_target": "regulator_set_voltage"
+        },
+        {
+          "address": "0xc0498998",
+          "mnemonic_and_operands": "bl #0xc035ad78",
+          "named_target": "regulator_set_voltage"
+        },
+        {
+          "address": "0xc04989b0",
+          "mnemonic_and_operands": "bl #0xc035ad78",
+          "named_target": "regulator_set_voltage"
+        },
+        {
+          "address": "0xc04989c4",
+          "mnemonic_and_operands": "bl #0xc035ad78",
+          "named_target": "regulator_set_voltage"
+        },
+        {
+          "address": "0xc04989dc",
+          "mnemonic_and_operands": "bl #0xc073b15c",
+          "named_target": "printk"
+        },
+        {
+          "address": "0xc04989f4",
+          "mnemonic_and_operands": "bl #0xc004f0bc",
+          "named_target": "__rcu_read_unlock"
+        },
+        {
+          "address": "0xc0498a08",
+          "mnemonic_and_operands": "bl #0xc073b15c",
+          "named_target": "printk"
+        },
+        {
+          "address": "0xc0498a28",
+          "mnemonic_and_operands": "bl #0xc073b15c",
+          "named_target": "printk"
+        }
+      ]
+    },
+    "asoc_get_dvfslevel": {
+      "address": "0xc002a0b4",
+      "selected_instructions": [
+        {
+          "address": "0xc002a0b8",
+          "mnemonic_and_operands": "bl #0xc0029d60",
+          "named_target": "iversion_read"
+        },
+        {
+          "address": "0xc002a0c0",
+          "mnemonic_and_operands": "bl #0xc0029d94",
+          "named_target": "ibonding_read"
+        },
+        {
+          "address": "0xc002a0c8",
+          "mnemonic_and_operands": "bl #0xc0029db8",
+          "named_target": "mktno_read"
+        },
+        {
+          "address": "0xc002a148",
+          "mnemonic_and_operands": "bl #0xc0029f08",
+          "named_target": "mktno_aux_read"
+        }
+      ]
+    },
+    "show_interrupts": {
+      "address": "0xc00aefd0",
+      "selected_instructions": [
+        {
+          "address": "0xc00af06c",
+          "mnemonic_and_operands": "bl #0xc0144308",
+          "named_target": "seq_printf"
+        },
+        {
+          "address": "0xc00af088",
+          "mnemonic_and_operands": "bl #0xc0144308",
+          "named_target": "seq_printf"
+        },
+        {
+          "address": "0xc00af098",
+          "mnemonic_and_operands": "bl #0xc02f05f8",
+          "named_target": "_find_next_bit_le"
+        },
+        {
+          "address": "0xc00af0c0",
+          "mnemonic_and_operands": "bl #0xc0143598",
+          "named_target": "seq_putc"
+        },
+        {
+          "address": "0xc00af0c8",
+          "mnemonic_and_operands": "bl #0xc00a9600",
+          "named_target": "irq_to_desc"
+        },
+        {
+          "address": "0xc00af0e4",
+          "mnemonic_and_operands": "bl #0xc0741b8c",
+          "named_target": "_raw_spin_lock_irqsave"
+        },
+        {
+          "address": "0xc00af104",
+          "mnemonic_and_operands": "bl #0xc00a9a20",
+          "named_target": "kstat_irqs_cpu"
+        },
+        {
+          "address": "0xc00af118",
+          "mnemonic_and_operands": "bl #0xc02f05f8",
+          "named_target": "_find_next_bit_le"
+        },
+        {
+          "address": "0xc00af14c",
+          "mnemonic_and_operands": "bl #0xc0741dc4",
+          "named_target": "_raw_spin_unlock_irqrestore"
+        },
+        {
+          "address": "0xc00af17c",
+          "mnemonic_and_operands": "bl #0xc0144308",
+          "named_target": "seq_printf"
+        },
+        {
+          "address": "0xc00af184",
+          "mnemonic_and_operands": "bl #0xc00a9a20",
+          "named_target": "kstat_irqs_cpu"
+        },
+        {
+          "address": "0xc00af198",
+          "mnemonic_and_operands": "bl #0xc0144308",
+          "named_target": "seq_printf"
+        },
+        {
+          "address": "0xc00af1a8",
+          "mnemonic_and_operands": "bl #0xc02f05f8",
+          "named_target": "_find_next_bit_le"
+        },
+        {
+          "address": "0xc00af1d0",
+          "mnemonic_and_operands": "ldr r2, [r3, #0x54]",
+          "named_target": null
+        },
+        {
+          "address": "0xc00af1e4",
+          "mnemonic_and_operands": "blx r2",
+          "named_target": null
+        },
+        {
+          "address": "0xc00af200",
+          "mnemonic_and_operands": "bl #0xc0144308",
+          "named_target": "seq_printf"
+        },
+        {
+          "address": "0xc00af21c",
+          "mnemonic_and_operands": "bl #0xc0144308",
+          "named_target": "seq_printf"
+        },
+        {
+          "address": "0xc00af23c",
+          "mnemonic_and_operands": "bl #0xc0144308",
+          "named_target": "seq_printf"
+        },
+        {
+          "address": "0xc00af254",
+          "mnemonic_and_operands": "bl #0xc0143598",
+          "named_target": "seq_putc"
+        },
+        {
+          "address": "0xc00af294",
+          "mnemonic_and_operands": "bl #0xc0144308",
+          "named_target": "seq_printf"
+        },
+        {
+          "address": "0xc00af2b8",
+          "mnemonic_and_operands": "bl #0xc0144308",
+          "named_target": "seq_printf"
+        }
+      ]
+    },
+    "owl_kinfo_init": {
+      "address": "0xc0a1ad3c",
+      "selected_instructions": [
+        {
+          "address": "0xc0a1ad54",
+          "mnemonic_and_operands": "bl #0xc0117600",
+          "named_target": "kmem_cache_alloc_trace"
+        },
+        {
+          "address": "0xc0a1ad7c",
+          "mnemonic_and_operands": "bl #0xc073b15c",
+          "named_target": "printk"
+        },
+        {
+          "address": "0xc0a1ada0",
+          "mnemonic_and_operands": "bl #0xc0117200",
+          "named_target": "__kmalloc"
+        },
+        {
+          "address": "0xc0a1adbc",
+          "mnemonic_and_operands": "bl #0xc073b15c",
+          "named_target": "printk"
+        },
+        {
+          "address": "0xc0a1ae28",
+          "mnemonic_and_operands": "bl #0xc01092fc",
+          "named_target": "vm_map_ram"
+        },
+        {
+          "address": "0xc0a1ae48",
+          "mnemonic_and_operands": "bl #0xc073b15c",
+          "named_target": "printk"
+        },
+        {
+          "address": "0xc0a1ae60",
+          "mnemonic_and_operands": "bl #0xc02f1080",
+          "named_target": "memcpy"
+        },
+        {
+          "address": "0xc0a1ae6c",
+          "mnemonic_and_operands": "bl #0xc0108490",
+          "named_target": "vm_unmap_ram"
+        },
+        {
+          "address": "0xc0a1ae74",
+          "mnemonic_and_operands": "bl #0xc0117e70",
+          "named_target": "kfree"
+        },
+        {
+          "address": "0xc0a1ae80",
+          "mnemonic_and_operands": "bl #0xc001e93c",
+          "named_target": "free_owl_reserved_memory"
+        }
+      ]
+    },
+    "owl_ion_probe": {
+      "address": "0xc04e7ac8",
+      "selected_instructions": [
+        {
+          "address": "0xc04e7af0",
+          "mnemonic_and_operands": "bl #0xc0117200",
+          "named_target": "__kmalloc"
+        },
+        {
+          "address": "0xc04e7b00",
+          "mnemonic_and_operands": "bl #0xc04e5564",
+          "named_target": "ion_device_create"
+        },
+        {
+          "address": "0xc04e7b2c",
+          "mnemonic_and_operands": "bl #0xc0384848",
+          "named_target": "dev_set_drvdata"
+        },
+        {
+          "address": "0xc04e7b40",
+          "mnemonic_and_operands": "bl #0xc0117e70",
+          "named_target": "kfree"
+        },
+        {
+          "address": "0xc04e7b98",
+          "mnemonic_and_operands": "bl #0xc073b15c",
+          "named_target": "printk"
+        },
+        {
+          "address": "0xc04e7bb0",
+          "mnemonic_and_operands": "bl #0xc04e5f0c",
+          "named_target": "ion_heap_create"
+        },
+        {
+          "address": "0xc04e7bd8",
+          "mnemonic_and_operands": "bl #0xc04e542c",
+          "named_target": "ion_device_add_heap"
+        },
+        {
+          "address": "0xc04e7bfc",
+          "mnemonic_and_operands": "bl #0xc073b15c",
+          "named_target": "printk"
+        },
+        {
+          "address": "0xc04e7c28",
+          "mnemonic_and_operands": "bl #0xc0388f08",
+          "named_target": "cma_activate_area_already_reaserved"
+        },
+        {
+          "address": "0xc04e7c54",
+          "mnemonic_and_operands": "bl #0xc04e5ff4",
+          "named_target": "ion_heap_destroy"
+        },
+        {
+          "address": "0xc04e7c6c",
+          "mnemonic_and_operands": "bl #0xc0117e70",
+          "named_target": "kfree"
+        }
+      ]
+    },
+    "clk_disable_unused": {
+      "address": "0xc04f83f0",
+      "selected_instructions": [
+        {
+          "address": "0xc04f8408",
+          "mnemonic_and_operands": "bl #0xc04f77bc",
+          "named_target": "clk_prepare_lock"
+        },
+        {
+          "address": "0xc04f8430",
+          "mnemonic_and_operands": "bl #0xc04f7c48",
+          "named_target": "clk_disable_unused_subtree"
+        },
+        {
+          "address": "0xc04f846c",
+          "mnemonic_and_operands": "bl #0xc04f7c48",
+          "named_target": "clk_disable_unused_subtree"
+        },
+        {
+          "address": "0xc04f8494",
+          "mnemonic_and_operands": "bl #0xc04f7628",
+          "named_target": "clk_unprepare_unused_subtree"
+        },
+        {
+          "address": "0xc04f84bc",
+          "mnemonic_and_operands": "bl #0xc04f7628",
+          "named_target": "clk_unprepare_unused_subtree"
+        },
+        {
+          "address": "0xc04f84cc",
+          "mnemonic_and_operands": "bl #0xc04f80dc",
+          "named_target": "clk_prepare_unlock"
+        },
+        {
+          "address": "0xc04f8504",
+          "mnemonic_and_operands": "bl #0xc073b15c",
+          "named_target": "printk"
+        }
+      ]
+    },
+    "_atc260x_pm_powerdown": {
+      "address": "0xc03a4ad8",
+      "selected_instructions": [
+        {
+          "address": "0xc03a4b18",
+          "mnemonic_and_operands": "bl #0xc0381b8c",
+          "named_target": "_dev_info"
+        },
+        {
+          "address": "0xc03a4b58",
+          "mnemonic_and_operands": "bl #0xc03a0950",
+          "named_target": "atc260x_reg_setbits"
+        },
+        {
+          "address": "0xc03a4b78",
+          "mnemonic_and_operands": "bl #0xc0381a64",
+          "named_target": "dev_err"
+        },
+        {
+          "address": "0xc03a4b8c",
+          "mnemonic_and_operands": "bl #0xc03a3490",
+          "named_target": "atc260x_pstore_reset_all"
+        },
+        {
+          "address": "0xc03a4ba8",
+          "mnemonic_and_operands": "bl #0xc0381a64",
+          "named_target": "dev_err"
+        },
+        {
+          "address": "0xc03a4bbc",
+          "mnemonic_and_operands": "bl #0xc073b15c",
+          "named_target": "printk"
+        },
+        {
+          "address": "0xc03a4bc8",
+          "mnemonic_and_operands": "bl #0xc03a0ac0",
+          "named_target": "atc260x_reg_read"
+        },
+        {
+          "address": "0xc03a4bd4",
+          "mnemonic_and_operands": "bl #0xc03a4170",
+          "named_target": "_atc260x_pm_get_wakeup_src"
+        },
+        {
+          "address": "0xc03a4be8",
+          "mnemonic_and_operands": "bl #0xc073b15c",
+          "named_target": "printk"
+        },
+        {
+          "address": "0xc03a4c14",
+          "mnemonic_and_operands": "bl #0xc03a336c",
+          "named_target": "atc260x_pstore_set"
+        },
+        {
+          "address": "0xc03a4c28",
+          "mnemonic_and_operands": "bl #0xc03a0950",
+          "named_target": "atc260x_reg_setbits"
+        },
+        {
+          "address": "0xc03a4c3c",
+          "mnemonic_and_operands": "bl #0xc03a0950",
+          "named_target": "atc260x_reg_setbits"
+        },
+        {
+          "address": "0xc03a4c60",
+          "mnemonic_and_operands": "blx r3",
+          "named_target": null
+        },
+        {
+          "address": "0xc03a4c7c",
+          "mnemonic_and_operands": "bl #0xc0381b04",
+          "named_target": "dev_warn"
+        },
+        {
+          "address": "0xc03a4c84",
+          "mnemonic_and_operands": "bl #0xc073c854",
+          "named_target": "_get_curr_atc260x_pm_obj.part.0"
+        },
+        {
+          "address": "0xc03a4c94",
+          "mnemonic_and_operands": "bl #0xc03a4660",
+          "named_target": "_atc260x_pm_set_wakeup_src_inner"
+        },
+        {
+          "address": "0xc03a4ca4",
+          "mnemonic_and_operands": "bl #0xc073b15c",
+          "named_target": "printk"
+        },
+        {
+          "address": "0xc03a4cb4",
+          "mnemonic_and_operands": "bl #0xc03a336c",
+          "named_target": "atc260x_pstore_set"
+        }
+      ]
+    }
+  },
+  "show_pointers": {
+    "current_clocksource": "0xc0083fc0",
+    "runtime_status": "0xc0389368"
+  },
+  "irq_chip_print_slots": {
+    "gic_chip": [
+      {
+        "address": "0xc0ac1de0",
+        "slot_0x54": "0x0"
+      }
+    ],
+    "owl_gpio_irq_chip": [
+      {
+        "address": "0xc0aa8634",
+        "slot_0x54": "0x0"
+      }
+    ],
+    "owl_sirq_irq": [
+      {
+        "address": "0xc0a9d600",
+        "slot_0x54": "0x0"
+      },
+      {
+        "address": "0xc0ad2f24",
+        "slot_0x54": "0x0"
+      }
+    ]
+  },
+  "argument_literal_counts": {
+    "androidboot.dvfslevel": 0,
+    "allenS500=": 0,
+    "clk_ignore_unused": 1
+  },
+  "dvfslevel_direct_call_site_attribution": [
+    {
+      "address": "0xc002a460",
+      "caller": "handle_trans_cmd"
+    },
+    {
+      "address": "0xc002a584",
+      "caller": "owl_chipid_ioctl"
+    }
+  ],
+  "argument_attribution_limit": "Literal absence and a direct ARM call scan do not settle indirect or userspace consumers."
+}
