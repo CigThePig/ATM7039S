@@ -177,6 +177,8 @@ def parse_l0_termination(sections, observations):
     version, n, dropped, issued, klog, sim, xsize, osize, gsize, ngate = struct.unpack('<10I', header)
     if (version, xsize, osize, gsize, ngate) != (1, 72, 40, 24, 7) or n > 112 or issued > 1 or sim > 1 or klog > 2:
         raise FormatError('unsupported L0 trace header')
+    if dropped and n != 112:
+        raise FormatError('L0 drop count without a full trace')
     if observations.get('backend') != ('SIMULATED' if sim else 'atm7039s'):
         raise FormatError('inconsistent L0 backend')
     log_len = sections.get('KLOG', {}).get('length', 0)
@@ -189,10 +191,14 @@ def parse_l0_termination(sections, observations):
         raise FormatError('L0 section length mismatch')
 
     transfers = []
+    previous_phase = 0
     for number, row in enumerate(struct.iter_unpack('<18I', sections['CTXF']['data']), 1):
         phase, flags, ntx, nrx, tx, rx, cmd, rb, pre, spre, first, last, done, sdone, polls, begin, end, addr = row
         if not 1 <= phase <= ngate or flags & ~0x1ff or ntx > 4 or nrx > 2 or polls > 4000000:
             raise FormatError('invalid L0 transfer row')
+        if phase < previous_phase:
+            raise FormatError('L0 transfer phases out of order')
+        previous_phase = phase
         if tx >= 1 << (ntx * 8) or rx >= 1 << (nrx * 8):
             raise FormatError('invalid L0 FIFO bytes')
         if flags & 1 and (cmd, ntx) not in ((0x8f35, 3), (0x8d05, 4)):
@@ -232,7 +238,7 @@ def parse_l0_termination(sections, observations):
                               command_time_us=begin if flags & 128 else None, end_time_us=end if flags & 256 else None,
                               elapsed_us=elapsed, access_error_address=addr if flags & 2 else None))
     final_seen = any(t['phase'] == 'sys-ctl1' and t['command'] == 0x8d05 for t in transfers)
-    if not dropped and final_seen != bool(issued):
+    if final_seen != bool(issued):
         raise FormatError('inconsistent L0 final command flag')
 
     operations = []
@@ -244,9 +250,14 @@ def parse_l0_termination(sections, observations):
             raise FormatError('non-empty unattempted L0 row')
         if classification and (reg, mask, requested) != ((0, 0xffe0, 0xe040), (3, 0xc000, 0), (1, 1, 0))[i]:
             raise FormatError('unexpected L0 register or write mask')
+        if count and any(t['phase'] != L0_PHASES[i + 4] for t in transfers[start:start + count]):
+            raise FormatError('L0 operation points to another transfer phase')
         if any(v > 0xffff and v != 0xffffffff for v in (before, expected, observed)):
             raise FormatError('invalid L0 operation value')
-        operations.append(dict(register=(0, 3, 1)[i], classification=L0_OP_CLASSES[classification],
+        outcome = L0_OP_CLASSES[classification]
+        if outcome == 'verified' and (rc != 0 or expected == 0xffffffff or observed != expected):
+            raise FormatError('inconsistent verified L0 operation')
+        operations.append(dict(register=(0, 3, 1)[i], classification=outcome,
                                mask=mask if classification else None, first_sequence=start + 1 if count else None,
                                transfer_count=count, status=rc if classification else None,
                                before=before if classification and before != 0xffffffff else None,
@@ -263,7 +274,7 @@ def parse_l0_termination(sections, observations):
                                           ctl=ctl if valid & 2 else None, divider=div if valid & 4 else None)
     return dict(schema='l0-cp11-1', time_domain='CLOCK_MONOTONIC microseconds modulo 2^32',
                 transfers=transfers, dropped=dropped, gates=gates, operations=operations,
-                en_s1_command_issued=bool(issued), simulated=bool(sim),
+                en_s1_command_issued=True if issued else None if dropped else False, simulated=bool(sim),
                 boot_log=('unavailable', 'retained-ring-captured', 'truncated')[klog])
 
 

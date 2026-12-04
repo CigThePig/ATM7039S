@@ -194,6 +194,48 @@ class L0DecoderTests(unittest.TestCase):
             with self.subTest(section=name), self.assertRaisesRegex(diag_record.FormatError, name):
                 self.parse_fifo(0x0205, extra={name: bytes(size)})
 
+    @staticmethod
+    def export_for_selection(init='fixture-init', kernel='fixture-kernel',
+                             experiment=diag_record.L0_EXPERIMENT, simulated=False,
+                             phases=(), dropped=0, operations=bytes(120)):
+        backend = 'SIMULATED' if simulated else 'atm7039s'
+        observations = (f'experiment={experiment}\nformat=l0-cp11-1\nprofile=L0\n'
+                        f'backend={backend}\nkernel.build={kernel}\n').encode()
+        transfers = b''.join(struct.pack('<I68x', phase) for phase in phases)
+        sections = [(b'OBSV', observations),
+                    (b'CTHD', struct.pack('<10I', 1, len(phases), dropped, 0, 0, simulated, 72, 40, 24, 7)),
+                    (b'CTOP', operations), (b'CTXF', transfers), (b'CTGT', bytes(168))]
+        payload = b''.join(struct.pack('<4sII', name, len(data), zlib.crc32(data))
+                           + data + bytes(-len(data) % 4) for name, data in sections)
+        body = struct.pack('<4sHHI16sI', b'A7DX', 1, 32, 32 + len(payload), init.encode(), len(sections)) + payload
+        return body + hashlib.sha256(body).digest()
+
+    def test_physical_selection_requires_complete_identity_and_physical_backend(self):
+        import decode_capture
+
+        request = dict(userspace_build='fixture-init', kernel_build='fixture-kernel',
+                       experiment=diag_record.L0_EXPERIMENT, diagnostic_format='l0-cp11-1')
+        entry = dict(checkpoint='l0-shutdown', build_id=request['userspace_build'])
+        valid = self.export_for_selection()
+        self.assertEqual(decode_capture.select_l0([(valid, entry)], request), (valid, entry))
+        for changes in (dict(init='wrong-init'), dict(kernel='wrong-kernel'), dict(experiment='wrong'),
+                        dict(simulated=True)):
+            with self.subTest(changes=changes):
+                self.assertIsNone(decode_capture.select_l0([(self.export_for_selection(**changes), entry)], request))
+        self.assertIsNone(decode_capture.select_l0([(valid[:-1], entry)], request))
+        self.assertIsNone(decode_capture.select_l0([(valid, dict(entry, checkpoint='linux-export'))], request))
+
+    def test_drop_count_and_operation_ranges_do_not_overstate_incomplete_evidence(self):
+        valid = self.export_for_selection(phases=(1,) * 112, dropped=1)
+        self.assertIsNone(diag_record.parse_export(valid)['l0_termination']['en_s1_command_issued'])
+        with self.assertRaisesRegex(diag_record.FormatError, 'full trace'):
+            diag_record.parse_export(self.export_for_selection(phases=(1,), dropped=1))
+        with self.assertRaisesRegex(diag_record.FormatError, 'out of order'):
+            diag_record.parse_export(self.export_for_selection(phases=(6, 5)))
+        op = struct.pack('<10I', 0, 0xffe0, 0xe040, 0, 1, 0, 7, 0xe0cb, 0xe04b, 0xe04b)
+        with self.assertRaisesRegex(diag_record.FormatError, 'another transfer phase'):
+            diag_record.parse_export(self.export_for_selection(phases=(6,), operations=op + bytes(80)))
+
 
 class StaticTests(unittest.TestCase):
     def test_linux_inventory_current_and_safe(self):

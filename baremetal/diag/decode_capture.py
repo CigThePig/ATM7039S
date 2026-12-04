@@ -232,7 +232,9 @@ def write_part3(raw, out):
             first = op['first_sequence']
             rows = f'{first}–{first + op["transfer_count"] - 1}' if first is not None else '—'
             lines.append(f'| SYS_CTL{op["register"]} | {op["classification"]} | ' + ' | '.join(values) + f' | {rows} |')
-        lines += ['', f'EN_S1 command issued {term["en_s1_command_issued"]}.',
+        issued = term['en_s1_command_issued']
+        issued_text = 'unavailable (trace dropped rows)' if issued is None else str(issued)
+        lines += ['', f'EN_S1 command issued {issued_text}.',
                   f'Transfer rows {len(term["transfers"])}. Dropped {term["dropped"]}.',
                   f'Early kernel log {term["boot_log"]}.']
         for t in term['transfers']:
