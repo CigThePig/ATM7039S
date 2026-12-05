@@ -1,28 +1,33 @@
 # Part 7 · One L0 shutdown diagnostic run
 
-**Current disposition: NO-GO.** The [Part 7 verification report](../../reports/pr12-part7-verification.md) records the artifact checks and remaining gates. Before starting, wait for [PR #12](https://github.com/CigThePig/ATM7039S/pull/12) to identify the exact reviewed download and its Part 7 request. This experiment investigates the SYS_CTL3 failure. The same shutdown check can still fail and require one hardware reset.
+**Ready for a single owner-confirmed diagnostic trial.** Can the added controller and transfer observations narrow the cause of the SYS_CTL3 failure? A useful trace can guide a small correction. [Verification and limitations](../../reports/pr12-part7-verification.md).
 
-Use the original Actions ATM7039S RG35XX, a verified **spare** Koriki v1.0 card and battery power. Keep USB disconnected during handheld execution and leave the known-good card alone. The existing [L0 guide](L0-PHYSICAL-TEST-GUIDE.md) remains the source for the demonstrated power and recovery procedure. Part 7 adds a review checkpoint after the no-input control.
+| Item | Reviewed value |
+| --- | --- |
+| Profile and experiment | `L0`, `PR12-P7-L0-shutdown-diagnostics` |
+| Artifact PR head / CI checkout | `5501593fc5f3cd8e7e2793e2ccf7fe4d7ee7c417` / `56d6c6181edf4df19aad58ef64faa849b1e37329` |
+| Package / init / kernel | `p3-1cddbf2db531e` / `i3-bc85e77c5668b` / `l2-2fcc3f8ea0bac` |
+| Recovery / diagnostics | `r3-96e78a2cbcf8a` / `rcv-diag-2` and `l0-cp11-1` |
 
-## Windows setup and baseline
+## Prepare the spare card in Windows
 
-1. Download the exact repository ZIP and CI artifact linked in PR #12. Extract the repository ZIP to a new folder. Save the original CI ZIP in Downloads as `atm7039s-part3-profiles-NOT-FOR-PHYSICAL-EXECUTION.zip`. Keep it zipped.
-2. Copy the complete `baremetal\card-data` folder from the existing repository into the new folder's `baremetal` folder. Keep the old copy. Verify that the new repo contains `baremetal\card-data\backup\uImage.koriki-v1.0` and the four-file backups used for restoration.
-3. With the handheld confirmed off, put the spare card in the PC. Cancel any Windows format prompt. From the new repository folder, open Command Prompt by typing `cmd` in the File Explorer address bar. Run `ATM7039S-BareMetal.cmd restore` and confirm the spare card drive. Review its `result: restored`, four boot-file checks and raw-region PASS rows. Stop on any warning.
-4. Eject the spare card and verify that Koriki starts and shuts down normally in the handheld. Record that observation. Only once it is fully off, return the spare card to the PC.
-5. Review the Part 7 request linked in PR #12. In the same Command Prompt, run the approval command. Check the experiment, package, source, recovery ID, all four hashes and downloaded ZIP identity against the reviewed request. The program's confirmation is specific to Part 7. Type it only if you approve this exact experiment locally.
-6. Run the install command. Verify that all four lines say written and verified. Keep the preparation log. If the check fails, leave the card in the PC and review the log. Eject it in Windows, then insert it in the powered-off handheld.
+Use the [original Part 7 download](https://github.com/CigThePig/ATM7039S/actions/runs/47074635275/artifacts/15704734591) and the launcher from the [current PR branch](https://github.com/CigThePig/ATM7039S/archive/refs/heads/modern-linux-bringup.zip). Extract the repository ZIP. Save the intact CI ZIP as `ATM7039S-L0-Part7.zip` in Downloads. The [trusted request](approval-request-l0-part7.json) pins that archive and each boot file.
+
+Use the original ATM7039S RG35XX and its verified spare Koriki v1.0 card. Cancel Windows format prompts. Keep any previous `baremetal\card-data` backup and copy it into the new checkout if needed. If the spare still contains an experiment, run `ATM7039S-BareMetal.cmd restore` and verify its four files and raw-region checks before continuing. Disconnect the handheld's USB cable for the entire trial.
+
+From Command Prompt in the repository, substitute the actual downloaded ZIP path if Windows renamed it:
 
 ```cmd
-ATM7039S-BareMetal.cmd approve-l0 --part7 --package "%USERPROFILE%\Downloads\atm7039s-part3-profiles-NOT-FOR-PHYSICAL-EXECUTION.zip"
-ATM7039S-BareMetal.cmd prepare-part3 --profile L0 --package "%USERPROFILE%\Downloads\atm7039s-part3-profiles-NOT-FOR-PHYSICAL-EXECUTION.zip"
+ATM7039S-BareMetal.cmd prepare-part3 --profile L0 --part7 --package "%USERPROFILE%\Downloads\ATM7039S-L0-Part7.zip"
 ```
+
+The tool checks the archive and all boot files, the card identification and original files, the raw boot region and backups. Type the displayed spare drive letter to confirm installation and this session. Verify all four post-install checks passed. Eject in Windows and insert the card in the powered-off handheld.
 
 ## Run 1 · No-input control
 
 Frame the whole screen and power indicator. Use 60 FPS and lock camera exposure if available. Start recording before powering on. Press POWER normally and release it. Leave all buttons alone. Verify the **RECOVERY STAGE**, **L0**, expected recovery ID, `rcv-diag-2`, and green zImage CRC confirmation. Recovery should arm, finish its 15-second countdown and power off without Linux. Record 30 seconds after the screen goes dark. Stop on any deviation.
 
-**Review checkpoint.** Preserve this clip and verify the expected recovery and payload lines, no Linux launch and the observed powered-off state before the intentional run. If any milestone is doubtful, end the experiment with the spare card installed until the device is confirmed off.
+If the expected recovery and payload identity, no Linux launch and the off state are clear, proceed directly to Run 2 in the same session. A wrong identity, missing recovery, or uncertain power state ends the session. Keep the card inserted until the device is confirmed off.
 
 ## Run 2 · One intentional Linux boot
 
@@ -49,19 +54,19 @@ Frame the whole screen and power indicator. Use 60 FPS and lock camera exposure 
 
 ## Restore and collect
 
-Once definitely off, return the spare card to Windows. Run `ATM7039S-BareMetal.cmd restore`. The final log must report restored, all four original files verified and raw-region PASS. Eject the spare card, start Koriki normally and confirm that it shuts down normally. Preserve both original videos, any terminal photo, the preparation log, both restore logs and the following notes:
+Once definitely off, return the spare card to Windows. Run `ATM7039S-BareMetal.cmd restore`. The final log must report restored, all four original files verified and raw-region PASS. Eject the spare card, start Koriki normally and confirm that it shuts down normally. Preserve both original videos, any terminal photo, the preparation and restoration logs and the following notes:
 
 - Last successful milestone, any unexpected movement, observed power state and how you confirmed it.
 - The three timer counts if readable, the CP11 outcome, and any manual POWER and restart observations.
 - Whether the QR pass began, reached its last frame and returned to the stable screen.
 
-For a captured QR failure, create a folder named `ATM7039S-L0-Part7-media` in Downloads and put a copy of the unedited failure video there. Keep the original. Save your notes as `observation.txt` in the same folder and run:
+Record the four [independent outcomes](../../linux/README.md#experiment-record) and whether the trace answered anything about the failed write and verification read. For a captured QR failure, create a folder named `ATM7039S-L0-Part7-media` in Downloads and put a copy of the unedited failure video there. Keep the original. Save your notes as `observation.txt` in the same folder and run:
 
 ```cmd
 ATM7039S-BareMetal.cmd collect --part7 --media "%USERPROFILE%\Downloads\ATM7039S-L0-Part7-media"
 ```
 
-The decoder reports video progress, recovered QR frames versus expected, duplicates and missing frames. A complete match yields a verified record with the expected build and experiment IDs. Keep the reported ZIP, the original recordings and the raw Windows logs. An incomplete capture stays incomplete. Report it without repeating the experiment.
+The decoder reports video progress, recovered QR frames versus expected, duplicates and missing frames. A complete match yields a verified record with the expected build and experiment IDs. Keep the reported ZIP, the original recordings and the raw Windows logs. The ZIP retains CRC-valid raw QR frames even when the full trace cannot be assembled. An incomplete capture stays incomplete. Report it without repeating the experiment.
 
 ## How the result will be used
 

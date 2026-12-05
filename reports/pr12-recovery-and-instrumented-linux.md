@@ -1,5 +1,7 @@
 # PR #12 part 3: bare-metal recovery, instrumented Linux boot and unified hardware diagnostics
 
+> Historical Part 3 design and offline evidence. The [current Linux baseline](../linux/README.md) supersedes the original sequential physical progression in this report.
+
 **Part 4 update.** [OBS-006](../baremetal/physical/2026-12-02-recovery-RQ2/README.md) satisfies PB-1 for recovery from INERT HALT. Linux recovery is physically untested. See the [L0 execution-readiness review](pr12-l0-final-execution-readiness.md).
 
 **Status at Part 3 closeout: Part 3 complete offline. No physical experiment was run or is authorised. PB-1 remains UNRESOLVED until the recovery stage is physically qualified (Part 4 experiment A). Every image is NOT APPROVED FOR PHYSICAL EXECUTION;** `baremetal/recovery/approvals.json` is empty. Part 2: [pr12-linux-kernel-construction.md](pr12-linux-kernel-construction.md). Operator guide and Part 4 procedure: [baremetal/recovery/README.md](../baremetal/recovery/README.md).

@@ -1,6 +1,67 @@
-# First modern Linux experiment (PR #12 parts 1, 2 and 3)
+# Modern Linux on the original RG35XX
 
-> **Part 3:** the recovery stage, the experimental profiles R/L0/L1/L2, the boot-checkpoint patch, the part 3 `/init` and the unified diagnostics are described in [reports/pr12-recovery-and-instrumented-linux.md](../reports/pr12-recovery-and-instrumented-linux.md); build them with `python tools/part3_build.py build` (inputs: [part3/](part3/), [initramfs/part3/](initramfs/part3/), [patches/](patches/)). The Part 2 files below are unchanged and remain the reference (profile B). Nothing is approved for physical execution.
+## Current development baseline
+
+The original ATM7039S RG35XX physically booted Linux 6.12 in [OBS-007](../baremetal/physical/2026-12-03-linux-L0/README.md). CPU0, userspace, inherited 640×480 framebuffer and timer IRQ progression worked. Automatic Linux shutdown failed at SYS_CTL3. The protected sequence stopped before EN_S1, then the owner reset into recovery, observed default shutdown and restored normal Koriki operation.
+
+| Profile | Use now | Remaining evidence |
+| --- | --- | --- |
+| L0 | One targeted Part 7 shutdown diagnostic on the reviewed package. [Owner guide](../baremetal/recovery/L0-PART7-PHYSICAL-TEST-GUIDE.md) · [verification](../reports/pr12-part7-verification.md) | Owner trial pending. The original failure mechanism and automatic shutdown reliability are open. |
+| L0-DEV | Minimal CPU0 Linux for functional experiments, after the initial exit test. [Owner guide](../baremetal/recovery/L0-DEV-PHYSICAL-TEST-GUIDE.md) | Exact archive verified offline. The owner-observed exit from normal completion is the remaining prerequisite for routine physical use. |
+| L1 | Available when a concrete regression stops before the framebuffer console. CP4–CP7 markers separate early kernel, GIC setup and timer delivery. | Existing isolated, firmware-backed and generic evidence is retained. Review the exact L1 variant against the failure and recovery needed. A no-termination instrumented derivative could be reviewed if useful. |
+| L2 | Optional diagnostic infrastructure. Reuse record and optical export code for specific questions. | Bulk physical capture is deferred. Firmware-backed L2 hits an unmodeled S0 read. Isolated and generic controls cover their declared models. |
+
+L0-DEV uses the L0 recovery stage, descriptor and legacy image name, unchanged Part 2 Linux zImage, CPU0-only DT, inherited reservations and boot arguments. Its distinct `ramdisk.img` carries the new init. The recovery screen therefore identifies L0; the Linux screen identifies L0-DEV and its exact init and kernel. Build with `python tools/part3_build.py build`; `--skip-l1-kernel` omits L1/L2 when working on L0 or L0-DEV. Inputs and profile differences are in the [profile specification](../specifications/part3-profiles.json).
+
+The development /init compiles without the direct-MMIO backend, PMIC routines, simulators and export objects. Its normal Linux path prints CP9 and three heartbeat samples, records a bounded completion summary in the RAM-resident kernel log and sleeps using the existing Linux mechanism. It adds no PMIC, block-storage, suspend, USB, voltage, clock or reset operation to Linux. The owner initiates a separate hardware POWER reset. The reviewed recovery stage then runs its normal default shutdown. RQ2 restart from INERT HALT and OBS-007 restart from the observed Linux failure support trying this route. Neither establishes recovery from every hang or reliability of the intermittent recovery-stage shutdown.
+
+### L0-DEV offline verification
+
+The [build at 671e183](https://github.com/CigThePig/ATM7039S/actions/runs/47464073501) completed all eight jobs. Two clean Part 3 build directories matched 51 files, including all four L0-DEV boot files and its ARM executable. The [downloaded ZIP](https://github.com/CigThePig/ATM7039S/actions/runs/47464073501/artifacts/15910114065) passed the trusted installer request, archive CRC and source-input checks. Extracted boot bytes identify package `p3-6593357587330`, init `i3-fba726f4cdabe`, kernel `l2-2fcc3f8ea0bac` and recovery `r3-96e78a2cbcf8a`. The recovery stage, `uImage`, DTB and boot arguments match the reviewed Part 7 reference, whose same components were physically used in OBS-007. The L0-DEV ramdisk is 12,779 bytes; the embedded ARM ELF has no direct-register, I²C or PMIC backend symbols or `/dev/mem` path. Its measured memory layout passed.
+
+Generic vexpress-a9 emulation reached the idle completion screen with three advancing IRQ samples, framebuffer mmap and timer PASS records in the RAM kernel log, and no CP11. The simulated diagnostic L0 success and SYS_CTL3 fault controls passed separately. The previous Part 7 firmware-backed results apply to the original archive and support the preserved handoff. L0-DEV's distinct ramdisk has no fresh ATM7039S firmware-backed or physical observation. The [exit trial](../baremetal/recovery/L0-DEV-PHYSICAL-TEST-GUIDE.md) determines whether its normal completion can use the intended recovery route.
+
+## Experiment record
+
+Keep the question, decision it informs, exact change and artifact, expected observations, minimum useful evidence, tolerable failures, recovery steps, material stop conditions, and criteria for repeating or deferring the work. One short test card is sufficient for a routine smoke test. Preserve original recordings, raw decoded bytes, automatic install and restore logs, and a brief record of any deviations. Identify provenance as physical, firmware-backed emulation, generic emulation, or synthetic.
+
+Use PASS, FAIL, PARTIAL, INCONCLUSIVE, NOT TESTED or NOT APPLICABLE for each relevant outcome. OBS-007 as interpreted today:
+
+| Outcome | OBS-007 |
+| --- | --- |
+| Functional | Linux boot and /init **PASS**. Inherited framebuffer **PASS**. Timer progression **PASS**. Linux automatic shutdown **FAIL** at SYS_CTL3. |
+| Diagnostic | **PARTIAL**. The observed screen identified the failed write/verification stage. It did not establish the transfer-level cause. |
+| Recovery | **PASS** from this observed Linux failure. POWER reset returned to recovery and default shutdown. Verified restoration and normal Koriki boot/shutdown **PASS**. |
+| Safety and containment | **PASS** for the observed prerequisite failure. EN_S1 was skipped and no blind retry occurred. Keep the separate startup anomaly in the original record. |
+
+An unresolved problem blocks operations that depend on it, claims that require its evidence, or experiments where it materially changes safe access, recoverability, memory integrity, storage or electrical behavior. Unrelated work can proceed with reviewed access and appropriate recovery. Choose verification based on the consequences. Tier 1 routine work uses targeted tests and integration checks. Tier 2 hardware-facing work adds source and prerequisite review, targeted compilation/emulation and a controlled owner trial. Tier 3 work (PMIC sequencing, voltage, clocks, DRAM, persistent writes or recovery changes) adds detailed review, relevant negative controls, exact artifact checks and explicit owner authorization. A single exploratory diagnosis can inform an implementation. A reliability claim requires repeated trials under defined conditions.
+
+## Targeted diagnostics
+
+| L2 capability | Disposition |
+| --- | --- |
+| Bounded boot log, CP9, timer/uptime progression and inherited fb reporting | Immediately useful with existing L0 or L0-DEV outputs. Keep the fixed metadata and provider-specific read boundaries. |
+| Checkpoint slots, same-boot A7DR record and existing A7DX/QR framing | Reuse when a specific pre-console or cross-stage question needs it. Select the needed fields, preserve CRC/current-length checks and verify reserved-memory ownership before enabling the record on another profile. |
+| Repeating legacy identity, memory, platform enumeration and register snapshots without a specific question | Existing OBS-003, OBS-007 and PR #13 evidence cover the established comparators. Prioritize evidence that changes an implementation decision. |
+| 605 S0, 138 S1, 110 Linux passive-read rows | Defer the bulk run. Review exact executing drivers, ownership, gates, read-to-clear/consume semantics and timing for any proposed subset. Owner authorization and applicable recovery are required for that subset. |
+| Full optical/cross-stage reconciliation as a standard milestone | Optional research. The L2 infrastructure and original evidence stay available. |
+
+PR #13 pinned Koriki Linux 3.10.37 #75 and historical ATC2603C binding at I²C1 `0xb0174000`, adapter 1, address `0x65`. Its normal IRQ/regmap path and late direct PMIC path are distinct from the L0 polled initramfs transport. The mapped GIC/timer behavior established by OBS-007 covers the observed timer IRQ path. A driver name or clocksource selection alone establishes registration/selection. PR #13 reconciled the 87,096 KiB legacy boot-accounting delta, with 24,596 KiB outside final legacy MemTotal and exact per-page attribution still open. Keep the modern reservations in their own phase. [Pinned characterization](https://github.com/CigThePig/ATM7039S/blob/c715ac6e915025cd25fc33982a104ca6c5bf4719/adb_research/koriki-75-characterization.md) · [Pinned ADB findings](https://github.com/CigThePig/ATM7039S/blob/c715ac6e915025cd25fc33982a104ca6c5bf4719/adb_research/measurement-qualification-findings.md).
+
+A legacy driver can run live getters from power-supply `uevent`, wait on charger state, consult a CPU frequency provider, update runtime PM accounting during a duration read or consume FIFO contents. A bounded nonclearing log snapshot is a distinct operation from consuming or following a ring. Attribute the exact implementation before admitting each measurement. Default to reviewed boot logs and fixed metadata for registration, then test actual peripheral function through a separately reviewed path. Legacy callback results do not establish modern driver behavior. [Pinned safety register](https://github.com/CigThePig/ATM7039S/blob/c715ac6e915025cd25fc33982a104ca6c5bf4719/adb_research/safety-register.md) · [Part 7 exact access inventory](../reports/pr12-part7-verification.md#exact-l0-userspace-operations).
+
+## Roadmap toward OpenOyster
+
+1. Establish L0-DEV's completion-state exit. Run Part 7 independently as a single diagnostic trial. Take a separate PMIC correction forward only if the observations support one. Plan a reliable Linux sys-off path for OS release, with I²C ownership and battery/external-power behavior identified.
+2. Bring up gameplay input using the inherited display. Map GPIO/pinmux and IRQ ownership offline, confirm one reviewed set of input events, and leave the PMIC POWER key with recovery. This gives early visible interaction and a controllable development UI.
+3. Establish TF1/SD2 read-only storage on verified media. Review clocks, pinctrl, IRQs, DMA and coherency first. Validate actual reads and data integrity before writes or another slot. A usable modest userspace and emulator workload can follow with the inherited display. Verify persistent writes separately.
+4. Bring up native display ownership and panel/scanout with bounded mappings, followed by performance tests on a reproducible workload. Compare CPU0 baseline before trying secondary cores, SCU/cache coherency or rate changes. Multicore and CPU frequency/voltage each need separate evidence; prioritize the measured emulator bottleneck.
+5. Add audio once clock, DMA and codec paths are understood. Add battery reporting and USB with exact provider, role and supply behavior reviewed. Defer graphics acceleration and tighter memory reservations until workloads or ownership evidence justify them. Treat independent boot and replacement of any firmware stage as a separate change to the recovery and initialization contract.
+
+Maintain the verified spare-card path, original backups and exact artifact identities. Unreviewed access to clocks, regulators, DRAM timing and persistent firmware stays outside these experiments. A dark display alone does not establish an off state; never remove the card while powered or uncertain.
+
+## Part 2 reference
+
 
 **Status: Part 2 builds a real, reproducible image set from these inputs ([report](../reports/pr12-linux-kernel-construction.md)). It is NOT APPROVED FOR PHYSICAL EXECUTION (PB-1) and has not run on hardware (Part 4).** Target: the original Anbernic RG35XX (Actions ATM7039S), not the H700 models. Rationale and evidence: [reports/pr12-linux-implementation-foundation.md](../reports/pr12-linux-implementation-foundation.md).
 

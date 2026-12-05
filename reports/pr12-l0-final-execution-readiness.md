@@ -1,5 +1,7 @@
 # PR #12 Part 4 · First Linux boot, L0 execution-readiness review
 
+> Historical pre-OBS-007 review. See [the physical result](../baremetal/physical/2026-12-03-linux-L0/README.md) and [current Part 7 disposition](pr12-part7-verification.md) for subsequent evidence and the active diagnostic handoff.
+
 **GO for the owner-approved L0 experiment, starting with the no-input control.** The [exact request](../baremetal/recovery/approval-request-l0.json) is inactive and requires owner confirmation. L0 has no physical Linux observations. OBS-006 completed the defined PB-1 qualification from INERT HALT. The first L0 run is the no-input control on the exact composite. The next run, if the control passes, permits a fresh POWER press and release to hand off to Linux. See the [operator guide](../baremetal/recovery/L0-PHYSICAL-TEST-GUIDE.md).
 
 ## Correction

@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "id": "atm7039s-linux-bringup-contract",
- "status": "PR #12 part 1 specification: offline-derived, NOT physically validated. No Linux kernel has run on the target.",
+ "status": "Original PR #12 Part 1 offline-derived contract. OBS-007 later demonstrated Linux boot, userspace, the inherited framebuffer and advancing timer interrupts on the target. See specifications/linux-bringup-readiness.json for current evidence and scope.",
  "target": {
   "device": "Original Anbernic RG35XX (2022-2023), Actions ATM7039S. Not the Allwinner H700 RG35XX models.",
   "cpu": "4x ARM Cortex-A9 r4p1 (MIDR 0x414fc091, OBS-003), VFPv3/NEON; only CPU0 is used",

@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "id": "atm7039s-linux-boot-checkpoints",
- "status": "PR #12 part 1 design. Part 3 implements R0-R3 (baremetal/recovery), CP4-CP8 in the L1/L2 kernel (linux/patches/0001; CP4/CP5 recorded late at the first point a mapping exists, CP8 as a record slot only), CP9-CP11 in linux/initramfs/part3/init.c, the A7DR record slots and the userspace termination; CP0-CP3 remain uninstrumented (covered by firmware-backed execution). Marker words are complete only for the rightmost tile (neighbouring 32-px words overlap). Part 2 implements CP9 only (linux/initramfs/init.c: kernel-log record, banner, tile and word through /dev/fb0), exercised in generic ARM emulation; CP0-CP8 markers and CP10/CP11 are Part 3. Nothing here has run on hardware.",
+ "status": "PR #12 part 1 design. Part 3 implements R0-R3 (baremetal/recovery), CP4-CP8 in the L1/L2 kernel (linux/patches/0001; CP4/CP5 recorded late at the first point a mapping exists, CP8 as a record slot only), CP9-CP11 in linux/initramfs/part3/init.c, the A7DR record slots and the userspace termination; CP0-CP3 remain uninstrumented (covered by firmware-backed execution). Marker words are complete only for the rightmost tile (neighbouring 32-px words overlap). Part 2 implements CP9 only (linux/initramfs/init.c: kernel-log record, banner, tile and word through /dev/fb0), exercised in generic ARM emulation; CP0-CP8 markers and CP10/CP11 are Part 3. The historical Part 3 validation was offline. OBS-007 later observed L0 through CP9, heartbeats and the CP11 failure. See specifications/linux-bringup-readiness.json for current physical scope.",
  "output_channel": "The inherited framebuffer [0x0fc00000, 0x0fd2c000), 640x480 a8r8g8b8, stride 2560. No UART, USB or storage output is assumed.",
  "marker_design": {
   "form": "A 16x16-pixel coloured tile per checkpoint in the top row (x = 16 * n, y = 0..15), pixel value 0xff000000 | rgb, plus a 32-bit checkpoint word written as 32 one-pixel columns below it (white = 1). Tiles are cumulative: the furthest checkpoint reached is the rightmost tile.",
@@ -54,7 +54,7 @@
   "tests": "tests/test_linux_bringup.py TimerWrapTests (multiple wraps, exact-period ambiguity, stopped counter, backwards counter)"
  },
  "termination": {
-  "normal": "L0/L1 perform termination after their heartbeats. L2 performs it after CP10. After PMIC identity and POWER release checks, userspace performs the PR #11 PMIC power-down (SYS_CTL0 wake sources, SYS_CTL3 EN_S2/EN_S3 clear, SYS_CTL1 EN_S1 clear; same gates: I2C1 clock on, controller enabled, PMIC identity 0x00ca, ONOFF_LONG_WK_EN already set) through /dev/mem on I2C1.",
+  "normal": "L0/L1 perform termination after their heartbeats. L2 performs it after CP10. L0-DEV completes and sleeps without Linux termination. In the diagnostic profiles, after PMIC identity and POWER release checks, userspace performs the PR #11 PMIC power-down (SYS_CTL0 wake sources, SYS_CTL3 EN_S2/EN_S3 clear, SYS_CTL1 EN_S1 clear; same gates: I2C1 clock on, controller enabled, PMIC identity 0x00ca, ONOFF_LONG_WK_EN already set) through /dev/mem on I2C1.",
   "why_this_path": "It is the only power-down physically demonstrated on this unit (OBS-003). The first kernel builds no I2C, PMIC, clock or reset driver, so the controller state PR #11 relied on (I2C1 enabled by U-Boot, idle after a completed read, clock gate on, no other bus master) is preserved by construction.",
   "changed_environment_review": [
    "MMU: registers reached through a device mapping (/dev/mem O_SYNC); 32-bit aligned accesses only",
@@ -64,9 +64,9 @@
    "kernel panic before CP10: no power-down (no kernel PMIC path); the screen keeps the panic text (panic=0)"],
   "upstream_alternative": "atc260x-poweroff (same three writes) needs i2c-owl + atc260x MFD + clock and regulator infrastructure: later, not the first experiment",
   "recovery": {
-   "after_termination_failure": "Follow baremetal/recovery/L0-PHYSICAL-TEST-GUIDE.md. Keep USB disconnected and make one bounded POWER hold to attempt hardware recovery.",
+   "after_termination_failure": "Follow baremetal/recovery/L0-PART7-PHYSICAL-TEST-GUIDE.md for the retained Part 7 trial. Keep USB disconnected and make one bounded POWER hold to attempt hardware recovery.",
    "early_hang_before_CP10": "A stalled L0 boot may leave R3, a black screen or kernel text. The hardware POWER hold restarts into the recovery stage if the original boot chain can still read and execute the composite. Release POWER and allow default shutdown.",
-   "status": "PB-1 is satisfied by OBS-006 for the deliberately halted CPU path. Recovery after Linux execution and the cause of the OBS-005 intermittent shutdown remain unverified."
+   "status": "PB-1 is satisfied by OBS-006 for the deliberately halted CPU path. OBS-007 demonstrated this route from one Linux CP11 failure. The cause of the OBS-005 intermittent recovery shutdown and exit from normal L0-DEV completion remain unverified."
   },
   "reboot_loop_avoidance": ["panic=0 (no reboot on panic)", "no watchdog driver", "no reset driver", "kernel never calls the U-Boot reset_cpu path"]
  }

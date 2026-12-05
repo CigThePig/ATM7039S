@@ -8,7 +8,7 @@
   "uEnv": "linux/boot/uEnv.txt unchanged from Part 2 (bootargs console=tty0 clk_ignore_unused rdinit=/init loglevel=8 panic=0)",
   "recovery_stage": "baremetal/recovery: first program after U-Boot on every experimental boot; default action PMIC power-down after a 15 s confirmation window; Linux only after a fresh press-and-release of the power key (released >= 1 s first, press 0.08-2 s, before the deadline)",
   "composite_image": "legacy kernel uImage, payload = [recovery stage, descriptor patched][zero padding to 4 KiB][Linux zImage unchanged]; load = entry = 0x8000",
-  "termination": "PR #11 PMIC power-down (three masked, verified writes: SYS_CTL0 wake sources, SYS_CTL3 S4, SYS_CTL1 EN_S1), once, never retried; same gates (I2C1 gate/enable/divider, SADDR 0x00ca, EN_S1 = 1, ONOFF_LONG wake already set)",
+  "termination": "Recovery and the termination-capable Linux profiles use PR #11 PMIC power-down (three masked, verified writes: SYS_CTL0 wake sources, SYS_CTL3 S4, SYS_CTL1 EN_S1), once, never retried; same gates (I2C1 gate/enable/divider, SADDR 0x00ca, EN_S1 = 1, ONOFF_LONG wake already set). L0-DEV Linux excludes the termination backend.",
   "hardware_access_policy": "specifications/linux-hardware-access-policy.json (Part 1) unchanged for the kernel; recovery stage: baremetal/recovery/measurements.json; Linux /init: linux/initramfs/part3/linux-measurements.json"
  },
  "profiles": [
@@ -83,7 +83,7 @@
     "Exit from this completion state is physically pending. OBS-007 covers only its observed Linux failure state.",
     "OBS-005 intermittent recovery shutdown is unresolved. No Linux-side power-off or persistent experiment writes."
    ],
-   "status": "Build and offline test using existing Part 3 CI. Use the completion-state physical guide after exact artifact review and local owner confirmation."
+   "status": "Exact pinned build p3-6593357587330 verified offline. The first completion-state exit trial awaits local owner confirmation and physical evidence."
   },
   {"id": "L1", "name": "Instrumented Linux experiment",
    "purpose": "Locate an unsuccessful boot that the framebuffer console cannot explain: visible markers and (L2) record slots for CP4-CP8.",

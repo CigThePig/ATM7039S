@@ -15,6 +15,8 @@ The source audit supports observing CMD/STAT/FIFOSTAT. It does not give the cont
 
 The L0 stage and composite are checked against the OBS-007 reference. Unchanged recovery code needs no new **standalone RQ2 qualification** if the exact composite uImage matches and the Part 7 no-input control passes. The no-input control remains a checkpoint because the ramdisk changes and because OBS-007 observed intermittent startup. The previous ten-second POWER reset establishes recovery from the particular captured Linux failure. New hangs, unusual electrical behavior or uncertain power state remain reasons to end the experiment.
 
-## Readiness gate
+## Historical Part 6 readiness gate
 
-An engineering GO requires both independently reproducible boot files and a verified downloadable artifact, with successful firmware-backed and generic controls. Until that evidence is recorded, the procedure is NO-GO. Any later GO is for the exact Part 7 diagnostic-only package and remains subject to fresh local owner approval after review. Repeated SYS_CTL3 failures, loss of recovery, anomalous handoff, or a single uncertain power event end the experiment. L1 and L2 remain outside the physical procedure.
+Under the Part 6 framework, engineering GO required both independently reproducible boot files and a verified downloadable artifact, with successful firmware-backed and generic controls. At that point the procedure was NO-GO. The proposed GO was for the exact Part 7 diagnostic-only package and remains subject to fresh local owner approval after review. Repeated SYS_CTL3 failures, loss of recovery, anomalous handoff, or a single uncertain power event end the experiment. L1 and L2 remain outside the physical procedure.
+
+Part 8 supersedes this historical gate with the [current Part 7 disposition](pr12-part7-verification.md). The original hardware review and stop conditions still apply to the exact Part 7 trial. The separate Part 7 pinned CI build was subsequently verified against all four original boot files.

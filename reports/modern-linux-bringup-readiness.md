@@ -1,5 +1,7 @@
 # Modern Linux bring-up readiness (handoff to PR #11)
 
+> Current PR #12 status and roadmap are in the [Linux development baseline](../linux/README.md). The following PR #10 handoff and Part 1–3 updates are historical. OBS-007 subsequently demonstrated physical Linux boot; the new experiments have their own recovery and artifact prerequisites.
+
 Prepared in the PR #10 closeout. The proposed next assignment is **PR #11: Experimental Modern Linux Bring-Up** on branch `modern-linux-bringup`. It first keeps the existing boot chain (path 1) while a minimal modern kernel, board DT and initramfs are developed. The independent bootloader (path 2) remains a separate primary objective. Nothing here was tested on hardware.
 
 **Decision: ready to begin implementation, with explicitly identified preliminary requirements (§6).** No essential prerequisite is missing. The main preliminary requirement is an observable diagnostic channel on the spare card before the first kernel attempt: UART access is unverified.

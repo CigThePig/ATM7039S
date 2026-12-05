@@ -1,5 +1,7 @@
 # L0 first Linux boot on the original RG35XX
 
+> Historical guide for the completed OBS-007 session. Use [Part 7 L0](L0-PART7-PHYSICAL-TEST-GUIDE.md) or [L0-DEV](L0-DEV-PHYSICAL-TEST-GUIDE.md) for a current experiment.
+
 Use the **original Actions ATM7039S RG35XX**, the **spare Koriki v1.0 microSD card**, and **battery power only**. Keep USB disconnected during both runs. Leave the known-good card and original backup alone.
 
 Use the [verified CI artifact](https://github.com/CigThePig/ATM7039S/actions/runs/46942735534/artifacts/15643293796) and the exact repository ZIP linked in [PR #12](https://github.com/CigThePig/ATM7039S/pull/12). Review the [inactive L0 approval request](approval-request-l0.json). The repository ZIP supplies the card tool and the request. The separate CI ZIP supplies the four files to be tested. Keep the CI ZIP zipped.
