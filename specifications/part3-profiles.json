@@ -1,8 +1,8 @@
 {
  "schema_version": 1,
  "id": "atm7039s-part3-profiles",
- "status": "PR #12 part 3 design of the independently identifiable experimental profiles. Artifact hashes of a build are in build/part3/profiles.json (tools/part3_build.py); the committed reference build is evidence/linux/part3-build-manifest.json. NO profile is approved for physical execution.",
- "principle": "Experimental isolation: each profile adds one reviewed layer to the previous one, so a failure can be attributed to the layer that introduced it. The first physical Linux experiment (L0) depends on neither the kernel instrumentation (L1) nor the diagnostic record and optical export (L2).",
+ "status": "Current PR #12 experimental profile design, with Part 8 progression. Artifact hashes of a build are in build/part3/profiles.json (tools/part3_build.py); the committed reference build is evidence/linux/part3-build-manifest.json. NO profile is approved for physical execution.",
+ "principle": "Use the smallest profile that answers the question. L0 demonstrated Linux physically in OBS-007. Shutdown, diagnostics, recovery and functional enablement each have their own evidence and dependencies.",
  "common": {
   "boot_chain": "unmodified original Koriki v1.0 U-Boot: loads /uImage at 0x7fc0 (entry 0x8000), /ramdisk.img at 0x1ffffc0, /kernel.dtb at 0x3800000, /uEnv.txt; bootm",
   "uEnv": "linux/boot/uEnv.txt unchanged from Part 2 (bootargs console=tty0 clk_ignore_unused rdinit=/init loglevel=8 panic=0)",
@@ -44,7 +44,47 @@
    "diagnostics": ["recovery screen", "R3 handoff screen and R0-R3 tiles", "kernel log on fbcon", "/init report and heartbeats", "CP9 tile"],
    "expected_milestones": ["R0-R3", "CP8 (kernel text on screen)", "CP9", "timer interrupts advancing", "CP11 power-down"],
    "limitations": ["a hang between the jump and fbcon leaves only the R3 screen", "power-off is operator-observed"],
-   "status": "PB-1 RQ2 qualification passed for INERT HALT. L0 requires final artifact verification, exact owner approval and a no-input control. Linux is physically untested."},
+   "status": "OBS-007 passed Linux boot, userspace, inherited framebuffer and timer progression. CP11 failed at SYS_CTL3 with containment and recovery observed. Part 7 is a separately identified diagnostic trial."},
+  {
+   "id": "L0-DEV",
+   "name": "Linux development baseline",
+   "purpose": "Reach normal Linux userspace and confirm the owner can exit a completed experiment through the existing POWER reset and recovery shutdown.",
+   "components": [
+    "L0 recovery descriptor, stage and embedded Part 2 zImage",
+    "L0 CPU0-only DTB and uEnv.txt",
+    "Dedicated L0-DEV /init in ramdisk.img"
+   ],
+   "difference_from_previous": "The build uses the same L0 legacy image name and descriptor, kernel, DTB and boot arguments. The separate ramdisk supplies compile-time profile 1 /init.",
+   "kernel": {
+    "source": "unchanged Part 2 zImage",
+    "config": "Part 2",
+    "patches": []
+   },
+   "memory_reservations": [
+    "Same as L0"
+   ],
+   "hardware_access": "Recovery is L0. Linux retains Part 1 policy and existing framebuffer mmap and bounded reports. /init links no PMIC, direct register or optical export code.",
+   "diagnostics": [
+    "CP9",
+    "three heartbeat samples",
+    "completion screen and bounded kernel-log summary in RAM"
+   ],
+   "expected_milestones": [
+    "R0-R3",
+    "CP8",
+    "CP9",
+    "three heartbeats",
+    "L0-DEV COMPLETE",
+    "owner POWER reset",
+    "recovery default shutdown",
+    "verified Koriki restoration"
+   ],
+   "limitations": [
+    "Exit from this completion state is physically pending. OBS-007 covers only its observed Linux failure state.",
+    "OBS-005 intermittent recovery shutdown is unresolved. No Linux-side power-off or persistent experiment writes."
+   ],
+   "status": "Build and offline test using existing Part 3 CI. Use the completion-state physical guide after exact artifact review and local owner confirmation."
+  },
   {"id": "L1", "name": "Instrumented Linux experiment",
    "purpose": "Locate an unsuccessful boot that the framebuffer console cannot explain: visible markers and (L2) record slots for CP4-CP8.",
    "components": ["recovery stage profile L1 (code identical to L0; descriptor names the L1 kernel)", "L1 zImage = Part 2 source + linux/patches/0001-atm7039s-boot-checkpoints.patch + CONFIG_ATM7039S_BOOT_CHECKPOINTS", "L0 /init (same binary)", "L1 DTB = L0 DTB + atm7039s,boot-checkpoints node"],
@@ -55,7 +95,7 @@
    "diagnostics": ["L0", "CP4/CP5 (recorded late), CP6, CP7a, CP7 tiles before fbcon"],
    "expected_milestones": ["L0", "CP4-CP7 tiles before the console appears"],
    "limitations": ["CP0-CP3 (decompressor, head.S) are not visible: they are covered by firmware-backed execution only", "CP8 is not drawn (fbcon owns the screen)"],
-   "status": "implemented; offline validated (firmware-backed to init_IRQ, generic emulation); use only if L0 hangs before the console or for confirmation (Part 4 experiment C)"},
+   "status": "Offline validated. Retained for a concrete early boot regression before the console. No standalone physical milestone."},
   {"id": "L2", "name": "Unified diagnostic experiment",
    "purpose": "Compare emulated, physical pre-Linux and physical Linux hardware state: S0/S1 snapshots by the recovery stage, Linux checkpoints and observations, optical export, automatic termination.",
    "components": ["recovery stage profile L2 (adds S0/S1 measurements, the A7DR record, one pre-Linux QR export cycle)", "L1 zImage", "L2 /init (record validation, S3/S4 observations, A7DX export x 3 cycles, termination)", "L2 DTB = L1 DTB + no-map diag-record [0x0fd2c000, 0x0fd3c000) + memory-region"],
@@ -65,8 +105,8 @@
    "hardware_access": "recovery: S0 (605 rows) and S1 (138 rows) reads of the reviewed diag-2 rows; /init: 110 passive-read rows under Linux (no Linux driver owns those blocks), driver-owned rows never read",
    "diagnostics": ["everything in L1", "S0/S1 record", "pre-Linux QR export", "S3/S4 observations", "A7DX export with kernel log, iomem, FDT"],
    "expected_milestones": ["L1", "CP9", "CP10a record validated", "CP10", "CP11"],
-   "limitations": ["the longest and most complex profile: run only after L0 behaved", "export duration depends on the payload size (about 1-2 minutes)"],
-   "status": "implemented; offline validated (isolated, firmware-backed to init_IRQ, generic emulation with an injected record); deferred to Part 4 experiment D"},
+   "limitations": ["bulk profile deferred pending a decision-relevant question and exact staged access review", "export duration depends on the payload size (about 1-2 minutes)"],
+   "status": "Retained offline. Isolated and generic ARM controls exist. Firmware-backed L2 stops at an unmodeled S0 read. Bulk physical execution is deferred."},
   {"id": "L0-equivalence", "name": "Control: recovery stage + unchanged Part 2 image set",
    "purpose": "Offline control isolating the recovery stage: same zImage, ramdisk and DTB as B, so the Linux-side execution must equal the direct boot exactly.",
    "components": ["recovery stage profile L0", "Part 2 zImage, ramdisk.img, kernel.dtb"],
@@ -76,5 +116,5 @@
    "purpose": "U-Boot accepts the image (CRCs recomputed) but the recovery stage must refuse to launch it.",
    "status": "offline negative control only"}
  ],
- "dependencies": {"R": [], "L0": ["R qualified"], "L1": ["R qualified", "L0 result reviewed"], "L2": ["R qualified", "L0 behaved (userspace and termination)"]}
+ "dependencies": {"R": [], "L0": ["exact reviewed diagnostic artifact", "successful no-input control", "owner-confirmed session"], "L0-DEV": ["exact reviewed development artifact", "successful no-input control", "owner-confirmed session", "completion-state exit trial before routine physical use"], "L1": ["concrete early-boot question", "exact profile review and appropriate recovery"], "L2": ["decision-relevant question", "staged review of only the needed measurements and an appropriate recovery route"]}
 }

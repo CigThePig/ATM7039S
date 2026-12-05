@@ -179,6 +179,79 @@ class Part3OperatorTool(unittest.TestCase):
             card.prepare_part3(self.args('L0'), ask=lambda p: str(self.boot), raw=b'')
         self.assertEqual(self.card_files(), before)
 
+    def session_fixture(self, profile):
+        man = json.loads((self.pkg / 'profiles.json').read_text())
+        entry = next(p for p in man['profiles'] if p['id'] == 'L0')
+        files = dict(self.files['L0'])
+        dev = profile == 'L0-DEV'
+        entry.update(id=profile, stage_profile='L0', recovery_build='r3-test',
+                     kernel=dict(build_identity='l2-test'), init=dict(identity='i3-test', objects={}))
+        if dev:
+            files['ramdisk.img'] = b'dev-ramdisk'
+        else:
+            entry['init']['diagnostic_format'] = 'l0-cp11-1'
+        entry['boot_files'] = {n: dict(size=len(d), sha256=sha(d)) for n, d in files.items()}
+        z = self.tmp / f'{profile}-fixture.zip'
+        with zipfile.ZipFile(z, 'w') as out:
+            out.writestr('profiles.json', json.dumps(man))
+            for name, data in files.items():
+                out.writestr(f'{profile}/boot/{name}', data)
+        req = dict(status='inactive', profile=profile, candidate='development-exit' if dev else 'diagnostic-only',
+                   diagnostic_format=None if dev else 'l0-cp11-1', artifact_zip_sha256=sha(z.read_bytes()),
+                   package_build='p3-test', source_revision='a' * 40, recovery_build='r3-test',
+                   userspace_build='i3-test', kernel_build='l2-test', boot_files=entry['boot_files'],
+                   experiment='one-run-test', procedure='guide.md', limitations=['only one test'])
+        path = self.tmp / f'{profile}-request.json'
+        path.write_text(json.dumps(req))
+        patcher = mock.patch.object(card, 'L0_DEV_REQUEST' if dev else 'L0_PART7_REQUEST', path)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        return self.args(profile, package=str(z), part7=not dev), req, path, files
+
+    def test_bounded_dev_install_requires_one_exact_card_confirmation_then_restores(self):
+        args, req, _, files = self.session_fixture('L0-DEV')
+        original = self.card_files()
+        for answer in ('', 'y', 'Z'):
+            with self.assertRaisesRegex(card.Stop, 'card was not confirmed'):
+                card.prepare_part3(args, ask=lambda _: answer, raw=b'')
+            self.assertEqual(self.card_files(), original)
+        answer = mock.Mock(return_value=str(self.boot))
+        record = card.prepare_part3(args, ask=answer, raw=b'')
+        answer.assert_called_once()
+        self.assertEqual(record['approval']['artifact_zip_sha256'], req['artifact_zip_sha256'])
+        self.assertEqual(record['approval']['ramdisk.img'], sha(files['ramdisk.img']))
+        self.assertEqual(record['approval']['profile'], 'L0-DEV')
+        self.assertTrue(list(card.DATA.glob('session-confirmation-*.json')))
+        self.assertEqual(self.approvals, [])
+        card.restore(self.args(), ask=lambda _: str(self.boot), raw=b'')
+        self.assertEqual({k.lower(): v for k, v in self.card_files().items()},
+                         {k.lower(): v for k, v in original.items()})
+
+    def test_part7_archive_and_identity_checks_precede_confirmation(self):
+        args, req, path, _ = self.session_fixture('L0')
+        original = self.card_files()
+        for key in ('artifact_zip_sha256', 'source_revision', 'userspace_build', 'kernel_build'):
+            path.write_text(json.dumps(dict(req, **{key: 'wrong'})))
+            with self.assertRaises(card.Stop):
+                card.prepare_part3(args, ask=lambda _: self.fail('unexpected confirmation'), raw=b'')
+        path.write_text(json.dumps(req))
+        args.skip_raw_check = True
+        with self.assertRaisesRegex(card.Stop, 'requires the read-only'):
+            card.prepare_part3(args, ask=lambda _: self.fail('unexpected confirmation'), raw=b'')
+        args.skip_raw_check = False
+        record = card.prepare_part3(args, ask=lambda _: str(self.boot), raw=b'')
+        self.assertEqual(record['approval']['experiment'], 'one-run-test')
+        self.assertNotEqual(self.card_files(), original)
+
+    def test_session_refuses_card_replacement_during_confirmation(self):
+        args, _, _, _ = self.session_fixture('L0-DEV')
+        original = self.card_files()
+        other = dict(self.found, card=dict(self.found['card'], id='different'))
+        with mock.patch.object(card, 'identify', side_effect=[self.found, other]):
+            with self.assertRaisesRegex(card.Stop, 'target card changed'):
+                card.prepare_part3(args, ask=lambda _: str(self.boot), raw=b'')
+        self.assertEqual(self.card_files(), original)
+
     def test_menu_offers_part3(self):
         self.assertEqual(card.menu(ask=lambda p: '5', out=lambda t: None), 'prepare-part3')
 

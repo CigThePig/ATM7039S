@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: (GPL-2.0+ OR MIT)
 /*
- * ATM7039S PR #12 part 3 initramfs /init: profiles L0/L1 (ATM_PROFILE 0) and L2 (ATM_PROFILE 2).
+ * ATM7039S PR #12 part 3 initramfs /init: profiles L0/L1 (0), L0-DEV (1) and L2 (2).
  *
  * NOT APPROVED FOR PHYSICAL EXECUTION without the separate owner approval of a specific build (Part 4).
  *
@@ -11,7 +11,7 @@
  *
  * Sequence (both profiles):  CP9 userspace entered -> report (identities, CPU, memory, interrupts, timer) -> timer
  * progression check -> heartbeat -> [L2: record validation, S3/S4 observations, export, CP10] -> CP11 termination.
- * Termination is ALWAYS attempted, whatever happened to the optional diagnostics, and at most once.
+ * L0-DEV instead displays the completion state and sleeps. It has no register or termination backend.
  *
  * Hardware access (linux/initramfs/part3/linux-measurements.json): only through O_SYNC /dev/mem mappings of the
  * pages containing allowlisted registers, 32-bit aligned; every address is checked against the allowlist before
@@ -23,17 +23,25 @@
  * file, and the result is labelled SIMULATED everywhere. A simulated power-down is never reported as a power-off.
  */
 #include "nolibc.h"
-#include "init_meas.h"
 
 #ifndef ATM_BUILD_ID
 #error "ATM_BUILD_ID must be defined by tools/part3_build.py"
 #endif
 #ifndef ATM_PROFILE
-#error "ATM_PROFILE must be defined (0 = L0/L1, 2 = L2)"
+#error "ATM_PROFILE must be defined (0 = L0/L1, 1 = L0-DEV, 2 = L2)"
 #endif
+#if ATM_PROFILE == 1
 #ifdef ATM_L0_DIAG
-#define PROFILE_NAME "L0"
+#error "L0-DEV cannot include shutdown diagnostics"
+#endif
+#define PROFILE_NAME "L0-DEV"
 #else
+#include "init_meas.h"
+#endif
+
+#if defined(ATM_L0_DIAG)
+#define PROFILE_NAME "L0"
+#elif ATM_PROFILE != 1
 #define PROFILE_NAME (ATM_PROFILE == 2 ? "L2" : "L0/L1")
 #endif
 
@@ -54,6 +62,7 @@ typedef unsigned short u16;
 typedef unsigned int u32;
 typedef unsigned long long u64;
 
+#if ATM_PROFILE != 1
 /* ------------------------------------------------------------------------------------- shared with diag-2 */
 struct probe_fault { volatile u32 kind, pc, fsr, far; };
 volatile struct probe_fault probe_fault;
@@ -70,6 +79,7 @@ void sha256_update(struct sha256 *s, const void *data, unsigned int n);
 void sha256_final(struct sha256 *s, u8 out[32]);
 enum { ST_OK = 0, ST_DABORT = 2, ST_SKIP_GATE = 3, ST_TIMEOUT = 5, ST_NACK = 6, ST_INVALID = 7,
        ST_UNSAFE = 11, ST_UNSUPPORTED = 12, ST_NOT_ATTEMPTED = 13 };
+#endif
 
 /* --------------------------------------------------------------------------------------------- output */
 static void out(const char *s) { write(1, s, strlen(s)); }
@@ -92,7 +102,7 @@ static char *u2s(char *b, u32 v, u32 base, int width)
 }
 
 static void out_u(u32 v) { char b[24]; u2s(b, v, 10, 0); out(b); }
-static void out_x(u32 v, int w) { char b[24]; out("0x"); u2s(b, v, 16, w); out(b); }
+static __attribute__((unused)) void out_x(u32 v, int w) { char b[24]; out("0x"); u2s(b, v, 16, w); out(b); }
 
 /* CLOCK_MONOTONIC through clock_gettime64 (nolibc has no clock_gettime); 32-bit arithmetic only. */
 static void mono(u32 *sec, u32 *nsec)
@@ -107,6 +117,7 @@ static void mono(u32 *sec, u32 *nsec)
 static __attribute__((unused)) u64 now_ns(void) { u32 s, ns; mono(&s, &ns); return (u64)s * 1000000000u + ns; }
 static u32 now_ms(void) { u32 s, ns; mono(&s, &ns); return s * 1000u + ns / 1000000u; }
 
+#if ATM_PROFILE != 1
 /* Device-tree compatibles are NUL-terminated strings, not a text search. */
 static int is_original_rg35xx(const char *buf, int len)
 {
@@ -123,6 +134,8 @@ static int is_original_rg35xx(const char *buf, int len)
 	}
 	return len > 0 && !buf[len - 1] && board && soc;
 }
+
+#endif
 
 static int slurp(const char *path, char *buf, int size)
 {
@@ -225,6 +238,7 @@ static __attribute__((unused)) int graphics_mode(int on)
 	return rc == 0;
 }
 
+#if ATM_PROFILE != 1
 /* ------------------------------------------------------------------------------- register backends */
 static int sim;                          /* 1: generic ARM emulation, in-process I2C1/PMIC model */
 static volatile u32 *page_va[LM_PAGES];
@@ -526,6 +540,8 @@ void capture_record(int index, int status, int sample, u32 value) { (void)index;
 u32 timer_now(void) { u32 s, ns; mono(&s, &ns); return (s * 1000000u + ns / 1000u) * 24u; }  /* diag-2 unit */
 u32 elapsed_ms(u32 since) { return (timer_now() - since) / 24000u; }
 void diag_assert_fail(const char *file, int line) { out("assertion failed in "); out(file); out(" line "); out_u(line); out("\n"); for (;;) sleep(60); }
+
+#endif
 
 /* ------------------------------------------------------------------------------------------ report */
 static long timer_irqs(void)
@@ -907,6 +923,7 @@ static int run_export(void)
 }
 #endif
 
+#if ATM_PROFILE != 1
 #ifdef ATM_L0_DIAG
 #include "l0_diagnostics.h"
 #define TRACE_PHASE(p) trace_begin(p)
@@ -1079,6 +1096,8 @@ static void termination(void)
 #endif
 }
 
+#endif
+
 /* ----------------------------------------------------------------------------------------------- main */
 static void mount_fs(const char *src, const char *dst, const char *type)
 {
@@ -1093,6 +1112,10 @@ int main(void)
 	long irq0, irq1;
 	u32 t_start;
 	int fd, compatible_len;
+#if ATM_PROFILE == 1
+	long previous_irq;
+	int timer_complete, timer_advancing = 1;
+#endif
 
 	mount_fs("devtmpfs", "/dev", "devtmpfs");
 	fd = open("/dev/console", O_RDWR);
@@ -1142,7 +1165,9 @@ int main(void)
 	show_file("kernel", "/proc/version", 512);
 	show_file("command line", "/proc/cmdline", 1024);
 	compatible_len = slurp("/proc/device-tree/compatible", buf, sizeof(buf));
+#if ATM_PROFILE != 1
 	sim = compatible_len == (int)sizeof(buf) - 1 || !is_original_rg35xx(buf, compatible_len);
+#endif
 	if (compatible_len > 0) {
 		for (int i = 0; i < compatible_len - 1; i++)
 			if (!buf[i])
@@ -1151,6 +1176,7 @@ int main(void)
 		out(buf);
 		out("\n");
 	}
+#if ATM_PROFILE != 1
 	if (sim) {
 		sim_init();
 #ifdef ATM_L0_DIAG
@@ -1174,6 +1200,7 @@ int main(void)
 #endif
 		out("GENERIC MACHINE: register accesses and the power-down use the SIMULATED backend\n");
 	}
+#endif
 	show_file("cpu", "/proc/cpuinfo", 600);
 	show_file("memory", "/proc/meminfo", 120);
 	show_file("clocksource", "/sys/devices/system/clocksource/clocksource0/current_clocksource", 64);
@@ -1187,6 +1214,10 @@ int main(void)
 		out("unavailable (marker not drawn)\n");
 	}
 	irq0 = timer_irqs();
+#if ATM_PROFILE == 1
+	previous_irq = irq0;
+	timer_complete = irq0 >= 0;
+#endif
 #if ATM_PROFILE == 2
 	if (!find_record() || rec_size < REC_FREE_OFF)
 		record_state = "no diag-record reservation in the device tree";
@@ -1243,8 +1274,20 @@ int main(void)
 		out(" up ");
 		out(buf);
 		out(" s timer-irqs ");
+#if ATM_PROFILE == 1
+		if (irq1 < 0 || previous_irq < 0) {
+			timer_complete = 0;
+			out("unavailable\n");
+		} else {
+			out_u(irq1);
+			out(irq1 > previous_irq ? " advancing\n" : " NOT-ADVANCING\n");
+			timer_advancing &= irq1 > previous_irq;
+		}
+		previous_irq = irq1;
+#else
 		out_u(irq1 < 0 ? 0 : irq1);
 		out(irq1 > irq0 ? " advancing\n" : " NOT-ADVANCING\n");
+#endif
 		if (fb)
 			marker(9, 0x41540009u);
 	}
@@ -1262,7 +1305,28 @@ int main(void)
 	else
 		checkpoint_slot(10, 2, 0);
 #endif
+#if ATM_PROFILE == 1
+	const char *timer_result = !timer_complete ? "INCONCLUSIVE" : timer_advancing ? "PASS" : "FAIL";
+	const char *fb_result = fb ? "PASS" : "FAIL";
+
+	out("\nATM7039S L0-DEV COMPLETE\n");
+	out("Init " ATM_BUILD_ID "  Kernel ");
+	out(kernel_build[0] ? kernel_build : "unknown");
+	out("\nUserspace PASS | Framebuffer mmap ");
+	out(fb_result);
+	out(" | Timer ");
+	out(timer_result);
+	out("\nLinux PMIC shutdown DISABLED\n");
+	out("To exit: hold POWER ~10 s, release at restart.\n");
+	out("Leave recovery alone to power off.\n");
+	kmsg("atm7039s-init: ATM7039S L0-DEV COMPLETE; PMIC shutdown disabled\n");
+	kmsg(fb ? "atm7039s-init: L0-DEV framebuffer mmap PASS\n" :
+	          "atm7039s-init: L0-DEV framebuffer mmap FAIL\n");
+	kmsg(!timer_complete ? "atm7039s-init: L0-DEV timer INCONCLUSIVE\n" :
+	     timer_advancing ? "atm7039s-init: L0-DEV timer PASS\n" : "atm7039s-init: L0-DEV timer FAIL\n");
+#else
 	termination();
+#endif
 	for (;;)
 		sleep(60);
 	return 0;

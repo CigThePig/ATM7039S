@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reproducible build of the PR #12 part 3 experimental profiles (R, L0, L1, L2, controls) and their manifest.
+"""Reproducible build of the PR #12 part 3 experimental profiles (R, L0, L0-DEV, L1, L2, controls) and their manifest.
 
     python tools/part3_build.py build   [--out build/part3] [--reference build/linux] [--jobs N] [--skip-l1-kernel]
     python tools/part3_build.py compare DIR_A DIR_B [--json FILE]
@@ -14,7 +14,7 @@ baremetal/recovery/ (stage sources + the reused diag-2 sources it pins). Stages:
    1 reference   Part 2 build present and identical to evidence/linux/part2-build-manifest.json
    2 stage       recovery stages R/L0/L1/L2 (baremetal/recovery/build.py, static checks)
    3 kernel-l1   Part 2 source + listed patches in a separate clone, Part 2 fragment + l1-kernel.config
-   4 init        /init profile 0 (L0/L1) and 2 (L2): nolibc + unchanged diag-2 pmic.c/lib.c(/export.c/qrcodegen.c)
+   4 init        /init profiles: diagnostic L0, legacy L1/L2, and L0-DEV (nolibc only)
    5 initramfs   deterministic newc + stored gzip (tools/initramfs.py), legacy RAM-disk images
    6 dtb         linux/part3/dts (L0 = Part 2 DTS minus CPU1-3; L1 + checkpoint node; L2 + record reservation)
    7 compose     composite uImages [stage][pad 4 KiB][zImage] and the boot directories, controls
@@ -49,6 +49,7 @@ DEFAULT_OUT = ROOT / 'build' / 'part3'
 WARNING = 'NOT APPROVED FOR PHYSICAL EXECUTION (ATM7039S PR #12 part 3 development artifact; Part 4 approves a ' \
           'specific profile and image SHA-256 only)'
 STAGES = ('reference', 'stage', 'kernel-l1', 'init', 'initramfs', 'dtb', 'compose', 'layout', 'manifest')
+INIT_PROFILES = (0, 2, 'l0', 1)
 BOOT_FILES = ('uImage', 'ramdisk.img', 'kernel.dtb', 'uEnv.txt')
 REC_REGION = (0x0FD2C000, 0x0FD3C000)
 FB = (0x0FC00000, 0x0FD2C000)
@@ -217,7 +218,7 @@ def gen_init_headers(gen):
 
 
 def build_init(out, ref_src, ref_kdir, profile, pr):
-    """Build the L0 diagnostic init or the existing L1/L2 profiles."""
+    """Build the diagnostic profiles or the Linux-only development init."""
     l0_diag = profile == 'l0'
     atm_profile = 0 if l0_diag else profile
     lk = lock()
@@ -226,7 +227,11 @@ def build_init(out, ref_src, ref_kdir, profile, pr):
     gen = idir / 'gen'
     gen.mkdir(parents=True, exist_ok=True)
     tag = gen_init_headers(gen)
-    reused = ['pmic.c', 'lib.c'] + (['export.c', 'third_party/qrcodegen/qrcodegen.c'] if l0_diag or profile == 2 else [])
+    reused = []
+    if profile != 1:
+        reused = ['pmic.c', 'lib.c']
+        if l0_diag or profile == 2:
+            reused += ['export.c', 'third_party/qrcodegen/qrcodegen.c']
     inputs = dict(init=fsha(INITDIR / 'init.c'), inventory=fsha(INITDIR / 'linux-measurements.json'),
                   reused={r: fsha(DIAG / r) for r in reused}, record=fsha(RECOVERY / 'record.h'),
                   profile=profile, cflags=l2lock['init_cflags'], ocflags=lk['init']['object_cflags'])
@@ -354,7 +359,7 @@ def build(out, ref, jobs, skip_l1=False):
 
     pr.begin('init')
     inits = {}
-    for p in (0, 2, 'l0'):
+    for p in INIT_PROFILES:
         data, ident, info = build_init(out, ref_src, ref / 'kernel', p, pr)
         inits[p] = dict(data=data, identity=ident, **info)
         pr.note(f'init profile {p}: {len(data)} bytes ({ident})')
@@ -362,7 +367,7 @@ def build(out, ref, jobs, skip_l1=False):
     pr.begin('initramfs')
     cspec = json.loads((INITDIR / 'contents.json').read_text())
     rds = {}
-    for p in (0, 2, 'l0'):
+    for p in INIT_PROFILES:
         cpio, gz = initramfs.build(cspec, {'/init': inits[p]['data']})
         rd = legacy_uimage.build(gz, 'ramdisk')
         rows, _ = initramfs.check(rd, cspec)
@@ -392,8 +397,8 @@ def build(out, ref, jobs, skip_l1=False):
     kz = {'L0': (zimage_ref, refman['build_identity'], ref / 'kernel')}
     if k1:
         kz['L1'] = kz['L2'] = ((k1['kdir'] / 'arch/arm/boot/zImage').read_bytes(), k1['identity'], k1['kdir'])
-    plan = [('R', 'R', None, 0, 'L0'), ('L0', 'L0', 'L0', 'l0', 'L0'), ('L1', 'L1', 'L1', 0, 'L1'),
-            ('L2', 'L2', 'L2', 2, 'L2')]
+    plan = [('R', 'R', None, 0, 'L0'), ('L0', 'L0', 'L0', 'l0', 'L0'),
+            ('L0-DEV', 'L0', 'L0', 1, 'L0'), ('L1', 'L1', 'L1', 0, 'L1'), ('L2', 'L2', 'L2', 2, 'L2')]
     composed = {}
     for pid, sprof, kkey, initp, dkey in plan:
         if kkey and kkey not in kz:
@@ -401,7 +406,8 @@ def build(out, ref, jobs, skip_l1=False):
             continue
         z, kid, kdir = kz[kkey] if kkey else (None, None, None)
         img, lay = rb.compose(sprof, (sdir / f'rcv-{sprof}.bin').read_bytes(), stages[sprof], z, kid,
-                              name=f'ATM7039S part3 {pid}')
+                              # L0-DEV shares the L0 recovery descriptor and legacy image name.
+                              name=f'ATM7039S part3 {"L0" if pid == "L0-DEV" else pid}')
         composed[pid] = dict(image=img, layout=lay, ramdisk=rds[initp]['image'], dtb=dtbs[dkey], kid=kid, kdir=kdir,
                              init=inits[initp], stage=stages[sprof])
     # Controls (offline only): the recovery stage in front of the unchanged Part 2 image set, and a corrupted kernel.
@@ -461,7 +467,7 @@ def manifest(out, ref, refman, composed, layouts, stages, k1, inits, rds, dtbs):
                                reference=refman['build_identity']))
     spec = json.loads((ROOT / 'specifications' / 'part3-profiles.json').read_text())
     profiles = []
-    for pid in ('B', 'R', 'L0', 'L1', 'L2', 'L0-equivalence', 'L0-corrupt-kernel'):
+    for pid in ('B', 'R', 'L0', 'L0-DEV', 'L1', 'L2', 'L0-equivalence', 'L0-corrupt-kernel'):
         design = next((p for p in spec['profiles'] if p['id'] == pid), {})
         entry = dict(id=pid, name=design.get('name'), purpose=design.get('purpose'),
                      physical_execution='NOT APPROVED', status=design.get('status'))
@@ -516,7 +522,7 @@ def compare(a, b):
     rows = []
     for f in sorted(p.relative_to(a) for p in a.rglob('*') if p.is_file() and 'generic-emulation' not in p.parts and (
             p.parts[-2] == 'boot' or p.name in ('rcv-R.bin', 'rcv-L0.bin', 'rcv-L1.bin', 'rcv-L2.bin', 'init-p0',
-                                                 'init-p2', 'init-pl0', 'zImage') or p.suffix == '.dtb')):
+                                                 'init-p1', 'init-p2', 'init-pl0', 'zImage') or p.suffix == '.dtb')):
         pb = b / f
         rows.append(dict(file=str(f), identical=pb.exists() and fsha(a / f) == fsha(pb), sha256_a=fsha(a / f),
                          sha256_b=fsha(pb) if pb.exists() else None))

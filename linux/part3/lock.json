@@ -5,7 +5,7 @@
  "reference": {
   "build_identity": "l2-2fcc3f8ea0bac",
   "manifest": "evidence/linux/part2-build-manifest.json",
-  "rule": "profiles B, L0 and the controls embed the Part 2 zImage byte for byte; tools/part3_build.py refuses a reference build that differs from the committed manifest (tools/linux_build.py check-reference)"
+  "rule": "profiles B, L0, L0-DEV and the controls embed the Part 2 zImage byte for byte; tools/part3_build.py refuses a reference build that differs from the committed manifest (tools/linux_build.py check-reference)"
  },
  "kernel_l1": {
   "purpose": "profiles L1 and L2: the Part 2 kernel plus the boot-checkpoint instrumentation (CONFIG_ATM7039S_BOOT_CHECKPOINTS)",
@@ -20,7 +20,7 @@
   "source": "linux/initramfs/part3/init.c",
   "inventory": "linux/initramfs/part3/linux-measurements.json",
   "reused_diag2_objects": ["baremetal/diag/pmic.c", "baremetal/diag/lib.c", "baremetal/diag/export.c (L2)", "baremetal/diag/third_party/qrcodegen/qrcodegen.c (L2)"],
-  "profiles": {"l0": "L0-only diagnostic candidate", "0": "L1", "2": "L2"},
+  "profiles": {"l0": "L0-only diagnostic candidate", "0": "L1", "1": "L0-DEV (nolibc only, no diag-2 objects)", "2": "L2"},
   "l0_diagnostics": ["term_trace.h", "l0_diagnostics.h"],
   "object_cflags": ["--target=armv7a-linux-gnueabihf", "-mcpu=cortex-a9", "-marm", "-mfloat-abi=hard", "-Os", "-ffreestanding", "-fno-builtin", "-nostdlibinc", "-fno-stack-protector", "-fno-asynchronous-unwind-tables", "-fno-ident", "-Wall", "-Wextra", "-Wno-unused-parameter", "-Wno-sign-compare"]
  },

@@ -44,6 +44,7 @@ CLASSIFICATION = ('generic ARM emulation (QEMU vexpress-a9, separate device tree
                   'termination backend, injected record from the isolated recovery stage); NOT ATM7039S hardware '
                   'validation, NOT an ATM7039S boot and NOT a power-off')
 DONE_MARK = 'ATM7039S-SIMULATED-POWER-DOWN-REACHED'
+DEV_DONE_MARK = 'ATM7039S L0-DEV COMPLETE'
 
 
 def make_record(profiles, progress=print):
@@ -124,6 +125,10 @@ def run_case(name, zimage, initrd, sysmap, src, out, record=None, timeout=300, w
                 outcome = 'simulated-power-down-reached'
                 time.sleep(0.5)
                 break
+            if name == 'L0-DEV' and DEV_DONE_MARK in joined and 'Leave recovery alone to power off.' in joined:
+                outcome = 'development-complete'
+                time.sleep(1)
+                break
             if 'SHUTDOWN FAILED' in joined:
                 outcome = 'termination-failed'
                 break
@@ -169,6 +174,17 @@ def checks_for(case, r, profile_init_id, kernel_id, init_profile_name):
     beats = [x for x in seen if x.startswith('ATM7039S-HEARTBEAT')]
     add('heartbeats with advancing timer interrupts', len(beats) >= 2 and all(b.endswith(' advancing') for b in beats),
         beats)
+    if case == 'L0-DEV':
+        add('development reaches the idle screen after three advancing heartbeats',
+            r['outcome'] == 'development-complete' and len(beats) == 3 and
+            any('Linux PMIC shutdown DISABLED' in line for line in seen) and
+            any('Leave recovery alone to power off.' in line for line in seen), r['outcome'])
+        add('framebuffer mmap and timer results are retained in the kernel log',
+            'L0-DEV framebuffer mmap PASS' in klog and 'L0-DEV timer PASS' in klog)
+        add('no termination, physical or simulated backend or early kernel instrumentation appears',
+            not any(word in klog + '\n'.join(seen) for word in
+                    ('CP11', 'SIMULATED backend', DONE_MARK, 'SHUTDOWN FAILED', 'atm7039s-cp:')))
+        return rows
     add('SIMULATED backend selected on the generic machine', any('SIMULATED backend' in x for x in seen) or
         any('backend: SIMULATED' in x for x in seen))
     if case == 'L0-ctl3-fault':
@@ -255,7 +271,7 @@ def main(argv=None):
     ap.add_argument('--profiles', type=Path, default=ROOT / 'build' / 'part3')
     ap.add_argument('--reference', type=Path, default=ROOT / 'build' / 'linux')
     ap.add_argument('--src', type=Path, default=Path(os.environ.get('ATM7039S_LINUX_SRC', ROOT / 'build/cache/linux-src')))
-    ap.add_argument('--cases', default='L0,L0-ctl3-fault,L1,L2,L2-corrupt-record')
+    ap.add_argument('--cases', default='L0,L0-ctl3-fault,L0-DEV,L1,L2,L2-corrupt-record')
     ap.add_argument('--timeout', type=int, default=400)
     ap.add_argument('--json', type=Path)
     a = ap.parse_args(argv)
@@ -265,10 +281,10 @@ def main(argv=None):
     prof = {p['id']: p for p in man['profiles']}
     results, record = {}, None
     for case in a.cases.split(','):
-        pid = case.split('-', 1)[0]
+        pid = case if case in prof else case.split('-', 1)[0]
         p = prof[pid]
         kdir = Path(p['kbuild_dir'])
-        init_profile = {'L0': 'l0', 'L1': '0', 'L2': '2'}[pid]
+        init_profile = {'L0': 'l0', 'L0-DEV': '1', 'L1': '0', 'L2': '2'}[pid]
         init_gz = a.profiles / 'init' / f'initramfs-p{init_profile}.cpio.gz'
         rec_bytes = None
         if pid == 'L2':

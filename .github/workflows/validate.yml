@@ -293,8 +293,44 @@ jobs:
       - run: python tools/part3_build.py verify --out build/part3
       - name: Recovery stage, Linux profile and operator tests (isolated emulation; synthetic scenarios)
         run: ATM7039S_PART3_BUILD=build/part3 ATM7039S_LINUX_BUILD=build/linux ATM7039S_REQUIRE_HISTORY=1 python -m unittest tests.test_part3_recovery tests.test_part3_linux tests.test_part3_operator tests.test_part4_recovery_confirmation tests.test_part4_shutdown_reliability tests.test_part4_operator -v
-      - name: Generic ARM emulation of L0, L1, L2 and the corrupted-record control (NOT ATM7039S validation)
+      - name: Generic ARM emulation of L0, L0-DEV, L1, L2 and the corrupted-record control (NOT ATM7039S validation)
         run: python tools/part3_generic_emulation.py --profiles build/part3 --json build/part3/generic-emulation.json
+      - name: Reproduce the retained Part 7 L0 boot files on a separate runner from the reference
+        env:
+          ATM7039S_LINUX_SRC: ${{ github.workspace }}/build/cache/linux-src
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/part7" 5501593fc5f3cd8e7e2793e2ccf7fe4d7ee7c417
+          python "$RUNNER_TEMP/part7/tools/part3_build.py" build --skip-l1-kernel \
+            --reference "$GITHUB_WORKSPACE/build/linux" --out "$RUNNER_TEMP/part7-build"
+          python - "$RUNNER_TEMP/part7-build" <<'PY'
+          import hashlib
+          import json
+          from pathlib import Path
+          import sys
+
+          root = Path(sys.argv[1])
+          request = json.loads(Path("baremetal/recovery/approval-request-l0-part7.json").read_text())
+          manifest = json.loads((root / "profiles.json").read_text())
+          l0 = next(p for p in manifest["profiles"] if p["id"] == "L0")
+          if (manifest["build_identity"], l0["init"]["identity"]) != (request["package_build"], request["userspace_build"]):
+              raise SystemExit("Part 7 package or init identity differs")
+          for name, expected in request["boot_files"].items():
+              data = (root / "L0" / "boot" / name).read_bytes()
+              actual = {"size": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+              if actual != expected:
+                  raise SystemExit(f"Part 7 {name} differs: {actual}")
+              print(f"IDENTICAL Part 7 {name} {actual['sha256']}")
+          PY
+      - name: Record the exact L0-DEV artifact metadata
+        run: |
+          python - <<'PY'
+          import json
+          with open("build/part3/profiles.json") as stream:
+              manifest = json.load(stream)
+          profile = next(p for p in manifest["profiles"] if p["id"] == "L0-DEV")
+          print(json.dumps({key: manifest[key] for key in ("build_identity", "repository", "recovery")}, indent=2))
+          print(json.dumps({key: profile[key] for key in ("id", "stage_profile", "stage_sha256", "boot_files", "kernel", "init")}, indent=2))
+          PY
       - if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -312,6 +348,7 @@ jobs:
             build/part3/kernel-l1/System.map
             build/part3/kernel-l1/.config
             build/part3/init/init-p0
+            build/part3/init/init-p1
             build/part3/init/init-p2
             build/part3/reproducibility-in-job.json
             build/part3/generic-emulation.json

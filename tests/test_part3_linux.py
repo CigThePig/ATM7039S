@@ -358,6 +358,28 @@ class ReconciliationFixtureTests(unittest.TestCase):
         self.assertIn('t0-ticks-nominal-24MHz', res['timing'])
 
 
+@unittest.skipUnless(sys.platform.startswith('linux') and shutil.which('cc') and shutil.which('nm'),
+                     'needs host C compiler and nm')
+class DevelopmentInitTests(unittest.TestCase):
+    def test_development_translation_unit_excludes_termination_even_without_optimization(self):
+        fixture = ROOT / 'tests' / 'fixtures' / 'part3-termination'
+        source = ROOT / 'linux/initramfs/part3/init.c'
+        font = ROOT / 'baremetal/diag/third_party/font8x8'
+        with tempfile.TemporaryDirectory() as td:
+            obj = Path(td) / 'init.o'
+            args = ['cc', '-O0', '-DATM_PROFILE=1', '-DATM_BUILD_ID="dev-test"', '-I', fixture, '-I', font,
+                    '-c', source, '-o', obj]
+            subprocess.run(args, check=True, capture_output=True)
+            symbols = subprocess.check_output(['nm', obj], text=True)
+            for forbidden in ('pmic', 'i2c', 'termination', 'phys_map', 'reg_ptr', 'sim_init'):
+                self.assertNotIn(forbidden, symbols.lower())
+            self.assertNotIn(b'/dev/mem', obj.read_bytes())
+            self.assertIn(b'ATM7039S L0-DEV COMPLETE', obj.read_bytes())
+            result = subprocess.run(args + ['-DATM_L0_DIAG'], capture_output=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(b'L0-DEV cannot include shutdown diagnostics', result.stderr)
+
+
 @unittest.skipUnless(HAVE_BUILD, 'needs a tools/part3_build.py output (ATM7039S_PART3_BUILD)')
 class ProfileManifestTests(unittest.TestCase):
     @classmethod
@@ -379,6 +401,34 @@ class ProfileManifestTests(unittest.TestCase):
         off = int(l0['composite']['payload']['offset'], 16)
         z = img[off:off + l0['composite']['payload']['size']]
         self.assertEqual(hashlib.sha256(z).hexdigest(), self.ref['kernel']['zimage']['sha256'])
+
+    def test_l0_dev_boot_files_and_actual_init(self):
+        import initramfs
+        import legacy_uimage
+
+        l0, dev = self.p['L0'], self.p['L0-DEV']
+        for key in ('stage_profile', 'stage_sha256', 'recovery_build', 'kernel', 'device_tree'):
+            self.assertEqual(dev[key], l0[key], key)
+        for name in ('uImage', 'kernel.dtb', 'uEnv.txt'):
+            self.assertEqual((BUILD / 'L0' / 'boot' / name).read_bytes(),
+                             (BUILD / 'L0-DEV' / 'boot' / name).read_bytes(), name)
+        self.assertEqual(dev['memory_plan']['result'], 'PASS')
+        self.assertEqual(dev['init']['objects'], {})
+        self.assertNotEqual(dev['init']['identity'], l0['init']['identity'])
+        ramdisk = legacy_uimage.payload_of((BUILD / 'L0-DEV/boot/ramdisk.img').read_bytes())
+        cpio, _ = initramfs.gunzip_strict(ramdisk)
+        exe = next(e['data'] for e in initramfs.parse_cpio(cpio) if e['name'].lstrip('/') == 'init')
+        self.assertEqual(exe, (BUILD / 'init/init-p1').read_bytes())
+        self.assertTrue(all(row['passed'] for row in initramfs.elf_static_arm(exe)))
+        self.assertIn(dev['init']['identity'].encode(), exe)
+        self.assertIn(b'ATM7039S L0-DEV COMPLETE', exe)
+        for string in (b'/dev/mem', b'CP11', b'ATC2603C', b'SIMULATED backend'):
+            self.assertNotIn(string, exe)
+        nm = shutil.which('llvm-nm-18') or shutil.which('llvm-nm') or shutil.which('nm')
+        self.assertIsNotNone(nm, 'needs nm to inspect the built ARM executable')
+        symbols = subprocess.check_output([nm, BUILD / 'init/init-p1'], text=True)
+        for forbidden in ('pmic', 'i2c', 'termination', 'phys_map', 'reg_ptr', 'sim_init'):
+            self.assertNotIn(forbidden, symbols.lower())
 
     def test_l1_l2_kernel_is_the_patched_variant(self):
         for pid in ('L1', 'L2'):
@@ -406,7 +456,7 @@ class ProfileManifestTests(unittest.TestCase):
     def test_nothing_is_approved(self):
         for x in self.man['profiles']:
             self.assertEqual(x['physical_execution'], 'NOT APPROVED')
-        for pid in ('R', 'L0', 'L1', 'L2'):
+        for pid in ('R', 'L0', 'L0-DEV', 'L1', 'L2'):
             self.assertTrue((BUILD / pid / 'boot/NOT-APPROVED-FOR-PHYSICAL-EXECUTION.txt').exists())
 
 

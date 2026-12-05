@@ -7,7 +7,7 @@ Preparation replaces only the selected boot files on the BATOCERA partition. No 
     python baremetal/card.py prepare [--payload diag2-full|diag2-readonly|fb-diag] [--image PATH]
     python baremetal/card.py restore
     python baremetal/card.py collect --media FOLDER    # decode photos/videos, compare, write the evidence ZIP
-    python baremetal/card.py prepare-part3 --profile R|L0|L1|L2 [--package ZIP|DIR]   # PR #12 part 3 profiles
+    python baremetal/card.py prepare-part3 --profile R|L0|L0-DEV|L1|L2 [--package ZIP|DIR]   # PR #12 part 3 profiles
     python baremetal/card.py approve-recovery [--package ZIP|DIR]    # PR #12 part 4: owner approves the RQ image
     python baremetal/card.py prepare-recovery [--package ZIP|DIR]    # PR #12 part 4: install the RQ image
     python baremetal/card.py approve-l0 [--package ZIP|DIR]          # owner approves the exact L0 package
@@ -79,16 +79,18 @@ TOOL_VERSION = 3
 DIAG_MANIFEST = HERE / 'diag' / 'manifest.json'
 PAYLOADS = ('diag2-full', 'diag2-readonly', 'fb-diag')
 # PR #12 part 3 experiment profiles (baremetal/recovery). Each needs an exact-hash owner approval (approvals.json).
-PART3_PROFILES = ('R', 'L0', 'L1', 'L2')
+PART3_PROFILES = ('R', 'L0', 'L0-DEV', 'L1', 'L2')
 PART3_APPROVALS = HERE / 'recovery' / 'approvals.json'
 PART3_PACKAGE = 'atm7039s-part3-profiles-NOT-FOR-PHYSICAL-EXECUTION.zip'
-PART3_FILES = {'R': ('uImage',), 'L0': CHECKED, 'L1': CHECKED, 'L2': CHECKED}
+PART3_FILES = dict.fromkeys(PART3_PROFILES, CHECKED)
+PART3_FILES['R'] = ('uImage',)
 # PR #12 part 4: the corrective recovery-only image is a separate package with its own inactive approval request.
 RQ_PACKAGE = 'atm7039s-recovery-qualification.zip'
 RQ_KIND = 'recovery-qualification'
 RQ_REQUEST = HERE / 'recovery' / 'approval-request-rq.json'
 L0_REQUEST = HERE / 'recovery' / 'approval-request-l0.json'
 L0_PART7_REQUEST = HERE / 'recovery' / 'approval-request-l0-part7.json'
+L0_DEV_REQUEST = HERE / 'recovery' / 'approval-request-l0-dev.json'
 
 
 class Stop(RuntimeError):
@@ -138,6 +140,14 @@ def known_diagnostics():
     for a in part3_approvals():
         if a.get('uImage'):
             out[a['uImage']] = f'part3-{a.get("profile")}'
+    # Both current L0 profiles share the recovery image. Identifying it for restore never authorizes installation.
+    for path, profile, candidate in ((L0_PART7_REQUEST, 'L0', 'diagnostic-only'),
+                                     (L0_DEV_REQUEST, 'L0-DEV', 'development-exit')):
+        try:
+            request = read_session_request(path, profile, candidate)
+            out[request['boot_files']['uImage']['sha256']] = 'part3-L0-recovery'
+        except (Stop, KeyError):
+            pass
     return out
 
 
@@ -176,11 +186,11 @@ def describe(found):
             f"  stage:     {found.get('stage')}")
 
 
-def confirm(found, ask=input):
+def confirm(found, ask=input, action="use this card"):
     letter = (found['boot_mount'] or '').rstrip(':\\/')
     print('The spare test card is:\n' + describe(found))
     shown = letter if len(letter) == 1 else found['boot_mount']
-    answer = ask(f"Type {shown} and press Enter to use this card (anything else cancels): ").strip().rstrip(':\\/')
+    answer = ask(f"Type {shown} and press Enter to {action} (anything else cancels): ").strip().rstrip(':\\/')
     if answer.lower() != shown.lower():
         raise Stop('Cancelled: the card was not confirmed. Nothing was changed.')
 
@@ -471,15 +481,49 @@ def approve_recovery(args, ask=input, today=None):
     return rec
 
 
-def l0_part7_request():
+def read_session_request(path, profile, candidate):
     try:
-        req = json.loads(L0_PART7_REQUEST.read_text(encoding='utf-8'))
+        req = json.loads(path.read_text(encoding='utf-8'))
     except (OSError, ValueError) as e:
-        raise Stop(f'No usable Part 7 L0 request: {e}') from e
-    if (req.get('status'), req.get('profile'), req.get('diagnostic_format'), req.get('candidate')) != (
-            'inactive', 'L0', 'l0-cp11-1', 'diagnostic-only'):
-        raise Stop('The exact Part 7 diagnostic candidate is not available for review.')
+        raise Stop(f'No usable {profile} experiment request: {e}') from e
+    if (req.get('status'), req.get('profile'), req.get('candidate')) != ('inactive', profile, candidate):
+        raise Stop(f'The exact {profile} candidate is not available for owner confirmation.')
     return req
+
+
+def l0_part7_request():
+    req = read_session_request(L0_PART7_REQUEST, 'L0', 'diagnostic-only')
+    if req.get('diagnostic_format') != 'l0-cp11-1':
+        raise Stop('The Part 7 request does not identify the expected diagnostic format.')
+    return req
+
+
+def verified_session_package(req, package):
+    """Check the downloaded archive against the request from the trusted repository checkout."""
+    profile = req['profile']
+    path = Path(package) if package else None
+    if not path or path.suffix.lower() != '.zip' or not path.is_file():
+        raise Stop(f'{profile} requires the original downloaded artifact ZIP via --package.')
+    if sha256_file(path) != req.get('artifact_zip_sha256'):
+        raise Stop(f'{profile} artifact ZIP SHA-256 does not match the reviewed download.')
+    try:
+        source, files, entry, man = load_part3_package(profile, path)
+        init = entry['init']
+        boot_files = {name: dict(size=len(data), sha256=hashlib.sha256(data).hexdigest())
+                      for name, data in files.items()}
+        consistent = (man['build_identity'] == req['package_build'] and
+                      man['repository']['revision'] == req['source_revision'] and
+                      man['recovery']['build_identity'] == entry['recovery_build'] == req['recovery_build'] and
+                      entry['kernel']['build_identity'] == req['kernel_build'] and
+                      init['identity'] == req['userspace_build'] and
+                      init.get('diagnostic_format') == req.get('diagnostic_format') and
+                      boot_files == req['boot_files'] and
+                      struct.unpack_from('<III', files['uImage'], 64 + 0x408) == (1, 2, 1))
+    except (OSError, ValueError, KeyError, TypeError, struct.error, zipfile.BadZipFile) as e:
+        raise Stop(f'{profile} reviewed artifact is unreadable or malformed: {e}') from e
+    if not consistent or (profile == 'L0-DEV' and (entry.get('stage_profile') != 'L0' or init.get('objects') != {})):
+        raise Stop(f'{profile} package, profile or build identity does not match the exact reviewed artifact.')
+    return source, files, entry, man
 
 
 def approve_l0(args, ask=input, today=None):
@@ -499,23 +543,17 @@ def approve_l0(args, ask=input, today=None):
         raise Stop('The L0 request is not available for owner review')
     _step(2, 4, 'checking the downloaded package against the L0 request ...')
     if part7:
-        path = Path(args.package) if args.package else None
-        if not path or path.suffix.lower() != '.zip' or not path.is_file():
-            raise Stop('Part 7 requires the original downloaded artifact ZIP via --package.')
-        if sha256_file(path) != req.get('artifact_zip_sha256'):
-            raise Stop('Part 7 artifact ZIP SHA-256 does not match the reviewed download.')
-    _, files, profile, man = load_part3_package('L0', args.package)
-    if part7 and (profile.get('init', {}).get('identity'), profile.get('kernel', {}).get('build_identity'),
-                  profile.get('init', {}).get('diagnostic_format')) != (
-                      req.get('userspace_build'), req.get('kernel_build'), req.get('diagnostic_format')):
-        raise Stop('Part 7 userspace, kernel or diagnostic format identity mismatch.')
+        _, files, _, _ = verified_session_package(req, args.package)
+    else:
+        _, files, _, man = load_part3_package('L0', args.package)
+        if (man.get('build_identity') != req.get('package_build') or
+                man.get('recovery', {}).get('build_identity') != req.get('recovery_build') or
+                man.get('repository', {}).get('revision') != req.get('source_revision') or
+                struct.unpack_from('<III', files['uImage'], 64 + 0x408) != (1, 2, 1)):
+            raise Stop('The downloaded package is not the exact reviewed L0 artifact. Nothing was changed.')
     boot_files = {name: dict(size=len(data), sha256=hashlib.sha256(data).hexdigest())
                   for name, data in files.items()}
-    if (man.get('build_identity') != req.get('package_build') or
-            man.get('recovery', {}).get('build_identity') != req.get('recovery_build') or
-            man.get('repository', {}).get('revision') != req.get('source_revision') or
-            boot_files != req.get('boot_files') or
-            struct.unpack_from('<III', files['uImage'], 64 + 0x408) != (1, 2, 1)):
+    if boot_files != req.get('boot_files'):
         raise Stop('The downloaded package is not the exact reviewed L0 artifact. Nothing was changed.')
     if part3_approval('L0', files):
         print('This exact L0 artifact is already approved on this computer.')
@@ -529,8 +567,10 @@ def approve_l0(args, ask=input, today=None):
         print(f'Artifact ZIP SHA-256: {req["artifact_zip_sha256"]}')
     for limitation in req['limitations']:
         print(f'  {limitation}')
-    code = ('APPROVE L0 PART7 ' if part7 else 'APPROVE L0 ') + boot_files['ramdisk.img']['sha256'][:8]
-    if ask(f'Type {code} to approve, or press Enter to cancel: ').strip() != code:
+    code = 'APPROVE L0 ' + boot_files['ramdisk.img']['sha256'][:8]
+    answer = (ask('Approve this bounded Part 7 experiment? [y/N] ').strip().lower() if part7 else
+              ask(f'Type {code} to approve, or press Enter to cancel: ').strip())
+    if answer != ('y' if part7 else code):
         raise Stop('Not approved. Nothing was changed.')
     _step(4, 4, 'recording local L0 approval ...')
     doc = json.loads(PART3_APPROVALS.read_text(encoding='utf-8'))
@@ -560,11 +600,23 @@ def prepare_part3(args, ask=input, inventory=None, raw=None, kind='part3'):
     total = 9
     profile = 'R' if kind == RQ_KIND else args.profile
     if profile not in PART3_PROFILES:
-        profile = ask('Profile to install (R, L0, L1 or L2): ').strip().upper()
+        profile = ask(f'Profile to install ({", ".join(PART3_PROFILES)}): ').strip().upper()
         if profile not in PART3_PROFILES:
             raise Stop('No valid profile chosen. Nothing was changed.')
     _step(1, total, f'verifying the Part 3 package for profile {profile} ...')
-    source, files, entry, man = load_part3_package(profile, getattr(args, 'package', None), kind=kind)
+    session = None
+    if getattr(args, 'part7', False) is True:
+        if profile != 'L0' or kind == RQ_KIND:
+            raise Stop('--part7 requires profile L0.')
+        session = l0_part7_request()
+    elif profile == 'L0-DEV':
+        session = read_session_request(L0_DEV_REQUEST, profile, 'development-exit')
+    if session:
+        if args.skip_raw_check:
+            raise Stop('This session requires the read-only boot-region check.')
+        source, files, entry, man = verified_session_package(session, args.package)
+    else:
+        source, files, entry, man = load_part3_package(profile, getattr(args, 'package', None), kind=kind)
     if kind != RQ_KIND and profile == 'R':
         print('  NOTE: this is the Part 3 profile R image. The corrective recovery qualification image is option 7.')
     print(f'  package {source}\n  build {man["build_identity"]}, recovery {man["recovery"]["build_identity"]}, '
@@ -572,7 +624,7 @@ def prepare_part3(args, ask=input, inventory=None, raw=None, kind='part3'):
     print(f'  profile {profile}: {entry.get("name")}\n  purpose: {entry.get("purpose")}')
     for name, data in files.items():
         print(f'  {name:12} {len(data):>9} bytes  {hashlib.sha256(data).hexdigest()}')
-    _step(2, total, 'checking the owner approval of this exact build ...')
+    _step(2, total, 'checking the reviewed session or exact-build approval ...')
     if kind == RQ_KIND:
         # Only the image named by the CURRENT approval request can be installed with option 7: an approval entry
         # left on this computer for an earlier recovery image (e.g. r3-4fab1e8c876d1) never satisfies a newer request.
@@ -583,15 +635,16 @@ def prepare_part3(args, ask=input, inventory=None, raw=None, kind='part3'):
                        f'NOT the image named in the current approval request (recovery build {req["recovery_build"]}, '
                        f'uImage {req["uImage"][:16]}...). Download the artifact of the matching GitHub Actions run. '
                        'Nothing was changed.')
-    approval = part3_approval(profile, files)
-    if approval is None:
+    approval = None if session else part3_approval(profile, files)
+    if not session and approval is None:
         raise Stop(f'Profile {profile} with these exact file hashes is NOT APPROVED for physical execution '
-                   f'(baremetal/recovery/approvals.json). Part 3 approves nothing; Part 4 adds one entry per approved '
-                   'profile and build. Nothing was changed.')
-    print(f'  approved: {approval.get("experiment")} by {approval.get("approved_by")} on {approval.get("date")}')
+                   '(baremetal/recovery/approvals.json). Nothing was changed.')
+    if approval:
+        print(f'  approved: {approval.get("experiment")} by {approval.get("approved_by")} on {approval.get("date")}')
     _step(3, total, 'finding the spare card ...')
     found = identify(inventory)
-    confirm(found, ask)
+    if not session:
+        confirm(found, ask)
     boot = Path(found['boot_mount'])
     _step(4, total, 'checking the boot files against the Koriki v1.0 catalogue ...')
     rows = check_boot_files(boot, 'original')
@@ -630,6 +683,27 @@ def prepare_part3(args, ask=input, inventory=None, raw=None, kind='part3'):
                 raise Stop(f'the backup copy of {name} did not verify; nothing was written to the card')
             os.replace(tmp, backup)
         record['backups'][name] = str(backup)
+    if session:
+        print(f'\nReviewed archive and original backups verified.\n'
+              f'Experiment {session["experiment"]}\nProcedure {session["procedure"]}\n'
+              f'Source {session["source_revision"]}, init {session["userspace_build"]}, '
+              f'kernel {session["kernel_build"]}')
+        for limitation in session['limitations']:
+            print(f'  {limitation}')
+        confirm(found, ask, action='install this profile on the spare card and accept this test session')
+        current = identify(inventory)
+        if (current['boot_mount'], current['card']) != (found['boot_mount'], found['card']):
+            raise Stop('The target card changed during confirmation. Nothing was written to the card.')
+        record['approval'] = dict(
+            profile=profile, experiment=session['experiment'], procedure=session['procedure'],
+            approved_by='owner', confirmed_at=datetime.datetime.now().astimezone().isoformat(timespec='seconds'),
+            artifact_zip_sha256=session['artifact_zip_sha256'], source_revision=session['source_revision'],
+            package_build=session['package_build'], recovery_build=session['recovery_build'],
+            kernel_build=session['kernel_build'], userspace_build=session['userspace_build'],
+            **record['files'])
+        # Keep the local decision and exact intended files even if a write or the final verification fails.
+        record.update(result='authorized: installation pending')
+        write_log('session-confirmation', record)
     _step(8, total, 'writing and verifying the profile files on the card ...')
     after = {}
     for i, (name, data) in enumerate(files.items(), 1):
@@ -638,9 +712,10 @@ def prepare_part3(args, ask=input, inventory=None, raw=None, kind='part3'):
     record.update(card_files_after=after, result=f'prepared: profile {profile}')
     _step(9, total, 'writing the preparation log ...')
     path, digest = write_log('prepare', record)
+    guide = 'baremetal/recovery/PHYSICAL-TEST-GUIDE.md' if kind == RQ_KIND else 'baremetal/recovery/README.md'
     print(f'\nDONE. Profile {profile} is installed on the spare card ({", ".join(files)} replaced, originals backed up '
           f'in {backup_dir}).\nPreparation log: {path}\nLog SHA-256: {digest}\nFollow '
-          f'{"baremetal/recovery/PHYSICAL-TEST-GUIDE.md" if kind == RQ_KIND else "baremetal/recovery/README.md"} for '
+          f'{session["procedure"] if session else guide} for '
           'the experiment. Eject the card before taking it out.')
     return record
 
@@ -731,6 +806,9 @@ def collect(args, ask=input):
     """Decode the operator's photos/videos, compare with the expectation and write one evidence ZIP."""
     sys.path.insert(0, str(HERE / 'diag'))
     request = l0_part7_request() if getattr(args, 'part7', False) is True else None
+    dev = getattr(args, 'profile', None) == 'L0-DEV'
+    if dev:
+        request = read_session_request(L0_DEV_REQUEST, 'L0-DEV', 'development-exit')
     media = Path(args.media) if args.media else Path.home() / 'Downloads' / 'ATM7039S-diag2-media'
     if not media.is_dir():
         raise Stop(f'Put the photos and videos of the handheld screen in {media} (create the folder), then run '
@@ -741,15 +819,20 @@ def collect(args, ask=input):
     work.mkdir(parents=True, exist_ok=False)
     report = dict(kind='collect', tool='baremetal/card.py', tool_version=TOOL_VERSION,
                   time=datetime.datetime.now().astimezone().isoformat(timespec='seconds'))
-    try:
-        import decode_capture
-        best, dec = decode_capture.decode([media], progress=True)
-        verified = dec.pop('_verified', [])
-        if request is not None:
-            best = decode_capture.select_l0(verified, request)
-    except ImportError as e:
-        raise Stop(f'The decoder needs OpenCV and zxing-cpp ({e}). Start the tool with ATM7039S-BareMetal.cmd, '
-                   'which installs them into a private folder, or: pip install -r requirements-baremetal-host.txt')
+    if request is not None:
+        report.update(profile=request['profile'], experiment=request['experiment'], package_build=request['package_build'])
+    if dev:
+        best, dec = None, {'status': 'NOT APPLICABLE', 'reason': 'L0-DEV has no QR export'}
+    else:
+        try:
+            import decode_capture
+            best, dec = decode_capture.decode([media], progress=True)
+            verified = dec.pop('_verified', [])
+            if request is not None:
+                best = decode_capture.select_l0(verified, request)
+        except ImportError as e:
+            raise Stop(f'The decoder needs OpenCV and zxing-cpp ({e}). Start the tool with ATM7039S-BareMetal.cmd, '
+                       'which installs them into a private folder, or: pip install -r requirements-baremetal-host.txt')
     report['decode'] = dec
     kind = decode_capture.payload_kind(best[0]) if best else None
     if best and best[1]['checkpoint'] == 'l0-shutdown':
@@ -787,7 +870,7 @@ def collect(args, ask=input):
             report['comparison_counts'] = cmp['counts']
         print(f"Capture recovered and verified: id {parsed['capture_id']}, checkpoint {entry['checkpoint']}, "
               f"{len(parsed['records'])} records.")
-    else:
+    elif not dev:
         print('No complete capture with the required identity could be verified. The ZIP still records what was '
               'seen (decode-report.json lists missing frames and observed identities).')
     (work / 'decode-report.json').write_text(json.dumps(dec, indent=1) + '\n', encoding='utf-8')
@@ -799,7 +882,7 @@ def collect(args, ask=input):
     print('Packaging verified evidence ZIP...', flush=True)
     zdir = Path(args.zip_dir) if args.zip_dir else Path.home() / 'Downloads'
     zdir.mkdir(parents=True, exist_ok=True)
-    label = ('L0-part7' if request is not None or kind == 'l0-shutdown' else
+    label = ('L0-DEV' if dev else 'L0-part7' if request is not None or kind == 'l0-shutdown' else
              'part3' if kind in ('record', 'linux-export') else 'diag2')
     zpath = zdir / f'ATM7039S-{label}-results-{stamp}.zip'
     logs = sorted(DATA.glob('prepare-*.json'))[-1:] + sorted(DATA.glob('restore-*.json'))[-1:]
@@ -832,7 +915,7 @@ def menu(ask=input, out=print):
           '  2  Restore the spare card (put the original uImage back, then re-check the boot region)\n'
           '  3  Check the spare card\n'
           '  4  Decode the photos/videos and build the results ZIP (diag-2 and Part 3)\n'
-          '  5  Prepare a PR #12 part 3 experiment profile (R, L0, L1, L2; owner approval of the exact build required)\n'
+          '  5  Prepare a PR #12 part 3 experiment profile (R, L0, L0-DEV, L1, L2; exact build required)\n'
           '  6  Approve the corrective recovery qualification image (owner only; exact SHA-256; profile R only)\n'
           '  7  Prepare the spare card with the corrective recovery qualification image (after option 6)\n')
     return {'1': 'prepare', '2': 'restore', '3': 'check', '4': 'collect', '5': 'prepare-part3',
@@ -843,8 +926,8 @@ def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     p.add_argument('command', nargs='?', choices=('prepare', 'restore', 'check', 'collect', 'prepare-part3',
                                                   'approve-recovery', 'prepare-recovery', 'approve-l0'))
-    p.add_argument('--part7', action='store_true', help='approve-l0 or collect: select the exact Part 7 L0 request')
-    p.add_argument('--profile', choices=PART3_PROFILES, help='prepare-part3: R, L0, L1 or L2')
+    p.add_argument('--part7', action='store_true', help='prepare-part3, approve-l0 or collect: select the exact Part 7 L0 request')
+    p.add_argument('--profile', choices=PART3_PROFILES, help='prepare-part3 profile, or collect --profile L0-DEV')
     p.add_argument('--package', help='prepare-part3/approve-l0/approve-recovery/prepare-recovery: the artifact zip or build directory')
     p.add_argument('--payload', choices=PAYLOADS, default='diag2-full',
                    help='prepare: which reviewed image to install (default diag2-full)')
@@ -863,8 +946,10 @@ def main(argv=None):
         print(choice or '')
         return 0
     command = a.command or menu()
-    if a.part7 and command not in ('approve-l0', 'collect'):
-        p.error('--part7 is available with approve-l0 or collect')
+    if a.part7 and command not in ('prepare-part3', 'approve-l0', 'collect'):
+        p.error('--part7 is available with prepare-part3, approve-l0 or collect')
+    if command == 'collect' and a.profile is not None and (a.profile != 'L0-DEV' or a.part7):
+        p.error('select either --profile L0-DEV or --part7 for collection')
     try:
         if command == 'prepare':
             prepare(a)
