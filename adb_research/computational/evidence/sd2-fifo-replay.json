@@ -1,0 +1,311 @@
+{
+  "release": "koriki-v1.0",
+  "scenario": "sd2-reference",
+  "checkpoint": "command-loop-entry",
+  "checkpoint_sha256": "8f0259c6f8fe0e15258a4aac5f1f807b0b6376fdc6a75826ba64f614690de716",
+  "observer_scope": "Original U-Boot MMIO instructions through checkpoint I with modeled devices and card",
+  "observed_cpu_reads_of_sd2_dat": 0,
+  "observed_cpu_writes_of_sd2_dat": 0,
+  "sd2_modeled_dma_completions": 16,
+  "witness": {
+    "first_data": {
+      "opcode": 51,
+      "controller_and_dma_setup": [
+        {
+          "pc": "0x050244e8",
+          "address": "0xb0238000",
+          "width": 4,
+          "value": "0x000004c0"
+        },
+        {
+          "pc": "0x05024500",
+          "address": "0xb0238030",
+          "width": 4,
+          "value": "0x00000001"
+        },
+        {
+          "pc": "0x050244f4",
+          "address": "0xb023802c",
+          "width": 4,
+          "value": "0x00000008"
+        },
+        {
+          "pc": "0x05024518",
+          "address": "0xb0238034",
+          "width": 4,
+          "value": "0x00000008"
+        },
+        {
+          "pc": "0x050244ac",
+          "address": "0xb0238010",
+          "width": 4,
+          "value": "0x00000000"
+        },
+        {
+          "pc": "0x050244bc",
+          "address": "0xb023800c",
+          "width": 4,
+          "value": "0x00000033"
+        },
+        {
+          "pc": "0x050245b8",
+          "address": "0xb0260100",
+          "width": 4,
+          "value": "0x00080804"
+        },
+        {
+          "pc": "0x050245c4",
+          "address": "0xb0260104",
+          "width": 4,
+          "value": "0xb0238028"
+        },
+        {
+          "pc": "0x050245e4",
+          "address": "0xb0260108",
+          "width": 4,
+          "value": "0x0debe5c0"
+        },
+        {
+          "pc": "0x05024718",
+          "address": "0xb026010c",
+          "width": 4,
+          "value": "0x00000001"
+        },
+        {
+          "pc": "0x05024724",
+          "address": "0xb0260110",
+          "width": 4,
+          "value": "0x00000008"
+        },
+        {
+          "pc": "0x0502473c",
+          "address": "0xb0260124",
+          "width": 4,
+          "value": "0x00000001"
+        }
+      ],
+      "transfer_start": {
+        "pc": "0x0502474c",
+        "address": "0xb0238004",
+        "width": 4,
+        "value": "0xe4ff00c4"
+      }
+    },
+    "first_cmd17": {
+      "opcode": 17,
+      "controller_and_dma_setup": [
+        {
+          "pc": "0x050244e8",
+          "address": "0xb0238000",
+          "width": 4,
+          "value": "0x000004c1"
+        },
+        {
+          "pc": "0x05024500",
+          "address": "0xb0238030",
+          "width": 4,
+          "value": "0x00000001"
+        },
+        {
+          "pc": "0x050244f4",
+          "address": "0xb023802c",
+          "width": 4,
+          "value": "0x00000200"
+        },
+        {
+          "pc": "0x0502451c",
+          "address": "0xb0238034",
+          "width": 4,
+          "value": "0x00000200"
+        },
+        {
+          "pc": "0x050244ac",
+          "address": "0xb0238010",
+          "width": 4,
+          "value": "0x00000000"
+        },
+        {
+          "pc": "0x050244bc",
+          "address": "0xb023800c",
+          "width": 4,
+          "value": "0x00000011"
+        },
+        {
+          "pc": "0x050245b8",
+          "address": "0xb0260100",
+          "width": 4,
+          "value": "0x00080804"
+        },
+        {
+          "pc": "0x050245c4",
+          "address": "0xb0260104",
+          "width": 4,
+          "value": "0xb0238028"
+        },
+        {
+          "pc": "0x050245e4",
+          "address": "0xb0260108",
+          "width": 4,
+          "value": "0x0debe280"
+        },
+        {
+          "pc": "0x05024718",
+          "address": "0xb026010c",
+          "width": 4,
+          "value": "0x00000001"
+        },
+        {
+          "pc": "0x05024724",
+          "address": "0xb0260110",
+          "width": 4,
+          "value": "0x00000200"
+        },
+        {
+          "pc": "0x0502473c",
+          "address": "0xb0260124",
+          "width": 4,
+          "value": "0x00000001"
+        }
+      ],
+      "transfer_start": {
+        "pc": "0x0502474c",
+        "address": "0xb0238004",
+        "width": 4,
+        "value": "0xe48800c4"
+      }
+    },
+    "first_cmd18": {
+      "opcode": 18,
+      "controller_and_dma_setup": [
+        {
+          "pc": "0x050244e8",
+          "address": "0xb0238000",
+          "width": 4,
+          "value": "0x000004c1"
+        },
+        {
+          "pc": "0x05024500",
+          "address": "0xb0238030",
+          "width": 4,
+          "value": "0x00000100"
+        },
+        {
+          "pc": "0x050244f4",
+          "address": "0xb023802c",
+          "width": 4,
+          "value": "0x00000200"
+        },
+        {
+          "pc": "0x0502451c",
+          "address": "0xb0238034",
+          "width": 4,
+          "value": "0x00000200"
+        },
+        {
+          "pc": "0x050244ac",
+          "address": "0xb0238010",
+          "width": 4,
+          "value": "0x00000028"
+        },
+        {
+          "pc": "0x050244bc",
+          "address": "0xb023800c",
+          "width": 4,
+          "value": "0x00000012"
+        },
+        {
+          "pc": "0x050245b8",
+          "address": "0xb0260100",
+          "width": 4,
+          "value": "0x00080804"
+        },
+        {
+          "pc": "0x050245c4",
+          "address": "0xb0260104",
+          "width": 4,
+          "value": "0xb0238028"
+        },
+        {
+          "pc": "0x050245e4",
+          "address": "0xb0260108",
+          "width": 4,
+          "value": "0x0de7ea80"
+        },
+        {
+          "pc": "0x05024718",
+          "address": "0xb026010c",
+          "width": 4,
+          "value": "0x00000100"
+        },
+        {
+          "pc": "0x05024724",
+          "address": "0xb0260110",
+          "width": 4,
+          "value": "0x00000200"
+        },
+        {
+          "pc": "0x0502473c",
+          "address": "0xb0260124",
+          "width": 4,
+          "value": "0x00000001"
+        }
+      ],
+      "transfer_start": {
+        "pc": "0x0502474c",
+        "address": "0xb0238004",
+        "width": 4,
+        "value": "0xe48800c4"
+      }
+    }
+  },
+  "sector_reference": {
+    "lba": 16384,
+    "size": 512,
+    "sha256": "b7128cd7c4d23ecd10356e0343305baf4834792b6b5d382736dda48ae7cc447a",
+    "negative_controls": {
+      "next_lba": {
+        "sha256": "083352adb415f9ef67e6e3547a50b7b669da12e028534e8e630b3a951123fb3b",
+        "first_difference": {
+          "offset": 0,
+          "expected": 235,
+          "actual": 82
+        }
+      },
+      "bytes_reversed_in_each_word": {
+        "sha256": "af878d58808f927ea5eb30cf6bc1d4630c1f0fd30ef37d41ad367c1951305aab",
+        "first_difference": {
+          "offset": 0,
+          "expected": 235,
+          "actual": 109
+        }
+      }
+    }
+  },
+  "model_controls": {
+    "bsel_set_dma_started": {
+      "result": "completed",
+      "dma_commits": [
+        [
+          32768,
+          "110009dcee21620b166f3abfecb5eff7a873be729d1c2d53822e7acc5f34eb9b"
+        ]
+      ],
+      "cpu_dat_read": "SD host register read before any write"
+    },
+    "bsel_clear_dma_started": {
+      "result": "completed",
+      "dma_commits": [
+        [
+          32768,
+          "110009dcee21620b166f3abfecb5eff7a873be729d1c2d53822e7acc5f34eb9b"
+        ]
+      ],
+      "cpu_dat_read": "SD host register read before any write"
+    },
+    "bsel_clear_dma_absent": {
+      "result": "SD data transfer without a started DMA channel",
+      "dma_commits": [],
+      "cpu_dat_read": "SD host register read before any write"
+    }
+  }
+}

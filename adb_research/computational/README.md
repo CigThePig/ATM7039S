@@ -16,4 +16,6 @@ Use a proof when a specific invariant is worth quantifying over every input and 
 
 [The graphical follow-on](dpad-graphical.md) checks the exact packaged renderer through real evdev and framebuffer pixels, including overlap and a partial release.
 
+[The SD2 FIFO study](sd2-cpu-fifo.md) compares a documented AHB option with original U-Boot DMA writes and uses a negative control to expose the emulator’s transport limit.
+
 For future cases, record the question, expected result and source, substituted layers, smallest discriminating check, first difference, and the decision and remaining unknowns. Reuse the existing replay and evidence ledgers when appropriate. For example, a shutdown trace can compare alternative explanations up to the first observable divergence before asking the owner for another power cycle.
