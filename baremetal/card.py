@@ -75,7 +75,7 @@ CATALOGUE = ROOT / 'evidence/firmware/koriki-v1.0.json'
 # Boot files the stock U-Boot reads on this path (uEnv.txt -> uImage, ramdisk.img, kernel.dtb; boot.scr absent).
 CHECKED = ('uImage', 'ramdisk.img', 'kernel.dtb', 'uEnv.txt')
 SFVD_OFFSET = 0x202A00
-TOOL_VERSION = 3
+TOOL_VERSION = 4
 DIAG_MANIFEST = HERE / 'diag' / 'manifest.json'
 PAYLOADS = ('diag2-full', 'diag2-readonly', 'fb-diag')
 # PR #12 part 3 experiment profiles (baremetal/recovery). Each needs an exact-hash owner approval (approvals.json).
@@ -826,7 +826,17 @@ def collect(args, ask=input):
     else:
         try:
             import decode_capture
-            best, dec = decode_capture.decode([media], progress=True)
+            def save_part7_frame(frame, raw):
+                if decode_capture.checkpoint_name(frame['checkpoint']) == 'l0-shutdown':
+                    folder = work / 'raw-qr-frames'
+                    folder.mkdir(exist_ok=True)
+                    digest = hashlib.sha256(raw).hexdigest()
+                    path = folder / f"{frame['capture_id']:08x}-{frame['index']:04d}-{digest}.bin"
+                    if not path.exists():
+                        path.write_bytes(raw)
+
+            best, dec = decode_capture.decode([media], progress=True,
+                                              **({'frame_sink': save_part7_frame} if request else {}))
             verified = dec.pop('_verified', [])
             if request is not None:
                 best = decode_capture.select_l0(verified, request)
@@ -885,7 +895,37 @@ def collect(args, ask=input):
     label = ('L0-DEV' if dev else 'L0-part7' if request is not None or kind == 'l0-shutdown' else
              'part3' if kind in ('record', 'linux-export') else 'diag2')
     zpath = zdir / f'ATM7039S-{label}-results-{stamp}.zip'
-    logs = sorted(DATA.glob('prepare-*.json'))[-1:] + sorted(DATA.glob('restore-*.json'))[-1:]
+    preparations = sorted(DATA.glob('prepare-*.json'))
+    restorations = sorted(DATA.glob('restore-*.json'))
+    logs = preparations[-1:] + restorations[-1:]
+    if request is not None:
+        # An unrelated later run must not be packaged as evidence for the requested session.
+        def read_record(path):
+            try:
+                return json.loads(path.read_text(encoding='utf-8'))
+            except (OSError, ValueError):
+                return {}
+
+        preparation = None
+        installation = {}
+        next_prepare = None
+        for path in reversed(preparations):
+            entry = read_record(path)
+            approval = entry.get('approval') or {}
+            if (approval.get('experiment'), entry.get('build_identity'), entry.get('files')) == (
+                    request['experiment'], request['package_build'],
+                    {name: row['sha256'] for name, row in request['boot_files'].items()}):
+                preparation, installation = path, entry
+                break
+            if str(entry.get('result', '')).startswith('prepared:'):
+                next_prepare = path
+        following = next((path for path in restorations
+                          if preparation and path.name[8:] >= preparation.name[8:] and
+                          (not next_prepare or path.name[8:] < next_prepare.name[8:]) and
+                          read_record(path).get('card') == installation.get('card')), None)
+        logs = [path for path in (preparation, following) if path is not None]
+        report['installation_log_found'] = preparation is not None
+        report['post_session_restore_log_found'] = following is not None
     with zipfile.ZipFile(zpath, 'w', zipfile.ZIP_DEFLATED) as z:
         for f in logs:
             z.writestr(f'logs/{f.name}', _sanitize(f.read_text(encoding='utf-8')))

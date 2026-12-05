@@ -14,6 +14,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'baremetal'))
 sys.path.insert(0, str(ROOT / 'tools'))
+sys.path.insert(0, str(ROOT / 'baremetal' / 'diag'))
 import card  # noqa: E402
 import legacy_uimage  # noqa: E402
 
@@ -251,6 +252,47 @@ class Part3OperatorTool(unittest.TestCase):
             with self.assertRaisesRegex(card.Stop, 'target card changed'):
                 card.prepare_part3(args, ask=lambda _: str(self.boot), raw=b'')
         self.assertEqual(self.card_files(), original)
+
+    def test_part7_collection_keeps_partial_frames_and_excludes_other_sessions(self):
+        import decode_capture
+
+        _, req, _, _ = self.session_fixture('L0')
+        media = self.tmp / 'media'
+        media.mkdir()
+        (media / 'observation.txt').write_text('Linux PASS; diagnostic PARTIAL')
+        card.DATA.mkdir()
+        first = card.DATA / 'prepare-20261204-120000.json'
+        first.write_text(json.dumps({
+            'build_identity': req['package_build'], 'card': {'id': 'spare'},
+            'approval': {'experiment': req['experiment']},
+            'files': {name: row['sha256'] for name, row in req['boot_files'].items()},
+            'result': 'prepared: profile L0',
+        }))
+        restore = card.DATA / 'restore-20261204-120100.json'
+        restore.write_text(json.dumps({'card': {'id': 'spare'}, 'result': 'restored'}))
+        (card.DATA / 'prepare-20261204-130000.json').write_text(json.dumps({'result': 'prepared: other'}))
+        (card.DATA / 'restore-20261204-130100.json').write_text(json.dumps({'card': {'id': 'other'}}))
+
+        def decode(paths, progress, frame_sink):
+            self.assertEqual(paths, [media])
+            self.assertTrue(progress)
+            frame = dict(checkpoint=4, index=1, capture_id=0xa7)
+            frame_sink(frame, b'crc-checked symbol bytes')
+            frame_sink(frame, b'crc-checked symbol bytes')
+            return None, {'attempts': [{'missing': [0]}], '_verified': []}
+
+        args = self.args(part7=True, media=str(media), zip_dir=str(self.tmp), include_media=False)
+        with mock.patch.object(decode_capture, 'decode', decode):
+            package = card.collect(args)
+        with zipfile.ZipFile(package) as z:
+            names = z.namelist()
+            self.assertEqual(sorted(n for n in names if n.startswith('logs/')),
+                             [f'logs/{first.name}', f'logs/{restore.name}'])
+            frames = [n for n in names if n.startswith('raw-qr-frames/')]
+            self.assertEqual(len(frames), 1)
+            self.assertEqual(z.read(frames[0]), b'crc-checked symbol bytes')
+            self.assertNotIn('decoded/export.bin', names)
+            self.assertEqual(json.loads(z.read('decode-report.json'))['attempts'], [{'missing': [0]}])
 
     def test_menu_offers_part3(self):
         self.assertEqual(card.menu(ask=lambda p: '5', out=lambda t: None), 'prepare-part3')

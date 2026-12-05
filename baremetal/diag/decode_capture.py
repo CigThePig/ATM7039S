@@ -106,7 +106,7 @@ def progress_line(state, scanned, unique, elapsed):
             f'{elapsed:.0f}s elapsed | QR: {groups or "searching"}')
 
 
-def decode(paths, video_step=3, progress=False):
+def decode(paths, video_step=3, progress=False, frame_sink=None):
     if video_step < 1:
         raise ValueError('video_step must be positive')
     seen, rejected, symbols = [], 0, 0
@@ -125,6 +125,8 @@ def decode(paths, video_step=3, progress=False):
             except cf.FormatError:
                 rejected += 1
                 continue
+            if frame_sink is not None:
+                frame_sink(fr, raw)
             fr['source'] = name
             seen.append(fr)
             if progress:
