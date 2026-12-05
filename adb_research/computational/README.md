@@ -14,4 +14,6 @@ Use a proof when a specific invariant is worth quantifying over every input and 
 
 [The D-pad demonstration](dpad.md) shows how an independent Koriki mapping and one real ARM input wait exposed a blocker. [PR #12](https://github.com/CigThePig/ATM7039S/pull/12) carries the implementation and the owner trial.
 
+[The graphical follow-on](dpad-graphical.md) checks the exact packaged renderer through real evdev and framebuffer pixels, including overlap and a partial release.
+
 For future cases, record the question, expected result and source, substituted layers, smallest discriminating check, first difference, and the decision and remaining unknowns. Reuse the existing replay and evidence ledgers when appropriate. For example, a shutdown trace can compare alternative explanations up to the first observable divergence before asking the owner for another power cycle.
