@@ -115,11 +115,15 @@ PATCH_SHA256 = "1e780c12e7f8b6d7c80f87eb46b322c89d6f3be6b7fd31a54a7fcb3573ac737b
 CONTENTS = ROOT / "linux/initramfs/part3/contents.json"
 BASE_TREE = ROOT / "linux/part3/dts/atm7039s-rg35xx-l0.dts"
 PROFILE = "L0-INPUT"
+GRAPHICAL_PROFILE = "L0-INPUT-GFX"
+SCREEN_FONT = ROOT / "baremetal/diag/third_party/font8x8/font8x8_basic.h"
 
 
-def build_init(binary, linux, kbuild, identity=None, source=HERE / "init.c"):
+def build_init(binary, linux, kbuild, identity=None, source=HERE / "init.c", graphical=False):
     cflags = lb.load_lock()["init_cflags"]
     defines = [f'-DATM_BUILD_ID="{identity}"'] if identity is not None else []
+    if graphical:
+        defines.append("-DATM_GRAPHICAL")
     subprocess.run(["clang", *cflags, *defines,
                     "-isystem", linux / "tools/include/nolibc",
                     "-isystem", kbuild / "usr/include",
@@ -150,8 +154,9 @@ def compile_kernel(linux, kbuild, jobs, env):
     require(not lb.count_warnings(log), f"Kernel build emitted warnings. See {log}")
 
 
-def assemble(out, linux, kernel, cfg):
-    boot = out / PROFILE / "boot"
+def assemble(out, linux, kernel, cfg, graphical=False):
+    profile = GRAPHICAL_PROFILE if graphical else PROFILE
+    boot = out / profile / "boot"
     boot.mkdir(parents=True)
     zimage = (kernel / "arch/arm/boot/zImage").read_bytes()
     baseline_dtb, _ = compile_tree(BASE_TREE, out / "baseline.dtb")
@@ -162,13 +167,15 @@ def assemble(out, linux, kernel, cfg):
     source_files = [*lb.IDENTITY_INPUTS, *sorted(HERE.glob("*.py")), *sorted(HERE.glob("*.c")),
                     *sorted(HERE.rglob("*.h")), PATCH, CONTENTS, BASE_TREE, HERE / "access-contract.json",
                     HERE / "l0-input.config", HERE / "atm7039s-rg35xx-l0-input.dts"]
+    if graphical:
+        source_files.append(SCREEN_FONT)
     sources = {part3_build.rel(path): part3_build.fsha(path) for path in source_files}
     lock = lb.load_lock()
     config_sha = part3_build.fsha(kernel / ".config")
     kid = part3_build.short_id("li-", dict(source=lock["sources"]["linux"]["commit"], config=config_sha,
                                          patch=PATCH_SHA256, zimage=lb.sha256(zimage)))
-    init_id = part3_build.short_id("ii-", dict(kernel=kid, inputs=sources, dtb=lb.sha256(dtb)))
-    init = build_init(out / "init", linux, kernel, init_id)
+    init_id = part3_build.short_id("ig-" if graphical else "ii-", dict(kernel=kid, inputs=sources, dtb=lb.sha256(dtb)))
+    init = build_init(out / "init", linux, kernel, init_id, graphical=graphical)
     require(b"/dev/mem" not in init, "Input init contains a direct register path")
     contents = load(CONTENTS)
     _, gzip = initramfs.build(contents, {"/init": init})
@@ -186,7 +193,7 @@ def assemble(out, linux, kernel, cfg):
     stages, _ = recovery.build_stage(stage_dir, ("L0",))
     stage = stages["L0"]
     image, plan = recovery.compose("L0", (stage_dir / "rcv-L0.bin").read_bytes(), stage, zimage, kid,
-                                   name="ATM7039S part3 L0-INPUT")
+                                   name=f"ATM7039S part3 {profile}")
     measurements = linux_artifacts.decompressor_measurements(kernel / "arch/arm/boot/compressed/vmlinux")
     bounds = part3_build.composite_layout(plan, linux_memory_layout.zimage_info(zimage), measurements,
                                           len(gzip), len(dtb) + part3_build.DTB_WINDOW, False)
@@ -196,8 +203,8 @@ def assemble(out, linux, kernel, cfg):
     boot_files = {name: dict(size=(boot / name).stat().st_size, sha256=part3_build.fsha(boot / name))
                   for name in part3_build.BOOT_FILES}
     revision = lb.git(ROOT, "rev-parse", "HEAD")
-    identity = part3_build.short_id("p3-input-", dict(files=boot_files, init=init_id, kernel=kid))
-    entry = dict(id=PROFILE, built=True, name="L0-INPUT D-pad diagnostic",
+    identity = part3_build.short_id("p3-input-gfx-" if graphical else "p3-input-", dict(files=boot_files, init=init_id, kernel=kid))
+    entry = dict(id=profile, built=True, name=f"{profile} D-pad diagnostic",
                  purpose="Single D-pad and POWER recovery trial on the original RG35XX",
                  physical_execution="NOT APPROVED", stage_profile="L0", recovery_build=stage["build_id"],
                  stage_sha256=stage["stage"]["sha256"], composite=plan, boot_files=boot_files,
@@ -219,7 +226,7 @@ def assemble(out, linux, kernel, cfg):
     print(f"Packaged {identity} at {revision}.", flush=True)
 
 
-def build(reference, out, jobs):
+def build(reference, out, jobs, graphical=False):
     lock = lb.load_lock()
     lc = lb.verify_source(reference, lock)
     require(part3_build.fsha(PATCH) == PATCH_SHA256, "D-pad kernel patch hash changed")
@@ -255,7 +262,7 @@ def build(reference, out, jobs):
     compile_kernel(linux, guest, jobs, env)
 
     print("[4/4] Assemble, check DT and verify the Part 3 layout", flush=True)
-    assemble(out, linux, target, cfg)
+    assemble(out, linux, target, cfg, graphical)
     marker.unlink()
 
 
@@ -264,9 +271,10 @@ def main():
     parser.add_argument("--linux", type=Path, default=lb.DEFAULT_SRC, help="Clean pinned Linux source")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--jobs", type=int, default=min(8, os.cpu_count() or 1))
+    parser.add_argument("--graphical", action="store_true", help="Package L0-INPUT-GFX")
     args = parser.parse_args()
     try:
-        build(args.linux.resolve(), args.out.resolve(), args.jobs)
+        build(args.linux.resolve(), args.out.resolve(), args.jobs, args.graphical)
     except (OSError, ValueError, lb.BuildError, part3_build.BuildError) as error:
         parser.exit(1, f"L0-INPUT build failed: {error}\n")
 

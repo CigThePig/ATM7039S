@@ -188,6 +188,7 @@ class Part3OperatorTool(unittest.TestCase):
             'L0': ('L0_PART7_REQUEST', 'diagnostic-only'),
             'L0-DEV': ('L0_DEV_REQUEST', 'development-exit'),
             'L0-INPUT': ('L0_INPUT_REQUEST', 'dpad-input'),
+            'L0-INPUT-GFX': ('L0_INPUT_GFX_REQUEST', 'dpad-graphics'),
         }
         request_name, candidate = requests[profile]
         dev = profile != 'L0'
@@ -235,21 +236,23 @@ class Part3OperatorTool(unittest.TestCase):
                          {k.lower(): v for k, v in original.items()})
 
     def test_input_install_checks_exact_archive_and_restores(self):
-        args, req, path, _ = self.session_fixture('L0-INPUT')
-        original = self.card_files()
-        path.write_text(json.dumps(dict(req, artifact_zip_sha256='wrong')))
-        with self.assertRaisesRegex(card.Stop, 'artifact ZIP SHA-256'):
-            card.prepare_part3(args, ask=lambda _: self.fail('unexpected confirmation'), raw=b'')
-        self.assertEqual(self.card_files(), original)
-        path.write_text(json.dumps(req))
-        answer = mock.Mock(return_value=str(self.boot))
-        record = card.prepare_part3(args, ask=answer, raw=b'')
-        answer.assert_called_once()
-        self.assertEqual(record['approval']['profile'], 'L0-INPUT')
-        self.assertEqual(record['files'], {name: row['sha256'] for name, row in req['boot_files'].items()})
-        card.restore(self.args(), ask=lambda _: str(self.boot), raw=b'')
-        self.assertEqual({k.lower(): v for k, v in self.card_files().items()},
-                         {k.lower(): v for k, v in original.items()})
+        for profile in ('L0-INPUT', 'L0-INPUT-GFX'):
+            with self.subTest(profile=profile):
+                args, req, path, _ = self.session_fixture(profile)
+                original = self.card_files()
+                path.write_text(json.dumps(dict(req, artifact_zip_sha256='wrong')))
+                with self.assertRaisesRegex(card.Stop, 'artifact ZIP SHA-256'):
+                    card.prepare_part3(args, ask=lambda _: self.fail('unexpected confirmation'), raw=b'')
+                self.assertEqual(self.card_files(), original)
+                path.write_text(json.dumps(req))
+                answer = mock.Mock(return_value=str(self.boot))
+                record = card.prepare_part3(args, ask=answer, raw=b'')
+                answer.assert_called_once()
+                self.assertEqual(record['approval']['profile'], profile)
+                self.assertEqual(record['files'], {name: row['sha256'] for name, row in req['boot_files'].items()})
+                card.restore(self.args(), ask=lambda _: str(self.boot), raw=b'')
+                self.assertEqual({k.lower(): v for k, v in self.card_files().items()},
+                                 {k.lower(): v for k, v in original.items()})
 
     def test_part7_archive_and_identity_checks_precede_confirmation(self):
         args, req, path, _ = self.session_fixture('L0')

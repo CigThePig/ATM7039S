@@ -10,6 +10,12 @@
 #define INPUT_WINDOW_MS 60000u
 #endif
 
+#ifdef ATM_GRAPHICAL
+#define INPUT_PROFILE "L0-INPUT-GFX"
+#else
+#define INPUT_PROFILE "L0-INPUT"
+#endif
+
 enum { KEY_BYTES = (KEY_CNT + 7) / 8, MAX_EVENTS = 32 };
 enum trial_result { TRIAL_COMPLETE, TRIAL_UNAVAILABLE, TRIAL_IO, TRIAL_CLOCK };
 static const char expected_name[] = "RG35XX D-pad";
@@ -24,17 +30,28 @@ static void out(const char *s)
 	write(1, s, strlen(s));
 }
 
-static void out_number(unsigned int value)
+static const char *decimal(unsigned int value, char digits[11])
 {
-	char digits[11], *pos = digits + sizeof(digits) - 1;
+	char *pos = digits + 10;
 
 	*pos = 0;
 	do {
 		*--pos = '0' + value % 10;
 		value /= 10;
 	} while (value);
-	out(pos);
+	return pos;
 }
+
+static void out_number(unsigned int value)
+{
+	char digits[11];
+
+	out(decimal(value, digits));
+}
+
+#ifdef ATM_GRAPHICAL
+#include "dpad_screen.h"
+#endif
 
 static int clock_ms(unsigned int *ms)
 {
@@ -143,6 +160,10 @@ static int find_input(void)
 
 static void show_state(const struct input_stream *stream, unsigned int seconds)
 {
+	#ifdef ATM_GRAPHICAL
+	screen_draw(stream, seconds, stream->dropping ? "Resynchronizing" :
+		    stream->dropped ? "Counts incomplete" : "Press the D-pad");
+#endif
 	out("\r\033[K");
 	out_number(seconds);
 	out("s");
@@ -161,6 +182,9 @@ static void show_state(const struct input_stream *stream, unsigned int seconds)
 		out("/");
 		out_number(stream->current.last_value);
 	}
+#ifdef ATM_GRAPHICAL
+	out("\n");
+#endif
 }
 
 static enum trial_result input_trial(int fd, struct input_stream *stream)
@@ -206,6 +230,9 @@ static enum trial_result input_trial(int fd, struct input_stream *stream)
 			if (input_bytes(stream, bytes, size) &&
 			    input_read_snapshot(fd, stream) < 0)
 				return TRIAL_IO;
+#ifdef ATM_GRAPHICAL
+			show_state(stream, (remaining + 999u) / 1000u);
+#endif
 		}
 	}
 }
@@ -214,7 +241,7 @@ static void show_result(enum trial_result result, const struct input_stream *str
 {
 	unsigned int observed = 0;
 
-	out("\nL0-INPUT ");
+	out("\n" INPUT_PROFILE " ");
 	switch (result) {
 	case TRIAL_COMPLETE: out("COMPLETE (window ended)\n"); break;
 	case TRIAL_UNAVAILABLE: out("INCOMPLETE (expected evdev device unavailable)\n"); break;
@@ -262,8 +289,14 @@ int main(void)
 		if (fd != 1)
 			close(fd);
 	}
-	out("\nATM7039S-USERSPACE-OK (CP9) L0-INPUT build " ATM_BUILD_ID "\n");
+	out("\nATM7039S-USERSPACE-OK (CP9) " INPUT_PROFILE " build " ATM_BUILD_ID "\n");
 	out("NOT approved for physical execution without owner confirmation\n");
+#ifdef ATM_GRAPHICAL
+	if (screen_open() < 0) {
+		out("L0-INPUT-GFX INCOMPLETE (framebuffer or graphic VT unavailable)\n");
+		goto wait_for_power;
+	}
+#endif
 	fd = find_input();
 	if (fd >= 0) {
 		out("RG35XX D-pad registered. Press and release each direction.\n");
@@ -271,7 +304,19 @@ int main(void)
 		result = input_trial(fd, &stream);
 		close(fd);
 	}
+#ifdef ATM_GRAPHICAL
+	if (result == TRIAL_COMPLETE)
+		screen_draw(&stream, 0, stream.dropped ? "Complete: lost edges" : "Window complete");
+	else {
+		stream.state_known = 0;
+		screen_draw(&stream, 0, result == TRIAL_UNAVAILABLE ? "No D-pad device" :
+			    result == TRIAL_IO ? "Input I/O error" : "Clock error");
+	}
+#endif
 	show_result(result, &stream);
+#ifdef ATM_GRAPHICAL
+wait_for_power:
+#endif
 	out("Linux PMIC shutdown disabled. Waiting in low-activity state.\n");
 	out("To exit: hold POWER ~10 s, release at restart.\nLeave recovery alone to power off.\n");
 	for (;;)

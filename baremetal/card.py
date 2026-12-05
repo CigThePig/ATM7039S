@@ -7,7 +7,7 @@ Preparation replaces only the selected boot files on the BATOCERA partition. No 
     python baremetal/card.py prepare [--payload diag2-full|diag2-readonly|fb-diag] [--image PATH]
     python baremetal/card.py restore
     python baremetal/card.py collect --media FOLDER    # decode photos/videos, compare, write the evidence ZIP
-    python baremetal/card.py prepare-part3 --profile R|L0|L0-DEV|L0-INPUT|L1|L2 [--package ZIP|DIR]   # PR #12 part 3 profiles
+    python baremetal/card.py prepare-part3 --profile R|L0|L0-DEV|L0-INPUT|L0-INPUT-GFX|L1|L2 [--package ZIP|DIR]   # PR #12 part 3 profiles
     python baremetal/card.py approve-recovery [--package ZIP|DIR]    # PR #12 part 4: owner approves the RQ image
     python baremetal/card.py prepare-recovery [--package ZIP|DIR]    # PR #12 part 4: install the RQ image
     python baremetal/card.py approve-l0 [--package ZIP|DIR]          # owner approves the exact L0 package
@@ -79,7 +79,8 @@ TOOL_VERSION = 4
 DIAG_MANIFEST = HERE / 'diag' / 'manifest.json'
 PAYLOADS = ('diag2-full', 'diag2-readonly', 'fb-diag')
 # PR #12 part 3 experiment profiles (baremetal/recovery). Each needs an exact-hash owner approval (approvals.json).
-PART3_PROFILES = ('R', 'L0', 'L0-DEV', 'L0-INPUT', 'L1', 'L2')
+PART3_SESSION_PROFILES = ('L0-DEV', 'L0-INPUT', 'L0-INPUT-GFX')
+PART3_PROFILES = ('R', 'L0', *PART3_SESSION_PROFILES, 'L1', 'L2')
 PART3_APPROVALS = HERE / 'recovery' / 'approvals.json'
 PART3_PACKAGE = 'atm7039s-part3-profiles-NOT-FOR-PHYSICAL-EXECUTION.zip'
 PART3_FILES = dict.fromkeys(PART3_PROFILES, CHECKED)
@@ -92,9 +93,12 @@ L0_REQUEST = HERE / 'recovery' / 'approval-request-l0.json'
 L0_PART7_REQUEST = HERE / 'recovery' / 'approval-request-l0-part7.json'
 L0_DEV_REQUEST = HERE / 'recovery' / 'approval-request-l0-dev.json'
 L0_INPUT_REQUEST = HERE / 'recovery' / 'approval-request-l0-input.json'
+L0_INPUT_GFX_REQUEST = HERE / 'recovery' / 'approval-request-l0-input-gfx.json'
 
 
 def development_request(profile):
+    if profile == 'L0-INPUT-GFX':
+        return read_session_request(L0_INPUT_GFX_REQUEST, profile, 'dpad-graphics')
     if profile == 'L0-INPUT':
         return read_session_request(L0_INPUT_REQUEST, profile, 'dpad-input')
     return read_session_request(L0_DEV_REQUEST, profile, 'development-exit')
@@ -150,7 +154,8 @@ def known_diagnostics():
     # Identifying an image for restore never authorizes installation.
     for path, profile, candidate in ((L0_PART7_REQUEST, 'L0', 'diagnostic-only'),
                                      (L0_DEV_REQUEST, 'L0-DEV', 'development-exit'),
-                                     (L0_INPUT_REQUEST, 'L0-INPUT', 'dpad-input')):
+                                     (L0_INPUT_REQUEST, 'L0-INPUT', 'dpad-input'),
+                                     (L0_INPUT_GFX_REQUEST, 'L0-INPUT-GFX', 'dpad-graphics')):
         try:
             request = read_session_request(path, profile, candidate)
             out[request['boot_files']['uImage']['sha256']] = 'part3-L0-recovery'
@@ -529,7 +534,7 @@ def verified_session_package(req, package):
                       struct.unpack_from('<III', files['uImage'], 64 + 0x408) == (1, 2, 1))
     except (OSError, ValueError, KeyError, TypeError, struct.error, zipfile.BadZipFile) as e:
         raise Stop(f'{profile} reviewed artifact is unreadable or malformed: {e}') from e
-    if not consistent or (profile in ('L0-DEV', 'L0-INPUT') and (
+    if not consistent or (profile in PART3_SESSION_PROFILES and (
             entry.get('stage_profile') != 'L0' or init.get('objects') != {})):
         raise Stop(f'{profile} package, profile or build identity does not match the exact reviewed artifact.')
     return source, files, entry, man
@@ -618,7 +623,7 @@ def prepare_part3(args, ask=input, inventory=None, raw=None, kind='part3'):
         if profile != 'L0' or kind == RQ_KIND:
             raise Stop('--part7 requires profile L0.')
         session = l0_part7_request()
-    elif profile in ('L0-DEV', 'L0-INPUT'):
+    elif profile in PART3_SESSION_PROFILES:
         session = development_request(profile)
     if session:
         if args.skip_raw_check:
@@ -816,7 +821,7 @@ def collect(args, ask=input):
     sys.path.insert(0, str(HERE / 'diag'))
     request = l0_part7_request() if getattr(args, 'part7', False) is True else None
     profile = getattr(args, 'profile', None)
-    dev = profile in ('L0-DEV', 'L0-INPUT')
+    dev = profile in PART3_SESSION_PROFILES
     if dev:
         request = development_request(profile)
     media = Path(args.media) if args.media else Path.home() / 'Downloads' / 'ATM7039S-diag2-media'
@@ -965,7 +970,7 @@ def menu(ask=input, out=print):
           '  2  Restore the spare card (put the original uImage back, then re-check the boot region)\n'
           '  3  Check the spare card\n'
           '  4  Decode the photos/videos and build the results ZIP (diag-2 and Part 3)\n'
-          '  5  Prepare a PR #12 part 3 experiment profile (R, L0, L0-DEV, L0-INPUT, L1, L2; exact build required)\n'
+          '  5  Prepare a PR #12 part 3 experiment profile (R, L0, L0-DEV, L0-INPUT, L0-INPUT-GFX, L1, L2; exact build required)\n'
           '  6  Approve the corrective recovery qualification image (owner only; exact SHA-256; profile R only)\n'
           '  7  Prepare the spare card with the corrective recovery qualification image (after option 6)\n')
     return {'1': 'prepare', '2': 'restore', '3': 'check', '4': 'collect', '5': 'prepare-part3',
@@ -977,7 +982,7 @@ def main(argv=None):
     p.add_argument('command', nargs='?', choices=('prepare', 'restore', 'check', 'collect', 'prepare-part3',
                                                   'approve-recovery', 'prepare-recovery', 'approve-l0'))
     p.add_argument('--part7', action='store_true', help='prepare-part3, approve-l0 or collect: select the exact Part 7 L0 request')
-    p.add_argument('--profile', choices=PART3_PROFILES, help='prepare-part3 profile, or collect --profile L0-DEV or L0-INPUT')
+    p.add_argument('--profile', choices=PART3_PROFILES, help='prepare-part3 profile, or bounded-session profile for collect')
     p.add_argument('--package', help='prepare-part3/approve-l0/approve-recovery/prepare-recovery: the artifact zip or build directory')
     p.add_argument('--payload', choices=PAYLOADS, default='diag2-full',
                    help='prepare: which reviewed image to install (default diag2-full)')
@@ -998,8 +1003,8 @@ def main(argv=None):
     command = a.command or menu()
     if a.part7 and command not in ('prepare-part3', 'approve-l0', 'collect'):
         p.error('--part7 is available with prepare-part3, approve-l0 or collect')
-    if command == 'collect' and a.profile is not None and (a.profile not in ('L0-DEV', 'L0-INPUT') or a.part7):
-        p.error('select --profile L0-DEV, --profile L0-INPUT or --part7 for collection')
+    if command == 'collect' and a.profile is not None and (a.profile not in PART3_SESSION_PROFILES or a.part7):
+        p.error('select a bounded-session --profile or --part7 for collection')
     try:
         if command == 'prepare':
             prepare(a)
