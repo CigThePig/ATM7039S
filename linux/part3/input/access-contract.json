@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "profile": "L0-INPUT",
+  "physical_status": "Physical D-pad behavior and exit await an owner-confirmed trial.",
+  "baseline": "Part 3 CPU0-only L0 DT and Part 2 allnoconfig fragment",
+  "new_kernel_mmio": [
+    {"address": "0xb01600a0", "width": 32, "mask": "0x00040000", "operation": "read only", "purpose": "verify inherited GPIO gate before registering provider"},
+    {"address": "0xb01b0018", "width": 32, "mask": "0x03c00000", "operation": "read, conditional clear of requested bit, verify", "purpose": "deactivate output on C22-C25 before input enable"},
+    {"address": "0xb01b001c", "width": 32, "mask": "0x03c00000", "operation": "read, conditional set of requested bit, verify", "purpose": "activate GPIO input on C22-C25"},
+    {"address": "0xb01b0020", "width": 32, "mask": "0x03c00000", "operation": "read only", "purpose": "sample requested input, including initial sample"}
+  ],
+  "supported": {
+    "up": {"bank_offset": 22, "code": 544},
+    "down": {"bank_offset": 25, "code": 545},
+    "left": {"bank_offset": 24, "code": 546},
+    "right": {"bank_offset": 23, "code": 547}
+  },
+  "status_constraints": {
+    "active_low": true,
+    "poll_ms": 20,
+    "debounce_ms": 5,
+    "autorepeat": false,
+    "wake": false,
+    "new_userspace_mmio": false,
+    "new_gpio_irq": false,
+    "persistent_writes": false
+  },
+  "exit": "evdev closed after deadline or error. Wait in userspace. Physical exit depends on a separately qualified development route."
+}

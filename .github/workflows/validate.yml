@@ -364,3 +364,45 @@ jobs:
             build/recovery-qualification/reproducibility-in-job.json
             build/recovery-qualification/tested-image-rebuild.json
             build/recovery-qualification/tested-image-rebuild-rq.json
+
+  # Opt-in L0-INPUT package. Upload only when the packaged ARM PID 1 has passed real evdev in the generic guest.
+  l0-input:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install the Part 3 toolchain and generic ARM guest
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends clang-18 lld-18 llvm-18 flex bison make bc device-tree-compiler qemu-system-arm qemu-user
+          sudo ln -sf /usr/bin/clang-18 /usr/local/bin/clang && sudo ln -sf /usr/bin/ld.lld-18 /usr/local/bin/ld.lld
+          for t in llvm-ar llvm-nm llvm-objcopy llvm-objdump llvm-readelf llvm-strip; do sudo ln -sf /usr/bin/$t-18 /usr/local/bin/$t; done
+      - run: python -m pip install -r requirements-dev.txt -r requirements-firmware.txt
+      - uses: actions/cache@v4
+        with:
+          path: build/cache/linux-src
+          key: linux-src-adc218676eef25575469234709c2d87185ca223a
+      - run: python tools/linux_build.py fetch
+      - run: python linux/part3/input/build.py --out build/l0-input
+      - name: Linked ARM GPIO and input fixtures
+        run: |
+          python linux/part3/input/tests/gpio_callbacks.py build/l0-input/kernel-input/vmlinux
+          PYTHONPATH=linux/part3/input python -c 'from pathlib import Path; from build import build_init, HERE; p = Path("build/l0-input"); build_init(p / "init-fixture", p / "linux-src", p / "kernel-input", source=HERE / "tests/init_test.c")'
+          qemu-arm build/l0-input/init-fixture
+      - name: Run the packaged ARM init through real evdev
+        run: python linux/part3/input/tests/guest.py --build build/l0-input
+      - uses: actions/upload-artifact@v4
+        with:
+          name: atm7039s-L0-INPUT-opt-in
+          if-no-files-found: error
+          retention-days: 90
+          path: |
+            build/l0-input/profiles.json
+            build/l0-input/L0-INPUT/boot/
+            build/l0-input/layout.json
+            build/l0-input/target-checks.json
+            build/l0-input/guest-check/result.json
+            build/l0-input/guest-check/serial.log

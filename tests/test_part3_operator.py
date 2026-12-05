@@ -184,11 +184,17 @@ class Part3OperatorTool(unittest.TestCase):
         man = json.loads((self.pkg / 'profiles.json').read_text())
         entry = next(p for p in man['profiles'] if p['id'] == 'L0')
         files = dict(self.files['L0'])
-        dev = profile == 'L0-DEV'
+        requests = {
+            'L0': ('L0_PART7_REQUEST', 'diagnostic-only'),
+            'L0-DEV': ('L0_DEV_REQUEST', 'development-exit'),
+            'L0-INPUT': ('L0_INPUT_REQUEST', 'dpad-input'),
+        }
+        request_name, candidate = requests[profile]
+        dev = profile != 'L0'
         entry.update(id=profile, stage_profile='L0', recovery_build='r3-test',
                      kernel=dict(build_identity='l2-test'), init=dict(identity='i3-test', objects={}))
         if dev:
-            files['ramdisk.img'] = b'dev-ramdisk'
+            files['ramdisk.img'] = profile.encode()
         else:
             entry['init']['diagnostic_format'] = 'l0-cp11-1'
         entry['boot_files'] = {n: dict(size=len(d), sha256=sha(d)) for n, d in files.items()}
@@ -197,14 +203,14 @@ class Part3OperatorTool(unittest.TestCase):
             out.writestr('profiles.json', json.dumps(man))
             for name, data in files.items():
                 out.writestr(f'{profile}/boot/{name}', data)
-        req = dict(status='inactive', profile=profile, candidate='development-exit' if dev else 'diagnostic-only',
+        req = dict(status='inactive', profile=profile, candidate=candidate,
                    diagnostic_format=None if dev else 'l0-cp11-1', artifact_zip_sha256=sha(z.read_bytes()),
                    package_build='p3-test', source_revision='a' * 40, recovery_build='r3-test',
                    userspace_build='i3-test', kernel_build='l2-test', boot_files=entry['boot_files'],
                    experiment='one-run-test', procedure='guide.md', limitations=['only one test'])
         path = self.tmp / f'{profile}-request.json'
         path.write_text(json.dumps(req))
-        patcher = mock.patch.object(card, 'L0_DEV_REQUEST' if dev else 'L0_PART7_REQUEST', path)
+        patcher = mock.patch.object(card, request_name, path)
         patcher.start()
         self.addCleanup(patcher.stop)
         return self.args(profile, package=str(z), part7=not dev), req, path, files
@@ -224,6 +230,23 @@ class Part3OperatorTool(unittest.TestCase):
         self.assertEqual(record['approval']['profile'], 'L0-DEV')
         self.assertTrue(list(card.DATA.glob('session-confirmation-*.json')))
         self.assertEqual(self.approvals, [])
+        card.restore(self.args(), ask=lambda _: str(self.boot), raw=b'')
+        self.assertEqual({k.lower(): v for k, v in self.card_files().items()},
+                         {k.lower(): v for k, v in original.items()})
+
+    def test_input_install_checks_exact_archive_and_restores(self):
+        args, req, path, _ = self.session_fixture('L0-INPUT')
+        original = self.card_files()
+        path.write_text(json.dumps(dict(req, artifact_zip_sha256='wrong')))
+        with self.assertRaisesRegex(card.Stop, 'artifact ZIP SHA-256'):
+            card.prepare_part3(args, ask=lambda _: self.fail('unexpected confirmation'), raw=b'')
+        self.assertEqual(self.card_files(), original)
+        path.write_text(json.dumps(req))
+        answer = mock.Mock(return_value=str(self.boot))
+        record = card.prepare_part3(args, ask=answer, raw=b'')
+        answer.assert_called_once()
+        self.assertEqual(record['approval']['profile'], 'L0-INPUT')
+        self.assertEqual(record['files'], {name: row['sha256'] for name, row in req['boot_files'].items()})
         card.restore(self.args(), ask=lambda _: str(self.boot), raw=b'')
         self.assertEqual({k.lower(): v for k, v in self.card_files().items()},
                          {k.lower(): v for k, v in original.items()})

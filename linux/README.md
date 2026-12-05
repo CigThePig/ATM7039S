@@ -25,6 +25,10 @@ Generic vexpress-a9 emulation reached the idle completion screen with three adva
 
 [OBS-008/009](../baremetal/physical/2026-12-05-linux-L0-part7-and-dev/README.md) records both trials, exact installed/restored hashes and screen transcriptions. Part 7 succeeded twice; the observer may affect timing, but no root cause or reliability claim follows. L0-DEV completed with PMIC shutdown disabled. Further work should deliver tangible functionality; a short smoke test is sufficient for a minor change unless its risk or an actionable question warrants more. Historical records and exact profiles remain unchanged.
 
+## L0-INPUT opt-in D-pad trial
+
+The [L0-INPUT profile](part3/input/README.md) uses the inherited framebuffer console for a bounded four-direction diagnostic and the L0-DEV POWER exit convention. Start with the [owner trial and artifact status](../baremetal/recovery/L0-INPUT-PHYSICAL-TEST-GUIDE.md). The [PR #13 D-pad demonstration](https://github.com/CigThePig/ATM7039S/blob/adb-research-toolkit/adb_research/computational/dpad.md) records where the mapping came from and why the initial userspace wait failed.
+
 ## Experiment record
 
 Keep the question, decision it informs, exact change and artifact, expected observations, minimum useful evidence, tolerable failures, recovery steps, material stop conditions, and criteria for repeating or deferring the work. One short test card is sufficient for a routine smoke test. Preserve original recordings, raw decoded bytes, automatic install and restore logs, and a brief record of any deviations. Identify provenance as physical, firmware-backed emulation, generic emulation, or synthetic.

@@ -8,7 +8,7 @@
   "uEnv": "linux/boot/uEnv.txt unchanged from Part 2 (bootargs console=tty0 clk_ignore_unused rdinit=/init loglevel=8 panic=0)",
   "recovery_stage": "baremetal/recovery: first program after U-Boot on every experimental boot; default action PMIC power-down after a 15 s confirmation window; Linux only after a fresh press-and-release of the power key (released >= 1 s first, press 0.08-2 s, before the deadline)",
   "composite_image": "legacy kernel uImage, payload = [recovery stage, descriptor patched][zero padding to 4 KiB][Linux zImage unchanged]; load = entry = 0x8000",
-  "termination": "Recovery and the termination-capable Linux profiles use PR #11 PMIC power-down (three masked, verified writes: SYS_CTL0 wake sources, SYS_CTL3 S4, SYS_CTL1 EN_S1), once, never retried; same gates (I2C1 gate/enable/divider, SADDR 0x00ca, EN_S1 = 1, ONOFF_LONG wake already set). L0-DEV Linux excludes the termination backend.",
+  "termination": "Recovery and the termination-capable Linux profiles use PR #11 PMIC power-down (three masked, verified writes: SYS_CTL0 wake sources, SYS_CTL3 S4, SYS_CTL1 EN_S1), once, never retried; same gates (I2C1 gate/enable/divider, SADDR 0x00ca, EN_S1 = 1, ONOFF_LONG wake already set). L0-DEV and L0-INPUT Linux exclude the termination backend.",
   "hardware_access_policy": "specifications/linux-hardware-access-policy.json (Part 1) unchanged for the kernel; recovery stage: baremetal/recovery/measurements.json; Linux /init: linux/initramfs/part3/linux-measurements.json"
  },
  "profiles": [
@@ -85,6 +85,13 @@
    ],
    "status": "Exact pinned build p3-6593357587330 verified offline. The first completion-state exit trial awaits local owner confirmation and physical evidence."
   },
+  {
+   "id": "L0-INPUT",
+   "name": "Opt-in D-pad development trial",
+   "purpose": "Observe all four direction presses and releases, then use the L0 recovery exit.",
+   "status": "Physical qualification pending",
+   "source": "linux/part3/input/README.md"
+  },
   {"id": "L1", "name": "Instrumented Linux experiment",
    "purpose": "Locate an unsuccessful boot that the framebuffer console cannot explain: visible markers and (L2) record slots for CP4-CP8.",
    "components": ["recovery stage profile L1 (code identical to L0; descriptor names the L1 kernel)", "L1 zImage = Part 2 source + linux/patches/0001-atm7039s-boot-checkpoints.patch + CONFIG_ATM7039S_BOOT_CHECKPOINTS", "L0 /init (same binary)", "L1 DTB = L0 DTB + atm7039s,boot-checkpoints node"],
@@ -116,5 +123,5 @@
    "purpose": "U-Boot accepts the image (CRCs recomputed) but the recovery stage must refuse to launch it.",
    "status": "offline negative control only"}
  ],
- "dependencies": {"R": [], "L0": ["exact reviewed diagnostic artifact", "successful no-input control", "owner-confirmed session"], "L0-DEV": ["exact reviewed development artifact", "successful no-input control", "owner-confirmed session", "completion-state exit trial before routine physical use"], "L1": ["concrete early-boot question", "exact profile review and appropriate recovery"], "L2": ["decision-relevant question", "staged review of only the needed measurements and an appropriate recovery route"]}
+ "dependencies": {"R": [], "L0": ["exact reviewed diagnostic artifact", "successful no-input control", "owner-confirmed session"], "L0-DEV": ["exact reviewed development artifact", "successful no-input control", "owner-confirmed session", "completion-state exit trial before routine physical use"], "L0-INPUT": ["exact verified package", "owner-confirmed session", "spare-card restoration"], "L1": ["concrete early-boot question", "exact profile review and appropriate recovery"], "L2": ["decision-relevant question", "staged review of only the needed measurements and an appropriate recovery route"]}
 }
