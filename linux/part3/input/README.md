@@ -2,6 +2,8 @@
 
 Start with the [owner trial and exact artifact status](../../../baremetal/recovery/L0-INPUT-PHYSICAL-TEST-GUIDE.md). The [PR #13 D-pad demonstration](https://github.com/CigThePig/ATM7039S/blob/adb-research-toolkit/adb_research/computational/dpad.md) contains the release-derived key map, before/after logs and the reason for the ARM wait correction.
 
+For the follow-on, see the [graphical verification](graphical-verification.md) and [short graphical owner guide](../../../baremetal/recovery/L0-INPUT-GFX-PHYSICAL-TEST-GUIDE.md).
+
 L0-INPUT is a separate Part 3 build. The kernel uses the existing CPU0 and framebuffer-console baseline plus one input-only GPIO patch and upstream polled keys. A static ARM /init selects the exact D-pad evdev device and shows four directions for 60 seconds. Completion shows the observed counts and waits for the documented POWER exit. The userspace and kernel exclude the Linux PMIC shutdown backend and direct userspace register access. The composite uses the L0 recovery stage and the existing spare-card installer and restore path. [GPIO patch](0001-linux-atm7039s-dpad-gpio.patch) · [Board DT](atm7039s-rg35xx-l0-input.dts) · [Userspace](init.c) · [Access and evidence](verification.md)
 
 ## Build and verify
