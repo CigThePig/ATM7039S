@@ -1,0 +1,33 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * GENERIC ARM EMULATION ONLY - NOT AN ATM7039S DESCRIPTION. (ATM7039S PR #12 part 3)
+ *
+ * The Part 2 generic description (qemu-vexpress-a9.dts, included unchanged) with the Part 3 profile deltas applied
+ * at QEMU addresses: CPU0 only (as the L0 boot DTB), the boot-checkpoint node naming the QEMU framebuffer
+ * (consumed only by the L1/L2 kernel), and the diagnostic-record reservation at the same offset from the RAM base
+ * as on the handheld (0x6fd2c000; consumed by the L1/L2 kernel and the L2 /init). The record bytes are injected by
+ * tools/part3_generic_emulation.py from an isolated execution of the real recovery stage (or deliberately
+ * corrupted/absent for the negative controls). Results obtained with this file are generic ARM results only.
+ */
+/include/ "qemu-vexpress-a9.dts"
+
+/delete-node/ &{/cpus/cpu@1};
+/delete-node/ &{/cpus/cpu@2};
+/delete-node/ &{/cpus/cpu@3};
+
+/ {
+	model = "QEMU vexpress-a9 running the ATM7039S part 3 profiles (generic ARM emulation only)";
+
+	reserved-memory {
+		diag_record_emul: diag-record@6fd2c000 {
+			reg = <0x6fd2c000 0x00010000>;
+			no-map;
+		};
+	};
+
+	atm7039s-checkpoints {
+		compatible = "atm7039s,boot-checkpoints";
+		atm7039s,marker-surface = <0x6fc00000 640 480 2560>;
+		memory-region = <&diag_record_emul>;
+	};
+};

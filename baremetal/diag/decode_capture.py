@@ -24,6 +24,15 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import capture_format as cf  # noqa: E402
 
+# Frame-header checkpoint field (protocol v1). 0/1 are diag-2; 2/3 are the PR #12 part 3 versioned extension: the
+# same frames carrying an A7DR record (recovery stage, before Linux) or an A7DX export (L2 /init).
+CHECKPOINTS = {0: 'A', 1: 'final', 2: 'pre-linux-record', 3: 'linux-export', 4: 'l0-shutdown'}
+PREFERENCE = {4: -1, 1: 0, 3: 1, 2: 2, 0: 3}
+
+
+def checkpoint_name(value):
+    return CHECKPOINTS.get(value, f'unknown-{value}')
+
 IMAGE_EXT = {'.png', '.jpg', '.jpeg', '.bmp', '.tif', '.tiff', '.webp'}
 VIDEO_EXT = {'.mp4', '.mov', '.avi', '.mkv', '.m4v', '.3gp', '.webm'}
 
@@ -91,7 +100,7 @@ def progress_line(state, scanned, unique, elapsed):
         bar = '[' + '#' * filled + '-' * (20 - filled) + f'] {fraction:6.1%}'
     else:
         bar = f'[scanning] frame {current:,}'
-    groups = ', '.join(f'{key[0]:08x} {"final" if key[1] else "A"} {len(have)}/{key[2]}'
+    groups = ', '.join(f'{key[0]:08x} {checkpoint_name(key[1])} {len(have)}/{key[2]}'
                        for key, have in sorted(unique.items()))
     return (f'{state.get("file", "media")}: {bar} | {scanned:,} images scanned | '
             f'{elapsed:.0f}s elapsed | QR: {groups or "searching"}')
@@ -134,21 +143,48 @@ def decode(paths, video_step=3, progress=False):
         groups.setdefault((f['capture_id'], f['checkpoint'], f['count']), []).append(f)
     attempts = []
     best = None
-    for key in sorted(groups, key=lambda k: (-k[1], -len(groups[k]))):
+    verified = []
+    for key in sorted(groups, key=lambda k: (PREFERENCE.get(k[1], 9), -len(groups[k]))):
         frames = groups[key]
         have = sorted({f['index'] for f in frames})
-        entry = dict(capture_id=f'{key[0]:08x}', checkpoint='final' if key[1] else 'A', frames_expected=key[2],
+        entry = dict(capture_id=f'{key[0]:08x}', checkpoint=checkpoint_name(key[1]), frames_expected=key[2],
                      frames_seen=len(have), missing=[i for i in range(key[2]) if i not in have],
-                     symbols=len(frames))
+                     symbols=len(frames), duplicate_symbols=len(frames) - len(have))
         try:
             raw, rep = cf.assemble(frames)
             entry.update(result='verified', **rep)
+            entry['build_id'] = rep['manifest']['build_id']
+            verified.append((raw, entry))
             if best is None:
                 best = (raw, entry)
         except cf.FormatError as e:
             entry.update(result=f'incomplete or invalid: {e}')
         attempts.append(entry)
-    return best, dict(symbols_decoded=symbols, symbols_rejected=rejected, diag_frames=len(seen), attempts=attempts)
+    builds = sorted({a['build_id'] for a in attempts if a.get('build_id')})
+    return best, dict(symbols_decoded=symbols, symbols_rejected=rejected, diag_frames=len(seen), attempts=attempts,
+                      verified_captures=len(verified), build_ids_seen=builds, _verified=verified)
+
+
+def select_l0(verified, request):
+    """Select only a complete Part 7 capture with the requested experiment and identities."""
+    sys.path.insert(0, str(HERE.parent.parent / 'tools'))
+    import diag_record
+
+    for raw, entry in verified:
+        if entry['checkpoint'] != 'l0-shutdown' or entry['build_id'] != request['userspace_build']:
+            continue
+        try:
+            parsed = diag_record.parse_export(raw)
+        except diag_record.FormatError:
+            continue
+        observations = parsed.get('observations', {})
+        if (parsed.get('l0_termination') and not parsed['l0_termination']['simulated'] and
+                parsed['init_build'] == request['userspace_build'] and
+                observations.get('kernel.build') == request['kernel_build'] and
+                observations.get('experiment') == request['experiment'] and
+                observations.get('format') == request['diagnostic_format']):
+            return raw, entry
+    return None
 
 
 def require_empty_output(out):
@@ -158,7 +194,69 @@ def require_empty_output(out):
     out.mkdir(parents=True, exist_ok=True)
 
 
+def payload_kind(raw):
+    return {b'A7CP': 'diag2-capture', b'A7DR': 'record', b'A7DX': 'linux-export'}.get(raw[:4], 'unknown')
+
+
+def write_part3(raw, out):
+    """A7DR / A7DX payloads (tools/diag_record.py parses them; nothing here interprets register values)."""
+    sys.path.insert(0, str(HERE.parent.parent / 'tools'))
+    import diag_record
+    out.mkdir(parents=True, exist_ok=True)
+    if raw[:4] == b'A7DR':
+        (out / 'record.bin').write_bytes(raw)
+        parsed = diag_record.parse_record(raw[:-32])
+        (out / 'record.json').write_text(json.dumps(parsed, indent=1, default=str) + '\n')
+        return dict(kind='record', build_id=parsed['recovery_build'], profile=parsed['profile'],
+                    flags=parsed['flags'], inventory_matches=parsed['inventory_matches'],
+                    capture_id=None, records=sum(len(s.get('records', [])) for s in parsed['sections'].values()))
+    parsed = diag_record.parse_export(raw)
+    sections = parsed.pop('_raw_sections')
+    (out / 'export.bin').write_bytes(raw)
+    if 'RECD' in sections:
+        (out / 'record.bin').write_bytes(sections['RECD'])
+    if 'FDT_' in sections:
+        (out / 'linux-fdt.dtb').write_bytes(sections['FDT_'])
+    (out / 'export.json').write_text(json.dumps(parsed, indent=1, default=str) + '\n')
+    rec = parsed.get('record') or {}
+    if 'l0_termination' in parsed:
+        term = parsed['l0_termination']
+        obs = parsed['observations']
+        lines = ['# L0 shutdown evidence', '', f'Experiment {obs["experiment"]}', '',
+                 f'Userspace {parsed["init_build"]} · kernel {obs.get("kernel.build", "unavailable")}',
+                 '', f'Backend {obs["backend"]}', '', obs.get('reason', 'Failure reason unavailable'), '',
+                 '| Register | Outcome | Before | Expected | Observed | Transfer rows |',
+                 '| --- | --- | --- | --- | --- | --- |']
+        for op in term['operations']:
+            values = ['unavailable' if op[k] is None else f'{op[k]:04X}' for k in ('before', 'expected', 'observed')]
+            first = op['first_sequence']
+            rows = f'{first}–{first + op["transfer_count"] - 1}' if first is not None else '—'
+            lines.append(f'| SYS_CTL{op["register"]} | {op["classification"]} | ' + ' | '.join(values) + f' | {rows} |')
+        issued = term['en_s1_command_issued']
+        issued_text = 'unavailable (trace dropped rows)' if issued is None else str(issued)
+        lines += ['', f'EN_S1 command issued {issued_text}.',
+                  f'Transfer rows {len(term["transfers"])}. Dropped {term["dropped"]}.',
+                  f'Early kernel log {term["boot_log"]}.']
+        for t in term['transfers']:
+            if t['anomalies'] or t['result'] != 'completed':
+                reasons = ', '.join([t['result'], *t['anomalies']])
+                command = f'CMD 0x{t["command"]:04X}' if t['command'] is not None else 'CMD unavailable'
+                fifo = f'FIFOSTAT 0x{t["fifo_last"]:08X}' if t['fifo_last'] is not None else 'FIFOSTAT unavailable'
+                lines.append(f'- Transfer {t["sequence"]} ({t["phase"]}) · {command}, {fifo} · {reasons}.')
+        (out / 'shutdown-summary.md').write_text('\n'.join(lines) + '\n', encoding='utf-8')
+        if 'KLOG' in sections:
+            (out / 'early-kernel-log.txt').write_bytes(sections['KLOG'])
+        return dict(kind='l0-shutdown', build_id=parsed['init_build'], profile='L0',
+                    experiment=obs['experiment'], records=len(term['transfers']), dropped=term['dropped'])
+    return dict(kind='linux-export', build_id=parsed['init_build'], profile=rec.get('profile'),
+                flags=rec.get('flags'), inventory_matches=rec.get('inventory_matches'), capture_id=None,
+                records=len(parsed.get('linux_measurements', [])))
+
+
 def write_outputs(raw, out):
+    if payload_kind(raw) in ('record', 'linux-export'):
+        require_empty_output(out)
+        return write_part3(raw, out)
     parsed = cf.parse_capture(raw)
     require_empty_output(out)
     (out / 'capture.bin').write_bytes(raw)
@@ -187,20 +285,44 @@ def main(argv=None):
     except ValueError as e:
         p.error(str(e))
     best, report = decode(a.inputs, a.video_step, progress=True)
+    verified = report.pop('_verified')
     require_empty_output(a.out)
     if best:
         raw, entry = best
-        parsed = write_outputs(raw, a.out)
-        report.update(result='VERIFIED', capture_sha256=hashlib.sha256(raw).hexdigest(),
-                      capture_id=parsed['capture_id'], build_id=parsed['build_id'], profile=parsed['profile'],
-                      records=len(parsed['records']), blobs=len(parsed['blobs']), flags=parsed['flags'],
-                      inventory_matches=parsed['inventory_matches'], checkpoint=entry['checkpoint'])
+        kind = payload_kind(raw)
+        if kind == 'diag2-capture':
+            parsed = write_outputs(raw, a.out)
+            report.update(result='VERIFIED', payload='diag2-capture', capture_sha256=hashlib.sha256(raw).hexdigest(),
+                          capture_id=parsed['capture_id'], build_id=parsed['build_id'], profile=parsed['profile'],
+                          records=len(parsed['records']), blobs=len(parsed['blobs']), flags=parsed['flags'],
+                          inventory_matches=parsed['inventory_matches'], checkpoint=entry['checkpoint'])
+        else:
+            summary = write_part3(raw, a.out)
+            report.update(result='VERIFIED', payload=kind, capture_sha256=hashlib.sha256(raw).hexdigest(),
+                          capture_id=entry['capture_id'], checkpoint=entry['checkpoint'], **{
+                              k: v for k, v in summary.items() if k not in ('kind', 'capture_id')})
+        # Further verified captures of a different kind (e.g. the pre-Linux record next to the Linux export) are
+        # kept in their own subdirectories so nothing the operator filmed is discarded.
+        for other_raw, other in verified:
+            if other is entry or payload_kind(other_raw) == 'diag2-capture':
+                continue
+            sub = a.out / f'{other["checkpoint"]}-{other["capture_id"]}'
+            try:
+                write_part3(other_raw, sub)
+                other['output'] = sub.name
+            except Exception as e:  # noqa: BLE001 - reported, never fatal for the main result
+                other['output_error'] = str(e)
     else:
         report['result'] = 'NOT RECOVERED'
-    (a.out / 'decode-report.json').write_text(json.dumps(report, indent=1) + '\n')
-    print(json.dumps(report, indent=1))
-    if best and best[1]['checkpoint'] != 'final':
+    (a.out / 'decode-report.json').write_text(json.dumps(report, indent=1, default=str) + '\n')
+    print(json.dumps(report, indent=1, default=str))
+    if best and best[1]['checkpoint'] == 'A':
         print('NOTE: only checkpoint A verified; the final export is missing frames (see attempts).')
+    missing = [f'{x["checkpoint"]} {x["capture_id"]}: missing {x["missing"]}' for x in report['attempts'] if x['missing']]
+    for m in missing:
+        print(f'MISSING FRAMES {m} - retain the original recording and report incomplete coverage')
+    print(f'DECODING FINISHED: {report["result"]}; {report["verified_captures"]} verified capture(s); '
+          f'outputs in {a.out}', flush=True)
     return 0 if best else 1
 
 

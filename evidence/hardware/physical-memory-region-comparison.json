@@ -1,0 +1,260 @@
+{
+ "schema_version": 1,
+ "id": "atm7039s-physical-memory-region-comparison",
+ "classification": "PHYSICAL region bytes (OBS-003) compared with the firmware-backed emulation; reconstructions are offline and use only committed bytes",
+ "publication": "The region files are owner-approved research captures that include vendor-derived structures; no license is asserted. This file contains digests and decoded properties only.",
+ "regions": [
+  {
+   "id": "ram.dtb",
+   "address": "0x03800000",
+   "length": 28800,
+   "physical_sha256": "a39c03520068d425069a376e62040b397b4b190d1645db75c23558b2dc9d2783",
+   "expected_sha256": "978a127dead4b161a2f87a534904bd9b0872071d03314533edcfeb7ac7c93628",
+   "hash_match": false,
+   "offline_reconstruction": {
+    "method": "remove \" allenS500=1\" from /chosen/bootargs, fix the property length, off_dt_strings and size_dt_struct, zero the bytes after the data end (the emulator zero-fills never-written pages)",
+    "rebuilt_sha256": "978a127dead4b161a2f87a534904bd9b0872071d03314533edcfeb7ac7c93628",
+    "equals_expected": true,
+    "token": "allenS500=1",
+    "bootargs_offset": 308,
+    "removed_bytes": 12,
+    "data_end_physical": 28315,
+    "padding_bytes_physical": 485,
+    "padding_nonzero_physical": 485
+   },
+   "conclusion": "Byte-exact explanation: the physical final DTB equals the emulated one except for the 12-byte strap token (with the three length fields it shifts) and 485 bytes of never-written padding, which hold power-on DRAM content physically and zero in the emulator. No other node, property, reservation or header field differs.",
+   "semantic_differences": [
+    {
+     "path": "/chosen:bootargs",
+     "change": "property-changed",
+     "before": "console=ttyS3 earlyprintk clk_ignore_unused selinux=0 init=/init   androidboot.dvfslevel=0x705x androidboot.bootdev=sd boot_dev=sd2",
+     "after": "console=ttyS3 earlyprintk clk_ignore_unused selinux=0 init=/init   androidboot.dvfslevel=0x705x allenS500=1 androidboot.bootdev=sd boot_dev=sd2"
+    }
+   ],
+   "binary_layout": {
+    "physical": {
+     "blocks": [
+      {
+       "name": "header",
+       "start": 0,
+       "end": 40
+      },
+      {
+       "name": "rsvmap",
+       "start": 40,
+       "end": 88
+      },
+      {
+       "name": "struct",
+       "start": 88,
+       "end": 24736
+      },
+      {
+       "name": "strings",
+       "start": 24736,
+       "end": 28315
+      }
+     ],
+     "gaps": [
+      [
+       28315,
+       28800
+      ]
+     ],
+     "data_end": 28315,
+     "free_bytes": 485
+    },
+    "header": {
+     "magic": 3490578157,
+     "totalsize": 28800,
+     "off_dt_struct": 88,
+     "off_dt_strings": 24736,
+     "off_mem_rsvmap": 40,
+     "version": 17,
+     "last_comp_version": 16,
+     "boot_cpuid_phys": 0,
+     "size_dt_strings": 3579,
+     "size_dt_struct": 24648
+    }
+   },
+   "structure": {
+    "nodes": 203,
+    "properties": 854,
+    "compatible": [
+     "actions,gs705a",
+     "actions,atm7059a"
+    ],
+    "model": "RG35XX ATM7039 based handheld gaming console (V6C)",
+    "memory": [
+     0,
+     268435456
+    ],
+    "reservations": [
+     [
+      "0x3800000",
+      "0x7000"
+     ],
+     [
+      "0x2000000",
+      "0x3a43b1"
+     ]
+    ],
+    "chosen": {
+     "bootargs": "console=ttyS3 earlyprintk clk_ignore_unused selinux=0 init=/init   androidboot.dvfslevel=0x705x allenS500=1 androidboot.bootdev=sd boot_dev=sd2",
+     "initrd": [
+      "0x2000000",
+      "0x23a43b1"
+     ]
+    },
+    "cpus": [
+     "/cpus/cpu@0",
+     "/cpus/cpu@1"
+    ],
+    "gic": [
+     2952925184,
+     4096,
+     2952921344,
+     256
+    ],
+    "pl310": {
+     "reg": [
+      2952929280,
+      4096
+     ],
+     "tag_latency": [
+      3,
+      3,
+      2
+     ],
+     "data_latency": [
+      5,
+      3,
+      3
+     ]
+    },
+    "timer_node": "absent (the vendor kernel programs the Actions timer from machine code)",
+    "reserved": "/reserved has vendor heap-size properties only; no /reserved-memory node",
+    "framebuffer": {
+     "compatible": "actions,framebuffer",
+     "def_display": "lcd",
+     "xres": [
+      "0x280"
+     ],
+     "yres": [
+      "0x1e0"
+     ],
+     "bpp": [
+      "0x4"
+     ],
+     "mode": [
+      "0x1"
+     ]
+    }
+   },
+   "reservation_note": "The DTB /memreserve/ covers 0x7000 of the 0x7080-byte blob (U-Boot rounds down; PR #10 finding). Linux reserves the whole blob itself (early_init_fdt_reserve_self), so this is harmless for Linux; the candidate DTB shows the same pattern (0x1000 for 0x1080).",
+   "allenS500": {
+    "origin": "U-Boot board-variant probe (linked 0x5025e5c, caller 0x50078a4 \"begin to check power!\") reads GPIO 70 (GPIOC6) through the GPIO ops; high -> GD flag bit 20 (0x100000) and \"-----s500\"; owl_boot_fdt_setup (bootargs helper using the string at 0x500456c) then appends \"allenS500=1\"",
+    "condition": "GPIOC6 input level high when sampled once at boot; low -> \"-----a7039\", no token, and C6 driven as an output low",
+    "physical": "present (OBS-003 DTB; also OBS-001 /proc/cmdline)",
+    "model": "absent: PR #10 runtime models the strap low (PR #9 bounded model and physical: high)",
+    "vendor_kernel": "no consumer found in the pinned s500_kernel source (token absent); the product kernel source is not public (reports/build-reproduction.md)",
+    "upstream_linux": "unknown parameter without a dot: passed to init as the environment variable allenS500=1; no effect on the kernel",
+    "interpretation": "A board-variant strap marker chosen by the device maker. It does not establish S500 hardware equivalence and does not change any reconstructed board-selection decision other than this token and GPIOC6 direction."
+   },
+   "uboot_fixups": "Fields U-Boot rewrites in any supplied DT: /memory reg, /chosen bootargs (owl_boot_fdt_setup), linux,initrd-start/-end, /memreserve/ for the DTB and initrd; everything else is preserved (confirmed for the candidate DTB by tools/linux_uboot_acceptance.py candidate)."
+  },
+  {
+   "id": "ram.bootcode",
+   "address": "0xb4064c00",
+   "length": 128,
+   "physical_sha256": "7da005abe5b1fcc17cb5306d7f3e46a74522d49404fa8218f24441637ff82f91",
+   "expected_sha256": "b63c97e7340e6fac314475f4b75de2b34282caaf00754b968f2f328d5496ae83",
+   "hash_match": false,
+   "layout": [
+    {
+     "range": "+0x00..+0x04",
+     "what": "boot-code word written by loader block 0, read by bootloader.bin get_boot_code",
+     "physical": "0x00000002"
+    },
+    {
+     "range": "+0x60..+0x78",
+     "what": "pointer table written by publish_globals 0xb406622c (loader globals at 0xb4070800..)",
+     "physical": [
+      "0xb407082c",
+      "0xb4070834",
+      "0xb4070830",
+      "0xb4070838",
+      "0xb4070858",
+      "0xb4070820"
+     ]
+    },
+    {
+     "range": "+0x04..+0x60, +0x78..+0x80",
+     "what": "never written by any modelled loader/U-Boot instruction (SRAM power-on content)"
+    }
+   ],
+   "offline_reconstruction": {
+    "method": "keep the 28 written bytes, zero the rest (emulator view of never-written SRAM)",
+    "rebuilt_sha256": "b63c97e7340e6fac314475f4b75de2b34282caaf00754b968f2f328d5496ae83",
+    "equals_expected": true
+   },
+   "conclusion": "All written bytes are identical. The boot-code word is 2 physically: the first physical corroboration that loader block 0 took the boot-code-2 (SD2) path reconstructed in PR #9 (reports/sd2-boot-path-reconciliation.md). The 100 differing bytes are never-written SRAM.",
+   "diagnostic_influence": "none: read before stage A; diag-2 never writes SRAM (allowed_writes.ram is its own regions and the framebuffer)",
+   "linux_relevance": "none: SRAM (0xb4060000) is not RAM for Linux, not described in the DT and not mapped; nothing to preserve",
+   "bootloader_relevance": "high: boot-code word handshake between block 0 and bootloader.bin; pointer table of loader globals"
+  },
+  {
+   "id": "ram.kinfo",
+   "address": "0x0fb00000",
+   "length": 904,
+   "physical_sha256": "cc401ce5099578287fd15c062a92893754851bdb7ca3c1fe742bbff85e2281c2",
+   "expected_sha256": "cc401ce5099578287fd15c062a92893754851bdb7ca3c1fe742bbff85e2281c2",
+   "hash_match": true,
+   "owner": "U-Boot display code (struct kernel_reserve_info, vendor kernel input)",
+   "linux_relevance": "Not read by any modern driver. Reserved (mapped) in the first experiment for diagnostic access only; reclaim candidate.",
+   "content": "framebuffer/boot-logo parameters for the vendor kernel",
+   "bootloader_relevance": "reference input for an independent loader (format reconstructed in PR #9/#10)"
+  },
+  {
+   "id": "ram.afi",
+   "address": "0xb4060300",
+   "length": 16,
+   "physical_sha256": "ef803793a40d4eb8266f8c67f875b11df38e7682e316be408cef241276c23574",
+   "expected_sha256": "ef803793a40d4eb8266f8c67f875b11df38e7682e316be408cef241276c23574",
+   "hash_match": true,
+   "owner": "loader (AFI record after DRAM init), read by U-Boot afi getters",
+   "linux_relevance": "Not RAM; not used by Linux.",
+   "content": "boot medium 0x22 (SD2), UART and DRAM size parameters",
+   "bootloader_relevance": "reference input for an independent loader (format reconstructed in PR #9/#10)"
+  },
+  {
+   "id": "ram.ini",
+   "address": "0xb4062400",
+   "length": 1024,
+   "physical_sha256": "4e9333fa11ac50ebdb725c454311e30b8798be03532358c476419ea297606247",
+   "expected_sha256": "4e9333fa11ac50ebdb725c454311e30b8798be03532358c476419ea297606247",
+   "hash_match": true,
+   "owner": "loader (bootloader.ini copy in SRAM)",
+   "linux_relevance": "Not RAM; not used by Linux.",
+   "content": "DRAM/board configuration for the loader",
+   "bootloader_relevance": "reference input for an independent loader (format reconstructed in PR #9/#10)"
+  }
+ ],
+ "summary": {
+  "hash_matches": [
+   "ram.kinfo",
+   "ram.afi",
+   "ram.ini"
+  ],
+  "explained_exactly": [
+   "ram.dtb",
+   "ram.bootcode"
+  ],
+  "linux_must_preserve": [
+   "framebuffer [0x0fc00000, 0x0fd2c000) (not a captured region; DE scanout)"
+  ],
+  "linux_reserves_for_diagnostics": [
+   "kinfo [0x0fb00000, 0x0fc00000)"
+  ]
+ }
+}

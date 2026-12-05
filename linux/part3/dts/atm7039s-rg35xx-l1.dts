@@ -1,0 +1,14 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * PR #12 part 3, profile L1: profile L0's device tree plus the boot-checkpoint node read by the instrumented
+ * kernel (linux/patches/0001-atm7039s-boot-checkpoints.patch). The node names the marker surface (the inherited
+ * framebuffer already reserved no-map by the base DTS); it reserves nothing and adds no driver.
+ */
+/include/ "atm7039s-rg35xx-l0.dts"
+
+/ {
+	atm7039s-checkpoints {
+		compatible = "atm7039s,boot-checkpoints";
+		atm7039s,marker-surface = <0x0fc00000 640 480 2560>;
+	};
+};

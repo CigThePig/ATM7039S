@@ -1,0 +1,85 @@
+{
+ "schema_version": 1,
+ "id": "OBS-005-recovery-qualification-RQ",
+ "classification": "physical observation reported by the project owner (screen photographs and extracted video frames read by the owner and relayed in the assignment text); the original recordings and photographs are held locally by the owner and were NOT uploaded or analysed here",
+ "device": "original ATM7039S-based Anbernic RG35XX (same unit as OBS-003 and OBS-004)",
+ "card": "spare Koriki v1.0 card",
+ "tool": "ATM7039S-BareMetal.cmd option 6 (approve-recovery) and the direct command `ATM7039S-BareMetal.cmd prepare-recovery` (menu option 7 closed the window)",
+ "image": {
+  "revision": "307899b066012ea128cfb23228b8626bef868dd8",
+  "package_build": "rq-91293d36db673",
+  "recovery_build": "r3-4fab1e8c876d1",
+  "diagnostic_format": "rcv-diag-1",
+  "profile": "R (no Linux payload)",
+  "uImage_size": 48440,
+  "uImage_sha256": "49f113eb15018fb1c965122c51e6677ad493d544f5e4b2e562e05df11c7afeda",
+  "artifact": "https://github.com/CigThePig/ATM7039S/actions/runs/46842216538/artifacts/15583784935",
+  "approval": "owner local approval for this exact image only (option 6)"
+ },
+ "experiments": [
+  {
+   "id": "RQ-A1-control-no-input",
+   "result": "FAILED (shutdown stopped before EN_S1; CPU halted with a lit failure screen)",
+   "starting_condition": "not recorded (cold power-on, PMIC long-press reset or other is not established)",
+   "observed": [
+    "recovery stage booted: recovery build r3-4fab1e8c876d1, profile R, no Linux payload, diagnostics rcv-diag-1",
+    "countdown advancing, green ARMED, live PMIC diagnostic rows",
+    "no button pressed during the countdown",
+    "countdown expired; red screen \"SHUTDOWN FAILED - NOT RETRIED\"",
+    "reason line \"SYS_CTL3 write/verify failed: stopped before EN_S1\"",
+    "\"No confirmation before the deadline (default action).\"",
+    "\"The CPU is halted. No further PMIC command will be sent. Linux was NOT started.\""
+   ],
+   "frames": [
+    {
+     "label": "countdown frame (owner reading, approximately)",
+     "countdown_s": 11,
+     "state": "ARMED",
+     "samples": 198,
+     "bounces": 0,
+     "too_long": 0,
+     "invalid": 0,
+     "read_err": 0,
+     "cfg_chg": 0,
+     "ctl2": "0x0A80",
+     "read": "OK",
+     "key": "up",
+     "ref": "0x0A80",
+     "diff": "0x0000",
+     "pend": "0x0000",
+     "run": "0/5"
+    },
+    {
+     "label": "failure screen (owner reading)",
+     "sys_ctl3_before_after": "42A0>42A0",
+     "sys_ctl1_before_after_as_displayed": "0000>0000",
+     "sys_ctl1_note": "the rcv-diag-1 screen prints the initial zero of an operation that was never attempted; it is NOT a register observation",
+     "other_values": "SYS_CTL0 before/after, SADDR, CTL0 and CTL1 were visible on the photograph but are not transcribed here: their exact digits were not confirmed against the original image"
+    }
+   ],
+   "derived_from_source": [
+    "rcv-diag-1 initialises the displayed after-value to 0 and pmic_read() stores a value only on success; an after-value of 42A0 therefore means the SYS_CTL3 write transfer returned OK (otherwise the read-back is never made) and the read-back transfer returned OK with 0x42A0 (pmic_write_verified returned ST_INVALID)",
+    "SYS_CTL0 (step 1) was written and verified before step 2 (step 2 is reached only after step 1 returned OK)",
+    "EN_S1 (step 3) was never attempted"
+   ],
+   "not_established": [
+    "the I2C controller state (FIFOSTAT, CMD, STAT) during the write and the read-back",
+    "whether the write reached the PMIC, was applied late, or the read-back was stale",
+    "whether SYS_CTL3 changed later",
+    "the starting condition of the run"
+   ]
+  },
+  {
+   "id": "RQ-A2-control-no-input-repeat",
+   "result": "APPARENT AUTOMATIC SHUTDOWN (operator report; not independently verified)",
+   "starting_condition": "not recorded (in particular: how the device was recovered from A1, and whether a PMIC long-press reset preceded this run)",
+   "observed": [
+    "same image, no input",
+    "the handheld reportedly powered off automatically",
+    "the POWER OFF screen was not observed"
+   ],
+   "note": "the last screen before a software power-off can be visible for less than one camera frame (OBS-004); its absence is not a failure by itself, and a dark screen is not proof that the register sequence completed"
+  }
+ ],
+ "menu_issue": "selecting option 7 in the interactive menu made the command window disappear; `ATM7039S-BareMetal.cmd prepare-recovery` from a Command Prompt opened in the extracted repository worked"
+}

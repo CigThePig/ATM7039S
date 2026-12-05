@@ -823,6 +823,84 @@
         "continuation"
       ],
       "note": "One representative scenario only. Regeneration (fresh H->I lifetimes + handoff, about 4.5 min) is the pr10-linux-handoff obligation."
+    },
+    "linux-bringup": {
+      "description": "PR #12 part 1: independent validation of the PR #11 physical evidence (capture parser, provenance and comparison reproduction), reconciliation of the physical differences and memory regions, FDT parsing/diffing, and the first modern Linux foundation (DTS, Kconfig fragment and policy, memory-layout/DT/Kconfig validators, firmware-backed U-Boot DTB acceptance, timer-wrap reference). Reads committed evidence and the replay API; changes no firmware execution infrastructure or reference evidence",
+      "paths": [
+        "tools/physical_evidence.py",
+        "tools/physical_reconciliation.py",
+        "tools/fdt_tool.py",
+        "tools/linux_uboot_acceptance.py",
+        "tools/linux_memory_layout.py",
+        "tools/linux_dt_check.py",
+        "tools/linux_kconfig_check.py",
+        "tools/timer_wrap.py",
+        "linux/*",
+        "linux/**",
+        "evidence/hardware/*",
+        "evidence/linux/*",
+        "specifications/linux-*.json",
+        "tests/test_linux_bringup.py"
+      ],
+      "impact": "tooling",
+      "downstream": [],
+      "tests": [
+        "tests.test_linux_bringup"
+      ],
+      "experiments": [],
+      "note": "tools/linux_uboot_acceptance.py is a local firmware-backed run (fresh replay of checkpoint I, the stock command loop with /uImage, /kernel.dtb and /uEnv.txt overlaid, stop at the kernel entry); its committed summary is evidence/hardware/firmware-attribution.json (no firmware bytes). tools/linux_kconfig_check.py resolve needs a pinned Linux source checkout; tests skip it when absent and report the skip"
+    },
+    "linux-build": {
+      "description": "PR #12 part 2: reproducible construction of the experimental Linux image set (pinned v6.12 source and LLVM 18 toolchain, nolibc /init, deterministic initramfs, legacy uImage/RAM-disk images, build manifest and reproducibility comparison), artifact inspection, real-artifact memory placement, offline continuation of the firmware-backed boot into the compiled zImage and early kernel, printk ring-buffer decoding and the separately labelled generic ARM (QEMU) emulation. Uses the replay/continuation API unchanged; changes no firmware execution infrastructure or reference evidence",
+      "paths": [
+        "tools/linux_build.py",
+        "tools/initramfs.py",
+        "tools/legacy_uimage.py",
+        "tools/linux_artifacts.py",
+        "tools/linux_offline_execution.py",
+        "tools/linux_printk.py",
+        "tools/linux_generic_emulation.py",
+        "tests/test_linux_part2.py"
+      ],
+      "impact": "tooling",
+      "downstream": [],
+      "tests": [
+        "tests.test_linux_part2"
+      ],
+      "experiments": [],
+      "note": "Kernel compilation (tools/linux_build.py build), the firmware-backed suite (tools/linux_uboot_acceptance.py suite --continue-into-linux --deep) and QEMU emulation are local or CI-job runs; their committed summaries are evidence/linux/part2-*.json (no firmware bytes). Tests that need a build directory read ATM7039S_LINUX_BUILD and report a skip when it is absent"
+    },
+    "part3-recovery": {
+      "description": "PR #12 part 3: bare-metal recovery stage (reusing the diag-2 transport, timer check, drawing and export sources unchanged), composite recovery+zImage images, experimental profiles R/L0/L1/L2, the boot-checkpoint kernel patch, the part 3 /init, the unified A7DR/A7DX diagnostic formats, firmware-backed and generic validation of the profiles, hardware-state reconciliation and the operator workflow. Uses the replay/continuation API and the Part 2 tools unchanged; changes no firmware execution infrastructure or reference evidence",
+      "paths": [
+        "tools/part3_build.py",
+        "tools/part3_validate.py",
+        "tools/part3_generic_emulation.py",
+        "tools/part3_reconcile.py",
+        "tools/diag_record.py",
+        "baremetal/recovery/*",
+        "linux/part3/*",
+        "linux/part3/dts/*",
+        "linux/initramfs/part3/*",
+        "linux/patches/*",
+        "linux/emulation/qemu-vexpress-a9-part3.dts",
+        "specifications/part3-profiles.json",
+        "specifications/part3-reconciliation.json",
+        "evidence/linux/part3-*.json",
+        "tests/test_part3_recovery.py",
+        "tests/test_part3_linux.py",
+        "tests/fixtures/part3-termination/*",
+        "tests/test_part3_operator.py"
+      ],
+      "impact": "tooling",
+      "downstream": [],
+      "tests": [
+        "tests.test_part3_recovery",
+        "tests.test_part3_linux",
+        "tests.test_part3_operator"
+      ],
+      "experiments": [],
+      "note": "Profile builds (tools/part3_build.py), firmware-backed validation (tools/part3_validate.py, needs Koriki v1.0) and QEMU runs are local or CI-job runs; their committed summaries are evidence/linux/part3-*.json. The recovery emulation tests honour ATM7039S_RECOVERY_EMULATION=0"
     }
   },
   "quick_tests": [
@@ -852,7 +930,9 @@
     "tests.test_uboot_lmb",
     "tests.test_boot_memory_validation",
     "tests.test_uboot_memory",
-    "tests.test_uboot_handoff"
+    "tests.test_uboot_handoff",
+    "tests.test_linux_bringup",
+    "tests.test_linux_part2"
   ],
   "quick_excluded": {
     "tests.test_runtime_capture": "about 55 s; selected by capture-and-lab and by ci",

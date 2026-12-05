@@ -1,0 +1,199 @@
+{
+ "schema_version": 1,
+ "id": "part4-intermittent-pmic-shutdown-investigation",
+ "report": "reports/pr12-intermittent-pmic-shutdown-investigation.md",
+ "status": "root cause UNRESOLVED; diagnostic revision rcv-diag-2 (power-down decisions unchanged); automatic shutdown reliability NOT physically established",
+ "classes": [
+  "physically-demonstrated",
+  "source-supported",
+  "model-supported",
+  "hypothetical",
+  "contradicted",
+  "unresolved"
+ ],
+ "tested_image": {
+  "revision": "307899b066012ea128cfb23228b8626bef868dd8",
+  "package_build": "rq-91293d36db673",
+  "recovery_build": "r3-4fab1e8c876d1",
+  "diagnostic_format": "rcv-diag-1",
+  "uImage_sha256": "49f113eb15018fb1c965122c51e6677ad493d544f5e4b2e562e05df11c7afeda",
+  "uImage_size": 48440,
+  "rebuilt_bit_for_bit": true,
+  "rebuild_command": "python baremetal/recovery/package.py tested --which rq"
+ },
+ "physical": {
+  "record": "baremetal/physical/2026-12-02-recovery-RQ/observations.json",
+  "runs": [
+   {
+    "id": "RQ-A1",
+    "result": "SHUTDOWN FAILED at step 2 (SYS_CTL3), fail-closed",
+    "class_": "physically-demonstrated",
+    "values": {
+     "sys_ctl3": "42A0>42A0",
+     "sys_ctl1_display": "0000>0000 (never-attempted step, not a register value)",
+     "ctl2": "0x0A80"
+    }
+   },
+   {
+    "id": "RQ-A2",
+    "result": "apparent automatic power-off (operator report)",
+    "class_": "physically-demonstrated (operator report); sequence unverified"
+   }
+  ]
+ },
+ "derived_from_screen": {
+  "class_": "source-supported and model-supported",
+  "facts": [
+   "initial SYS_CTL3 read OK = 0x42A0",
+   "SYS_CTL3 write transfer returned OK (CECB without RNB)",
+   "read-back transfer returned OK = 0x42A0 (ST_INVALID)",
+   "SYS_CTL0 step verified before",
+   "EN_S1 never attempted"
+  ]
+ },
+ "history": [
+  {
+   "obs": "OBS-003",
+   "image": "d2-7433e5718b802",
+   "result": "powered off (operator attestation)",
+   "sys_ctl3_at_capture": "0x4080"
+  },
+  {
+   "obs": "OBS-004 control",
+   "image": "r3-072b7b9f1b82a",
+   "result": "powered off (operator)"
+  },
+  {
+   "obs": "OBS-004 confirmation",
+   "image": "r3-072b7b9f1b82a",
+   "result": "black screen, cause inferred (probable software power-down); not counted"
+  },
+  {
+   "obs": "OBS-005 A1",
+   "image": "r3-4fab1e8c876d1",
+   "result": "SHUTDOWN FAILED at SYS_CTL3"
+  },
+  {
+   "obs": "OBS-005 A2",
+   "image": "r3-4fab1e8c876d1",
+   "result": "apparent power-off (operator)"
+  }
+ ],
+ "transport": {
+  "class_": "source-supported",
+  "identical_to": "vendor U-Boot owl_i2c.c i2c_transfer() (rg35xx-cfw/u-boot_s500@0a557e37)",
+  "instruction_identical_between": [
+   "r3-072b7b9f1b82a",
+   "r3-4fab1e8c876d1"
+  ],
+  "functions": [
+   "pmic_read",
+   "pmic_write_verified (inlined write/wait/recover)",
+   "timer_now",
+   "elapsed_ms"
+  ],
+  "source_identical": [
+   "power_down",
+   "pmic_identified",
+   "read_ctl2"
+  ],
+  "unchanged_since_physically_tested_diag2": "dd14f99 (transfer and verified-write functions; pmic_bus_ready probe order changed in e6546e8)",
+  "differs_from": {
+   "vendor_kernel_direct_access": "STAT=0xff, CTL=EN|PUEN, transfer, CTL=0 around every transfer (s500_kernel drivers/mfd/atc260x-i2c.c)",
+   "mainline": "controller reset, FIFO reset and STAT.BBB wait before every transfer; CTL.EN cleared after (v6.12 drivers/i2c/busses/i2c-owl.c)"
+  },
+  "physical_controller_state_obs003": {
+   "fifostat": "0x1 (CECB sticky)",
+   "cmd": "0x0f35 (EXEC self-cleared)",
+   "stat": "0x94 (BBB clear)",
+   "clkdiv": "0x10"
+  }
+ },
+ "sys_ctl3": {
+  "class_": "source-supported",
+  "fields": {
+   "15": "EN_S2",
+   "14": "EN_S3",
+   "13": "S3_TIMER_EN",
+   "12:10": "S3_TIMER",
+   "9": "S2S3TOS1_TIMER_EN (set by vendor and mainline driver probe)",
+   "8:7": "S2S3TOS1_TIMER",
+   "5": "vendor pstore GAUGE_ICM_EXIST",
+   "4": "vendor pstore FW_S2"
+  },
+  "stock_poweroff": "EN_S2/EN_S3 := 00 (deep, battery) then EN_S1 := 0; no read-back in vendor or mainline",
+  "obs003_to_obs005": "0x4080 -> 0x42A0 (bits 9, 5 set by a stock Koriki boot); SYS_CTL2 0x2680 -> 0x0A80 (pending bit 13 cleared, ONOFF_PRESS_TIME 01 -> 10 by the vendor onoff driver)"
+ },
+ "hypotheses": [
+  {
+   "id": "H1",
+   "name": "stale/premature completion (sticky CECB) aborting the write",
+   "status": "hypothetical, plausible"
+  },
+  {
+   "id": "H2",
+   "name": "controller not idle (STAT.BBB) at write command",
+   "status": "hypothetical"
+  },
+  {
+   "id": "H3",
+   "name": "delayed visibility in the PMIC always-on registers",
+   "status": "hypothetical, plausible"
+  },
+  {
+   "id": "H4",
+   "name": "stale read-back",
+   "status": "hypothetical"
+  },
+  {
+   "id": "H5",
+   "name": "PMIC refuses the EN_S3 clear in this state",
+   "status": "contradicted as a deterministic cause (stock power-off performs it); residual unresolved"
+  },
+  {
+   "id": "H6",
+   "name": "write lost or corrupted on the bus",
+   "status": "unresolved"
+  },
+  {
+   "id": "H7",
+   "name": "regression from rcv-diag-1 diagnostics",
+   "status": "not supported"
+  },
+  {
+   "id": "H8",
+   "name": "starting-state dependence",
+   "status": "unresolved / not supported"
+  }
+ ],
+ "model_result": {
+  "class_": "model-supported",
+  "statement": "the exact tested image 49f113eb... shows the identical photographed lines under four declared models (write ignored, delayed visibility 30 ms, stale CECB abort, stale read-back); the rcv-diag-2 image classifies them into four distinct results",
+  "test": "tests/test_part4_shutdown_reliability.py"
+ },
+ "defects": {
+  "termination_decisions": "none found",
+  "diagnostics": "rcv-diag-1 displayed an unattempted step as 0000>0000 and no transfer status/controller state/timing (corrected in rcv-diag-2)",
+  "transport": "none relative to the stock U-Boot reference; divergence from vendor power-down transport and mainline recorded as the leading correction candidate, not applied"
+ },
+ "new_image": {
+  "package_build": "rq-4ec4cb1f55fbc",
+  "recovery_build": "r3-96e78a2cbcf8a",
+  "diagnostic_format": "rcv-diag-2",
+  "stage_sha256": "69be8b7b0e6362079d4c1b086c2c9453739cd97025656691f089a2abba8c6e4f",
+  "stage_size": 59688,
+  "uImage_sha256": "867f2fcba4961e647690cd8f7e0b634e99b4b09325c4ec7649659d5b8b1df27e",
+  "uImage_size": 59752,
+  "approval_code": "APPROVE 867f2fcb",
+  "approved": false,
+  "linux_payload": false
+ },
+ "tests": {
+  "tests/test_part4_shutdown_reliability.py": "29/29 PASS (local)",
+  "tests/test_part4_recovery_confirmation.py": "34/34 PASS (local)",
+  "tests/test_part3_recovery.py": "32/32 PASS (local)",
+  "tests/test_part4_operator.py": "12/12 PASS (local)",
+  "part2_reference": "identical (local rebuild, tools/linux_build.py check-reference)"
+ },
+ "firmware_backed": "evidence/linux/part4-shutdown-firmware-validation.json"
+}

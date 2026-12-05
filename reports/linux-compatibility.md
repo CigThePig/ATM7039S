@@ -1,5 +1,7 @@
 # Linux driver compatibility and development route
 
+PR #12 part 1 adds a register-, interrupt- and init-write-level assessment of the subsystems the first boot needs: [subsystem-compatibility.json](../evidence/linux/subsystem-compatibility.json) and [the PR #12 report](pr12-linux-implementation-foundation.md).
+
 Assessment against **Linux v6.12**, pinned commit in `evidence/sources.json`, and the vendor RG35XX branch. Newer upstream support was not exhaustively audited; this release is the reproducible comparison baseline. No subsystem was boot-tested. Difficulty estimates refer to investigation/porting effort, not a promised schedule.
 
 | Subsystem | Existing implementation / closest target | Supporting evidence | Missing / contradictory evidence | Changes and validation required | Difficulty | Benefit / proprietary dependency |

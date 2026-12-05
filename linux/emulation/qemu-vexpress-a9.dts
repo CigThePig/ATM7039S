@@ -1,0 +1,110 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * GENERIC ARM EMULATION ONLY - NOT AN ATM7039S DESCRIPTION. (ATM7039S PR #12 part 2)
+ *
+ * Lets the unmodified ATM7039S experimental kernel (same zImage, same initramfs) run on QEMU's "vexpress-a9"
+ * machine (Cortex-A9 MPCore) so the kernel's generic ARMv7 path and the /init program can be exercised. Every
+ * address here is QEMU's, not the handheld's: RAM at 0x60000000, the A9 MPCore private region at 0x1e000000
+ * (GIC distributor +0x1000, CPU interface +0x100, global timer +0x200). The ATM7039S Owl timer does not exist in
+ * QEMU, so the kernel's (built but unused on the handheld) ARM global-timer driver is the clock here: a
+ * difference from the target that the report states. The simple-framebuffer is plain RAM at the same offset
+ * from the RAM base as the handheld's inherited scanout buffer; the host reads it back with QMP pmemsave.
+ * The /cpus node mirrors the target description (four Cortex-A9 entries, no enable-method, CONFIG_SMP=n), so the
+ * same "DT /cpu 2 nodes greater than max cores 1" warning appears here as in the firmware-backed run.
+ * A result obtained with this file is a generic ARM compatibility result, never ATM7039S hardware validation.
+ */
+/dts-v1/;
+
+/ {
+	model = "QEMU vexpress-a9 running the ATM7039S experimental kernel (generic ARM emulation only)";
+	compatible = "atm7039s,generic-arm-emulation";
+	interrupt-parent = <&gic>;
+	#address-cells = <1>;
+	#size-cells = <1>;
+
+	cpus {
+		#address-cells = <1>;
+		#size-cells = <0>;
+		cpu@0 {
+			device_type = "cpu";
+			compatible = "arm,cortex-a9";
+			reg = <0x0>;
+		};
+		cpu@1 {
+			device_type = "cpu";
+			compatible = "arm,cortex-a9";
+			reg = <0x1>;
+		};
+		cpu@2 {
+			device_type = "cpu";
+			compatible = "arm,cortex-a9";
+			reg = <0x2>;
+		};
+		cpu@3 {
+			device_type = "cpu";
+			compatible = "arm,cortex-a9";
+			reg = <0x3>;
+		};
+	};
+
+	memory {
+		device_type = "memory";
+		reg = <0x60000000 0x10000000>;
+	};
+
+	reserved-memory {
+		#address-cells = <1>;
+		#size-cells = <1>;
+		ranges;
+		fb_emul: framebuffer@6fc00000 {
+			reg = <0x6fc00000 0x0012c000>;
+			no-map;
+		};
+	};
+
+	chosen {
+		#address-cells = <1>;
+		#size-cells = <1>;
+		ranges;
+		bootargs = "console=ttyS3 console=tty0 clk_ignore_unused rdinit=/init loglevel=8 panic=0 androidboot.dvfslevel=0x705x allenS500=1 androidboot.bootdev=sd boot_dev=sd2";
+		framebuffer@6fc00000 {
+			compatible = "simple-framebuffer";
+			reg = <0x6fc00000 0x0012c000>;
+			memory-region = <&fb_emul>;
+			width = <640>;
+			height = <480>;
+			stride = <2560>;
+			format = "a8r8g8b8";
+			status = "okay";
+		};
+	};
+
+	/* QEMU's a9gtimer counts at 100 MHz of virtual time (period 10 ns, hw/timer/a9gtimer.c); measured by the
+	 * heartbeat cadence of tools/linux_generic_emulation.py. Irrelevant to the target. */
+	refclk: refclk {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <100000000>;
+	};
+
+	soc {
+		compatible = "simple-bus";
+		#address-cells = <1>;
+		#size-cells = <1>;
+		ranges;
+
+		gic: interrupt-controller@1e001000 {
+			compatible = "arm,cortex-a9-gic";
+			reg = <0x1e001000 0x1000>, <0x1e000100 0x100>;
+			interrupt-controller;
+			#interrupt-cells = <3>;
+		};
+
+		timer@1e000200 {
+			compatible = "arm,cortex-a9-global-timer";
+			reg = <0x1e000200 0x20>;
+			interrupts = <1 11 0x304>;
+			clocks = <&refclk>;
+		};
+	};
+};

@@ -1,0 +1,129 @@
+{
+ "schema_version": 1,
+ "id": "atm7039s-pr12-part4-recovery-confirmation-investigation",
+ "report": "reports/pr12-physical-recovery-confirmation-investigation.md",
+ "physical_record": "baremetal/physical/2026-12-02-recovery-A/observations.json",
+ "tested_image": {
+  "revision": "b52ba6e7784d90e561acd9d8c4ce96f3aa44c762",
+  "recovery_build": "r3-072b7b9f1b82a",
+  "uImage_sha256": "2d211b0a745fb239ff772ba701a50b198abec318db953fcc9d3fc3babf623c46",
+  "rebuilt_from_history_bit_for_bit": true,
+  "ctl2_config_mask": "0x1fff"
+ },
+ "sys_ctl2": {
+  "sources": [
+   "linux v6.12 include/linux/mfd/atc260x/atc2603c.h",
+   "linux v6.12 drivers/input/misc/atc260x-onkey.c",
+   "rg35xx-cfw/s500_kernel@81cc77b5 drivers/input/keyboard/atc260x-onoff.c",
+   "rg35xx-cfw/u-boot_s500@0a557e37 drivers/input/key_scan.c"
+  ],
+  "fields": {
+   "15": "ONOFF_PRESS key level",
+   "14": "SHORT_PRESS pending (W1C)",
+   "13": "LONG_PRESS pending (W1C)",
+   "12": "ONOFF_INT_EN",
+   "11:10": "ONOFF_PRESS_TIME",
+   "9": "ONOFF_PRESS_RESET_EN",
+   "8:7": "ONOFF_RESET_TIME_SEL",
+   "6": "S2_TIMER_EN",
+   "5:3": "S2TIMER",
+   "2": "ONOFF_PRESS_PD key-down pending (W1C)",
+   "1": "ONOFF_PRESS_INT_EN",
+   "0": "PMU_A_EN"
+  },
+  "physical_value": "0x2680 (OBS-003): bit 13 pending set with bit 12 clear; bit 2 clear after a held power-on",
+  "undocumented": "whether bit 2 latches while bit 1 (ONOFF_PRESS_INT_EN) is 0"
+ },
+ "hypotheses": [
+  {
+   "id": "H1",
+   "status": "supported-unconfirmed",
+   "text": "press latched bit 2; 0x1fff treated it as configuration; 5 invalid -> software power-down",
+   "evidence": [
+    "vendor and mainline: bit 2 is the W1C key-down pending flag",
+    "OBS-003: a pending bit latches without its enable",
+    "exec: tested image + declared bit-2 model reproduces the screen and the ~80 ms failure; reaches INERT HALT without the model"
+   ]
+  },
+  {
+   "id": "H2",
+   "status": "plausible-insufficient-evidence",
+   "text": "PMIC read failures during button activity"
+  },
+  {
+   "id": "H3",
+   "status": "insufficient-evidence",
+   "text": "another configuration bit changes at a press"
+  },
+  {
+   "id": "H4",
+   "status": "contradicted",
+   "text": "confirmation state-machine or timing defect"
+  },
+  {
+   "id": "H5",
+   "status": "insufficient-evidence",
+   "text": "autonomous PMIC power-off/reset on a short press (no documented mechanism)"
+  },
+  {
+   "id": "H6",
+   "status": "contradicted",
+   "text": "single transient invalid sample followed by valid samples"
+  },
+  {
+   "id": "H7",
+   "status": "contradicted",
+   "text": "timer failure path"
+  },
+  {
+   "id": "H8",
+   "status": "contradicted",
+   "text": "CPU exception / crash"
+  }
+ ],
+ "defects": [
+  {
+   "id": "D1",
+   "text": "CTL2_CONFIG 0x1fff includes documented status bit 2",
+   "fixed_by": "C1: 0x1ffb, pending 0x6004 reported only"
+  },
+  {
+   "id": "D2",
+   "text": "combined invalid counter; counters not redrawn on invalid samples",
+   "fixed_by": "C2: rcv-diag-1"
+  },
+  {
+   "id": "D3",
+   "text": "emulation PMIC model without pending bits",
+   "fixed_by": "C3: emulate.py pending_model"
+  }
+ ],
+ "corrected_image": {
+  "package": "rq-91293d36db673",
+  "recovery_build": "r3-4fab1e8c876d1",
+  "diagnostic_format": "rcv-diag-1",
+  "stage_sha256": "918e7cdb0a6f9dcb66b71f8707ea884886469249c24de6bfad6bd3de12505f38",
+  "stage_size": 48376,
+  "uImage_sha256": "49f113eb15018fb1c965122c51e6677ad493d544f5e4b2e562e05df11c7afeda",
+  "uImage_size": 48440,
+  "ctl2_config_mask": "0x1ffb",
+  "ctl2_pending_mask": "0x6004",
+  "approval": "inactive request: baremetal/recovery/approval-request-rq.json",
+  "physical_execution": "NOT APPROVED"
+ },
+ "confirmation_mechanism_fixed": "not declared: requires the next physical experiment",
+ "qualification": {
+  "uboot_loads_composite": "physically demonstrated",
+  "recovery_execution": "physically demonstrated",
+  "framebuffer": "physically demonstrated",
+  "countdown": "physically demonstrated",
+  "pmic_polling_undisturbed": "physically demonstrated",
+  "default_shutdown": "physically demonstrated",
+  "operator_confirmation": "failed (experiment A)",
+  "inert_halt": "not demonstrated",
+  "long_press_reset_from_inert_halt": "not demonstrated",
+  "recovery_qualification": "incomplete",
+  "PB-1": "unresolved",
+  "linux_physical_execution": "not attempted"
+ }
+}
