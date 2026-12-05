@@ -1,0 +1,68 @@
+Target policy symbols
+CONFIG_POSIX_TIMERS=y
+CONFIG_AEABI=y
+# CONFIG_COMPAT_32BIT_TIME is not set
+CONFIG_INPUT_EVDEV=y
+Guest policy symbols
+CONFIG_POSIX_TIMERS=y
+CONFIG_AEABI=y
+# CONFIG_COMPAT_32BIT_TIME is not set
+CONFIG_INPUT_EVDEV=y
+ARM syscall table
+142	common	_newselect		sys_select
+168	common	poll			sys_poll
+336	common	ppoll			sys_ppoll_time32
+403	common	clock_gettime64			sys_clock_gettime
+414	common	ppoll_time64			sys_ppoll
+Target linked vmlinux aliases
+c0032600 T sys_ni_syscall
+c00c1cf8 T sys_poll
+c00c1dd0 T sys_ppoll
+c0032600 W sys_ppoll_time32
+c00c1b4c T sys_select
+Guest linked vmlinux aliases
+c0032bc4 T sys_ni_syscall
+c00c4248 T sys_poll
+c00c4320 T sys_ppoll
+c0032bc4 W sys_ppoll_time32
+c00c409c T sys_select
+Original /init time32 syscall and select call sites
+621-   20e64: d5890000     	strle	r0, [r9]
+622-   20e68: e58d60fc     	str	r6, [sp, #0xfc]
+623-   20e6c: e3a00000     	mov	r0, #0
+624-   20e70: e58d50f8     	str	r5, [sp, #0xf8]
+625:   20e74: e3a0708e     	mov	r7, #142
+626-   20e78: ef000000     	svc	#0x0
+627-   20e7c: eafffff9     	b	0x20e68 <main+0x8c0>    @ imm = #-0x1c
+628-   20e80: e59f4758     	ldr	r4, [pc, #0x758]        @ 0x215e0 <main+0x1038>
+629-   20e84: e08f4004     	add	r4, pc, r4
+--
+886-   21288: e3a01000     	mov	r1, #0
+887-   2128c: e58d1078     	str	r1, [sp, #0x78]
+888-   21290: e3a01001     	mov	r1, #1
+889-   21294: e3a04000     	mov	r4, #0
+890:   21298: e3a07e15     	mov	r7, #336
+891-   2129c: e58d007c     	str	r0, [sp, #0x7c]
+892-   212a0: e28d0050     	add	r0, sp, #80
+893-   212a4: ef000000     	svc	#0x0
+894-   212a8: e3700001     	cmn	r0, #1
+Final /init millisecond poll call sites
+863-   2127c: e3a01001     	mov	r1, #1
+864-   21280: e0402009     	sub	r2, r0, r9
+865-   21284: e28d0050     	add	r0, sp, #80
+866-   21288: e35200fa     	cmp	r2, #250
+867:   2128c: e3a070a8     	mov	r7, #168
+868-   21290: 23a020fa     	movhs	r2, #250
+869-   21294: ef000000     	svc	#0x0
+870-   21298: e3700001     	cmn	r0, #1
+871-   2129c: da00007d     	ble	0x21498 <main+0xea0>    @ imm = #0x1f4
+--
+1028-   21510: e58b0000     	str	r0, [r11]
+1029-   21514: e3a01000     	mov	r1, #0
+1030-   21518: e30e2a60     	movw	r2, #0xea60
+1031-   2151c: e3a00000     	mov	r0, #0
+1032:   21520: e3a070a8     	mov	r7, #168
+1033-   21524: ef000000     	svc	#0x0
+1034-   21528: e3500000     	cmp	r0, #0
+1035-   2152c: 5afffffa     	bpl	0x2151c <main+0xf24>    @ imm = #-0x18
+1036-   21530: eafffff5     	b	0x2150c <main+0xf14>    @ imm = #-0x2c

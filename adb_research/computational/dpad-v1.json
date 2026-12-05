@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "release": "Koriki RG35XX v1.0 / 20231112 / Linux 3.10.37 #75 reference",
+  "module_sha256": "4427aa573dd5771f08f67fe39ab666c9ffc1c84b55e6767453acab3e68f90554",
+  "keys": [
+    {
+      "name": "up",
+      "row": 0,
+      "gpio": 86,
+      "bit": 22,
+      "code": 544,
+      "active_low": true
+    },
+    {
+      "name": "down",
+      "row": 1,
+      "gpio": 89,
+      "bit": 25,
+      "code": 545,
+      "active_low": true
+    },
+    {
+      "name": "left",
+      "row": 2,
+      "gpio": 88,
+      "bit": 24,
+      "code": 546,
+      "active_low": true
+    },
+    {
+      "name": "right",
+      "row": 3,
+      "gpio": 87,
+      "bit": 23,
+      "code": 547,
+      "active_low": true
+    }
+  ],
+  "registers": {
+    "gate": "0xb01600a0",
+    "outen": "0xb01b0018",
+    "inen": "0xb01b001c",
+    "dat": "0xb01b0020"
+  },
+  "gate_bit": 18,
+  "register_width_bytes": 4,
+  "linux": "adc218676eef25575469234709c2d87185ca223a",
+  "poll_ms": 20,
+  "debounce_property_ms": 5,
+  "repeat": false,
+  "wake": false
+}
