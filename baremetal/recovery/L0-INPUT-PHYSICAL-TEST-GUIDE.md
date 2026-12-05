@@ -2,7 +2,16 @@
 
 ## Artifact status
 
-The opt-in download is pending exact archive verification. Use the source and [verification entry points](../../linux/part3/input/README.md) for offline work in the meantime.
+**Ready for one owner-confirmed D-pad and recovery trial.** [Exact CI download](https://github.com/CigThePig/ATM7039S/actions/runs/47559437962/artifacts/15949437408) · [Current Windows checkout](https://github.com/CigThePig/ATM7039S/archive/refs/heads/modern-linux-bringup.zip) · [Verified request and four SHA-256 hashes](approval-request-l0-input.json)
+
+| Item | Reviewed value |
+| --- | --- |
+| Artifact source | [`73d354748caf41059edb1d2ffd319d8386c65227`](https://github.com/CigThePig/ATM7039S/commit/73d354748caf41059edb1d2ffd319d8386c65227) |
+| Package | `p3-input-4f79bcfe75763` |
+| Init ID on the input screen | `ii-8e9a39ea1ef56` |
+| Kernel / recovery | `li-ecf3b20565447` / `r3-96e78a2cbcf8a`. The blue stage still identifies itself as `L0`. |
+
+The installer checks the original ZIP and the four boot files. One spare-drive confirmation covers this session. [Offline results](../../linux/part3/input/verification.md#published-artifact)
 
 ## One session on the spare Koriki card
 

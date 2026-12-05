@@ -24,3 +24,11 @@ Only C22–C25 are admitted. The [access contract](access-contract.json) defines
 | Handheld | Pending. One observed trial establishes behavior on the unit used, including framebuffer visibility and recovery from the completion screen. |
 
 The pilot ran the swap and polarity controls on its offline package. The integration CI uses the clean guest trace as its upload gate. It does not need the proprietary Koriki image, the early replay, Lean, the full firmware matrix or a handheld. See the owner guide for the selected artifact and the checks that ran on it.
+
+## Published artifact
+
+The [L0-INPUT job](https://github.com/CigThePig/ATM7039S/actions/runs/47559437962/job/145797040504) passed the build, DT and Kconfig checks, linked ARM GPIO and parser fixtures, and the real evdev regression. The downloaded ZIP matches GitHub's archive digest and the four manifest hashes. It passed the trusted installer check, legacy image CRCs, embedded zImage and /init identity checks, source input hashes and memory-plan verification. The [verified request](../../../baremetal/recovery/approval-request-l0-input.json) binds the source revision, archive and four boot hashes. The [CI guest record](../../../evidence/linux/l0-input-ci-evdev.json) binds the checked /init and lists all eight edges, final state, repeat count and queue loss.
+
+A separate local LLVM 19 build passed the targeted DT, config, callback, fixture and real evdev checks. Fresh original Koriki SD2 firmware accepted that package and passed 16 composite checks through `init_IRQ`, before GPIO probe. Reassembly at the published source matched the four local boot-file bytes. The CI download uses LLVM 18 and carries its own identifiers. Its exact archive passed the packaged guest check. The original firmware replay used the local build. [Local verification record](../../../evidence/linux/l0-input-local-verification.json)
+
+The local integration-delta validation ran 233 tests with 43 prerequisite skips and no failures or errors. The extended recovery emulation suite was disabled for that local pass. Canonical build-dependent checks, host-only requirements and unrelated opt-in firmware suites account for the remaining skips. Physical D-pad behavior and exit remain open. [One-session owner guide](../../../baremetal/recovery/L0-INPUT-PHYSICAL-TEST-GUIDE.md)

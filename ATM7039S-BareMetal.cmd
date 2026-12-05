@@ -32,8 +32,9 @@ if "%CMD%"=="" (
 )
 set "DECODER=0"
 if /i "%CMD%"=="collect" set "DECODER=1"
-rem The documented L0-DEV collection packs logs and media only.
+rem The development profiles collect logs and media only.
 if /i "%CMD%"=="collect" if /i "%~2"=="--profile" if /i "%~3"=="L0-DEV" set "DECODER=0"
+if /i "%CMD%"=="collect" if /i "%~2"=="--profile" if /i "%~3"=="L0-INPUT" set "DECODER=0"
 if "%DECODER%"=="1" (
   rem The decoder needs OpenCV and zxing-cpp: install them once into a private folder (no administrator rights).
   if not exist ".venv-baremetal\Scripts\python.exe" (
