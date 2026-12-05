@@ -747,5 +747,12 @@
     "restore": "restored",
     "collect": "PASS",
     "physical_device_access": false
+  },
+  "downloaded_init_guest_rerun": {
+    "result": "PASS",
+    "guest_kernel_sha256": "0e58c3e0eb359354c3232b4780a096e64e3f176b12d62d382b774c444921e55d",
+    "scope": "Same downloaded ARM initramfs with separately built generic ARM guest kernel",
+    "observations_match_ci": true,
+    "swap_control_matches_ci": true
   }
 }
