@@ -11,6 +11,7 @@ import os
 import subprocess
 import sys
 import time
+import zipfile
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
@@ -93,6 +94,46 @@ def check_trees(base_blob, blob):
     return diff
 
 
+def check_gamepad_tree(base_blob, blob, oracle):
+    require(not fdt.validate(blob), "Candidate FDT structure is invalid")
+    base, tree = fdt.parse(base_blob), fdt.parse(blob)
+    gpio_path, keys_path = "/gpio@b01b0000", "/gpio-keys"
+    keys = oracle["primary"]
+    rows = oracle["rows"]
+    require(len(keys) == 17 and len(rows) == 22, "Expected the primary Koriki layout")
+    children = {f"{keys_path}/button-{key['control']}" for key in keys}
+    expected = {("property-changed", "/:model"),
+                *(("node-added", p) for p in children | {gpio_path, keys_path})}
+    diff = fdt.semantic_diff(base, tree)
+    require({(r["change"], r["path"]) for r in diff} == expected, f"Unexpected gamepad DT changes: {diff}")
+
+    gpio = tree.nodes[gpio_path]
+    require(set(gpio) == {"compatible", "reg", "reg-names", "gpio-controller", "#gpio-cells", "phandle"}
+            and fdt.strings(gpio["compatible"]) == ["anbernic,rg35xx-atm7039s-gamepad-gpio"]
+            and fdt.cells(gpio["reg"]) == [0xb01b0000, 0x30, 0xb01600a0, 4]
+            and fdt.strings(gpio["reg-names"]) == ["gpio", "clock-gate"]
+            and fdt.cells(gpio["#gpio-cells"]) == [2] and gpio["gpio-controller"] == b"",
+            "Unexpected gamepad GPIO provider")
+    phandle, = fdt.cells(gpio["phandle"])
+    require(all(n.get("phandle") != gpio["phandle"] for p, n in tree.nodes.items() if p != gpio_path),
+            "Duplicate GPIO phandle")
+    consumer = tree.nodes[keys_path]
+    require(set(consumer) == {"compatible", "label", "poll-interval"}
+            and fdt.strings(consumer["compatible"]) == ["gpio-keys-polled"]
+            and fdt.strings(consumer["label"]) == ["RG35XX Gamepad"]
+            and fdt.cells(consumer["poll-interval"]) == [20], "Unexpected gamepad consumer")
+    for key in keys:
+        source = rows[key["row"]]
+        name = key["control"]
+        row = tree.nodes[f"{keys_path}/button-{name}"]
+        require(set(row) == {"label", "gpios", "linux,code", "debounce-interval"}
+                and fdt.strings(row["label"]) == [key["label"]]
+                and fdt.cells(row["gpios"]) == [phandle, source["gpio"], source["flag"]]
+                and fdt.cells(row["linux,code"]) == [key["linux_code"]]
+                and fdt.cells(row["debounce-interval"]) == [5], f"Unexpected gamepad mapping: {name}")
+    return diff
+
+
 def enabled_config(path):
     return dict(re.findall(r"^(CONFIG_\w+)=(.*)$", path.read_text(), re.M))
 
@@ -112,6 +153,10 @@ def check_config(base, candidate):
 
 PATCH = HERE / "0001-linux-atm7039s-dpad-gpio.patch"
 PATCH_SHA256 = "1e780c12e7f8b6d7c80f87eb46b322c89d6f3be6b7fd31a54a7fcb3573ac737b"
+GAMEPAD_PATCH = HERE / "0002-linux-atm7039s-gamepad-gpio.patch"
+GAMEPAD_PROFILE = "L0-GAMEPAD"
+GAMEPAD_ARTIFACT = "ATM7039S-L0-GAMEPAD.zip"
+GAMEPAD_GUIDE = "baremetal/recovery/L0-GAMEPAD-PHYSICAL-TEST-GUIDE.md"
 CONTENTS = ROOT / "linux/initramfs/part3/contents.json"
 BASE_TREE = ROOT / "linux/part3/dts/atm7039s-rg35xx-l0.dts"
 PROFILE = "L0-INPUT"
@@ -119,11 +164,13 @@ GRAPHICAL_PROFILE = "L0-INPUT-GFX"
 SCREEN_FONT = ROOT / "baremetal/diag/third_party/font8x8/font8x8_basic.h"
 
 
-def build_init(binary, linux, kbuild, identity=None, source=HERE / "init.c", graphical=False):
+def build_init(binary, linux, kbuild, identity=None, source=HERE / "init.c", graphical=False, gamepad=False):
     cflags = lb.load_lock()["init_cflags"]
     defines = [f'-DATM_BUILD_ID="{identity}"'] if identity is not None else []
     if graphical:
         defines.append("-DATM_GRAPHICAL")
+    if gamepad:
+        defines += ["-DATM_INTERACTIVE", "-DATM_GAMEPAD"]
     subprocess.run(["clang", *cflags, *defines,
                     "-isystem", linux / "tools/include/nolibc",
                     "-isystem", kbuild / "usr/include",
@@ -154,14 +201,21 @@ def compile_kernel(linux, kbuild, jobs, env):
     require(not lb.count_warnings(log), f"Kernel build emitted warnings. See {log}")
 
 
-def assemble(out, linux, kernel, cfg, graphical=False):
-    profile = GRAPHICAL_PROFILE if graphical else PROFILE
+def assemble(out, linux, kernel, cfg, graphical=False, gamepad_oracle=None):
+    gamepad = gamepad_oracle is not None
+    graphical = graphical or gamepad
+    profile = GAMEPAD_PROFILE if gamepad else GRAPHICAL_PROFILE if graphical else PROFILE
     boot = out / profile / "boot"
     boot.mkdir(parents=True)
     zimage = (kernel / "arch/arm/boot/zImage").read_bytes()
     baseline_dtb, _ = compile_tree(BASE_TREE, out / "baseline.dtb")
-    dtb, warnings = compile_tree(HERE / "atm7039s-rg35xx-l0-input.dts", boot / "kernel.dtb")
-    dt_diff = check_trees(baseline_dtb, dtb)
+    tree = HERE / ("atm7039s-rg35xx-l0-gamepad.dts" if gamepad else "atm7039s-rg35xx-l0-input.dts")
+    dtb, warnings = compile_tree(tree, boot / "kernel.dtb")
+    dt_diff = (check_gamepad_tree(baseline_dtb, dtb, load(gamepad_oracle))
+               if gamepad else check_trees(baseline_dtb, dtb))
+    if gamepad:
+        original_dpad, _ = compile_tree(HERE / "atm7039s-rg35xx-l0-input.dts", out / "baseline-dpad.dtb")
+        check_trees(baseline_dtb, original_dpad)
     require(linux_artifacts.inspect(kernel)["result"] == "PASS", "ARM artifact inspection failed")
 
     source_files = [*lb.IDENTITY_INPUTS, *sorted(HERE.glob("*.py")), *sorted(HERE.glob("*.c")),
@@ -169,14 +223,23 @@ def assemble(out, linux, kernel, cfg, graphical=False):
                     HERE / "l0-input.config", HERE / "atm7039s-rg35xx-l0-input.dts"]
     if graphical:
         source_files.append(SCREEN_FONT)
+    if gamepad:
+        source_files.extend([tree, GAMEPAD_PATCH])
     sources = {part3_build.rel(path): part3_build.fsha(path) for path in source_files}
+    if gamepad:
+        sources["PR13/computational/gamepad-v1.json"] = part3_build.fsha(gamepad_oracle)
+    patch_set = [PATCH_SHA256]
+    if gamepad:
+        patch_set.append(part3_build.fsha(GAMEPAD_PATCH))
     lock = lb.load_lock()
     config_sha = part3_build.fsha(kernel / ".config")
     kid = part3_build.short_id("li-", dict(source=lock["sources"]["linux"]["commit"], config=config_sha,
-                                         patch=PATCH_SHA256, zimage=lb.sha256(zimage)))
-    init_id = part3_build.short_id("ig-" if graphical else "ii-", dict(kernel=kid, inputs=sources, dtb=lb.sha256(dtb)))
-    init = build_init(out / "init", linux, kernel, init_id, graphical=graphical)
-    require(b"/dev/mem" not in init, "Input init contains a direct register path")
+                                         patch=patch_set if gamepad else PATCH_SHA256, zimage=lb.sha256(zimage)))
+    init_id = part3_build.short_id("og-" if gamepad else "ig-" if graphical else "ii-",
+                                   dict(kernel=kid, inputs=sources, dtb=lb.sha256(dtb)))
+    init = build_init(out / "init", linux, kernel, init_id, graphical=graphical, gamepad=gamepad)
+    require(not any(p in init for p in (b"/dev/mem", b"/dev/mmc", b"/dev/i2c")),
+            "Input init contains an unexpected direct device path")
     contents = load(CONTENTS)
     _, gzip = initramfs.build(contents, {"/init": init})
     ramdisk = legacy_uimage.build(gzip, "ramdisk")
@@ -203,14 +266,18 @@ def assemble(out, linux, kernel, cfg, graphical=False):
     boot_files = {name: dict(size=(boot / name).stat().st_size, sha256=part3_build.fsha(boot / name))
                   for name in part3_build.BOOT_FILES}
     revision = lb.git(ROOT, "rev-parse", "HEAD")
-    identity = part3_build.short_id("p3-input-gfx-" if graphical else "p3-input-", dict(files=boot_files, init=init_id, kernel=kid))
-    entry = dict(id=profile, built=True, name=f"{profile} D-pad diagnostic",
-                 purpose="Single D-pad and POWER recovery trial on the original RG35XX",
+    prefix = "p3-gamepad-" if gamepad else "p3-input-gfx-" if graphical else "p3-input-"
+    identity = part3_build.short_id(prefix, dict(files=boot_files, init=init_id, kernel=kid))
+    entry = dict(id=profile, built=True, name="OpenOyster controller UI" if gamepad else f"{profile} D-pad diagnostic",
+                 purpose=("Exercise OpenOyster and 17 conventional controls in one boot" if gamepad else
+                          "Single D-pad and POWER recovery trial on the original RG35XX"),
                  physical_execution="NOT APPROVED", stage_profile="L0", recovery_build=stage["build_id"],
                  stage_sha256=stage["stage"]["sha256"], composite=plan, boot_files=boot_files,
                  init=dict(identity=init_id, sha256=lb.sha256(init), size=len(init), objects={}),
                  kernel=dict(build_identity=kid, zimage_sha256=lb.sha256(zimage), config_sha256=config_sha,
                              source=lock["sources"]["linux"]["commit"], patch_sha256=PATCH_SHA256))
+    if gamepad:
+        entry["kernel"]["patch_series_sha256"] = patch_set
     manifest = dict(schema_version=1, id="atm7039s-part3-profiles-build", build_identity=identity,
                     repository=dict(revision=revision, dirty=bool(lb.git(ROOT, "status", "--porcelain"))),
                     toolchain={name: lb.tool_identity(name) for name in ("clang", "ld.lld", "dtc", "make")},
@@ -223,10 +290,34 @@ def assemble(out, linux, kernel, cfg, graphical=False):
         dict(config_delta=cfg, dt_delta=dt_diff, dt_warnings=warnings, initramfs_checks=cpio_checks),
         indent=2, sort_keys=True) + "\n")
     (boot / "NOT-APPROVED-FOR-PHYSICAL-EXECUTION.txt").write_text(part3_build.WARNING + "\n")
+    if gamepad:
+        package_gamepad(out, manifest, entry, original=out / GAMEPAD_ARTIFACT)
     print(f"Packaged {identity} at {revision}.", flush=True)
 
 
-def build(reference, out, jobs, graphical=False):
+def package_gamepad(out, manifest, entry, original):
+    entries = {f"{GAMEPAD_PROFILE}/boot/{name}": value for name, value in entry["boot_files"].items()}
+    with zipfile.ZipFile(original, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        for path in (*entries, "profiles.json", "layout.json"):
+            archive.writestr(zipfile.ZipInfo(path), (out / path).read_bytes(),
+                             compress_type=zipfile.ZIP_DEFLATED)
+    with zipfile.ZipFile(original) as archive:
+        require(archive.testzip() is None and json.loads(archive.read("profiles.json")) == manifest,
+                "Invalid gamepad archive or manifest")
+        for path, expected in entries.items():
+            data = archive.read(path)
+            require(dict(size=len(data), sha256=lb.sha256(data)) == expected, f"Archive mismatch: {path}")
+    request = dict(status="inactive", profile=GAMEPAD_PROFILE, candidate="controller-ui",
+                   experiment="PR12-OpenOyster-full-controller", procedure=GAMEPAD_GUIDE,
+                   source_revision=manifest["repository"]["revision"], package_build=manifest["build_identity"],
+                   recovery_build=entry["recovery_build"], kernel_build=entry["kernel"]["build_identity"],
+                   userspace_build=entry["init"]["identity"], artifact_zip_sha256=part3_build.fsha(original),
+                   boot_files=entry["boot_files"])
+    (out / "approval-request-l0-gamepad.json").write_text(json.dumps(request, indent=2) + "\n")
+
+
+
+def build(reference, out, jobs, graphical=False, gamepad_oracle=None):
     lock = lb.load_lock()
     lc = lb.verify_source(reference, lock)
     require(part3_build.fsha(PATCH) == PATCH_SHA256, "D-pad kernel patch hash changed")
@@ -244,6 +335,8 @@ def build(reference, out, jobs, graphical=False):
     baseline = out / "kernel-base"
     configure(linux, baseline, lb.FRAGMENT, env)
     part3_build.run(["git", "-C", linux, "apply", "--whitespace=nowarn", PATCH])
+    if gamepad_oracle:
+        part3_build.run(["git", "-C", linux, "apply", "--whitespace=nowarn", GAMEPAD_PATCH])
 
     print("[2/4] Resolve and build target kernel", flush=True)
     target = out / "kernel-input"
@@ -262,7 +355,7 @@ def build(reference, out, jobs, graphical=False):
     compile_kernel(linux, guest, jobs, env)
 
     print("[4/4] Assemble, check DT and verify the Part 3 layout", flush=True)
-    assemble(out, linux, target, cfg, graphical)
+    assemble(out, linux, target, cfg, graphical, gamepad_oracle)
     marker.unlink()
 
 
@@ -272,9 +365,11 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--jobs", type=int, default=min(8, os.cpu_count() or 1))
     parser.add_argument("--graphical", action="store_true", help="Package L0-INPUT-GFX")
+    parser.add_argument("--gamepad-oracle", type=Path,
+                        help="Build L0-GAMEPAD using PR #13 computational/gamepad-v1.json")
     args = parser.parse_args()
     try:
-        build(args.linux.resolve(), args.out.resolve(), args.jobs, args.graphical)
+        build(args.linux.resolve(), args.out.resolve(), args.jobs, args.graphical, args.gamepad_oracle)
     except (OSError, ValueError, lb.BuildError, part3_build.BuildError) as error:
         parser.exit(1, f"L0-INPUT build failed: {error}\n")
 

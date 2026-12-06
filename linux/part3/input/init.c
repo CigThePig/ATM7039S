@@ -10,7 +10,9 @@
 #define INPUT_WINDOW_MS 60000u
 #endif
 
-#if defined(ATM_INTERACTIVE)
+#if defined(ATM_GAMEPAD)
+#define INPUT_PROFILE "L0-GAMEPAD"
+#elif defined(ATM_INTERACTIVE)
 #define INPUT_PROFILE "L0-UI"
 #elif defined(ATM_GRAPHICAL)
 #define INPUT_PROFILE "L0-INPUT-GFX"
@@ -20,8 +22,13 @@
 
 enum { KEY_BYTES = (KEY_CNT + 7) / 8, MAX_EVENTS = 32 };
 enum trial_result { TRIAL_COMPLETE, TRIAL_UNAVAILABLE, TRIAL_IO, TRIAL_CLOCK };
+#ifdef ATM_GAMEPAD
+static const char expected_name[] = "RG35XX Gamepad";
+static unsigned int available_keys;
+#else
 static const char expected_name[] = "RG35XX D-pad";
 static const char *const key_labels[] = { "Up", "Down", "Left", "Right" };
+#endif
 
 #if defined(__arm__)
 _Static_assert(sizeof(struct input_event) == 16, "ARM evdev ABI");
@@ -55,7 +62,7 @@ static void out_number(unsigned int value)
 #include "dpad_screen.h"
 #endif
 
-#ifndef ATM_INTERACTIVE
+#if !defined(ATM_INTERACTIVE) || defined(ATM_GAMEPAD)
 static int clock_ms(unsigned int *ms)
 {
 	struct { long long seconds, nanoseconds; } stamp;
@@ -123,7 +130,16 @@ static int expected_device(int fd)
 
 	for (unsigned int i = 0; i < INPUT_KEY_COUNT; i++)
 		expected[input_codes[i] / 8] |= 1u << (input_codes[i] % 8);
+	#ifdef ATM_GAMEPAD
+	/* Show unavailable controls if a reduced version of this pad binds. */
+	for (unsigned int i = 0; i < KEY_BYTES; i++)
+		if (bits[i] & ~expected[i])
+			return 0;
+	available_keys = key_mask(bits);
+	return available_keys != 0;
+#else
 	return !memcmp(bits, expected, sizeof(bits));
+#endif
 }
 
 static int find_input(void)
@@ -315,7 +331,11 @@ int main(void)
 		ui_run(fd, &stream);
 		close(fd);
 	} else {
+		#ifdef ATM_GAMEPAD
+		ui_error("Controller unavailable");
+#else
 		ui_error("No D-pad device");
+#endif
 	}
 #else
 	if (fd >= 0) {

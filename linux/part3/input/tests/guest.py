@@ -44,7 +44,7 @@ def create(dt, path):
     sub.run(["fdtput", "-c", dt, path], check=True)
 
 
-def guest_tree(qemu, src, dest, qemu_data, graphical=False, swapped=False):
+def guest_tree(qemu, src, dest, qemu_data, graphical=False, swapped=False, gpio_path=GPIO):
     command = [qemu, *MACHINE, "-serial", "null",
                "-machine", f"dumpdtb={dest}"]
     if qemu_data:
@@ -57,17 +57,17 @@ def guest_tree(qemu, src, dest, qemu_data, graphical=False, swapped=False):
     machine = get(dest, "/", "compatible", "s")
     machine += origins
     put(dest, "/", "compatible", "s", machine)
-    create(dest, GPIO)
+    create(dest, gpio_path)
     if "gpio-keys" in sub.check_output(["fdtget", "-l", dest, "/"], text=True).split():
         sub.run(["fdtput", "-r", dest, PAD], check=True)
     create(dest, PAD)
-    put(dest, GPIO, "compatible", "s", get(src, GPIO, "compatible", "s"))
-    addr1, size1, addr2, size2 = get(src, GPIO, "reg", "x")
-    put(dest, GPIO, "reg", "x", ["0", addr1, "0", size1, "0", addr2, "0", size2])
-    put(dest, GPIO, "reg-names", "s", get(src, GPIO, "reg-names", "s"))
-    put(dest, GPIO, "gpio-controller", "s", [])
-    put(dest, GPIO, "#gpio-cells", "x", get(src, GPIO, "#gpio-cells", "x"))
-    put(dest, GPIO, "phandle", "x", ["7ffffffe"])
+    put(dest, gpio_path, "compatible", "s", get(src, gpio_path, "compatible", "s"))
+    addr1, size1, addr2, size2 = get(src, gpio_path, "reg", "x")
+    put(dest, gpio_path, "reg", "x", ["0", addr1, "0", size1, "0", addr2, "0", size2])
+    put(dest, gpio_path, "reg-names", "s", get(src, gpio_path, "reg-names", "s"))
+    put(dest, gpio_path, "gpio-controller", "s", [])
+    put(dest, gpio_path, "#gpio-cells", "x", get(src, gpio_path, "#gpio-cells", "x"))
+    put(dest, gpio_path, "phandle", "x", ["7ffffffe"])
     put(dest, PAD, "compatible", "s", get(src, PAD, "compatible", "s"))
     # fdtget whitespace tokenization is only used for cells and single strings.
     label = sub.check_output(["fdtget", "-t", "s", src, PAD, "label"], text=True).rstrip("\n")

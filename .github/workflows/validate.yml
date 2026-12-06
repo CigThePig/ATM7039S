@@ -376,6 +376,8 @@ jobs:
             flags: ''
           - profile: L0-INPUT-GFX
             flags: --graphical
+          - profile: L0-GAMEPAD
+            flags: --gamepad-oracle build/research/adb_research/computational/gamepad-v1.json
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -395,14 +397,33 @@ jobs:
           path: build/cache/linux-src
           key: linux-src-adc218676eef25575469234709c2d87185ca223a
       - run: python tools/linux_build.py fetch
+      - uses: actions/checkout@v4
+        if: matrix.profile == 'L0-GAMEPAD'
+        with:
+          ref: b1c7b3ca6b2421dad3b4333f1069b4c6b9c68f05
+          path: build/research
+          sparse-checkout: adb_research/computational
       - run: python linux/part3/input/build.py --out build/l0-input ${{ matrix.flags }}
       - name: Linked ARM GPIO and input fixtures
+        if: matrix.profile != 'L0-GAMEPAD'
         run: |
           python linux/part3/input/tests/gpio_callbacks.py build/l0-input/kernel-input/vmlinux
           PYTHONPATH=linux/part3/input python -c 'from pathlib import Path; from build import build_init, HERE; p = Path("build/l0-input"); build_init(p / "init-fixture", p / "linux-src", p / "kernel-input", source=HERE / "tests/init_test.c")'
           qemu-arm build/l0-input/init-fixture
       - name: Run the packaged ARM init through real evdev
+        if: matrix.profile != 'L0-GAMEPAD'
         run: python linux/part3/input/tests/guest.py --build build/l0-input ${{ matrix.flags }}
+      - name: Full controller guest and queue-loss fixture
+        if: matrix.profile == 'L0-GAMEPAD'
+        run: |
+          python linux/part3/input/tests/gamepad_guest.py \
+            --zip build/l0-input/ATM7039S-L0-GAMEPAD.zip \
+            --oracle build/research/adb_research/computational/gamepad-v1.json \
+            --baseline-dtb build/l0-input/baseline.dtb \
+            --kernel build/l0-input/kernel-guest/arch/arm/boot/zImage \
+            --out build/l0-input/controller-guest
+          PYTHONPATH=linux/part3/input python -c 'from pathlib import Path; from build import build_init, HERE; p = Path("build/l0-input"); build_init(p / "loss-fixture", p / "linux-src", p / "kernel-input", "fixture", source=HERE / "tests/controller_loss.c", graphical=True, gamepad=True)'
+          qemu-arm build/l0-input/loss-fixture
       - uses: actions/upload-artifact@v4
         with:
           name: atm7039s-${{ matrix.profile }}-opt-in
@@ -413,6 +434,8 @@ jobs:
             build/l0-input/${{ matrix.profile }}/boot/
             build/l0-input/layout.json
             build/l0-input/target-checks.json
+            build/l0-input/ATM7039S-L0-GAMEPAD.zip
+            build/l0-input/controller-guest/result.json
             build/l0-input/guest-check/result.json
             build/l0-input/guest-check/serial.log
             build/l0-input/guest-swap-check/result.json

@@ -8,7 +8,7 @@ import sys
 import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from build import PROFILE, load, require
+from build import GAMEPAD_PROFILE, GRAPHICAL_PROFILE, PROFILE, load, require
 import checkpoint_branch
 import linux_uboot_acceptance as lua
 import part3_build
@@ -21,8 +21,8 @@ def replay(firmware, out):
     require(not (out / "BUILD-INCOMPLETE").exists(), "Input build is incomplete")
     manifest = load(out / "profiles.json")
     entry, = manifest["profiles"]
-    require(entry["id"] == PROFILE, "Expected the L0-INPUT profile")
-    boot = out / PROFILE / "boot"
+    require(entry["id"] in (PROFILE, GRAPHICAL_PROFILE, GAMEPAD_PROFILE), "Expected an input profile")
+    boot = out / entry["id"] / "boot"
     files = {}
     for key, name in (("image", "uImage"), ("dtb", "kernel.dtb"),
                       ("ramdisk", "ramdisk.img"), ("uenv", "uEnv.txt")):
