@@ -10,7 +10,9 @@
 #define INPUT_WINDOW_MS 60000u
 #endif
 
-#ifdef ATM_GRAPHICAL
+#if defined(ATM_INTERACTIVE)
+#define INPUT_PROFILE "L0-UI"
+#elif defined(ATM_GRAPHICAL)
 #define INPUT_PROFILE "L0-INPUT-GFX"
 #else
 #define INPUT_PROFILE "L0-INPUT"
@@ -53,6 +55,7 @@ static void out_number(unsigned int value)
 #include "dpad_screen.h"
 #endif
 
+#ifndef ATM_INTERACTIVE
 static int clock_ms(unsigned int *ms)
 {
 	struct { long long seconds, nanoseconds; } stamp;
@@ -69,6 +72,8 @@ static int clock_ms(unsigned int *ms)
 	      (unsigned int)stamp.nanoseconds / 1000000u;
 	return 0;
 }
+
+#endif
 
 static int input_wait(struct pollfd *fds, unsigned int count, int timeout_ms)
 {
@@ -158,6 +163,9 @@ static int find_input(void)
 	return -1;
 }
 
+#ifdef ATM_INTERACTIVE
+#include "interactive.h"
+#else
 static void show_state(const struct input_stream *stream, unsigned int seconds)
 {
 	#ifdef ATM_GRAPHICAL
@@ -275,10 +283,14 @@ static void show_result(enum trial_result result, const struct input_stream *str
 		out("State resynced. Counts exclude lost events.\n");
 }
 
+#endif
+
 int main(void)
 {
 	static struct input_stream stream;
+#ifndef ATM_INTERACTIVE
 	enum trial_result result = TRIAL_UNAVAILABLE;
+#endif
 	int fd;
 
 	mount("devtmpfs", "/dev", "devtmpfs", 0, "");
@@ -293,11 +305,19 @@ int main(void)
 	out("NOT approved for physical execution without owner confirmation\n");
 #ifdef ATM_GRAPHICAL
 	if (screen_open() < 0) {
-		out("L0-INPUT-GFX INCOMPLETE (framebuffer or graphic VT unavailable)\n");
+		out(INPUT_PROFILE " INCOMPLETE (framebuffer or graphic VT unavailable)\n");
 		goto wait_for_power;
 	}
 #endif
 	fd = find_input();
+#ifdef ATM_INTERACTIVE
+	if (fd >= 0) {
+		ui_run(fd, &stream);
+		close(fd);
+	} else {
+		ui_error("No D-pad device");
+	}
+#else
 	if (fd >= 0) {
 		out("RG35XX D-pad registered. Press and release each direction.\n");
 		out("Latest observed event is code/value.\n");
@@ -314,6 +334,7 @@ int main(void)
 	}
 #endif
 	show_result(result, &stream);
+#endif
 #ifdef ATM_GRAPHICAL
 wait_for_power:
 #endif

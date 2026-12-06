@@ -87,6 +87,7 @@ static enum input_action input_event_update(struct input_stream *stream,
 	return INPUT_CONTINUE;
 }
 
+#ifndef ATM_INTERACTIVE
 /* True requests EVIOCGKEY now. Discard the rest of the already-read batch. */
 static int input_bytes(struct input_stream *stream,
 		       const unsigned char *bytes, unsigned int len)
@@ -110,4 +111,5 @@ static int input_bytes(struct input_stream *stream,
 	}
 	return 0;
 }
+#endif
 #endif

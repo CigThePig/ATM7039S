@@ -189,6 +189,7 @@ class Part3OperatorTool(unittest.TestCase):
             'L0-DEV': ('L0_DEV_REQUEST', 'development-exit'),
             'L0-INPUT': ('L0_INPUT_REQUEST', 'dpad-input'),
             'L0-INPUT-GFX': ('L0_INPUT_GFX_REQUEST', 'dpad-graphics'),
+            'L0-UI': ('L0_UI_REQUEST', 'interactive-ui'),
         }
         request_name, candidate = requests[profile]
         dev = profile != 'L0'
@@ -236,7 +237,7 @@ class Part3OperatorTool(unittest.TestCase):
                          {k.lower(): v for k, v in original.items()})
 
     def test_input_install_checks_exact_archive_and_restores(self):
-        for profile in ('L0-INPUT', 'L0-INPUT-GFX'):
+        for profile in ('L0-INPUT', 'L0-INPUT-GFX', 'L0-UI'):
             with self.subTest(profile=profile):
                 args, req, path, _ = self.session_fixture(profile)
                 original = self.card_files()

@@ -10,7 +10,9 @@ enum { SCREEN_WIDTH = 640, SCREEN_HEIGHT = 480, TILE_WIDTH = 180, TILE_HEIGHT = 
 static volatile unsigned int *screen_pixels;
 static const unsigned int bg = 0xff111923u, ink = 0xfff1f5f9u;
 static const unsigned int muted = 0xffb0bdccu;
+#ifndef ATM_INTERACTIVE
 static const unsigned int idle = 0xff263444u, pressed = 0xff93e2b6u, uncertain = 0xfff6c875u;
+#endif
 
 static int screen_open(void)
 {
@@ -82,6 +84,7 @@ static void screen_number(int x, int y, unsigned int value, int scale,
 	screen_text(x, y, decimal(value, digits), scale, fg, background);
 }
 
+#ifndef ATM_INTERACTIVE
 static void screen_tile(unsigned int i, const struct input_key *key, int known)
 {
 	static const int x[] = { 230, 230, 38, 422 };
@@ -136,4 +139,5 @@ static void screen_draw(const struct input_stream *stream, unsigned int seconds,
 		previous_status = status;
 	}
 }
+#endif
 #endif
