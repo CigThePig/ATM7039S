@@ -121,10 +121,11 @@ def check_package(archive_path, source, kernel, base_dtb, oracle):
 
     dt = files["kernel.dtb"]
     require(not fdt.validate(dt), "Packaged DT failed structural validation")
-    diff = fdt.semantic_diff(base_dtb, dt)
+    tree = fdt.parse(dt)
+    diff = fdt.semantic_diff(fdt.parse(base_dtb), tree)
     require({(r["change"], r["path"]) for r in diff} ==
             {("property-changed", "/:model"), ("node-added", DT_PATH)}, "Unexpected packaged DT delta")
-    node = fdt.parse(dt).nodes[DT_PATH]
+    node = tree.nodes[DT_PATH]
     require(set(node) == {"compatible", "reg", "reg-names", "interrupts"} and
             fdt.strings(node["compatible"]) == ["anbernic,rg35xx-atm7039s-tf1-test"] and
             fdt.cells(node["reg"]) == REG and fdt.cells(node["interrupts"]) == [0, 44, 4] and
