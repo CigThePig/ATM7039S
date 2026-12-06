@@ -1,0 +1,1116 @@
+{
+  "arm_userspace_stdout_under_qemu_user": [
+    "ATM7039S-USERSPACE-OK | L0-TF1 itf1-cceb3dbcace35",
+    "Photograph the TF1 RESULT above. Hold POWER to recover."
+  ],
+  "boot_files": {
+    "kernel.dtb": {
+      "sha256": "ea1f20ca36614c1d54fc9c029f3191998598c8e1c7031b17dec9410da2817afa",
+      "size": 1955
+    },
+    "ramdisk.img": {
+      "sha256": "d2d9bccc3144cb18cb48e6bb2b20cac5fed1b775b95c4e1afcdf490534212b44",
+      "size": 2923
+    },
+    "uEnv.txt": {
+      "sha256": "a6ccc69c41275fe0ca9d5daa3ea730460caee67904d79c1b9784a8d5e34665c1",
+      "size": 206
+    },
+    "uImage": {
+      "sha256": "ad3f0f7d52402a7e27b3cc8901f21892d6e6aecf65784d503577d2a6b0ef2cb3",
+      "size": 1127968
+    }
+  },
+  "firmware_replay": {
+    "acceptance_checks": [
+      {
+        "check": "reached legacy Linux entry 0x8000 with no guard violation",
+        "observed": "continuation-boundary",
+        "passed": true
+      },
+      {
+        "check": "R2 is the DTB load address",
+        "observed": "0x3800000",
+        "passed": true
+      },
+      {
+        "check": "/memory reg equals the 256 MiB bank",
+        "observed": "0000000010000000",
+        "passed": true
+      },
+      {
+        "check": "/chosen/bootargs contains every required kernel argument",
+        "observed": "console=ttyS3 console=tty0 clk_ignore_unused rdinit=/init loglevel=8 panic=0 androidboot.dvfslevel=0x705x androidboot.bootdev=sd boot_dev=sd2",
+        "passed": true
+      },
+      {
+        "check": "/chosen/bootargs ends with the console the kernel must use (last console= wins)",
+        "observed": "console=ttyS3 console=tty0 clk_ignore_unused rdinit=/init loglevel=8 panic=0 androidboot.dvfslevel=0x705x androidboot.bootdev=sd boot_dev=sd2",
+        "passed": true
+      },
+      {
+        "check": "initrd bounds published",
+        "observed": [
+          "02000000",
+          "02000b2b"
+        ],
+        "passed": true
+      },
+      {
+        "check": "initrd start equals the ramdisk payload address",
+        "observed": "02000000",
+        "passed": true
+      },
+      {
+        "check": "simple-framebuffer node preserved byte for byte",
+        "observed": [
+          "/chosen/framebuffer@fc00000"
+        ],
+        "passed": true
+      },
+      {
+        "check": "/reserved-memory children preserved",
+        "observed": [
+          "/reserved-memory/framebuffer@fc00000",
+          "/reserved-memory/kinfo@fb00000"
+        ],
+        "passed": true
+      },
+      {
+        "check": "candidate /memreserve/ entries preserved",
+        "observed": [
+          [
+            "0x3800000",
+            "0x1000"
+          ],
+          [
+            "0x2000000",
+            "0xb2b"
+          ]
+        ],
+        "passed": true
+      },
+      {
+        "check": "U-Boot changed only the declared properties",
+        "observed": [],
+        "passed": true
+      },
+      {
+        "check": "final blob passes structural validation",
+        "observed": [],
+        "passed": true
+      },
+      {
+        "check": "U-Boot verified the kernel and RAM-disk image checksums (\"Verifying Checksum ... OK\" twice)",
+        "observed": 2,
+        "passed": true
+      },
+      {
+        "check": "no U-Boot image or ramdisk error message",
+        "observed": [],
+        "passed": true
+      },
+      {
+        "check": "\"Starting kernel ...\" printed by U-Boot",
+        "observed": null,
+        "passed": true
+      },
+      {
+        "check": "kernel uImage bytes intact in memory at 0x7fc0",
+        "observed": null,
+        "passed": true
+      },
+      {
+        "check": "RAM-disk uImage bytes intact in memory at 0x1ffffc0",
+        "observed": null,
+        "passed": true
+      },
+      {
+        "check": "entry PC = 0x8000 (uImage entry point)",
+        "observed": "0x8000",
+        "passed": true
+      },
+      {
+        "check": "entry r0 = 0",
+        "observed": "0x0",
+        "passed": true
+      },
+      {
+        "check": "entry CPSR: SVC mode, ARM state, IRQ and FIQ masked",
+        "observed": "0x600001d3",
+        "passed": true
+      },
+      {
+        "check": "entry SCTLR: MMU and D-cache off",
+        "observed": "0xc5087a",
+        "passed": true
+      },
+      {
+        "check": "initrd end = 0x02000000 + ramdisk payload size",
+        "observed": "02000b2b",
+        "passed": true
+      },
+      {
+        "check": "/memreserve/ covers the initrd payload",
+        "observed": [
+          [
+            "0x3800000",
+            "0x1000"
+          ],
+          [
+            "0x2000000",
+            "0xb2b"
+          ]
+        ],
+        "passed": true
+      },
+      {
+        "check": "final command line = \"console=ttyS3 \" + uEnv bootargs + vendor tokens only",
+        "observed": "console=ttyS3 console=tty0 clk_ignore_unused rdinit=/init loglevel=8 panic=0 androidboot.dvfslevel=0x705x androidboot.bootdev=sd boot_dev=sd2",
+        "passed": true
+      },
+      {
+        "check": "U-Boot DTB growth within the 0x3000 window of the memory model",
+        "observed": "1955 -> 4224 bytes (+0x8dd)",
+        "passed": true
+      }
+    ],
+    "boot_files": {
+      "kernel.dtb": {
+        "sha256": "ea1f20ca36614c1d54fc9c029f3191998598c8e1c7031b17dec9410da2817afa",
+        "size": 1955
+      },
+      "ramdisk.img": {
+        "sha256": "d2d9bccc3144cb18cb48e6bb2b20cac5fed1b775b95c4e1afcdf490534212b44",
+        "size": 2923
+      },
+      "uEnv.txt": {
+        "sha256": "a6ccc69c41275fe0ca9d5daa3ea730460caee67904d79c1b9784a8d5e34665c1",
+        "size": 206
+      },
+      "uImage": {
+        "sha256": "ad3f0f7d52402a7e27b3cc8901f21892d6e6aecf65784d503577d2a6b0ef2cb3",
+        "size": 1127968
+      }
+    },
+    "checkpoint_i": "8f0259c6f8fe0e15258a4aac5f1f807b0b6376fdc6a75826ba64f614690de716",
+    "composite_checks": [
+      {
+        "check": "reached the embedded zImage after the modelled confirmation",
+        "detail": "continuation-boundary",
+        "passed": true
+      },
+      {
+        "check": "zImage entered with every register, CPSR, SPSR, banked ABT/UND register, VBAR and SCTLR equal to the U-Boot handoff state (only PC differs)",
+        "detail": {},
+        "passed": true
+      },
+      {
+        "check": "DTB, initrd and kinfo unchanged by the recovery stage",
+        "detail": {
+          "dtb": [
+            "9c244245a066",
+            "9c244245a066"
+          ],
+          "initrd": [
+            "80ca1395b7f2",
+            "80ca1395b7f2"
+          ],
+          "kinfo": [
+            "30e14955ebf1",
+            "30e14955ebf1"
+          ]
+        },
+        "passed": true
+      },
+      {
+        "check": "no recovery-stage store into the DTB, initrd or kinfo",
+        "detail": [],
+        "passed": true
+      },
+      {
+        "check": "no PMIC write on the Linux-launch path",
+        "detail": [],
+        "passed": true
+      },
+      {
+        "check": "every planned Linux boundary reached in order",
+        "detail": [
+          "recovery-entry",
+          "zimage-entry",
+          "decompressor-relocated",
+          "decompression-complete",
+          "kernel-entry",
+          "kernel-virtual",
+          "start-kernel",
+          "setup-arch",
+          "paging-init",
+          "unflatten-device-tree",
+          "mm-core-init",
+          "sched-init",
+          "init-irq"
+        ],
+        "passed": true
+      },
+      {
+        "check": "decompressor-relocated: at the planned address",
+        "detail": "0x265c1c",
+        "passed": true
+      },
+      {
+        "check": "decompression-complete: at the planned address",
+        "detail": "0x266460",
+        "passed": true
+      },
+      {
+        "check": "kernel-entry: at the planned address",
+        "detail": "0x8000",
+        "passed": true
+      },
+      {
+        "check": "kernel-virtual: at the planned address",
+        "detail": "0xc01cf2d0",
+        "passed": true
+      },
+      {
+        "check": "decompressed kernel byte-identical to arch/arm/boot/Image",
+        "detail": "",
+        "passed": true
+      },
+      {
+        "check": "kernel entered with r0 = 0, r2 = DTB and MMU/D-cache off",
+        "detail": {
+          "cpsr": "0x800001d3",
+          "lr": "0x265db4",
+          "pc": "0x8000",
+          "r0": "0x0",
+          "r1": "0x0",
+          "r2": "0x3800000",
+          "r3": "0xc",
+          "r4": "0x8000",
+          "r7": "0x0",
+          "sp": "0x36a138"
+        },
+        "passed": true
+      },
+      {
+        "check": "framebuffer constant from zimage-entry on (Linux early boot draws nothing)",
+        "detail": "",
+        "passed": true
+      },
+      {
+        "check": "DTB, initrd and kinfo constant through every Linux boundary",
+        "detail": "",
+        "passed": true
+      },
+      {
+        "check": "no store into a protected region after the zImage entry",
+        "detail": [],
+        "passed": true
+      },
+      {
+        "check": "no MMIO, I2C or GPIO access by Linux code",
+        "detail": {
+          "gpio_log_entries_since_entry": 0,
+          "i2c_transactions_since_entry": 0,
+          "mmio_accesses_since_entry": 0
+        },
+        "passed": true
+      }
+    ],
+    "deepest_boundary": "init-irq",
+    "scope": "Original firmware instructions, modeled SD2 and scripted POWER in L0",
+    "source": {
+      "dirty": false,
+      "revision": "6f5f2ff1fed627e7650e48d8fdfae382af0678e2"
+    }
+  },
+  "linked_arm_synthetic_mmio": {
+    "kind": "synthetic-MMIO-linked-ARM",
+    "tests": {
+      "bad-r1": {
+        "commands": [
+          0,
+          8,
+          55,
+          41,
+          2,
+          3,
+          9,
+          7,
+          13,
+          55,
+          51,
+          17
+        ],
+        "result": [
+          "FAIL",
+          "SD2 data IRQ",
+          17,
+          -71
+        ]
+      },
+      "command-timeout": {
+        "commands": [
+          0,
+          8
+        ],
+        "result": [
+          "FAIL",
+          "card command",
+          8,
+          -110
+        ]
+      },
+      "crc": {
+        "commands": [
+          0,
+          8,
+          55,
+          41,
+          2,
+          3,
+          9,
+          7,
+          13,
+          55,
+          51
+        ],
+        "result": [
+          "FAIL",
+          "SD2 data IRQ",
+          51,
+          -84
+        ]
+      },
+      "dma-timeout": {
+        "commands": [
+          0,
+          8,
+          55,
+          41,
+          2,
+          3,
+          9,
+          7,
+          13,
+          55,
+          51
+        ],
+        "result": [
+          "FAIL",
+          "DMA completion",
+          51,
+          -110
+        ]
+      },
+      "irq-timeout": {
+        "commands": [
+          0,
+          8,
+          55,
+          41,
+          2,
+          3,
+          9,
+          7,
+          13,
+          55,
+          51
+        ],
+        "result": [
+          "FAIL",
+          "SD2 data IRQ",
+          51,
+          -110
+        ]
+      },
+      "next_lba": {
+        "commands": [
+          0,
+          8,
+          55,
+          41,
+          2,
+          3,
+          9,
+          7,
+          13,
+          55,
+          51,
+          17
+        ],
+        "result": [
+          "FAIL",
+          "sector SHA-256",
+          17,
+          -74
+        ]
+      },
+      "no-card": {
+        "commands": [
+          0,
+          8
+        ],
+        "result": [
+          "FAIL",
+          "card command",
+          8,
+          -84
+        ]
+      },
+      "nominal": {
+        "commands": [
+          0,
+          8,
+          55,
+          41,
+          2,
+          3,
+          9,
+          7,
+          13,
+          55,
+          51,
+          17
+        ],
+        "result": [
+          "PASS",
+          4097
+        ]
+      },
+      "overrun": {
+        "commands": [
+          0,
+          8,
+          55,
+          41,
+          2,
+          3,
+          9,
+          7,
+          13,
+          55,
+          51
+        ],
+        "result": [
+          "FAIL",
+          "DMA completion",
+          51,
+          -5
+        ]
+      },
+      "power-off": {
+        "commands": [],
+        "result": [
+          "FAIL",
+          "inherited power/pads",
+          0,
+          -19
+        ]
+      },
+      "previous_lba": {
+        "commands": [
+          0,
+          8,
+          55,
+          41,
+          2,
+          3,
+          9,
+          7,
+          13,
+          55,
+          51,
+          17
+        ],
+        "result": [
+          "FAIL",
+          "sector SHA-256",
+          17,
+          -74
+        ]
+      },
+      "reversed_each_32bit_word": {
+        "commands": [
+          0,
+          8,
+          55,
+          41,
+          2,
+          3,
+          9,
+          7,
+          13,
+          55,
+          51,
+          17
+        ],
+        "result": [
+          "FAIL",
+          "sector SHA-256",
+          17,
+          -74
+        ]
+      },
+      "stale": {
+        "commands": [
+          0,
+          8,
+          55,
+          41,
+          2,
+          3,
+          9,
+          7,
+          13,
+          55,
+          51
+        ],
+        "result": [
+          "FAIL",
+          "DMA completion",
+          51,
+          -5
+        ]
+      },
+      "stale-sector": {
+        "commands": [
+          0,
+          8,
+          55,
+          41,
+          2,
+          3,
+          9,
+          7,
+          13,
+          55,
+          51,
+          17
+        ],
+        "result": [
+          "FAIL",
+          "DMA completion",
+          17,
+          -5
+        ]
+      }
+    }
+  },
+  "linux_source": "adc218676eef25575469234709c2d87185ca223a",
+  "memory_placement": {
+    "checks": [
+      {
+        "check": "decompressor relocation source and destination do not overlap",
+        "passed": true,
+        "phases": [
+          "relocate"
+        ]
+      },
+      {
+        "check": "stage RAM below the initrd and above every decompressor/kernel region",
+        "passed": true,
+        "phases": [
+          "all"
+        ]
+      },
+      {
+        "check": "no phase overlap between live regions",
+        "passed": true,
+        "phases": [
+          "all"
+        ]
+      }
+    ],
+    "regions": [
+      {
+        "end": "0x172e0",
+        "live": [
+          "recovery"
+        ],
+        "name": "stage image",
+        "start": "0x8000"
+      },
+      {
+        "end": "0xc00000",
+        "live": [
+          "recovery"
+        ],
+        "name": "stage RAM (.bss, stacks)",
+        "start": "0x800000"
+      },
+      {
+        "end": "0x2000b2b",
+        "live": [
+          "recovery",
+          "relocate",
+          "inflate",
+          "kernel_early"
+        ],
+        "name": "initrd",
+        "start": "0x2000000"
+      },
+      {
+        "end": "0x38037a3",
+        "live": [
+          "recovery",
+          "relocate",
+          "inflate",
+          "kernel_early",
+          "running"
+        ],
+        "name": "DTB + U-Boot growth window",
+        "start": "0x3800000"
+      },
+      {
+        "end": "0xfc00000",
+        "live": [
+          "recovery",
+          "relocate",
+          "inflate",
+          "kernel_early",
+          "running"
+        ],
+        "name": "kinfo",
+        "start": "0xfb00000"
+      },
+      {
+        "end": "0xfd2c000",
+        "live": [
+          "recovery",
+          "relocate",
+          "inflate",
+          "kernel_early",
+          "running"
+        ],
+        "name": "framebuffer",
+        "start": "0xfc00000"
+      },
+      {
+        "end": "0x8000",
+        "live": [
+          "relocate",
+          "inflate",
+          "kernel_early",
+          "running"
+        ],
+        "name": "page directory",
+        "start": "0x4000"
+      },
+      {
+        "end": "0x11b5e0",
+        "live": [
+          "recovery",
+          "relocate"
+        ],
+        "name": "zImage in place",
+        "start": "0x18000"
+      },
+      {
+        "end": "0x11c5f8",
+        "live": [
+          "relocate"
+        ],
+        "name": "decompressor in-place BSS/stack",
+        "start": "0x11b5e0"
+      },
+      {
+        "end": "0x37a138",
+        "live": [
+          "relocate",
+          "inflate"
+        ],
+        "name": "relocated decompressor + stack + malloc",
+        "start": "0x265c00"
+      },
+      {
+        "end": "0x265360",
+        "live": [
+          "inflate",
+          "kernel_early",
+          "running"
+        ],
+        "name": "decompressed kernel",
+        "start": "0x8000"
+      },
+      {
+        "end": "0x291958",
+        "live": [
+          "kernel_early",
+          "running"
+        ],
+        "name": "kernel BSS",
+        "start": "0x265360"
+      }
+    ],
+    "relocation": {
+      "copy_length": "0x103520",
+      "copy_source": "0x180c0",
+      "dest": "0x265c00",
+      "relocated_end": "0x37a138",
+      "relocated_restart": "0x265c1c",
+      "source_destination_overlap": false
+    },
+    "result": "PASS"
+  },
+  "operator_on_downloaded_bytes": {
+    "corrupt_sector_refused": true,
+    "exact_package": true,
+    "original_files_verified": true,
+    "prepare_four_files": true,
+    "raw_checked": true,
+    "raw_skip_refused": true,
+    "restore_four_files": true,
+    "scope": "Owner CLI with simulated disk discovery and read-only raw-card input"
+  },
+  "oracle": {
+    "controls": {
+      "next_lba": "2df0137ae173e9e3c21920b50979fcded14e75ecc2af9dbb8e83a41f7c661f37",
+      "previous_lba": "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560",
+      "reversed_each_32bit_word": "f96da7b40e24cb85e037ad0a83839b02c6fa14d321f8701697189a1902858fa9"
+    },
+    "image_sha256": "d5bd300740884d80faee2fd3ae70d91f86e6a316610c56efc0e1f7545539d6ae",
+    "lba": 4097,
+    "release": "koriki-v1.0",
+    "sha256": "0b74b6090bb166c54c903ee43bb162059f69ac7c0e657b212803c86834a39ee6",
+    "size": 512
+  },
+  "package": "p3-tf1-937fad1fdd24d",
+  "physical_validation": "Pending owner trial. The firmware replay stops before TF1 probe. The linked ARM scenarios use synthetic controller, IRQ and DMA behavior.",
+  "profile": "L0-TF1",
+  "source": "6f5f2ff1fed627e7650e48d8fdfae382af0678e2",
+  "source_ci": "https://github.com/CigThePig/ATM7039S/actions/runs/47672864427",
+  "stock_identification_trace": {
+    "checkpoint_I": "8f0259c6f8fe0e15258a4aac5f1f807b0b6376fdc6a75826ba64f614690de716",
+    "scope": "Original instructions for clock, reset, initial CMD0 and first ACMD51 setup with modeled SD and DMA",
+    "writes": [
+      {
+        "address": "0xb0160004",
+        "pc": "0x050031e0",
+        "value": "0x00001164"
+      },
+      {
+        "address": "0xb01600a8",
+        "pc": "0x05024a80",
+        "value": "0x00000595"
+      },
+      {
+        "address": "0xb01600a8",
+        "pc": "0x05024ab8",
+        "value": "0x00000795"
+      },
+      {
+        "address": "0xb0160058",
+        "pc": "0x05024e40",
+        "value": "0x0000010c"
+      },
+      {
+        "address": "0xb0238004",
+        "pc": "0x0502474c",
+        "value": "0x00ff0080"
+      },
+      {
+        "address": "0xb0238004",
+        "pc": "0x0502474c",
+        "value": "0xe4ff00c4"
+      }
+    ]
+  },
+  "stock_recovery_stage": {
+    "ci_artifact": "https://github.com/CigThePig/ATM7039S/actions/runs/47573738045/artifacts/15955556869",
+    "unpatched_stage_sha256": "a6dc9af9a5d38942d90d785941406cfbf5558fb2836e84532b25f4232e99c794",
+    "tested_package_sha256": "e7efc6f54f86d39eb1049b1c3955c4f63683588b782ed7613c9c34e5e5e77a21"
+  },
+  "target_checks": {
+    "dt_delta": [
+      {
+        "after": "Anbernic RG35XX (original, Actions ATM7039S) - TF1 read-only test",
+        "before": "Anbernic RG35XX (original, Actions ATM7039S) - experimental, PR #12 part 3",
+        "change": "property-changed",
+        "path": "/:model"
+      },
+      {
+        "change": "node-added",
+        "path": "/soc/tf1-test@b0238000",
+        "properties": [
+          "compatible",
+          "interrupts",
+          "reg",
+          "reg-names"
+        ]
+      }
+    ],
+    "forbidden_config_absent": [
+      "BLOCK",
+      "MMC",
+      "DMADEVICES",
+      "DEVMEM",
+      "DEVKMEM",
+      "DEVPORT",
+      "DEVTMPFS",
+      "DEVTMPFS_MOUNT",
+      "MODULES",
+      "BINFMT_SCRIPT",
+      "NET",
+      "MTD",
+      "USB_SUPPORT",
+      "I2C",
+      "POWER_RESET",
+      "CLK_OWL_S500",
+      "OWL_PM_DOMAINS"
+    ],
+    "initramfs": [
+      {
+        "check": "ramdisk uImage: magic 0x27051956",
+        "detail": "0x27051956",
+        "passed": true
+      },
+      {
+        "check": "ramdisk uImage: header CRC",
+        "detail": "0x4e36d1ce",
+        "passed": true
+      },
+      {
+        "check": "ramdisk uImage: payload CRC",
+        "detail": "0x50aec0d0",
+        "passed": true
+      },
+      {
+        "check": "ramdisk uImage: file length = 64 + size",
+        "detail": "2923 vs 2923",
+        "passed": true
+      },
+      {
+        "check": "ramdisk uImage: os = 0x5",
+        "detail": "0x5",
+        "passed": true
+      },
+      {
+        "check": "ramdisk uImage: arch = 0x2",
+        "detail": "0x2",
+        "passed": true
+      },
+      {
+        "check": "ramdisk uImage: type = 0x3",
+        "detail": "0x3",
+        "passed": true
+      },
+      {
+        "check": "ramdisk uImage: compression = 0x0",
+        "detail": "0x0",
+        "passed": true
+      },
+      {
+        "check": "ramdisk uImage: load = 0x0",
+        "detail": "0x0",
+        "passed": true
+      },
+      {
+        "check": "ramdisk uImage: entry = 0x0",
+        "detail": "0x0",
+        "passed": true
+      },
+      {
+        "check": "gzip member intact (CRC, length, no trailing data)",
+        "detail": "2859 -> 2836 bytes",
+        "passed": true
+      },
+      {
+        "check": "gzip header deterministic (mtime 0, no name)",
+        "detail": {
+          "flags": 0,
+          "method": 8,
+          "mtime": 0,
+          "os": 255,
+          "xfl": 0
+        },
+        "passed": true
+      },
+      {
+        "check": "gzip member uses stored deflate blocks (implementation-independent bytes)",
+        "detail": "2859 bytes",
+        "passed": true
+      },
+      {
+        "check": "newc structure (magic, padding, trailer, nothing after it)",
+        "detail": "3 entries",
+        "passed": true
+      },
+      {
+        "check": "entries in sorted path order",
+        "detail": [
+          "dev",
+          "dev/console",
+          "init"
+        ],
+        "passed": true
+      },
+      {
+        "check": "no duplicate entries",
+        "detail": "",
+        "passed": true
+      },
+      {
+        "check": "safe names (relative, no \"..\", no empty component)",
+        "detail": "",
+        "passed": true
+      },
+      {
+        "check": "ownership root:root and mtime 0 for every entry",
+        "detail": "",
+        "passed": true
+      },
+      {
+        "check": "every parent directory precedes its children",
+        "detail": "",
+        "passed": true
+      },
+      {
+        "check": "exactly the specified entries (no host files)",
+        "detail": {
+          "extra": [],
+          "missing": []
+        },
+        "passed": true
+      },
+      {
+        "check": "/dev: type, permissions",
+        "detail": "mode 40755 rdev (0, 0)",
+        "passed": true
+      },
+      {
+        "check": "/dev/console: type, permissions and device number",
+        "detail": "mode 20600 rdev (5, 1)",
+        "passed": true
+      },
+      {
+        "check": "/init: type, permissions",
+        "detail": "mode 100755 rdev (0, 0)",
+        "passed": true
+      },
+      {
+        "check": "/init: executable permission bits",
+        "detail": "100755",
+        "passed": true
+      },
+      {
+        "check": "/init ELF: ELF magic",
+        "detail": "",
+        "passed": true
+      },
+      {
+        "check": "/init ELF: ELFCLASS32 little-endian",
+        "detail": "class 1 data 1",
+        "passed": true
+      },
+      {
+        "check": "/init ELF: ET_EXEC",
+        "detail": 2,
+        "passed": true
+      },
+      {
+        "check": "/init ELF: EM_ARM (40)",
+        "detail": 40,
+        "passed": true
+      },
+      {
+        "check": "/init ELF: EABI version 5",
+        "detail": "0x5000400",
+        "passed": true
+      },
+      {
+        "check": "/init ELF: hard-float ABI flag (EF_ARM_ABI_FLOAT_HARD)",
+        "detail": "0x5000400",
+        "passed": true
+      },
+      {
+        "check": "/init ELF: no PT_INTERP (static)",
+        "detail": [
+          6,
+          1,
+          1,
+          1,
+          1,
+          1685382482,
+          1685382481,
+          1879048193
+        ],
+        "passed": true
+      },
+      {
+        "check": "/init ELF: no PT_DYNAMIC (no shared libraries)",
+        "detail": [
+          6,
+          1,
+          1,
+          1,
+          1,
+          1685382482,
+          1685382481,
+          1879048193
+        ],
+        "passed": true
+      },
+      {
+        "check": "/init ELF: entry point inside an executable PT_LOAD",
+        "detail": "0x2027c",
+        "passed": true
+      },
+      {
+        "check": "/init ELF: no unexpected host paths or secrets in the file",
+        "detail": [],
+        "passed": true
+      },
+      {
+        "check": "/init contains 'ATM7039S-USERSPACE-OK'",
+        "detail": "",
+        "passed": true
+      },
+      {
+        "check": "/init contains 'TF1 RESULT'",
+        "detail": "",
+        "passed": true
+      },
+      {
+        "check": "/init present",
+        "detail": "",
+        "passed": true
+      }
+    ],
+    "kernel_config": {
+      "sha256": "219f3d0ee11e575f55d5112e8ff50410749f2fcfcd88fc54984ff34690297973",
+      "size": 36066
+    },
+    "recovery_stage_bytes_checked": true
+  },
+  "toolchain": {
+    "clang": {
+      "first_line": "Debian clang version 19.1.7 (3+b1)",
+      "path": "/workspace/tf1-deps/compiler/usr/lib/llvm-19/bin/clang",
+      "resolved": "/workspace/tf1-deps/compiler/usr/lib/llvm-19/bin/clang"
+    },
+    "dtc": {
+      "first_line": "Version: DTC 1.7.2",
+      "path": "/workspace/tf1-deps/compiler/usr/bin/dtc",
+      "resolved": "/workspace/tf1-deps/compiler/usr/bin/dtc"
+    },
+    "ld.lld": {
+      "first_line": "Debian LLD 19.1.7 (compatible with GNU linkers)",
+      "path": "/workspace/tf1-deps/compiler/usr/lib/llvm-19/bin/ld.lld",
+      "resolved": "/workspace/tf1-deps/compiler/usr/lib/llvm-19/bin/lld"
+    },
+    "make": {
+      "first_line": "GNU Make 4.4.1",
+      "path": "/usr/bin/make",
+      "resolved": "/usr/bin/make"
+    }
+  },
+  "unique_exact_byte_offset_in_pinned_image": 2097664,
+  "zip": {
+    "library_version_verified": 0,
+    "name": "ATM7039S-L0-TF1.zip",
+    "sha256": "45527fe5ba2755bf7aa04afd9c543c8321eabbe229537068393c22558e3f38ea",
+    "size": 1144237
+  }
+}

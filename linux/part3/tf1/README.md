@@ -11,3 +11,23 @@ The only SD operations are initial clocks, CMD0, CMD8, CMD55/ACMD41, CMD2, CMD3,
 The [oracle](oracle.json) is the first sector of the already catalogued Koriki early region at byte 2097664. Offline verification uses the complete pinned image and compares both adjacent LBAs, and reverses the bytes within each 32-bit word. A Windows preparation check reads the expected sector and the adjacent sectors from the same raw boot-region buffer it already reads. It stops before installation if the result differs. The FAT files installed by the tool begin in a different region of the disk.
 
 Stock MMIO replay establishes which instructions configured the channel and clock. Its SD and DMA behavior is modeled. In particular, its DMA model is insensitive to BSEL and cannot establish PIO behavior or verify modern Linux IRQ delivery, DMA coherency or the new controller state at handoff. The physical test establishes those only for this board, this card and this single low-rate transaction path.
+
+## Verified package
+
+The exact package is `p3-tf1-937fad1fdd24d` from source `6f5f2ff1fed627e7650e48d8fdfae382af0678e2`. The saved and retrieved ZIP matched SHA-256 `45527fe5ba2755bf7aa04afd9c543c8321eabbe229537068393c22558e3f38ea`. [Archive and boot-file hashes](../../../baremetal/recovery/approval-request-l0-tf1.json) · [Source CI](https://github.com/CigThePig/ATM7039S/actions/runs/47672864427)
+
+Original Koriki instructions accepted all four packaged boot files and reached Linux `init_IRQ` under the model. The actual kernel linked into that ZIP passed the nominal path and 13 synthetic fault controls. The controls include failed discovery, SD and DMA timeouts, CRC and R1 errors, stale DMA data, a write beyond the requested DMA span, both adjacent sectors, and byte reversal. The packaged config, linked symbols, DT and three initramfs entries were checked independently of the test-device model. The downloaded ZIP passed the prepare and restore fixture. Its extracted ARM PID 1 printed the expected lines under QEMU user emulation. [Machine-readable evidence](../../../evidence/linux/part3-tf1.json)
+
+## Reproduction
+
+Use a clean checkout of the package's source revision and the original graphical test ZIP. The builder verifies the baseline ZIP and U-Boot image hashes, copies the tested L0 executable region, and replaces its fixed-size descriptor with the new kernel's identity, length and digest. Linux is built from the commit in `linux/build-lock.json`. The package manifest records the actual compiler, linker and device-tree compiler versions.
+
+```sh
+python tools/linux_build.py fetch
+python linux/part3/tf1/build_tf1.py --baseline /path/to/atm7039s-L0-INPUT-GFX-opt-in.zip --out build/l0-tf1
+python linux/part3/tf1/verify_tf1.py build/l0-tf1/kernel/vmlinux /path/to/koriki-v1.0.img
+python linux/part3/tf1/verify_operator.py build/l0-tf1/ATM7039S-L0-TF1.zip \
+  build/l0-tf1/approval-request-l0-tf1.json /path/to/koriki-v1.0.img
+```
+
+The operator fixture routes the same CLI arguments as the Windows launcher into `card.py`. The raw sample and the four original FAT files come from the pinned image, with disk discovery and the raw-device read substituted by the fixture. It exercises archive and boot-file verification, refusal of an altered sector, refusal to skip the raw check, installation and restoration. The Windows CI job separately exercises the real Command Prompt dispatch with an absent ZIP, which stops before reading a disk.

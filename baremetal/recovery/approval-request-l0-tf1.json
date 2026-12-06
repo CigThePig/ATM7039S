@@ -1,0 +1,36 @@
+{
+  "artifact_zip_sha256": "45527fe5ba2755bf7aa04afd9c543c8321eabbe229537068393c22558e3f38ea",
+  "boot_files": {
+    "kernel.dtb": {
+      "sha256": "ea1f20ca36614c1d54fc9c029f3191998598c8e1c7031b17dec9410da2817afa",
+      "size": 1955
+    },
+    "ramdisk.img": {
+      "sha256": "d2d9bccc3144cb18cb48e6bb2b20cac5fed1b775b95c4e1afcdf490534212b44",
+      "size": 2923
+    },
+    "uEnv.txt": {
+      "sha256": "a6ccc69c41275fe0ca9d5daa3ea730460caee67904d79c1b9784a8d5e34665c1",
+      "size": 206
+    },
+    "uImage": {
+      "sha256": "ad3f0f7d52402a7e27b3cc8901f21892d6e6aecf65784d503577d2a6b0ef2cb3",
+      "size": 1127968
+    }
+  },
+  "candidate": "tf1-read-only",
+  "experiment": "PR12-L0-TF1-SD2-read-only",
+  "kernel_build": "ktf1-bead641106608",
+  "limitations": [
+    "One boot on the verified spare Koriki v1.0 card in TF1.",
+    "The handheld issues SD discovery, one SCR read and one fixed-LBA read.",
+    "Use the established POWER-to-recovery procedure."
+  ],
+  "package_build": "p3-tf1-937fad1fdd24d",
+  "procedure": "baremetal/recovery/L0-TF1-PHYSICAL-TEST-GUIDE.md",
+  "profile": "L0-TF1",
+  "recovery_build": "r3-96e78a2cbcf8a",
+  "source_revision": "6f5f2ff1fed627e7650e48d8fdfae382af0678e2",
+  "status": "inactive",
+  "userspace_build": "itf1-cceb3dbcace35"
+}
