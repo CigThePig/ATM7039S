@@ -1,0 +1,22 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/include/ "../dts/atm7039s-rg35xx-l0.dts"
+
+/ {
+	model = "Anbernic RG35XX (original, Actions ATM7039S) - TF1 read-only test";
+};
+
+&{/soc} {
+	tf1-test@b0238000 {
+		compatible = "anbernic,rg35xx-atm7039s-tf1-test";
+		reg = <0xb0238000 0x38>,
+		      <0xb0260100 0x50>,
+		      <0xb0160004 0x04>,
+		      <0xb0160058 0x04>,
+		      <0xb01600a0 0x0c>,
+		      <0xb01b004c 0x20>,
+		      <0xb01b0100 0x04>;
+		reg-names = "sd2", "dma0", "devpll", "sd2clk", "gates-reset",
+			    "pads", "power-status";
+		interrupts = <0 44 4>;
+	};
+};
