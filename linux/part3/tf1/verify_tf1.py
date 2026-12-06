@@ -144,7 +144,7 @@ def run(vmlinux, expected, fault):
         if fault == "dma-timeout" and op == 51:
             return
         registers[DMA + 0x24] = 0
-        if fault != "stale":
+        if fault != "stale" and not (fault == "stale-sector" and op == 17):
             machine.mem_write(BUFFER, payload + (b"!" if fault == "overrun" else b""))
 
     def answer(value=0):
@@ -230,6 +230,7 @@ def main():
         "crc": (expected, ("FAIL", "SD2 data IRQ", 51, -84)),
         "bad-r1": (expected, ("FAIL", "SD2 data IRQ", 17, -71)),
         "stale": (expected, ("FAIL", "DMA completion", 51, -5)),
+        "stale-sector": (expected, ("FAIL", "DMA completion", 17, -5)),
         "overrun": (expected, ("FAIL", "DMA completion", 51, -5)),
         **{k: (v, ("FAIL", "sector SHA-256", 17, -74)) for k, v in controls.items()},
     }

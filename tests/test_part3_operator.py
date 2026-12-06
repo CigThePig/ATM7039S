@@ -2,9 +2,11 @@
 card folder and a synthetic package. Not hardware tests; no card is touched. Runs on Windows CI too."""
 import hashlib
 import json
+import os
 from pathlib import Path
 import shutil
 import struct
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -80,6 +82,18 @@ class Part3OperatorTool(unittest.TestCase):
     def test_committed_approvals_are_empty(self):
         doc = json.loads((ROOT / 'baremetal/recovery/approvals.json').read_text())
         self.assertEqual(doc['approvals'], [], 'Part 3 must not approve any profile for physical execution')
+
+    @unittest.skipUnless(os.name == 'nt', 'Windows Command Prompt launcher')
+    def test_windows_launcher_dispatches_tf1(self):
+        missing = self.tmp / 'missing-tf1.zip'
+        result = subprocess.run(
+            ['cmd.exe', '/d', '/c', 'ATM7039S-BareMetal.cmd', 'prepare-part3',
+             '--profile', 'L0-TF1', '--package', str(missing)],
+            cwd=ROOT, input='', text=True, capture_output=True, timeout=40)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        expected = ('L0-TF1 requires the original downloaded artifact ZIP'
+                    if card.L0_TF1_REQUEST.exists() else 'No usable L0-TF1 experiment request')
+        self.assertIn(expected, result.stdout)
 
     def test_unapproved_profile_changes_nothing(self):
         before = self.card_files()

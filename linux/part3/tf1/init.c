@@ -10,5 +10,5 @@ int main(void)
 
 	write(1, message, sizeof(message) - 1);
 	for (;;)
-		pause();
+		poll(NULL, 0, -1);
 }

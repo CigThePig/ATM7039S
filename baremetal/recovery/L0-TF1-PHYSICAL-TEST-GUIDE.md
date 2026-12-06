@@ -18,4 +18,4 @@ Use the exact L0-TF1 ZIP and matching Windows tools linked from [PR #12](https:/
 
 The handheld uses the inherited card rail and a stock identification divider for SD2. The test issues discovery and metadata commands before the fixed-sector read. The test has no card-write command, block-device registration, mounts or internal-storage access. A controller or DMA failure can stall this boot. POWER recovery was demonstrated with L0 and remains the route to try once.
 
-Report back in one line: `TF1 PASS or last stage/CMD/error | POWER recovery yes/no | restore and normal Koriki boot/shutdown yes/no`.
+Use one line to report back. `TF1 PASS or last stage/CMD/error | POWER recovery yes/no | restore and normal Koriki boot/shutdown yes/no`.
