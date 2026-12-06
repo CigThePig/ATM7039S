@@ -1,0 +1,42 @@
+{
+  "result": "PASS",
+  "package": "p3-ui-2532601dd982a",
+  "revision": "ea1518c83f9f07adfa3abf59c83e303c7ba7555e",
+  "packaged_init_sha256": "7cf90b5e3e66f095d58d0b696ecdefd9d853acb63644631eafec8b3d701212d8",
+  "guest_kernel_sha256": "bd03700e932ef68d40e7c13c9d4ad4bfa581b4797538e55cbc43810bfd79225e",
+  "scope": "Generic ARM Linux with real evdev and framebuffer backed by synthetic RAM",
+  "observations": [
+    {
+      "page": "Home",
+      "selected": 0
+    },
+    {
+      "page": "Home",
+      "selected": 1
+    },
+    {
+      "page": "About this build",
+      "selected": 1
+    },
+    {
+      "page": "Home",
+      "selected": 1
+    },
+    {
+      "page": "Home",
+      "selected": 0
+    },
+    {
+      "page": "Input status",
+      "selected": 0
+    },
+    {
+      "page": "Home",
+      "selected": 0
+    },
+    {
+      "down_held_and_released": true,
+      "idle_seconds": 62
+    }
+  ]
+}
