@@ -312,7 +312,9 @@ def package_gamepad(out, manifest, entry, original):
                    source_revision=manifest["repository"]["revision"], package_build=manifest["build_identity"],
                    recovery_build=entry["recovery_build"], kernel_build=entry["kernel"]["build_identity"],
                    userspace_build=entry["init"]["identity"], artifact_zip_sha256=part3_build.fsha(original),
-                   boot_files=entry["boot_files"])
+                   boot_files=entry["boot_files"],
+                   limitations=["Use the verified spare Koriki v1.0 card in TF1.",
+                                "This trial checks the primary controller wiring and uses the established POWER recovery."])
     (out / "approval-request-l0-gamepad.json").write_text(json.dumps(request, indent=2) + "\n")
 
 

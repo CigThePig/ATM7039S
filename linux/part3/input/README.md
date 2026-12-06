@@ -28,3 +28,9 @@ python linux/part3/input/tests/firmware_replay.py /path/to/firmware-directory bu
 The replay exercises U-Boot and the L0 recovery handoff up to Linux `init_IRQ`. GPIO probe and /init are later than that checkpoint. The ARM guest starts with synthetic GPIO RAM, a generic machine, and a graft of the compiled input nodes. It tests Linux device binding and evdev through to the packaged program. Physical pad mux, bias, true DAT behavior, framebuffer visibility and the recovery exit from this screen remain questions for the handheld.
 
 Part 7 shutdown diagnosis and the physically observed L0-DEV fallback are documented in the [Linux baseline](../../README.md). [PR #12](https://github.com/CigThePig/ATM7039S/pull/12) · [PR #13](https://github.com/CigThePig/ATM7039S/pull/13)
+
+## OpenOyster full controller
+
+L0-GAMEPAD supersedes the pending D-pad-only L0-UI owner test. It adds the 17 primary Koriki GPIO controls to the persistent OpenOyster menu and controller page. The [owner guide](../../../baremetal/recovery/L0-GAMEPAD-PHYSICAL-TEST-GUIDE.md), [exact artifact request](../../../baremetal/recovery/approval-request-l0-gamepad.json), [independent map](https://github.com/CigThePig/ATM7039S/blob/b1c7b3ca6b2421dad3b4333f1069b4c6b9c68f05/adb_research/computational/gamepad.md) and [offline verification](../../../evidence/linux/part3-gamepad.json) are the handoff. The four D-pad directions passed on hardware in the earlier package. The expanded controller and its inherited pad state await the owner's run. The TF1 read-only trial remains a separate build.
+
+Build via `build.py --gamepad-oracle <PR13 checkout>/adb_research/computational/gamepad-v1.json --out <output>` with the pinned Linux checkout and the Part 3 toolchain. The [gamepad CI job](https://github.com/CigThePig/ATM7039S/actions/runs/47691985469/job/146216327721) also exercised the ARM kernel and the exact packaged UI against the independent mapping.
