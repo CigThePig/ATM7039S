@@ -1,27 +1,27 @@
 {
-  "status": "superseded",
+  "status": "inactive",
   "profile": "L0-BENCH",
   "candidate": "test-bench",
   "experiment": "PR12-L0-BENCH-wiring-koriki-sd-variants",
   "procedure": "baremetal/recovery/L0-BENCH-PHYSICAL-TEST-GUIDE.md",
-  "source_revision": "e9c5321f6a2fa3d2afd3c155fc5742a3d83dab7a",
-  "package_build": "p3-bench-2019ba2390374",
+  "source_revision": "73ce726f3f37ae7d52b36cc834b0bcbcd7d1b5df",
+  "package_build": "p3-bench-8e9918a752607",
   "recovery_build": "r3-96e78a2cbcf8a",
-  "kernel_build": "kb-43bec1c1a7aa3",
-  "userspace_build": "ob-8fbbb750b8191",
-  "artifact_zip_sha256": "4cbffa220f3c26803e7bfb3a21948519904f50cdd9ed91b98e929d8d48ae70f4",
+  "kernel_build": "kb-53014c4fa1983",
+  "userspace_build": "ob-ad2939bba2e35",
+  "artifact_zip_sha256": "05623f9b215083be696eeceb9093d4a7cb7081899ecebb9f6458a06cdf97bbfc",
   "boot_files": {
     "uImage": {
-      "size": 1153704,
-      "sha256": "d848ccab555cb218a9764aa56e3d6fa14db2ae76d3aec878f4cc8b061b8c7501"
+      "size": 1153960,
+      "sha256": "4cef2af73d4df28a2b99af517a2b7351ed81618dfb113b3cfd0f3d32dd049635"
     },
     "ramdisk.img": {
-      "size": 26527,
-      "sha256": "9677eb06f54999ae0940a36bf218f5b8bbbc7d1ef5a7340117ae3564ffa26a12"
+      "size": 27463,
+      "sha256": "a7a3d381394c7913d52d968f7300741afce1abe9afc7158daada8ec534779d51"
     },
     "kernel.dtb": {
-      "size": 4478,
-      "sha256": "716e152c5679f7c69909c668b39e29fbded65253d9470d3d34dc576317a207c1"
+      "size": 4518,
+      "sha256": "be38425e19687296c6b3077a02436df4ff6a70b1af22d7fc666f469e08670e46"
     },
     "uEnv.txt": {
       "size": 206,

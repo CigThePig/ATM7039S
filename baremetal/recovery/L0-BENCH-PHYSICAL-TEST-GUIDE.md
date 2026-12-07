@@ -1,6 +1,6 @@
 # OpenOyster test bench (L0-BENCH)
 
-Use the **L0-BENCH** ZIP and matching Windows tools linked from [PR #12](https://github.com/CigThePig/ATM7039S/pull/12). One boot answers the open handheld questions from [PR #13](https://github.com/CigThePig/ATM7039S/pull/13). It shows which pads the five shared controls use and whether the Koriki selection rule gives all 17 controls. It also shows which of the pre-registered SD read predictions holds. You pick each test from a menu. A failed test does not end the session, so the other tests still run.
+Use the Windows tools from the `modern-linux-bringup` checkout containing this guide. Extract the GitHub artifact, then keep the inner **ATM7039S-L0-BENCH.zip** intact. One boot records which pads respond to the five shared controls, how many controls work with the Koriki rule and which SD read digests match the predictions. The controller pages remain available after an SD failure. [Exact CI artifact](https://github.com/CigThePig/ATM7039S/actions/runs/47898237255/artifacts/16096545425) · [Handheld trial PR](https://github.com/CigThePig/ATM7039S/pull/12) · [Research PR](https://github.com/CigThePig/ATM7039S/pull/13)
 
 1. **Prepare the spare.** Restore any previous test first. Use the verified spare Koriki v1.0 card and cancel any Windows format prompts. Leave the package zipped in Downloads. From the matching tools folder in Command Prompt, run:
 
@@ -39,7 +39,7 @@ Each read is a SHA-256 of the fixed sector LBA 4097, matched against digests fix
 | `fail` | The read stopped; the stage and error are shown, and SD reads stay off until restart |
 | `skipped` | Not run, because an earlier SD read failed in this boot |
 
-PR #13's reading of December 6 predicts `correct` for N, `dec6` for D and `dec6, held128` for S. Any other combination is still a useful result.
+PR #13's reading of December 6 predicts `correct` for N, `dec6` for D and `dec6, held128` for S. The detail line `result=ok` records a completed transfer. The digest class records whether its data matched.
 
 ## What could go wrong
 
