@@ -129,6 +129,25 @@ class PredictiveVerification(unittest.TestCase):
         self.assertNotIn("correct-transfer", tf1["summary"]["open"])
         self.assertEqual(tf1["summary"]["discriminators"][0]["cost"], "existing-evidence")
         self.assertEqual(tf1["summary"]["discriminators"][0]["expected_remaining"], 1.0)
+        dec6 = tf1["dec6_photograph"]
+        self.assertEqual(dec6["sweep"]["hits"], ["id prefix 128 scr-then-zero"])
+        self.assertTrue(dec6["explanation"]["reproduces_digest"])
+        self.assertTrue(dec6["explanation"]["stage"].startswith("post-observation"))
+        sequence = tf1["uboot_transfer_sequence"]
+        self.assertIn("CMD16 tm1", sequence["commands_between_scr_and_first_block_read"])
+        self.assertEqual(sequence["tf1_candidate_between_scr_and_cmd17"], [])
+
+    def test_tf1_parameter_sweep_finds_planted_residue(self):
+        import hashlib
+        import random
+        tf1 = _computational("tf1_datapath")
+        rng = random.Random(6)
+        region = bytes(rng.randrange(256) for _ in range(16 * 512))
+        sector = region[7 * 512:8 * 512]
+        scr = bytes.fromhex("0285808300000000")
+        planted = hashlib.sha256(scr + bytes(120) + sector[:384]).hexdigest()
+        self.assertEqual(tf1.sweep(sector, region, scr, planted)["hits"], ["id prefix 128 scr-then-zero"])
+        self.assertEqual(tf1.sweep(sector, region, scr, "0" * 64)["hits"], [])
 
     @unittest.skipUnless(__import__("os").environ.get("ATM7039S_KORIKI_GAMEPAD_KO"),
                          "set ATM7039S_KORIKI_GAMEPAD_KO to the pinned Koriki gpio_keys_polled.ko")

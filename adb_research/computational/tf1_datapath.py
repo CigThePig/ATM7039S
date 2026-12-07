@@ -83,6 +83,17 @@ FIXTURE_ASSERTS = {SD + 0x00, SD + 0x10, SD + 0x2c, SD + 0x30, SD + 0x34, DMA + 
 # Fields of SD_CTL the fixture reads: TS (bit 7) and the transfer mode (bits 3:0).
 FIXTURE_CTL_FIELDS = 0x8f
 
+# Transcribed from the owner's December 6 TF1 photograph (physical). The upload received on
+# December 7 has SHA-256 c3f81793...c8b4. PR #12 records f601644b...6bc4543 for the original.
+DEC6 = {
+    "ocr": "c0ff8000", "rca": "0001", "scr": "0285808300000000",
+    "digest": "ea1b18b9ee878c66303adbd15ed4d42ba525b4a23d56dca7f5a68621da06fbdd",
+    "final_ctl": "e4ff004f", "final_state": "00041c88", "final_dma_start": "00000000",
+    "photo_sha256": {"received_upload": "c3f8179332a61f1b27a2b3664b496c82b9bb096be1f1ed69ad70eb4d2bf3c8b4",
+                     "pr12_record": "f601644bae30faea3c9dd44cb1849ef8a8fa615ae6808a85c257e3ae4fbc6543"},
+}
+MEMRDY = 1 << 12
+
 # Representative SD 2.0/3.0 SCR values (SCR_STRUCTURE 0, 1-bit and 4-bit widths).
 PLAUSIBLE_SCR = ["0235800000000000", "0235800300000000", "02b5800000000000", "0235804300000000",
                  "0225800000000000"]
@@ -269,6 +280,112 @@ def evaluate(sector, neighbours, byte_window, scrs):
     return rows, summary, {k: sorted(v) for k, v in catalogue.items()}
 
 
+def sweep(sector, region, scr, digest):
+    """Parameterised families: every shift, truncation and rotation with several fills,
+    lane and bit transforms, and every byte window around the target. Written after the
+    pre-test point hypotheses proved too narrow; a hit is evidence to explain, not proof."""
+    swap16 = lambda d: b"".join(d[i:i + 2][::-1] for i in range(0, len(d), 2))
+    halves = lambda d: b"".join(d[i + 2:i + 4] + d[i:i + 2] for i in range(0, len(d), 4))
+    brev = lambda d: bytes(int(f"{x:08b}"[::-1], 2) for x in d)
+    bases = {"id": sector, "bswap32": bswap32(sector), "bswap16": swap16(sector),
+             "halfword-swap": halves(sector), "bit-reverse": brev(sector)}
+    fills = {"poison": bytes([POISON_SECTOR]) * SIZE, "zero": bytes(SIZE), "ones": b"\xff" * SIZE,
+             "scr-then-zero": scr + bytes(SIZE - len(scr)), "scr-repeated": (scr * SIZE)[:SIZE]}
+    hits, tried = [], 0
+
+    def check(name, data):
+        nonlocal tried
+        tried += 1
+        if hashlib.sha256(data).hexdigest() == digest:
+            hits.append(name)
+
+    for base, data in bases.items():
+        check(base, data)
+        for k in range(1, SIZE):
+            check(f"{base} rotate {k}", data[k:] + data[:k])
+            for fill, f in fills.items():
+                check(f"{base} prefix {k} {fill}", f[:k] + data[:SIZE - k])
+                check(f"{base} drop {k} then {fill}", data[k:] + f[:k])
+                check(f"{base} first {k} then {fill}", data[:k] + f[:SIZE - k])
+    for offset in range(len(region) - SIZE + 1):
+        check(f"window LBA{LBA - 7} byte {offset}", region[offset:offset + SIZE])
+    return {"tried": tried, "hits": hits}
+
+
+def dec6_result(sector, region):
+    scr = bytes.fromhex(DEC6["scr"])
+    found = sweep(sector, region, scr, DEC6["digest"])
+    explained = scr + bytes(120) + sector[:384]
+    state = int(DEC6["final_state"], 16)
+    return {
+        "transcription": DEC6,
+        "scr_in_release_image": False,  # searched the whole verified image; see retrospective
+        "sweep": found,
+        "explanation": {
+            "bytes": "SCR (8) + 120 zero bytes + LBA 4097 bytes 0..383",
+            "reproduces_digest": hashlib.sha256(explained).hexdigest() == DEC6["digest"],
+            "reading": "a 128-byte unit left by the 8-byte ACMD51 transfer is delivered first; the last 128 "
+                       "bytes of the sector stay in the controller",
+            "corroboration": {"final_state_memrdy": bool(state & MEMRDY),
+                              "obs003_state_memrdy_after_uboot": bool(0x00040ca8 & MEMRDY)},
+            "stage": "post-observation (parameter found by search; family 'leading residue from SCR' was pre-test)",
+        },
+        # Pre-registered before any further trial: digest each hypothesis predicts.
+        "predictions_for_next_trial": {
+            "CMD17 with no preceding short data transfer": EXPECTED,
+            "unchanged ACMD51 then CMD17 (repeat of Dec 6)": DEC6["digest"],
+            "second CMD17 immediately after the Dec 6 sequence (leftover 128 bytes first)":
+                hashlib.sha256(sector[384:] + sector[:384]).hexdigest(),
+        },
+    }
+
+
+def uboot_transfer_sequence(firmware, limit=8):
+    """SD2 commands, SD_EN and DEVRST0 writes from the original U-Boot replay (executed
+    original instructions; card and DMA completions are modeled). Stops after `limit`
+    data transfers."""
+    import sys
+    from unittest.mock import patch
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
+    import uboot_memory as memory
+    import uboot_relocation as reloc
+    from uboot_runtime_models import SD_ARG, SD_BLK_NUM, SD_BLK_SIZE, SD_CMD, SD_CTL, SD_CTL_TS, SD_EN
+
+    log, last, base, devrst = [], {}, 0xb0238000, 0xb01600a8
+    original = reloc.Runtime._mmio_log
+
+    def observe(runtime, op, addr, size, value, rule):
+        original(runtime, op, addr, size, value, rule)
+        if op != "write":
+            return
+        if addr == devrst:
+            log.append(f"DEVRST0={value:#x}")
+        elif addr == base + SD_EN:
+            log.append(f"SD_EN={value:#x}")
+        elif addr == base + SD_CTL and value & SD_CTL_TS:
+            mode = value & 0xF
+            entry = f"CMD{last.get(base + SD_CMD)} tm{mode}"
+            if mode in (4, 5):
+                entry += (f" data {last.get(base + SD_BLK_NUM)}x{last.get(base + SD_BLK_SIZE)}"
+                          f" arg={last.get(base + SD_ARG, 0):#x} ctl={value:#x}")
+            log.append(entry)
+        last[addr] = value
+
+    record = memory.committed_record("koriki-v1.0", "sd2-reference", memory.I)
+    with patch.object(reloc.Runtime, "_mmio_log", observe):
+        with reloc.replay(Path(firmware), "koriki-v1.0", "sd2-reference", memory.I, record["sha256"]):
+            pass
+    data = [i for i, e in enumerate(log) if " data " in e]
+    shown = log[:data[limit - 1] + 1] if len(data) >= limit else log
+    scr = next(i for i, e in enumerate(log) if e.startswith("CMD51 "))
+    first_read = next(i for i, e in enumerate(log) if e.startswith(("CMD17 ", "CMD18 ")))
+    between = [e for e in log[scr + 1:first_read] if e.startswith("CMD")]
+    return {"kind": "executed original U-Boot writes; SD2 card and DMA completions modeled",
+            "sequence": shown,
+            "commands_between_scr_and_first_block_read": between,
+            "tf1_candidate_between_scr_and_cmd17": []}
+
+
 def load_sectors(image):
     with image.open("rb") as stream:
         if hashlib.file_digest(stream, "sha256").hexdigest() != IMAGE_SHA256:
@@ -277,9 +394,11 @@ def load_sectors(image):
         prev, sector, nxt = (stream.read(SIZE) for _ in range(3))
         stream.seek(LBA)
         byte_window = stream.read(SIZE)
+        stream.seek((LBA - 7) * SIZE)
+        region = stream.read(16 * SIZE)
     if hashlib.sha256(sector).hexdigest() != EXPECTED:
         raise ValueError("LBA 4097 differs from the oracle")
-    return sector, {-1: prev, 1: nxt}, byte_window
+    return sector, {-1: prev, 1: nxt}, byte_window, region
 
 
 def scan(image, digest, limit=65536):
@@ -299,20 +418,28 @@ def main():
     parser.add_argument("--image", type=Path, help="verified Koriki v1.0 image for byte-level hypotheses")
     parser.add_argument("--digest", help="photographed TF1 SHA256 (64 hex digits)")
     parser.add_argument("--scr", help="photographed SCR bytes (16 hex digits)")
+    parser.add_argument("--firmware", type=Path, help="firmware directory for the U-Boot transfer sequence")
     parser.add_argument("--out", type=Path)
     args = parser.parse_args()
     report = {"kind": "source-derived candidate trace / original-firmware replay writes / "
-                      "synthetic byte transforms (no physical payload available)",
+                      "synthetic byte transforms; dec6_photograph holds physical values transcribed from the "
+                      "owner's photograph",
               "tested_build": TESTED, "register_differential": register_differential()}
     if args.image:
         scrs = [args.scr.lower()] if args.scr else PLAUSIBLE_SCR
-        rows, summary, catalogue = evaluate(*load_sectors(args.image), scrs)
+        sector, neighbours, byte_window, region = load_sectors(args.image)
+        rows, summary, catalogue = evaluate(sector, neighbours, byte_window, scrs)
+        report["dec6_photograph"] = dec6_result(sector, region)
         report.update({"hypotheses": rows, "summary": summary, "scr_values": scrs,
                        "oracle_adversarial": oracle_adversarial()})
         if args.digest:
             digest = args.digest.lower()
+            scr = bytes.fromhex(args.scr) if args.scr else bytes(8)
             report["lookup"] = {"digest": digest, "catalogue": catalogue.get(digest, []),
-                                "sector_scan": scan(args.image, digest)}
+                                "sector_scan": scan(args.image, digest),
+                                "sweep": sweep(sector, region, scr, digest)}
+    if args.firmware:
+        report["uboot_transfer_sequence"] = uboot_transfer_sequence(args.firmware)
     print(predictive.write_json(args.out, report))
 
 

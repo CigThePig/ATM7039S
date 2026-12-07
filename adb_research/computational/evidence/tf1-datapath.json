@@ -1,4 +1,41 @@
 {
+  "dec6_photograph": {
+    "explanation": {
+      "bytes": "SCR (8) + 120 zero bytes + LBA 4097 bytes 0..383",
+      "corroboration": {
+        "final_state_memrdy": true,
+        "obs003_state_memrdy_after_uboot": false
+      },
+      "reading": "a 128-byte unit left by the 8-byte ACMD51 transfer is delivered first; the last 128 bytes of the sector stay in the controller",
+      "reproduces_digest": true,
+      "stage": "post-observation (parameter found by search; family 'leading residue from SCR' was pre-test)"
+    },
+    "predictions_for_next_trial": {
+      "CMD17 with no preceding short data transfer": "0b74b6090bb166c54c903ee43bb162059f69ac7c0e657b212803c86834a39ee6",
+      "second CMD17 immediately after the Dec 6 sequence (leftover 128 bytes first)": "25f4d70e6ca9735656a9cc788b0eec7eeadd0a1c1f3c14193e5531754ece786d",
+      "unchanged ACMD51 then CMD17 (repeat of Dec 6)": "ea1b18b9ee878c66303adbd15ed4d42ba525b4a23d56dca7f5a68621da06fbdd"
+    },
+    "scr_in_release_image": false,
+    "sweep": {
+      "hits": [
+        "id prefix 128 scr-then-zero"
+      ],
+      "tried": 48566
+    },
+    "transcription": {
+      "digest": "ea1b18b9ee878c66303adbd15ed4d42ba525b4a23d56dca7f5a68621da06fbdd",
+      "final_ctl": "e4ff004f",
+      "final_dma_start": "00000000",
+      "final_state": "00041c88",
+      "ocr": "c0ff8000",
+      "photo_sha256": {
+        "pr12_record": "f601644bae30faea3c9dd44cb1849ef8a8fa615ae6808a85c257e3ae4fbc6543",
+        "received_upload": "c3f8179332a61f1b27a2b3664b496c82b9bb096be1f1ed69ad70eb4d2bf3c8b4"
+      },
+      "rca": "0001",
+      "scr": "0285808300000000"
+    }
+  },
   "hypotheses": [
     {
       "basis": "design intent",
@@ -430,7 +467,7 @@
       "stage": "pre-test"
     }
   ],
-  "kind": "source-derived candidate trace / original-firmware replay writes / synthetic byte transforms (no physical payload available)",
+  "kind": "source-derived candidate trace / original-firmware replay writes / synthetic byte transforms; dec6_photograph holds physical values transcribed from the owner's photograph",
   "oracle_adversarial": {
     "all zero payloads": {
       "observation": {
@@ -1035,5 +1072,67 @@
       "dst-constant-address": "refuted by reasoning: U-Boot uses the same MODE/stride for 1- and 256-block reads"
     }
   },
-  "tested_build": "6f5f2ff1fed627e7650e48d8fdfae382af0678e2"
+  "tested_build": "6f5f2ff1fed627e7650e48d8fdfae382af0678e2",
+  "uboot_transfer_sequence": {
+    "commands_between_scr_and_first_block_read": [
+      "CMD6 tm4 data 1x64 arg=0xfffff1 ctl=0xe4ff00c4",
+      "CMD6 tm4 data 1x64 arg=0x80fffff1 ctl=0xe4ff00c4",
+      "CMD55 tm1",
+      "CMD6 tm1",
+      "CMD16 tm1"
+    ],
+    "kind": "executed original U-Boot writes; SD2 card and DMA completions modeled",
+    "sequence": [
+      "DEVRST0=0x5",
+      "DEVRST0=0x585",
+      "DEVRST0=0x585",
+      "DEVRST0=0x595",
+      "DEVRST0=0x595",
+      "DEVRST0=0x795",
+      "SD_EN=0x480",
+      "CMDNone tm8",
+      "SD_EN=0x480",
+      "SD_EN=0x480",
+      "CMD0 tm0",
+      "CMD8 tm1",
+      "CMD55 tm1",
+      "CMD41 tm1",
+      "CMD2 tm2",
+      "CMD3 tm1",
+      "CMD9 tm2",
+      "CMD13 tm1",
+      "CMD7 tm1",
+      "CMD55 tm1",
+      "SD_EN=0x4c0",
+      "CMD51 tm4 data 1x8 arg=0x0 ctl=0xe4ff00c4",
+      "SD_EN=0x4c0",
+      "CMD6 tm4 data 1x64 arg=0xfffff1 ctl=0xe4ff00c4",
+      "SD_EN=0x4c0",
+      "CMD6 tm4 data 1x64 arg=0x80fffff1 ctl=0xe4ff00c4",
+      "CMD55 tm1",
+      "CMD6 tm1",
+      "SD_EN=0x4c1",
+      "SD_EN=0x4c1",
+      "CMD16 tm1",
+      "SD_EN=0x4c1",
+      "CMD17 tm4 data 1x512 arg=0x0 ctl=0xe48800c4",
+      "CMD16 tm1",
+      "SD_EN=0x4c1",
+      "CMD17 tm4 data 1x512 arg=0x0 ctl=0xe48800c4",
+      "CMD16 tm1",
+      "SD_EN=0x4c1",
+      "CMD18 tm4 data 256x512 arg=0x28 ctl=0xe48800c4",
+      "CMD12 tm3",
+      "CMD16 tm1",
+      "SD_EN=0x4c1",
+      "CMD18 tm4 data 256x512 arg=0x128 ctl=0xe48800c4",
+      "CMD12 tm3",
+      "DEVRST0=0x785",
+      "DEVRST0=0x795",
+      "CMD16 tm1",
+      "SD_EN=0x4c1",
+      "CMD17 tm4 data 1x512 arg=0x0 ctl=0xe48800c4"
+    ],
+    "tf1_candidate_between_scr_and_cmd17": []
+  }
 }
