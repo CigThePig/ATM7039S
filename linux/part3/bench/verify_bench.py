@@ -353,7 +353,9 @@ def main():
         report[name] = scenario(args.vmlinux, sector, scr, name, model, steps, fault, fault_at)
         print(f"{name}: " + "; ".join(f"{r['write']}={r['ret']} {','.join(r['classes'])}".rstrip()
                                       for r in report[name].get("runs") or []), flush=True)
-    controls["unmatched"] = bytes(oracle["size"])
+    unmatched = bytes([sector[0] ^ 0xff]) + sector[1:]
+    assert hashlib.sha256(unmatched).hexdigest() not in modeled | set(oracle["controls"].values())
+    controls["unmatched"] = unmatched
     for label, key in (("lba-1", "previous_lba"), ("lba+1", "next_lba"),
                        ("word-swap", "reversed_each_32bit_word"), ("unmatched", "unmatched")):
         report[label] = scenario(args.vmlinux, controls[key], scr, label, "nominal", [ok("N", [label])])
