@@ -6,6 +6,8 @@
  * read-only TF1 bench. The alternate rows report their own codes
  * (BTN_TRIGGER_HAPPY1-5) so userspace can see both wiring groups and apply
  * the Koriki selection rule. Rows 17-21 of PR #13 gamepad-v1.json.
+ * Use button codes for both primary volume pads too. KEY_VOLUMEUP/DOWN
+ * make the VT keyboard handler open the device before /init can sample it.
  */
 / {
 	model = "Anbernic RG35XX (original, Actions ATM7039S) - OpenOyster bench";
@@ -52,6 +54,14 @@
 
 &gamepad_gpio {
 	compatible = "anbernic,rg35xx-atm7039s-koriki-gpio";
+};
+
+&{/gpio-keys/button-volume-up} {
+	linux,code = <0x2c5>;
+};
+
+&{/gpio-keys/button-volume-down} {
+	linux,code = <0x2c6>;
 };
 
 &{/soc} {

@@ -48,6 +48,8 @@ REG_NAMES = ["sd2", "dma0", "devpll", "sd2clk", "gates-reset", "pads", "power-st
 # Rows 17-21 of gamepad-v1.json in order, reported as BTN_TRIGGER_HAPPY1-5.
 ALTERNATES = (("start", 17), ("select", 18), ("menu", 19), ("volume-up", 20), ("volume-down", 21))
 ALT_CODE = 0x2c0
+# Button-only codes keep the console keyboard handler from opening the bench device.
+VOLUME_CODES = {"volume-up": 0x2c5, "volume-down": 0x2c6}
 # L0-TF1's forbidden list, less DEVTMPFS (the bench opens its device node by name) and
 # BINFMT_SCRIPT (enabled in the physically tested L0-GAMEPAD kernel this one extends).
 FORBIDDEN = ("BLOCK", "MMC", "DMADEVICES", "DEVMEM", "DEVKMEM", "DEVPORT", "MODULES",
@@ -131,6 +133,7 @@ def check_tree(base_blob, gamepad_blob, blob, oracle):
     expected = {("property-changed", "/:model"), ("property-changed", f"{GPIO_PATH}:compatible"),
                 ("property-added", f"{KEYS_PATH}:{POLL_PROPERTY}"),
                 ("node-added", DT_PATH),
+                *(("property-changed", f"{KEYS_PATH}/button-{name}:linux,code") for name in VOLUME_CODES),
                 *(("node-added", f"{KEYS_PATH}/button-{name}-alt") for name, _ in ALTERNATES)}
     require({(r["change"], r["path"]) for r in diff} == expected, f"Unexpected bench DT changes: {diff}")
     require(tree.nodes[KEYS_PATH][POLL_PROPERTY] == b"", "Expected a boolean bench-poll property")
@@ -144,6 +147,9 @@ def check_tree(base_blob, gamepad_blob, blob, oracle):
                 fdt.cells(node["gpios"]) == [phandle, source["gpio"], source["flag"]] and
                 fdt.cells(node["linux,code"]) == [ALT_CODE + index] and
                 fdt.cells(node["debounce-interval"]) == [5], f"Unexpected alternate row {name}")
+    for name, code in VOLUME_CODES.items():
+        require(fdt.cells(tree.nodes[f"{KEYS_PATH}/button-{name}"]["linux,code"]) == [code],
+                f"Unexpected bench code for {name}")
     codes = [fdt.cells(n["linux,code"])[0] for p, n in tree.nodes.items() if p.startswith(KEYS_PATH + "/")]
     require(len(codes) == 22 and len(set(codes)) == 22, "Each of the 22 rows needs its own code")
     node = tree.nodes[DT_PATH]
