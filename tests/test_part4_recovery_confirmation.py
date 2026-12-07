@@ -8,7 +8,6 @@ a short release, bit 13 after a long hold); 'atc2603c-kdwn-only' adds bit 2 only
 so several variants are tested. Needs clang 18/lld/llvm, unicorn, capstone, pyelftools; the tested-image tests also
 need the Git history (ATM7039S_REQUIRE_HISTORY=1 turns a missing history into a failure)."""
 import hashlib
-import importlib.util
 import json
 import os
 from pathlib import Path
@@ -19,6 +18,8 @@ import sys
 import tempfile
 import unittest
 
+from tests.test_part3_recovery import load_recovery_module
+
 ROOT = Path(__file__).resolve().parent.parent
 REC = ROOT / 'baremetal' / 'recovery'
 sys.path.insert(0, str(ROOT / 'tools'))
@@ -26,14 +27,6 @@ sys.path.insert(0, str(ROOT / 'tools'))
 FC = dict(none=0, bus=1, identity=2, read=3, config=4, timer_stopped=5, timer_jump=6, deadline=7, short=8, long=9,
           accepted=10, cap=11)
 IN_WAIT, IN_ARMED, IN_PRESSING = 0, 1, 2
-
-
-def _load(name, path):
-    spec = importlib.util.spec_from_file_location(name, path)
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules[name] = mod
-    spec.loader.exec_module(mod)
-    return mod
 
 
 def _toolchain():
@@ -74,7 +67,7 @@ class StaticCorrectionTests(unittest.TestCase):
                            ('PRESS_MAX_MS', 2000), ('INVALID_LIMIT', 5), ('STALL_LIMIT', 1000)):
             self.assertEqual(int(re.search(rf'#define {name}\s+(\d+)u', self.src).group(1)), want, name)
         self.assertIn('RCV_TIMEOUT_MS', self.src)
-        self.assertEqual(_load('t4_build', REC / 'build.py').TIMEOUT_MS, 15000)
+        self.assertEqual(load_recovery_module('t4_build', REC / 'build.py').TIMEOUT_MS, 15000)
 
     def test_no_write_to_sys_ctl2_and_decisions_do_not_read_the_diagnostics(self):
         self.assertNotIn('pmic_write_verified(0x02', self.src)
@@ -106,9 +99,9 @@ class ConfirmationEmulationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = Path(tempfile.mkdtemp(prefix='rcv4-test-'))
-        cls.b = _load('t4_rbuild', REC / 'build.py')
-        cls.e = _load('t4_remu', REC / 'emulate.py')
-        cls.pk = _load('t4_pkg', REC / 'package.py')
+        cls.b = load_recovery_module('t4_rbuild', REC / 'build.py')
+        cls.e = load_recovery_module('t4_remu', REC / 'emulate.py')
+        cls.pk = load_recovery_module('t4_pkg', REC / 'package.py')
         cls.rec, _ = cls.b.build_stage(cls.tmp, ('R', 'L0'))
         z = bytearray(os.urandom(0x30000))
         struct.pack_into('<III', z, 0x24, 0x016F2818, 0, len(z))

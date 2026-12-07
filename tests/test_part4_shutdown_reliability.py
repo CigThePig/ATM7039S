@@ -7,7 +7,6 @@ reproduction of the physical mechanism (reports/pr12-intermittent-pmic-shutdown-
 18/lld/llvm, unicorn, capstone, pyelftools; the tested-image tests also need the Git history
 (ATM7039S_REQUIRE_HISTORY=1 turns a missing history into a failure)."""
 import hashlib
-import importlib.util
 import json
 import os
 from pathlib import Path
@@ -18,19 +17,13 @@ import sys
 import tempfile
 import unittest
 
+from tests.test_part3_recovery import load_recovery_module
+
 ROOT = Path(__file__).resolve().parent.parent
 REC = ROOT / 'baremetal' / 'recovery'
 DIAG = ROOT / 'baremetal' / 'diag'
 sys.path.insert(0, str(ROOT / 'tools'))
 TESTED_REV = '307899b066012ea128cfb23228b8626bef868dd8'
-
-
-def _load(name, path):
-    spec = importlib.util.spec_from_file_location(name, path)
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules[name] = mod
-    spec.loader.exec_module(mod)
-    return mod
 
 
 def _toolchain():
@@ -118,7 +111,7 @@ class StaticTerminationTests(unittest.TestCase):
 
     def test_diag_format_and_records(self):
         self.assertIn('#define DIAG_FORMAT      "rcv-diag-2"', self.src)
-        self.assertEqual(_load('t5_pkg_s', REC / 'package.py').DIAG_FORMAT, 'rcv-diag-2')
+        self.assertEqual(load_recovery_module('t5_pkg_s', REC / 'package.py').DIAG_FORMAT, 'rcv-diag-2')
         self.assertIn('NOT ATTEMPTED', self.src)
 
     def test_previous_ctl2_correction_preserved(self):
@@ -134,9 +127,9 @@ class TerminationEmulationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = Path(tempfile.mkdtemp(prefix='rcv5-test-'))
-        cls.b = _load('t5_rbuild', REC / 'build.py')
-        cls.e = _load('t5_remu', REC / 'emulate.py')
-        cls.pk = _load('t5_pkg', REC / 'package.py')
+        cls.b = load_recovery_module('t5_rbuild', REC / 'build.py')
+        cls.e = load_recovery_module('t5_remu', REC / 'emulate.py')
+        cls.pk = load_recovery_module('t5_pkg', REC / 'package.py')
         cls.rec, _ = cls.b.build_stage(cls.tmp, ('R',))
         cls.image, _ = cls.b.compose('R', (cls.tmp / 'rcv-R.bin').read_bytes(), cls.rec['R'], None, None)
         cls.elf = cls.tmp / 'rcv-R.elf'

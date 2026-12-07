@@ -19,12 +19,27 @@ REC = ROOT / 'baremetal' / 'recovery'
 sys.path.insert(0, str(ROOT / 'tools'))
 
 
-def _load(name, path):
+def load_recovery_module(name, path):
+    """Pin the inventory used by in-process builds and emulators, as their standalone CLIs do."""
     spec = importlib.util.spec_from_file_location(name, path)
     mod = importlib.util.module_from_spec(spec)
-    sys.modules[name] = mod
-    spec.loader.exec_module(mod)
-    return mod
+    saved_path = sys.path[:]
+    previous_inventory = sys.modules.get('inventory')
+    needs_inventory = path.parent == REC and path.name in ('build.py', 'emulate.py')
+    try:
+        if needs_inventory:
+            folder = REC if path.name == 'build.py' else ROOT / 'baremetal' / 'diag'
+            sys.modules['inventory'] = load_recovery_module(f'test_{folder.name}_inventory', folder / 'inventory.py')
+        sys.modules[name] = mod
+        spec.loader.exec_module(mod)
+        return mod
+    finally:
+        sys.path[:] = saved_path
+        if needs_inventory:
+            if previous_inventory is not None:
+                sys.modules['inventory'] = previous_inventory
+            else:
+                sys.modules.pop('inventory', None)
 
 
 def _toolchain():
@@ -47,7 +62,7 @@ def synthetic_zimage(size=0x30000):
 
 class InventoryTests(unittest.TestCase):
     def test_every_row_is_an_unchanged_diag2_row(self):
-        rinv = _load('t_rinv', REC / 'inventory.py')
+        rinv = load_recovery_module('t_rinv', REC / 'inventory.py')
         self.assertEqual(rinv.main([]), 0, 'measurements.json is stale')
         doc = rinv.document()
         diag = {m['id']: m for m in rinv.diag_inventory.document()['measurements']}
@@ -64,7 +79,12 @@ class InventoryTests(unittest.TestCase):
                          [w['address'] for w in rinv.diag_inventory.document()['allowed_writes']['mmio']])
 
     def test_reused_diag2_sources_pinned(self):
-        b = _load('t_rbuild', REC / 'build.py')
+        from unittest.mock import patch
+        diag = load_recovery_module('test_diag_inventory', ROOT / 'baremetal' / 'diag' / 'inventory.py')
+        with patch.dict(sys.modules, {'inventory': diag}):
+            b = load_recovery_module('t_rbuild', REC / 'build.py')
+            self.assertIs(sys.modules['inventory'], diag)
+        self.assertIn('roles', b.inventory.document()['measurements'][0])
         b.check_reuse()
 
 
@@ -74,8 +94,8 @@ class RecoveryExecutionTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = Path(tempfile.mkdtemp(prefix='rcv-test-'))
-        cls.b = _load('t_rbuild2', REC / 'build.py')
-        cls.e = _load('t_remu', REC / 'emulate.py')
+        cls.b = load_recovery_module('t_rbuild2', REC / 'build.py')
+        cls.e = load_recovery_module('t_remu', REC / 'emulate.py')
         cls.rec, _ = cls.b.build_stage(cls.tmp)
         kb = Path(os.environ.get('ATM7039S_LINUX_BUILD', ROOT / 'build' / 'linux'))
         zp = kb / 'kernel' / 'arch' / 'arm' / 'boot' / 'zImage'
@@ -359,7 +379,7 @@ class RecoveryExecutionTests(unittest.TestCase):
         out.mkdir()
         for i, h, fb, t in snaps:
             (out / f's{i:03d}.png').write_bytes(self.e.d2.png(fb))
-        dec = _load('t_dec', ROOT / 'baremetal' / 'diag' / 'decode_capture.py')
+        dec = load_recovery_module('t_dec', ROOT / 'baremetal' / 'diag' / 'decode_capture.py')
         best, report = dec.decode([out])
         self.assertIsNotNone(best, report['attempts'])
         raw, entry = best
