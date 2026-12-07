@@ -103,6 +103,24 @@ class Part3OperatorTool(unittest.TestCase):
         self.assertEqual(self.card_files(), before)
         self.assertFalse((self.tmp / 'data').exists())
 
+    def test_bench_requires_its_pinned_request_and_exact_zip(self):
+        before = self.card_files()
+        missing = self.tmp / 'no-request.json'
+        with mock.patch.object(card, 'L0_BENCH_REQUEST', missing):
+            with self.assertRaises(card.Stop) as e:
+                card.prepare_part3(self.args('L0-BENCH'), ask=lambda p: str(self.boot), raw=b'')
+        self.assertIn('No usable L0-BENCH experiment request', str(e.exception))
+        request = self.tmp / 'bench-request.json'
+        request.write_text(json.dumps(dict(status='inactive', profile='L0-BENCH', candidate='test-bench',
+                                           artifact_zip_sha256='0' * 64)))
+        archive = self.tmp / 'ATM7039S-L0-BENCH.zip'
+        archive.write_bytes(b'not the reviewed download')
+        with mock.patch.object(card, 'L0_BENCH_REQUEST', request):
+            with self.assertRaises(card.Stop) as e:
+                card.prepare_part3(self.args('L0-BENCH', package=str(archive)), ask=lambda p: str(self.boot), raw=b'')
+        self.assertIn('artifact ZIP SHA-256 does not match', str(e.exception))
+        self.assertEqual(self.card_files(), before)
+
     def test_approval_of_another_profile_or_build_is_not_enough(self):
         self.approve('R')                                        # R approved, L0 requested
         self.approve('L0', **{'kernel.dtb': '0' * 64})           # L0 approved but for a different DTB

@@ -482,3 +482,58 @@ jobs:
             build/l0-input/guest-check/serial.log
             build/l0-input/guest-swap-check/result.json
             build/l0-input/guest-swap-check/serial.log
+
+  l0-bench:
+    name: L0-BENCH test bench package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install the Part 3 toolchain and generic ARM guest
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends clang-18 lld-18 llvm-18 flex bison make bc device-tree-compiler qemu-system-arm qemu-user
+          sudo ln -sf /usr/bin/clang-18 /usr/local/bin/clang && sudo ln -sf /usr/bin/ld.lld-18 /usr/local/bin/ld.lld
+          for t in llvm-ar llvm-nm llvm-objcopy llvm-objdump llvm-readelf llvm-strip; do sudo ln -sf /usr/bin/$t-18 /usr/local/bin/$t; done
+      - run: python -m pip install -r requirements-dev.txt -r requirements-firmware.txt
+      - uses: actions/cache@v4
+        with:
+          path: build/cache/linux-src
+          key: linux-src-adc218676eef25575469234709c2d87185ca223a
+      - run: python tools/linux_build.py fetch
+      # PR #13 oracles: the 22-row controller table and the pre-registered SD predictions.
+      - uses: actions/checkout@v4
+        with:
+          ref: ac13dfafe2018405b3ac3515f432033eeeea917e
+          path: build/research
+          sparse-checkout: adb_research/computational
+      - run: |
+          python linux/part3/bench/build_bench.py --out build/l0-bench \
+            --oracle build/research/adb_research/computational/gamepad-v1.json \
+            --predictions build/research/adb_research/computational/evidence/tf1-datapath.json
+      - name: ARM Koriki rule against PR #13 selecting_events
+        run: python linux/part3/bench/tests/koriki_rule.py --build build/l0-bench --pr13 build/research/adb_research/computational --out build/l0-bench/koriki-rule.json
+      - name: Generic ARM guest (wiring, Koriki rule, absent SD device)
+        run: |
+          python linux/part3/bench/tests/bench_guest.py \
+            --zip build/l0-bench/ATM7039S-L0-BENCH.zip \
+            --oracle build/research/adb_research/computational/gamepad-v1.json \
+            --kernel build/l0-bench/kernel-guest/arch/arm/boot/zImage \
+            --out build/l0-bench/guest
+      - uses: actions/upload-artifact@v4
+        with:
+          name: atm7039s-L0-BENCH-opt-in
+          if-no-files-found: error
+          retention-days: 90
+          path: |
+            build/l0-bench/ATM7039S-L0-BENCH.zip
+            build/l0-bench/approval-request-l0-bench.json
+            build/l0-bench/profiles.json
+            build/l0-bench/layout.json
+            build/l0-bench/target-checks.json
+            build/l0-bench/koriki-rule.json
+            build/l0-bench/guest/result.json
+            build/l0-bench/guest/*/serial.log

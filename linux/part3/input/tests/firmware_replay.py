@@ -21,7 +21,8 @@ def replay(firmware, out):
     require(not (out / "BUILD-INCOMPLETE").exists(), "Input build is incomplete")
     manifest = load(out / "profiles.json")
     entry, = manifest["profiles"]
-    require(entry["id"] in (PROFILE, GRAPHICAL_PROFILE, GAMEPAD_PROFILE), "Expected an input profile")
+    # L0-BENCH (linux/part3/bench) is the gamepad build with its own kernel directory.
+    require(entry["id"] in (PROFILE, GRAPHICAL_PROFILE, GAMEPAD_PROFILE, "L0-BENCH"), "Expected an input profile")
     boot = out / entry["id"] / "boot"
     files = {}
     for key, name in (("image", "uImage"), ("dtb", "kernel.dtb"),
@@ -30,7 +31,8 @@ def replay(firmware, out):
         require(part3_build.sha256(files[key]) == entry["boot_files"][name]["sha256"],
                 f"Boot file changed: {name}")
     contract = load(part3.ROOT / "specifications/linux-bringup-contract.json")
-    spec = dict(mode="composite", kbuild=str(out / "kernel-input"),
+    kbuild = out / ("kernel-bench" if entry["id"] == "L0-BENCH" else "kernel-input")
+    spec = dict(mode="composite", kbuild=str(kbuild),
                 payload_address=int(entry["composite"]["payload"]["address"], 16),
                 stage_elf=str(out / "stage/rcv-L0.elf"), keys=[(3000, 3300)])
     record = mem.committed_record(lua.RELEASE, lua.SCENARIO, mem.I)

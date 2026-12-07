@@ -1,0 +1,54 @@
+diff --git a/Documentation/devicetree/bindings/gpio/anbernic,rg35xx-atm7039s-dpad-gpio.yaml b/Documentation/devicetree/bindings/gpio/anbernic,rg35xx-atm7039s-dpad-gpio.yaml
+index 4e8b84d7a..b710ac239 100644
+--- a/Documentation/devicetree/bindings/gpio/anbernic,rg35xx-atm7039s-dpad-gpio.yaml
++++ b/Documentation/devicetree/bindings/gpio/anbernic,rg35xx-atm7039s-dpad-gpio.yaml
+@@ -13,7 +13,9 @@ description: |
+   Input-only view on the original Anbernic RG35XX. The D-pad variant
+   exposes offsets 22 through 25 of bank C. The gamepad variant uses
+   SoC GPIO numbering (bank index times 32 plus bit) and only exposes
+-  the reviewed primary gamepad lines. The second GPIO cell contains
++  the reviewed primary gamepad lines. The Koriki variant also exposes
++  the five alternate pads C7-C9, C20 and C21 that the stock firmware
++  reads for the shared controls. The second GPIO cell contains
+   standard GPIO flags.
+   Firmware must leave the GPIO clock enabled. The second register is
+   used only to verify that prerequisite.
+@@ -23,6 +25,7 @@ properties:
+     enum:
+       - anbernic,rg35xx-atm7039s-dpad-gpio
+       - anbernic,rg35xx-atm7039s-gamepad-gpio
++      - anbernic,rg35xx-atm7039s-koriki-gpio
+ 
+   reg:
+     items:
+diff --git a/drivers/gpio/gpio-rg35xx-dpad.c b/drivers/gpio/gpio-rg35xx-dpad.c
+index 7b2e034fc..8f7302881 100644
+--- a/drivers/gpio/gpio-rg35xx-dpad.c
++++ b/drivers/gpio/gpio-rg35xx-dpad.c
+@@ -39,6 +39,18 @@ static const struct rg35xx_gpio_layout gamepad_layout = {
+ 		     GENMASK(29, 22), GENMASK(21, 18) },
+ };
+ 
++/*
++ * All 22 Koriki rows: the primary layout plus the alternate pads C7-C9,
++ * C20 and C21 for Menu, Vol+, Vol-, Select and Start. Input only. The
++ * consumer decides which group of shared controls to use.
++ */
++static const struct rg35xx_gpio_layout koriki_layout = {
++	.start = 0xb01b0000,
++	.bank_count = 4,
++	.allowed = { GENMASK(16, 14) | GENMASK(20, 19), 0,
++		     GENMASK(29, 20) | GENMASK(9, 7), GENMASK(21, 18) },
++};
++
+ struct rg35xx_dpad_gpio {
+ 	const struct rg35xx_gpio_layout *layout;
+ 	void __iomem *base;
+@@ -168,6 +180,7 @@ static int rg35xx_dpad_probe(struct platform_device *pdev)
+ static const struct of_device_id rg35xx_dpad_match[] = {
+ 	{ .compatible = "anbernic,rg35xx-atm7039s-dpad-gpio", .data = &dpad_layout },
+ 	{ .compatible = "anbernic,rg35xx-atm7039s-gamepad-gpio", .data = &gamepad_layout },
++	{ .compatible = "anbernic,rg35xx-atm7039s-koriki-gpio", .data = &koriki_layout },
+ 	{ }
+ };
+ MODULE_DEVICE_TABLE(of, rg35xx_dpad_match);

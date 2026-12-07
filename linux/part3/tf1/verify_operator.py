@@ -20,8 +20,11 @@ from card_boot_read import BOOT_OFFSET, BOOT_SIZE, HEAD_SIZE
 from image_inventory import Window
 from verify_tf1 import sectors
 
+# Profiles whose installation includes the read-only check of the pinned TF1 sector.
+REQUESTS = {"L0-TF1": "L0_TF1_REQUEST", "L0-BENCH": "L0_BENCH_REQUEST"}
 
-def verify(package, request, image):
+
+def verify(package, request, image, profile="L0-TF1"):
     oracle = json.loads((HERE / "oracle.json").read_text())
     sectors(image, oracle)
     with image.open("rb") as source:
@@ -30,7 +33,7 @@ def verify(package, request, image):
             original = {name: fs.readbytes("/" + name.upper()) for name in card.CHECKED}
 
     with zipfile.ZipFile(package) as archive:
-        expected = {name: archive.read(f"L0-TF1/boot/{name}") for name in card.CHECKED}
+        expected = {name: archive.read(f"{profile}/boot/{name}") for name in card.CHECKED}
 
     with TemporaryDirectory(prefix="tf1-card-") as directory:
         base = Path(directory)
@@ -43,7 +46,7 @@ def verify(package, request, image):
                               size=image.stat().st_size, bus="USB", partitions=[]),
                     others=[], problems=[])
         confirm = card.confirm
-        cli = ["prepare-part3", "--profile", "L0-TF1", "--package", str(package)]
+        cli = ["prepare-part3", "--profile", profile, "--package", str(package)]
         reading = bytearray(raw)
 
         def boot_files():
@@ -53,7 +56,7 @@ def verify(package, request, image):
             return confirm(found, lambda prompt: str(boot), action)
 
         with (patch.object(card, "DATA", base / "data"),
-              patch.object(card, "L0_TF1_REQUEST", request),
+              patch.object(card, REQUESTS[profile], request),
               patch.object(card, "identify", lambda inventory=None: fake),
               patch.object(card, "raw_head", lambda card_info: bytes(reading)),
               patch.object(card, "confirm", confirm_fixture)):
@@ -69,7 +72,7 @@ def verify(package, request, image):
             assert boot_files() == original
             assert all(row["status"] == "PASS" for row in card.check_raw(reading))
 
-    return dict(exact_package=True, original_files_verified=True, raw_checked=True, raw_skip_refused=True,
+    return dict(profile=profile, exact_package=True, original_files_verified=True, raw_checked=True, raw_skip_refused=True,
                 corrupt_sector_refused=True, prepare_four_files=True, restore_four_files=True,
                 scope="Owner CLI with simulated disk discovery and read-only raw-card input")
 
@@ -79,9 +82,10 @@ if __name__ == "__main__":
     parser.add_argument("package", type=Path)
     parser.add_argument("request", type=Path)
     parser.add_argument("image", type=Path)
+    parser.add_argument("--profile", choices=sorted(REQUESTS), default="L0-TF1")
     parser.add_argument("--out", type=Path)
     args = parser.parse_args()
-    result = verify(args.package.resolve(), args.request.resolve(), args.image.resolve())
+    result = verify(args.package.resolve(), args.request.resolve(), args.image.resolve(), args.profile)
     report = json.dumps(result, indent=2) + "\n"
     if args.out:
         args.out.write_text(report)

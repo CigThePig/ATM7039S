@@ -29,6 +29,10 @@ Generic vexpress-a9 emulation reached the idle completion screen with three adva
 
 The [L0-INPUT profile](part3/input/README.md) uses the inherited framebuffer console for a bounded four-direction diagnostic and the L0-DEV POWER exit convention. Start with the [owner trial and artifact status](../baremetal/recovery/L0-INPUT-PHYSICAL-TEST-GUIDE.md). The [PR #13 D-pad demonstration](https://github.com/CigThePig/ATM7039S/blob/adb-research-toolkit/adb_research/computational/dpad.md) records where the mapping came from and why the initial userspace wait failed.
 
+## L0-BENCH: several questions per boot
+
+Each earlier L0 package answered one question per prepare, boot, recover and restore cycle. The [L0-BENCH package](part3/bench/README.md) is the L0-GAMEPAD build plus all 22 Koriki controller pads and a read-only SD2 bench driver. The driver runs a variant only when asked, and a failure disables it until restart. A menu runs the controller wiring survey, the Koriki selection rule and the SD read variants N, D and S that [PR #13](https://github.com/CigThePig/ATM7039S/pull/13) pre-registered. Each test runs on its own; a failed one leaves the others available. One results screen is the record. [Owner guide](../baremetal/recovery/L0-BENCH-PHYSICAL-TEST-GUIDE.md).
+
 ## Experiment record
 
 Keep the question, decision it informs, exact change and artifact, expected observations, minimum useful evidence, tolerable failures, recovery steps, material stop conditions, and criteria for repeating or deferring the work. One short test card is sufficient for a routine smoke test. Preserve original recordings, raw decoded bytes, automatic install and restore logs, and a brief record of any deviations. Identify provenance as physical, firmware-backed emulation, generic emulation, or synthetic.

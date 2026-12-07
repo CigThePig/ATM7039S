@@ -1,6 +1,6 @@
 # Bare-metal test suite: many tests per physical session (PR #11 follow-up)
 
-**Status: implemented and offline-verified; not run on hardware.** Operator and developer guide: [baremetal/suite/README.md](../baremetal/suite/README.md). Nothing here is a physical observation, and nothing here authorizes a physical run: each session needs the owner's decision on a described plan.
+**Status: implemented and offline-verified; not run on hardware. Secondary route:** for questions Linux can reach, the [L0-BENCH Linux test bench](../linux/part3/bench/README.md) is the main way to run several tests in one session (§7). This suite stays for questions about the state before any kernel runs, or for when Linux does not boot. Operator and developer guide: [baremetal/suite/README.md](../baremetal/suite/README.md). Nothing here is a physical observation, and nothing here authorizes a physical run: each session needs the owner's decision on a described plan.
 
 ## 1. Problem and decision
 
@@ -10,10 +10,10 @@ Two directions were considered:
 
 | Option | Assessment |
 |---|---|
-| **A. Test rig for the modern Linux port** (one kernel + initramfs boot running many checks) | Assessed against `main`, which has no kernel, board DT or initramfs, so a rig would have had nothing to drive. **That premise does not hold on this branch:** Linux 6.12 physically booted to userspace in [OBS-007](../baremetal/physical/2026-12-03-linux-L0/README.md), and the L0 trials (DEV, INPUT, INPUT-GFX, UI, GAMEPAD, TF1) each ship as a separate approval-gated four-file package: the same one-question-per-session pattern. A Linux-side multi-trial harness is therefore viable here and is the natural follow-up (see §7). |
+| **A. Test rig for the modern Linux port** (one kernel + initramfs boot running many checks) | Assessed against `main`, which has no kernel, board DT or initramfs, so a rig would have had nothing to drive. **That premise does not hold on this branch:** Linux 6.12 physically booted to userspace in [OBS-007](../baremetal/physical/2026-12-03-linux-L0/README.md), and the L0 trials (DEV, INPUT, INPUT-GFX, UI, GAMEPAD, TF1) each ship as a separate approval-gated four-file package: the same one-question-per-session pattern. A Linux-side multi-trial harness is therefore viable here; it is now implemented as L0-BENCH (see §7). |
 | **B. Upgrade the bare-metal framework** | Builds on the physically demonstrated stock chain → our code at `0x8000` (framebuffer, QR export, reviewed power-off). Reads the state U-Boot hands over, before any kernel changes it, and works when Linux does not boot. **Implemented here.** |
 
-## 2. What was built## 2. What was built
+## 2. What was built
 
 `baremetal/suite/` is a runner plus tests on top of the **unchanged** diag-2 runtime. It compiles diag-2's entry stub, vectors and probe region, console, time base, FDT validator, PMIC access and optical export as they are (diag-2's committed identity still reproduces; a test checks it), and names hardware only through the reviewed diag-2 inventory.
 
@@ -76,4 +76,4 @@ No clock, voltage, DRAM-timing, regulator, storage or other new hardware write i
 The suite does not replace the L0 packages; it covers the state before Linux. Two points of contact:
 
 * `input-survey` reads the GPIO data and input-enable registers of all five banks in the state U-Boot hands over, which is also the state L0 inherits. The [PR #13 controller analysis](https://github.com/CigThePig/ATM7039S/pull/13) leaves two explanations for the five held L0-GAMEPAD controls (alternate wiring, or the inherited state holding the A pads low); a survey that records the A14–A20 and C7–C9/C20/C21 bits while each control is held would help separate them. This is a suggestion, not a validated prediction.
-* A Linux-side harness that runs several L0 checks in one boot and exports one result (option A) is now feasible on this branch and would address the same problem for Linux-level trials. Not started here.
+* Option A is implemented as [L0-BENCH](../linux/part3/bench/README.md): one L0 package whose menu runs the controller wiring survey (all 22 Koriki rows, so the A14–A20 versus C7–C9/C20/C21 question is answered directly under Linux), the Koriki selection rule and the three pre-registered SD read variants, with one results screen. It answers the open PR #13 questions in one boot. Use the suite for questions about the pre-kernel state.

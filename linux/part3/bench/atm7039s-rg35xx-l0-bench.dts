@@ -1,0 +1,69 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/include/ "../input/atm7039s-rg35xx-l0-gamepad.dts"
+
+/*
+ * L0-BENCH: the L0-GAMEPAD tree plus the five alternate Koriki rows and the
+ * read-only TF1 bench. The alternate rows report their own codes
+ * (BTN_TRIGGER_HAPPY1-5) so userspace can see both wiring groups and apply
+ * the Koriki selection rule. Rows 17-21 of PR #13 gamepad-v1.json.
+ */
+/ {
+	model = "Anbernic RG35XX (original, Actions ATM7039S) - OpenOyster bench";
+
+	gpio-keys {
+		button-start-alt {
+			label = "Start C21";
+			gpios = <&gamepad_gpio 85 1>;
+			linux,code = <0x2c0>;
+			debounce-interval = <5>;
+		};
+
+		button-select-alt {
+			label = "Select C20";
+			gpios = <&gamepad_gpio 84 1>;
+			linux,code = <0x2c1>;
+			debounce-interval = <5>;
+		};
+
+		button-menu-alt {
+			label = "Menu C7";
+			gpios = <&gamepad_gpio 71 1>;
+			linux,code = <0x2c2>;
+			debounce-interval = <5>;
+		};
+
+		button-volume-up-alt {
+			label = "Volume + C8";
+			gpios = <&gamepad_gpio 72 1>;
+			linux,code = <0x2c3>;
+			debounce-interval = <5>;
+		};
+
+		button-volume-down-alt {
+			label = "Volume - C9";
+			gpios = <&gamepad_gpio 73 1>;
+			linux,code = <0x2c4>;
+			debounce-interval = <5>;
+		};
+	};
+};
+
+&gamepad_gpio {
+	compatible = "anbernic,rg35xx-atm7039s-koriki-gpio";
+};
+
+&{/soc} {
+	tf1-bench@b0238000 {
+		compatible = "anbernic,rg35xx-atm7039s-tf1-bench";
+		reg = <0xb0238000 0x38>,
+		      <0xb0260100 0x50>,
+		      <0xb0160004 0x04>,
+		      <0xb0160058 0x04>,
+		      <0xb01600a0 0x0c>,
+		      <0xb01b004c 0x20>,
+		      <0xb01b0100 0x04>;
+		reg-names = "sd2", "dma0", "devpll", "sd2clk", "gates-reset",
+			    "pads", "power-status";
+		interrupts = <0 44 4>;
+	};
+};
