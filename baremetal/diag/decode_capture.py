@@ -97,6 +97,17 @@ def progress_line(state, scanned, unique, elapsed):
             f'{elapsed:.0f}s elapsed | QR: {groups or "searching"}')
 
 
+def checkpoint_label(value):
+    """diag-2: 0 = checkpoint A, 1 = final. Test suite (baremetal/suite): 0xffff = final, 0x100 + n = after test n."""
+    if value in (1, 0xffff):
+        return 'final'
+    if value == 0:
+        return 'A'
+    if value > 0x100:
+        return f'after-test-{value - 0x100}'
+    return f'checkpoint-{value}'
+
+
 def decode(paths, video_step=3, progress=False):
     if video_step < 1:
         raise ValueError('video_step must be positive')
@@ -137,7 +148,8 @@ def decode(paths, video_step=3, progress=False):
     for key in sorted(groups, key=lambda k: (-k[1], -len(groups[k]))):
         frames = groups[key]
         have = sorted({f['index'] for f in frames})
-        entry = dict(capture_id=f'{key[0]:08x}', checkpoint='final' if key[1] else 'A', frames_expected=key[2],
+        entry = dict(capture_id=f'{key[0]:08x}', checkpoint=checkpoint_label(key[1]), checkpoint_value=key[1],
+                     frames_expected=key[2],
                      frames_seen=len(have), missing=[i for i in range(key[2]) if i not in have],
                      symbols=len(frames))
         try:

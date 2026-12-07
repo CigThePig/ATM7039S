@@ -1,6 +1,6 @@
 @echo off
 rem ATM7039S bare-metal tests: prepare, check or restore the SPARE Koriki card, and package the results.
-rem Double-click and choose from the menu, or run: ATM7039S-BareMetal.cmd prepare, restore, check or collect
+rem Double-click and choose from the menu, or run: ATM7039S-BareMetal.cmd prepare, restore, check, collect, suite or plans
 setlocal
 cd /d "%~dp0"
 set PYTHONUTF8=1

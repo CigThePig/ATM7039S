@@ -1,0 +1,110 @@
+{
+ "history": [
+  {
+   "identities": {
+    "full": {
+     "build_id": "s1-f5c76139ef56e",
+     "image": {
+      "card_name": "uImage",
+      "entry": "0x8000",
+      "file": "suite-full.uimg",
+      "load": "0x8000",
+      "name": "ATM7039S suite full",
+      "sha256": "377ac06463c229d040331a9c85cc9f3b986c4623b3f6e7be5dbab0b10231f091",
+      "size": 84576
+     },
+     "inventory_tag": "0xb1762eb2",
+     "payload": {
+      "file": "suite-full.bin",
+      "sha256": "7aa554aad367cb2525536703a5cfaad9a85699493e9d5cccbb2fc86d17b37c63",
+      "size": 84512
+     },
+     "plan_slot": {
+      "offset": 82464,
+      "size": 2048
+     },
+     "profile": "full",
+     "tests_tag": "0xf97bd6c6"
+    },
+    "readonly": {
+     "build_id": "s1-f5c76139ef56e",
+     "image": {
+      "card_name": "uImage",
+      "entry": "0x8000",
+      "file": "suite-readonly.uimg",
+      "load": "0x8000",
+      "name": "ATM7039S suite readonly",
+      "sha256": "c7bf7334d9b3a5bbe969f8b9655b4d1dddc7513b8ea409f0fb07a37946bc8b68",
+      "size": 73024
+     },
+     "inventory_tag": "0xb1762eb2",
+     "payload": {
+      "file": "suite-readonly.bin",
+      "sha256": "221f8978b96ccc349138af41e7701baa9494c435093ca1a717353445474e678a",
+      "size": 72960
+     },
+     "plan_slot": {
+      "offset": 70912,
+      "size": 2048
+     },
+     "profile": "readonly",
+     "tests_tag": "0xf97bd6c6"
+    }
+   },
+   "physical": "not physically tested"
+  }
+ ],
+ "identities": {
+  "full": {
+   "build_id": "s1-09ec268a2bbac",
+   "image": {
+    "card_name": "uImage",
+    "entry": "0x8000",
+    "file": "suite-full.uimg",
+    "load": "0x8000",
+    "name": "ATM7039S suite full",
+    "sha256": "a4bab7fa968c0bd3a53d59ff9147ec95d5c7090cd921ba11c8859037fd737a7c",
+    "size": 84592
+   },
+   "inventory_tag": "0xb1762eb2",
+   "payload": {
+    "file": "suite-full.bin",
+    "sha256": "5c4f7f2a7ccb5d5bd026fa3d39aa859e21c739d3a7160fa9db8bbb0966dbbbc0",
+    "size": 84528
+   },
+   "plan_slot": {
+    "offset": 82480,
+    "size": 2048
+   },
+   "profile": "full",
+   "tests_tag": "0x1347baf0"
+  },
+  "readonly": {
+   "build_id": "s1-09ec268a2bbac",
+   "image": {
+    "card_name": "uImage",
+    "entry": "0x8000",
+    "file": "suite-readonly.uimg",
+    "load": "0x8000",
+    "name": "ATM7039S suite readonly",
+    "sha256": "dccb8ba1fb799a88d00e57f6f7677b0ca4f31550739df7676a65b0a4827c8e0e",
+    "size": 73040
+   },
+   "inventory_tag": "0xb1762eb2",
+   "payload": {
+    "file": "suite-readonly.bin",
+    "sha256": "5a6e50568734364234ec0ec24337ce6585fc3f93b59ae4a0fd62ed517a213e92",
+    "size": 72976
+   },
+   "plan_slot": {
+    "offset": 70928,
+    "size": 2048
+   },
+   "profile": "readonly",
+   "tests_tag": "0x1347baf0"
+  }
+ },
+ "note": "Committed identity of the reviewed test-suite payloads (clang 18 reference build), with an empty plan slot. card.py accepts an image only if every byte outside the plan slot equals this payload and the slot holds a valid plan.",
+ "physical": "not physically tested",
+ "reference_clang_major": 18
+}

@@ -6,12 +6,21 @@ Changes exactly one file on the card: /uImage on the BATOCERA boot partition. No
 
     python baremetal/card.py check
     python baremetal/card.py prepare [--payload diag2-full|diag2-readonly|fb-diag] [--image PATH]
+    python baremetal/card.py prepare --payload suite-full --plan quick-check   # test suite with a boot plan
+    python baremetal/card.py plans                     # list the committed test-suite plans
     python baremetal/card.py restore
     python baremetal/card.py collect --media FOLDER    # decode photos/videos, compare, write the evidence ZIP
 
 Payloads: diag2-full (default; second-generation diagnostic with the reviewed PMIC power-down), diag2-readonly
 (no I2C, no power-down) and fb-diag (the historical first payload). Each is accepted only with the SHA-256 in its
 committed manifest (baremetal/diag/manifest.json, baremetal/manifest.json).
+
+Test suite (baremetal/suite): suite-full / suite-readonly with --plan (a committed plan name or a plan JSON file).
+The reviewed suite image (SHA-256 in baremetal/suite/manifest.json) is copied, the validated plan is written into
+its plan slot only and the uImage checksum recomputed; the card image is accepted because every byte outside the
+slot is the reviewed payload. prepare also accepts a card that already holds a recognised diagnostic or suite
+image (the verified original is then taken from the backup on this computer), so the next plan can be installed
+without a restore in between. restore is unchanged.
 
 prepare:
   1. finds the spare card by disk identity and the Koriki partition layout (tools/v3lab/disks.py: not a system
@@ -59,9 +68,19 @@ CATALOGUE = ROOT / 'evidence/firmware/koriki-v1.0.json'
 # Boot files the stock U-Boot reads on this path (uEnv.txt -> uImage, ramdisk.img, kernel.dtb; boot.scr absent).
 CHECKED = ('uImage', 'ramdisk.img', 'kernel.dtb', 'uEnv.txt')
 SFVD_OFFSET = 0x202A00
-TOOL_VERSION = 2
+TOOL_VERSION = 3   # 3: test-suite payloads with plans; prepare can switch from one diagnostic image to the next
 DIAG_MANIFEST = HERE / 'diag' / 'manifest.json'
-PAYLOADS = ('diag2-full', 'diag2-readonly', 'fb-diag')
+SUITE_DIR = HERE / 'suite'
+PAYLOADS = ('diag2-full', 'diag2-readonly', 'fb-diag', 'suite-full', 'suite-readonly')
+DEFAULT_PLAN = 'quick-check'
+
+
+def suite_modules():
+    if str(SUITE_DIR) not in sys.path:
+        sys.path.insert(0, str(SUITE_DIR))
+    import image as suite_image
+    import plan as suite_plan
+    return suite_image, suite_plan
 
 
 class Stop(RuntimeError):
@@ -89,6 +108,10 @@ def payload_identity(payload):
     if payload == 'fb-diag':
         i = manifest()['image']
         return dict(sha256=i['sha256'], size=i['size'], file='fb_diag.uimg', zip='bare-metal-payload.zip')
+    if payload.startswith('suite-'):
+        suite_image, _ = suite_modules()
+        i = suite_image.identities()[payload.split('-', 1)[1]]['image']
+        return dict(sha256=i['sha256'], size=i['size'], file=i['file'], zip='bare-metal-suite.zip')
     profile = payload.split('-', 1)[1]
     i = json.loads(DIAG_MANIFEST.read_text(encoding='utf-8'))['identities'][profile]['image']
     return dict(sha256=i['sha256'], size=i['size'], file=i['file'], zip='bare-metal-diag2.zip')
@@ -160,12 +183,22 @@ def check_boot_files(boot, expect_uimage):
         digest = sha256_file(p)
         if name == 'uImage':
             diag = known_diagnostics()
+            suite = None
+            if digest != cat['uImage']['sha256'] and digest not in diag and p.stat().st_size < (1 << 20):
+                try:
+                    suite = suite_modules()[0].inspect(p.read_bytes())
+                except (OSError, KeyError, ValueError):
+                    suite = None
             state = ('original' if digest == cat['uImage']['sha256'] else
-                     'diagnostic' if digest in diag else 'unknown')
-            ok = state == expect_uimage or (expect_uimage == 'either' and state != 'unknown')
+                     'diagnostic' if digest in diag or suite else 'unknown')
+            ok = state == expect_uimage or (expect_uimage == 'either' and state != 'unknown') or \
+                (expect_uimage == 'original-or-diagnostic' and state != 'unknown')
             row = dict(file=name, status='PASS' if ok else 'FAIL', state=state, sha256=digest)
             if state == 'diagnostic':
-                row['payload'] = diag[digest]
+                row['payload'] = diag.get(digest) or f"suite-{suite['profile']}"
+                if suite:
+                    row['plan'] = suite['plan'].get('name') or ('built-in default' if suite['plan'].get('empty')
+                                                                else 'INVALID')
             rows.append(row)
         else:
             ok = digest == cat[name]['sha256']
@@ -265,15 +298,34 @@ def failed(rows):
     return [r for r in rows if r['status'] != 'PASS']
 
 
+def compose_suite(data, payload, plan_arg):
+    """Reviewed suite image + plan -> (card image, normalized plan). Stops on an invalid plan."""
+    suite_image, suite_plan = suite_modules()
+    profile = payload.split('-', 1)[1]
+    try:
+        plan_json, plan_path = suite_plan.load(plan_arg or DEFAULT_PLAN)
+        image, normalized = suite_image.compose(data, plan_json, profile)
+    except (suite_plan.PlanError, suite_image.ImageError) as e:
+        raise Stop(f'The test plan cannot be used: {e}. Nothing was written.') from e
+    print(suite_plan.describe(normalized))
+    normalized['source'] = str(plan_path)
+    return image, normalized
+
+
 def prepare(args, ask=input, inventory=None, raw=None):
     payload = args.payload if isinstance(getattr(args, 'payload', None), str) else 'fb-diag'
     ident = payload_identity(payload)
     source, data = load_image(args.image, payload)
     print(f'Diagnostic image verified: {payload} {source} (SHA-256 {ident["sha256"][:16]}...)')
+    plan_record = None
+    if payload.startswith('suite-'):
+        plan_arg = args.plan if isinstance(getattr(args, 'plan', None), str) else None
+        data, plan_record = compose_suite(data, payload, plan_arg)
+        ident = dict(ident, sha256=hashlib.sha256(data).hexdigest(), size=len(data), reviewed_sha256=ident['sha256'])
     found = identify(inventory)
     confirm(found, ask)
     boot = Path(found['boot_mount'])
-    files = check_boot_files(boot, 'original')
+    files = check_boot_files(boot, 'original-or-diagnostic')
     raw_rows = []
     if args.skip_raw_check:
         raw_rows = [dict(file='raw boot region', status='SKIPPED', detail='--skip-raw-check given by the operator')]
@@ -281,6 +333,8 @@ def prepare(args, ask=input, inventory=None, raw=None):
         raw_rows = check_raw(raw if raw is not None else raw_head(found))
     record = base_record('prepare', found)
     record.update(payload=payload, diagnostic_image_sha256=ident['sha256'])
+    if plan_record:
+        record.update(plan=plan_record, reviewed_image_sha256=ident['reviewed_sha256'])
     record.update(image_source=str(source), boot_files=files, raw_checks=raw_rows)
     problems = failed(files) + [r for r in raw_rows if r['status'] not in ('PASS', 'SKIPPED')]
     if problems:
@@ -294,7 +348,15 @@ def prepare(args, ask=input, inventory=None, raw=None):
     backup_dir.mkdir(parents=True, exist_ok=True)
     backup = backup_dir / 'uImage.koriki-v1.0'
     original = find_ci(boot, 'uImage')
-    if not (backup.exists() and sha256_file(backup) == cat['uImage']['sha256']):
+    before = next(r for r in files if r['file'] == 'uImage')
+    record['card_uimage_before'] = dict(state=before.get('state'), payload=before.get('payload'),
+                                        plan=before.get('plan'))
+    if before.get('state') != 'original':
+        # Switching from one diagnostic/suite image to the next: the card's original is already backed up here.
+        if not (backup.exists() and sha256_file(backup) == cat['uImage']['sha256']):
+            raise Stop('The card holds a diagnostic image, but no verified backup of the original uImage is on this '
+                       'computer. Run "restore" with --original FILE first. Nothing was written.')
+    elif not (backup.exists() and sha256_file(backup) == cat['uImage']['sha256']):
         tmp = backup.with_suffix('.partial')
         tmp.write_bytes(original.read_bytes())
         if sha256_file(tmp) != cat['uImage']['sha256']:
@@ -304,6 +366,8 @@ def prepare(args, ask=input, inventory=None, raw=None):
     record['backup'] = dict(path=str(backup), sha256=sha256_file(backup))
     final = replace_verified(boot, data, ident['sha256'])
     record.update(card_uimage_after=final, result='prepared: /uImage replaced by the diagnostic image')
+    if final == before.get('sha256'):
+        record['note'] = 'the card already held exactly this image'
     path, digest = write_log('prepare', record)
     print('\nDONE. The card is prepared. Only /uImage was changed; the original is backed up at\n'
           f'  {backup}\nPreparation log: {path}\nLog SHA-256: {digest}\n'
@@ -401,7 +465,19 @@ def collect(args, ask=input):
         raise Stop(f'The decoder needs OpenCV and zxing-cpp ({e}). Start the tool with ATM7039S-BareMetal.cmd, '
                    'which installs them into a private folder, or: pip install -r requirements-baremetal-host.txt')
     report['decode'] = dec
-    if best:
+    suite_result = bool(best) and best[0][:4] == b'A7S1'
+    if suite_result:
+        sys.path.insert(0, str(SUITE_DIR))
+        import decode as suite_decode
+        raw, entry = best
+        parsed = suite_decode.write_outputs(raw, work / 'decoded')
+        report['suite'] = dict(sha256=parsed['sha256'], capture_id=parsed['capture_id'], build_id=parsed['build_id'],
+                               profile=parsed['profile'], flags=parsed['flags'], checkpoint=entry['checkpoint'],
+                               tests=[dict(entry=x['entry'], test=x['test'], verdict=x['verdict'])
+                                      for x in parsed['sections']])
+        print(f"Test-suite results recovered and verified: id {parsed['capture_id']}, {entry['checkpoint']}.")
+        print(suite_decode.rf.summary(parsed))
+    elif best:
         raw, entry = best
         parsed = decode_capture.write_outputs(raw, work / 'decoded')
         report['capture'] = dict(sha256=parsed['sha256'], capture_id=parsed['capture_id'], build_id=parsed['build_id'],
@@ -427,7 +503,7 @@ def collect(args, ask=input):
     print('Packaging verified evidence ZIP...', flush=True)
     zdir = Path(args.zip_dir) if args.zip_dir else Path.home() / 'Downloads'
     zdir.mkdir(parents=True, exist_ok=True)
-    zpath = zdir / f'ATM7039S-diag2-results-{stamp}.zip'
+    zpath = zdir / f'ATM7039S-{"suite" if suite_result else "diag2"}-results-{stamp}.zip'
     logs = sorted(DATA.glob('prepare-*.json'))[-1:] + sorted(DATA.glob('restore-*.json'))[-1:]
     with zipfile.ZipFile(zpath, 'w', zipfile.ZIP_DEFLATED) as z:
         for f in logs:
@@ -438,7 +514,7 @@ def collect(args, ask=input):
                 if f.suffix == '.json' or f.suffix == '.txt':
                     data = _sanitize(data.decode('utf-8', 'replace')).encode('utf-8')
                 z.writestr(str(f.relative_to(work)).replace('\\', '/'), data)
-        for name in ('diag/manifest.json', 'manifest.json'):
+        for name in ('diag/manifest.json', 'manifest.json', 'suite/manifest.json', 'suite/tests.json'):
             z.write(HERE / name, f'build/{name.replace("/", "-")}')
         if args.include_media:
             for f in sorted(media.iterdir()):
@@ -452,20 +528,43 @@ def collect(args, ask=input):
     return zpath
 
 
+def list_plans(out=print):
+    _, suite_plan = suite_modules()
+    names = suite_plan.committed()
+    for i, name in enumerate(names, 1):
+        plan_json, _ = suite_plan.load(name)
+        out(f'{i}) ' + suite_plan.describe(suite_plan.normalize(plan_json)) + '\n')
+    return names
+
+
+def choose_plan(ask=input, out=print):
+    names = list_plans(out)
+    answer = ask(f'Choose a plan 1-{len(names)}, or type the path of a plan JSON file: ').strip().strip('"')
+    if answer.isdigit() and 1 <= int(answer) <= len(names):
+        return names[int(answer) - 1]
+    if answer:
+        return answer
+    raise Stop('No plan chosen. Nothing was changed.')
+
+
 def menu(ask=input, out=print):
     out('ATM7039S bare-metal tests (spare Koriki card only)\n'
           '  1  Prepare the spare card with the diag-2 diagnostic (recommended)\n'
           '  2  Restore the spare card (put the original uImage back, then re-check the boot region)\n'
           '  3  Check the spare card\n'
-          '  4  Decode the photos/videos and build the results ZIP\n')
-    return {'1': 'prepare', '2': 'restore', '3': 'check', '4': 'collect'}.get(ask('Choose 1, 2, 3 or 4: ').strip())
+          '  4  Decode the photos/videos and build the results ZIP\n'
+          '  5  Prepare the spare card with the TEST SUITE (choose a plan; also switches plans without a restore)\n')
+    return {'1': 'prepare', '2': 'restore', '3': 'check', '4': 'collect', '5': 'suite'}.get(
+        ask('Choose 1, 2, 3, 4 or 5: ').strip())
 
 
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.split('\n')[0])
-    p.add_argument('command', nargs='?', choices=('prepare', 'restore', 'check', 'collect'))
+    p.add_argument('command', nargs='?', choices=('prepare', 'restore', 'check', 'collect', 'suite', 'plans'))
     p.add_argument('--payload', choices=PAYLOADS, default='diag2-full',
                    help='prepare: which reviewed image to install (default diag2-full)')
+    p.add_argument('--plan', help=f'prepare with a suite payload: committed plan name or plan JSON file '
+                                   f'(default {DEFAULT_PLAN}; see the "plans" command)')
     p.add_argument('--media', help='collect: folder with the photos/videos (default Downloads\\ATM7039S-diag2-media)')
     p.add_argument('--zip-dir', help='collect: where to write the results ZIP (default Downloads)')
     p.add_argument('--include-media', action='store_true', help='collect: also copy the media files into the ZIP')
@@ -490,6 +589,13 @@ def main(argv=None):
             check(a)
         elif command == 'collect':
             collect(a)
+        elif command == 'plans':
+            list_plans()
+        elif command == 'suite':
+            a.payload = a.payload if a.payload.startswith('suite-') else 'suite-full'
+            if not a.plan:
+                a.plan = choose_plan()
+            prepare(a)
         else:
             print('Nothing chosen.')
             return 2

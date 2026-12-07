@@ -89,6 +89,44 @@ jobs:
             baremetal/diag/README.md
             baremetal/diag/OBSERVATION-RECORD.txt
 
+  # Bare-metal test suite (baremetal/suite): the diag-2 runtime with a test runner, boot plans and per-test results.
+  # Same pinned toolchain as diag-2; the operator tool accepts only the committed image (empty plan slot) and writes
+  # the chosen plan into its slot.
+  baremetal-suite:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: sudo apt-get install -y --no-install-recommends clang-18 lld-18 llvm-18
+      - run: python -m pip install -r requirements-dev.txt -r requirements-firmware.txt -r requirements-baremetal-host.txt
+      - run: python baremetal/suite/registry.py
+      - run: python baremetal/suite/build.py
+      - name: Isolated execution of the committed plans (synthetic scenario), with screen snapshots
+        run: |
+          python baremetal/suite/emulate.py --plan quick-check --snapshots baremetal/suite/out/screens-quick-check --capture-out baremetal/suite/out/synthetic-quick-check.bin --json baremetal/suite/out/emulation-quick-check.json
+          python baremetal/suite/emulate.py --plan input-survey --press-survey --json baremetal/suite/out/emulation-input-survey.json
+      - name: Optical round trip from the emulated screens
+        run: python baremetal/suite/decode.py baremetal/suite/out/screens-quick-check --out baremetal/suite/out/decoded && cmp baremetal/suite/out/decoded/results.bin baremetal/suite/out/synthetic-quick-check.bin
+      - run: python -m unittest tests.test_baremetal_suite -v
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bare-metal-suite
+          path: |
+            baremetal/suite/out/suite-full.uimg
+            baremetal/suite/out/suite-readonly.uimg
+            baremetal/suite/out/suite-*.elf
+            baremetal/suite/out/suite-*.map
+            baremetal/suite/out/suite-*.dis
+            baremetal/suite/out/build-manifest-*.json
+            baremetal/suite/out/emulation-*.json
+            baremetal/suite/out/screens-quick-check/
+            baremetal/suite/manifest.json
+            baremetal/suite/tests.json
+            baremetal/suite/plans/
+            baremetal/suite/README.md
+
   # Keep browser coverage independent of the research job. Playwright 1.51
   # supports Ubuntu 24.04, not the Ubuntu 26.04 ubuntu-latest image.
   browser-validation:
@@ -120,6 +158,8 @@ jobs:
       - run: python -m unittest discover -s tests -p test_baremetal_payload.py -v
       # diag-2 host tools on Windows (inventory, capture format, frame assembly; toolchain tests skip here).
       - run: python -m unittest discover -s tests -p test_baremetal_diag.py -v
+      # Test-suite registry, plans and operator tool on Windows paths (toolchain tests skip here).
+      - run: python -m unittest discover -s tests -p test_baremetal_suite.py -v
       - name: Bare-metal launcher runs without administrator rights and refuses when no spare card is present
         shell: pwsh
         run: |

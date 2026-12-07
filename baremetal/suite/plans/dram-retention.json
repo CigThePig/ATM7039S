@@ -1,0 +1,8 @@
+{
+ "name": "dram-retention",
+ "description": "Two boots: write a DRAM pattern, restart with a ~10 s POWER hold in the offered window, check it.",
+ "end": "poweroff",
+ "entries": [
+  {"test": "dram-retention"}
+ ]
+}

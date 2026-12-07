@@ -22,4 +22,5 @@ lab-data/
 baremetal/out/
 baremetal/card-data/
 baremetal/diag/out/
+baremetal/suite/out/
 .venv-baremetal/
