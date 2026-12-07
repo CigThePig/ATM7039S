@@ -64,3 +64,78 @@ class DirectEvidenceAnalysis(unittest.TestCase):
             (capture / "CPU-01.online.stderr").write_bytes(b"")
             with self.assertRaisesRegex(ValueError, "capture is missing capture-info.txt"):
                 runtime_capture.verify(capture)
+
+
+COMPUTATIONAL = RESEARCH / "computational"
+
+
+def _computational(name):
+    import importlib
+    import sys
+    if str(COMPUTATIONAL) not in sys.path:
+        sys.path.insert(0, str(COMPUTATIONAL))
+    return importlib.import_module(name)
+
+
+class PredictiveVerification(unittest.TestCase):
+    def test_engine_separates_predictions_from_fitted_explanations(self):
+        predictive = _computational("predictive")
+        case = predictive.Case("toy")
+        H = predictive.Hypothesis
+        case.add(H("a", "candidate assumption holds", "pre-test"), candidate=True, original=True,
+                 fixture=True, observable="pass", probe=0)
+        case.add(H("b", "plausible alternative", "pre-test"), candidate=False, original=True,
+                 fixture=False, observable="fail", probe=1)
+        case.add(H("c", "written after the result", "post-observation"), candidate=False,
+                 observable="fail", probe=2)
+        summary = case.summary("fail")
+        self.assertEqual(summary["predicted_before_test"], ["b"])
+        self.assertEqual(summary["fitted_explanations"], ["c"])
+        risk, = summary["pre_test_risks"]
+        self.assertEqual((risk["hypothesis"], risk["differential"], risk["fixture_detects"]),
+                         ("b", True, False))
+        ranked = case.discriminators({"trial": ("new-physical-trial", "observable"),
+                                      "probe": ("read-only-session", "probe")}, ["a", "b", "c"])
+        self.assertEqual(ranked[0]["observation"], "probe")
+        with self.assertRaises(ValueError):
+            H("d", "bad stage", "afterwards")
+
+    def test_tf1_register_differential_flags_unexercised_programming(self):
+        tf1 = _computational("tf1_datapath")
+        diff = tf1.register_differential()
+        rows = {r["register"]: r for r in diff["registers"]}
+        conflict = rows["0xb0260128"]["identity_conflict"]
+        self.assertEqual(sorted(set(conflict.values())), ["ACP_ATTR", "ACP_ATTRIBUTE", "PAUSE"])
+        self.assertFalse(rows["0xb0260128"]["fixture_asserts"])
+        only = {r["register"] for r in diff["registers"] if "never by original" in r.get("finding", "")}
+        self.assertEqual(only, {"0xb0238008", "0xb0260140", "0xb0260128", "0xb026011c", "0xb0260120"})
+        self.assertEqual(diff["transfer_configurations"]["candidate_only"],
+                         [{"opcode": 17, "width": "1-bit", "bytes": 512}])
+
+    def test_tf1_pre_digest_checks_accept_one_written_byte(self):
+        tf1 = _computational("tf1_datapath")
+        result = tf1.oracle_adversarial()
+        self.assertTrue(result["only byte 0 written (SCR 0x00, sector 0x00)"]["passes_all_pre_digest_checks"])
+        self.assertFalse(result["all zero payloads"]["passes_all_pre_digest_checks"])
+
+    def test_committed_retrospective_evidence(self):
+        gamepad = json.loads((COMPUTATIONAL / "evidence/gamepad-layouts.json").read_text(encoding="utf-8"))
+        self.assertIn("alternate-wired/unwired-low", gamepad["summary"]["predicted_before_test"])
+        self.assertTrue(all(gamepad["model_mutation"]["killed_by_scenarios"].values()))
+        self.assertTrue(gamepad["model_mutation"]["reimplementation_agrees_everywhere"])
+        for risk in gamepad["summary"]["pre_test_risks"]:
+            self.assertFalse(risk["fixture_detects"])
+        tf1 = json.loads((COMPUTATIONAL / "evidence/tf1-datapath.json").read_text(encoding="utf-8"))
+        self.assertNotIn("correct-transfer", tf1["summary"]["open"])
+        self.assertEqual(tf1["summary"]["discriminators"][0]["cost"], "existing-evidence")
+        self.assertEqual(tf1["summary"]["discriminators"][0]["expected_remaining"], 1.0)
+
+    @unittest.skipUnless(__import__("os").environ.get("ATM7039S_KORIKI_GAMEPAD_KO"),
+                         "set ATM7039S_KORIKI_GAMEPAD_KO to the pinned Koriki gpio_keys_polled.ko")
+    def test_execute_original_koriki_poll(self):
+        import os
+        gamepad = _computational("gamepad_layouts")
+        poll = gamepad.KorikiPoll(Path(os.environ["ATM7039S_KORIKI_GAMEPAD_KO"]).read_bytes())
+        _, table = gamepad.run_case(poll)
+        committed = json.loads((COMPUTATIONAL / "evidence/gamepad-layouts.json").read_text(encoding="utf-8"))
+        self.assertEqual(table, committed["scenarios"])
