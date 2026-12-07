@@ -35,6 +35,10 @@ The kernel config is the L0-GAMEPAD delta plus `ATM7039S_TF1_BENCH` and `CRYPTO_
 - **Koriki rule cross-check** ([`tests/koriki_rule.py`](tests/koriki_rule.py)). [`tests/koriki_fixture.c`](tests/koriki_fixture.c) includes `init.c` unchanged and runs the bench's ARM rule under `qemu-arm`. The fixture compares every frame's 17 control states with PR #13's `selecting_events`. It covers all 1024 first-poll levels of the ten shared pads, then a release poll. It also covers PR #13's eight wiring scenarios: unwired pads high, low and noisy, A pads stuck low, and controls held at power-on. All 1032 cases (3232 frames) match. Two mutants are caught: no release in the deciding frame, and a wrong A-group trigger.
 - **Operator path** (`../tf1/verify_operator.py --profile L0-BENCH`). Preparation requires the exact ZIP named by the request and the read-only check of LBA 4097 on the card. It refuses an altered sector or a skipped check. Restore returns the four original files.
 
+## Verified package
+
+The exact package is `p3-bench-2019ba2390374` from source `e9c5321f6a2fa3d2afd3c155fc5742a3d83dab7a`. The CI artifact and a clean local rebuild produced the same ZIP, SHA-256 `4cbffa220f3c26803e7bfb3a21948519904f50cdd9ed91b98e929d8d48ae70f4`. All checks above ran on that exact build. Original Koriki U-Boot also accepted its four boot files in the firmware-backed replay, and the L0 stage reached the bench kernel's `init_IRQ` with 16 composite checks passing. [Request with archive and boot-file hashes](../../../baremetal/recovery/approval-request-l0-bench.json) · [Source CI](https://github.com/CigThePig/ATM7039S/actions/runs/47885690840) · [Machine-readable evidence](../../../evidence/linux/part3-bench.json)
+
 ## Reproduction
 
 ```sh

@@ -1,0 +1,1170 @@
+{
+ "boot_files": {
+  "kernel.dtb": {
+   "sha256": "716e152c5679f7c69909c668b39e29fbded65253d9470d3d34dc576317a207c1",
+   "size": 4478
+  },
+  "ramdisk.img": {
+   "sha256": "9677eb06f54999ae0940a36bf218f5b8bbbc7d1ef5a7340117ae3564ffa26a12",
+   "size": 26527
+  },
+  "uEnv.txt": {
+   "sha256": "a6ccc69c41275fe0ca9d5daa3ea730460caee67904d79c1b9784a8d5e34665c1",
+   "size": 206
+  },
+  "uImage": {
+   "sha256": "d848ccab555cb218a9764aa56e3d6fa14db2ae76d3aec878f4cc8b061b8c7501",
+   "size": 1153704
+  }
+ },
+ "firmware_replay": {
+  "accepted": true,
+  "checkpoint_i_sha256": "8f0259c6f8fe0e15258a4aac5f1f807b0b6376fdc6a75826ba64f614690de716",
+  "composite_checks": [
+   {
+    "check": "reached the embedded zImage after the modelled confirmation",
+    "detail": "continuation-boundary",
+    "passed": true
+   },
+   {
+    "check": "zImage entered with every register, CPSR, SPSR, banked ABT/UND register, VBAR and SCTLR equal to the U-Boot handoff state (only PC differs)",
+    "detail": {},
+    "passed": true
+   },
+   {
+    "check": "DTB, initrd and kinfo unchanged by the recovery stage",
+    "detail": {
+     "dtb": [
+      "5e26f1e14cd1",
+      "5e26f1e14cd1"
+     ],
+     "initrd": [
+      "04b5214637ef",
+      "04b5214637ef"
+     ],
+     "kinfo": [
+      "30e14955ebf1",
+      "30e14955ebf1"
+     ]
+    },
+    "passed": true
+   },
+   {
+    "check": "no recovery-stage store into the DTB, initrd or kinfo",
+    "detail": [],
+    "passed": true
+   },
+   {
+    "check": "no PMIC write on the Linux-launch path",
+    "detail": [],
+    "passed": true
+   },
+   {
+    "check": "every planned Linux boundary reached in order",
+    "detail": [
+     "recovery-entry",
+     "zimage-entry",
+     "decompressor-relocated",
+     "decompression-complete",
+     "kernel-entry",
+     "kernel-virtual",
+     "start-kernel",
+     "setup-arch",
+     "paging-init",
+     "unflatten-device-tree",
+     "mm-core-init",
+     "sched-init",
+     "init-irq"
+    ],
+    "passed": true
+   },
+   {
+    "check": "decompressor-relocated: at the planned address",
+    "detail": "0x271e1c",
+    "passed": true
+   },
+   {
+    "check": "decompression-complete: at the planned address",
+    "detail": "0x272660",
+    "passed": true
+   },
+   {
+    "check": "kernel-entry: at the planned address",
+    "detail": "0x8000",
+    "passed": true
+   },
+   {
+    "check": "kernel-virtual: at the planned address",
+    "detail": "0xc01db2d0",
+    "passed": true
+   },
+   {
+    "check": "decompressed kernel byte-identical to arch/arm/boot/Image",
+    "detail": "",
+    "passed": true
+   },
+   {
+    "check": "kernel entered with r0 = 0, r2 = DTB and MMU/D-cache off",
+    "detail": {
+     "cpsr": "0x800001d3",
+     "lr": "0x271fb4",
+     "pc": "0x8000",
+     "r0": "0x0",
+     "r1": "0x0",
+     "r2": "0x3800000",
+     "r3": "0xc",
+     "r4": "0x8000",
+     "r7": "0x0",
+     "sp": "0x37c7c0"
+    },
+    "passed": true
+   },
+   {
+    "check": "framebuffer constant from zimage-entry on (Linux early boot draws nothing)",
+    "detail": "",
+    "passed": true
+   },
+   {
+    "check": "DTB, initrd and kinfo constant through every Linux boundary",
+    "detail": "",
+    "passed": true
+   },
+   {
+    "check": "no store into a protected region after the zImage entry",
+    "detail": [],
+    "passed": true
+   },
+   {
+    "check": "no MMIO, I2C or GPIO access by Linux code",
+    "detail": {
+     "gpio_log_entries_since_entry": 0,
+     "i2c_transactions_since_entry": 0,
+     "mmio_accesses_since_entry": 0
+    },
+    "passed": true
+   }
+  ],
+  "deepest_boundary": "init-irq",
+  "scope": "Fresh original firmware replay with scripted POWER, stopping at init_IRQ before GPIO probe"
+ },
+ "generic_arm_guest": {
+  "boot_files": {
+   "kernel.dtb": {
+    "sha256": "716e152c5679f7c69909c668b39e29fbded65253d9470d3d34dc576317a207c1",
+    "size": 4478
+   },
+   "ramdisk.img": {
+    "sha256": "9677eb06f54999ae0940a36bf218f5b8bbbc7d1ef5a7340117ae3564ffa26a12",
+    "size": 26527
+   },
+   "uEnv.txt": {
+    "sha256": "a6ccc69c41275fe0ca9d5daa3ea730460caee67904d79c1b9784a8d5e34665c1",
+    "size": 206
+   },
+   "uImage": {
+    "sha256": "d848ccab555cb218a9764aa56e3d6fa14db2ae76d3aec878f4cc8b061b8c7501",
+    "size": 1153704
+   }
+  },
+  "kernel_sha256": "c91257902cd333ad040199d069e24d18bca027b0bf2b3a489c11a12e03c0417d",
+  "package": "p3-bench-2019ba2390374",
+  "scope": "Generic ARM Linux, packaged init and 22-row GPIO DT with synthetic pin levels",
+  "source": "e9c5321f6a2fa3d2afd3c155fc5742a3d83dab7a",
+  "trials": {
+   "alternate": {
+    "controls_tested": 17,
+    "first_poll_a_pads": [
+     "HELD",
+     "HELD",
+     "HELD",
+     "HELD",
+     "HELD"
+    ],
+    "koriki": "drop-A",
+    "rows_tested": 17,
+    "sd": "unavailable (no device in guest)",
+    "wiring": "alternate"
+   },
+   "primary": {
+    "controls_tested": 17,
+    "first_poll_a_pads": [
+     "up",
+     "up",
+     "up",
+     "up",
+     "up"
+    ],
+    "koriki": "undecided",
+    "rows_tested": 22,
+    "sd": "unavailable (no device in guest)",
+    "wiring": "primary"
+   }
+  },
+  "zip_sha256": "4cbffa220f3c26803e7bfb3a21948519904f50cdd9ed91b98e929d8d48ae70f4"
+ },
+ "init": {
+  "identity": "ob-8fbbb750b8191",
+  "objects": {},
+  "sha256": "45b66a29a405ce244bfc2fef0baa20df761a1f7b0ca1205a85e2469f6d7e35dd",
+  "size": 25376
+ },
+ "inputs": {
+  "PR13/computational/evidence/tf1-datapath.json": "75f44e7a3c8ea1e17445ba28a01a9647a601504039d639c906d0f6c12a3fc149",
+  "PR13/computational/gamepad-v1.json": "3cd074c42b03fe70af26d3c704968367d5f5f29f848f387e58817699a12033a9",
+  "baremetal/diag/third_party/font8x8/font8x8_basic.h": "49d8df366296b203ca3211bc0672cf2a762135bf12710735b6292756b19dffd5",
+  "linux/boot/uEnv.txt": "a6ccc69c41275fe0ca9d5daa3ea730460caee67904d79c1b9784a8d5e34665c1",
+  "linux/build-lock.json": "7b0304c46c5f2cd7a95db7114d6dbb6a0939d50a402adfa5ccb9db3cc29b2f4f",
+  "linux/config/atm7039s-bringup.config": "44f0989efa87a875050e85f0ee108339f73966425dbdcdf34c6bce2899efbb9c",
+  "linux/dts/atm7039s-rg35xx.dts": "aa210e1423f1ff2e9d27626c30c063c6e3cea02e638e6161b61ad4b02d387286",
+  "linux/dts/atm7039s.dtsi": "c900c035130204c82ff5fa900f550978c8dfb6b9bda8eea68549abce778da800",
+  "linux/initramfs/contents.json": "b79cb8c93a6572447bffc72ac81346e4fc40bcea8da024a29c1c16a433961dcc",
+  "linux/initramfs/init.c": "9fff10e756b6b22949e93606a9f60e4c83a30bfe68d00faefbb039510ba95fa5",
+  "linux/initramfs/part3/contents.json": "cc80f139c5fd312f43369ad74f28136b49ebe71751b6e13c5d0507ca8b1d76ad",
+  "linux/part3/bench/0003-linux-atm7039s-koriki-gpio.patch": "1fd5bcdc6eb45ae359b4c9ebc3b3e9d5ecec25acee739e921129b7fc7a6fe591",
+  "linux/part3/bench/atm7039s-rg35xx-l0-bench.dts": "9619de7f9a59fdcd0116cab99f756e0064d6f8f8532eb6c4ecdea7778c945f8e",
+  "linux/part3/bench/build_bench.py": "af90000638e5477ebcdb6f7a47852cf21df0377883a43a28c44cfd473c252824",
+  "linux/part3/bench/init.c": "db4cbe2c903e30b6f100d0300513d2513c1704926c8c96ae386142989d85edcf",
+  "linux/part3/bench/tf1-bench.c": "3114ad89b6e8f1d0147e999ab578055d2614db53b3a06728161ff086fcc27395",
+  "linux/part3/bench/verify_bench.py": "f142ff447211aaf09c37abac2390e6c8316a05afd915edfe033bde4a9e2532d5",
+  "linux/part3/dts/atm7039s-rg35xx-l0.dts": "b5abf93e582671f2e07299e436b9209cb3934cf8db37de26297f1d1ded2ad197",
+  "linux/part3/input/0001-linux-atm7039s-dpad-gpio.patch": "1e780c12e7f8b6d7c80f87eb46b322c89d6f3be6b7fd31a54a7fcb3573ac737b",
+  "linux/part3/input/0002-linux-atm7039s-gamepad-gpio.patch": "db891112577073ef8858352218455807c88960888f7d01bb6bf66b97c5e7ce21",
+  "linux/part3/input/atm7039s-rg35xx-l0-gamepad.dts": "9f8d3a2f318b4b8cb0f420264449fa7196f2e409a350d26d85652bbfa25a4127",
+  "linux/part3/input/controller_screen.h": "5ac92e71175415d9d360c3f26c90c3cbcd521d8ddab80e5cde5fd9d64bc1eff9",
+  "linux/part3/input/dpad_screen.h": "7f1d2f3c48eeb0c207f15afa1d28dc812af7538324ca8c76971579c1193cbd3b",
+  "linux/part3/input/input_events.h": "c30c041ebc6a407b484474c2bc2cf6c0f81c66dae5a1ef2a24cbd14a73ab5d83",
+  "linux/part3/input/interactive.h": "b2ceb740e714c121f45b9da31ab883483f311698d30ed01b82b381a611b5400c",
+  "linux/part3/input/l0-input.config": "8e67e48dedc207432a0fbe27fe32d853b8b87c5e71764c06a59fb8c8b07bf350",
+  "linux/part3/tf1/oracle.json": "a006dbbcd613e88c787112cfbcf2dc2a8bcb91c58c7053edde1b8cdeabfc16e6",
+  "tools/initramfs.py": "709f5663b2febda1141993b8b8489a45cae0ee11b56b6f242dbe0d3e45e28bc7",
+  "tools/legacy_uimage.py": "89fb5d21a9f1b1554fef56fab1eee25642f39619822321461babc82781e7c217",
+  "tools/linux_build.py": "e100dfa71c6dbe109cd1b30b425f0f698a9feadec7dd83554613db787311e089"
+ },
+ "kernel": {
+  "build_identity": "kb-43bec1c1a7aa3",
+  "config_sha256": "eff5bebd7258babe3a68a3c6e690b533c0ae3f5f6f9782b8656decbd2e9d2b10",
+  "patch_series_sha256": [
+   "1e780c12e7f8b6d7c80f87eb46b322c89d6f3be6b7fd31a54a7fcb3573ac737b",
+   "db891112577073ef8858352218455807c88960888f7d01bb6bf66b97c5e7ce21",
+   "1fd5bcdc6eb45ae359b4c9ebc3b3e9d5ecec25acee739e921129b7fc7a6fe591"
+  ],
+  "patch_sha256": "1e780c12e7f8b6d7c80f87eb46b322c89d6f3be6b7fd31a54a7fcb3573ac737b",
+  "source": "adc218676eef25575469234709c2d87185ca223a",
+  "zimage_sha256": "9eb0bc12de25bf66d0b2f0f2e7e0307121f2b51475f5a5d60255b5b21137c6df"
+ },
+ "koriki_rule_cross_check": {
+  "cases": 1032,
+  "final_decisions": {
+   "drop-A": 132,
+   "drop-C": 114,
+   "undecided": 786
+  },
+  "frames": 3232,
+  "kind": "ARM init rule under qemu-arm vs PR #13 selecting_events (synthetic pin levels)",
+  "mismatches": 0
+ },
+ "linked_arm_synthetic_mmio": {
+  "held_unit_example": "variant=S run=3\nscr state=000000a8>00000088\nscr bytes=0285808300000000\nread1 state=00000088>00000088\nread1 class=dec6 sha256=ea1b18b9ee878c66303adbd15ed4d42ba525b4a23d56dca7f5a68621da06fbdd\nread2 state=00000088>00000088\nread2 class=held128 sha256=25f4d70e6ca9735656a9cc788b0eec7eeadd0a1c1f3c14193e5531754ece786d\nresult=ok\n",
+  "kind": "synthetic-MMIO-linked-ARM",
+  "models": [
+   "nominal",
+   "held-unit"
+  ],
+  "scenarios": {
+   "SCR DMA timeout disables": {
+    "misc": {
+     "minor": 255,
+     "mode": 384,
+     "name": "atm7039s-tf1",
+     "read": true,
+     "write": true
+    },
+    "runs": [
+     {
+      "classes": [],
+      "commands": [
+       0,
+       8,
+       55,
+       41,
+       2,
+       3,
+       9,
+       7,
+       13,
+       55,
+       51
+      ],
+      "ret": -5,
+      "write": "D"
+     },
+     {
+      "classes": [],
+      "commands": [],
+      "ret": -5,
+      "write": "N"
+     },
+     {
+      "classes": [],
+      "commands": [],
+      "ret": -5,
+      "write": "S"
+     }
+    ]
+   },
+   "held-unit N D S (PR #13 predictions)": {
+    "misc": {
+     "minor": 255,
+     "mode": 384,
+     "name": "atm7039s-tf1",
+     "read": true,
+     "write": true
+    },
+    "runs": [
+     {
+      "classes": [
+       "correct"
+      ],
+      "commands": [
+       0,
+       8,
+       55,
+       41,
+       2,
+       3,
+       9,
+       7,
+       13,
+       17
+      ],
+      "ret": 1,
+      "write": "N"
+     },
+     {
+      "classes": [
+       "dec6"
+      ],
+      "commands": [
+       0,
+       8,
+       55,
+       41,
+       2,
+       3,
+       9,
+       7,
+       13,
+       55,
+       51,
+       17
+      ],
+      "ret": 1,
+      "write": "D"
+     },
+     {
+      "classes": [
+       "dec6",
+       "held128"
+      ],
+      "commands": [
+       0,
+       8,
+       55,
+       41,
+       2,
+       3,
+       9,
+       7,
+       13,
+       55,
+       51,
+       17,
+       17
+      ],
+      "ret": 1,
+      "write": "S"
+     }
+    ]
+   },
+   "held-unit repeated runs": {
+    "misc": {
+     "minor": 255,
+     "mode": 384,
+     "name": "atm7039s-tf1",
+     "read": true,
+     "write": true
+    },
+    "runs": [
+     {
+      "classes": [
+       "dec6"
+      ],
+      "commands": [
+       0,
+       8,
+       55,
+       41,
+       2,
+       3,
+       9,
+       7,
+       13,
+       55,
+       51,
+       17
+      ],
+      "ret": 1,
+      "write": "D"
+     },
+     {
+      "classes": [
+       "correct"
+      ],
+      "commands": [
+       0,
+       8,
+       55,
+       41,
+       2,
+       3,
+       9,
+       7,
+       13,
+       17
+      ],
+      "ret": 1,
+      "write": "N"
+     },
+     {
+      "classes": [
+       "dec6"
+      ],
+      "commands": [
+       0,
+       8,
+       55,
+       41,
+       2,
+       3,
+       9,
+       7,
+       13,
+       55,
+       51,
+       17
+      ],
+      "ret": 1,
+      "write": "D"
+     }
+    ]
+   },
+   "invalid requests": {
+    "misc": {
+     "minor": 255,
+     "mode": 384,
+     "name": "atm7039s-tf1",
+     "read": true,
+     "write": true
+    },
+    "runs": [
+     {
+      "classes": [],
+      "commands": [],
+      "ret": -22,
+      "write": "X"
+     },
+     {
+      "classes": [],
+      "commands": [],
+      "ret": -22,
+      "write": "NN"
+     },
+     {
+      "classes": [],
+      "commands": [],
+      "ret": -22,
+      "write": "n"
+     },
+     {
+      "classes": [
+       "correct"
+      ],
+      "commands": [
+       0,
+       8,
+       55,
+       41,
+       2,
+       3,
+       9,
+       7,
+       13,
+       17
+      ],
+      "ret": 1,
+      "write": "N"
+     }
+    ]
+   },
+   "no card": {
+    "misc": {
+     "minor": 255,
+     "mode": 384,
+     "name": "atm7039s-tf1",
+     "read": true,
+     "write": true
+    },
+    "runs": [
+     {
+      "classes": [],
+      "commands": [
+       0,
+       8
+      ],
+      "ret": -5,
+      "write": "N"
+     },
+     {
+      "classes": [],
+      "commands": [],
+      "ret": -5,
+      "write": "N"
+     }
+    ]
+   },
+   "nominal N D S": {
+    "misc": {
+     "minor": 255,
+     "mode": 384,
+     "name": "atm7039s-tf1",
+     "read": true,
+     "write": true
+    },
+    "runs": [
+     {
+      "classes": [
+       "correct"
+      ],
+      "commands": [
+       0,
+       8,
+       55,
+       41,
+       2,
+       3,
+       9,
+       7,
+       13,
+       17
+      ],
+      "ret": 1,
+      "write": "N"
+     },
+     {
+      "classes": [
+       "correct"
+      ],
+      "commands": [
+       0,
+       8,
+       55,
+       41,
+       2,
+       3,
+       9,
+       7,
+       13,
+       55,
+       51,
+       17
+      ],
+      "ret": 1,
+      "write": "D"
+     },
+     {
+      "classes": [
+       "correct",
+       "correct"
+      ],
+      "commands": [
+       0,
+       8,
+       55,
+       41,
+       2,
+       3,
+       9,
+       7,
+       13,
+       55,
+       51,
+       17,
+       17
+      ],
+      "ret": 1,
+      "write": "S"
+     }
+    ]
+   },
+   "power-off: no device": {
+    "misc": null,
+    "runs": []
+   },
+   "second read CRC disables": {
+    "misc": {
+     "minor": 255,
+     "mode": 384,
+     "name": "atm7039s-tf1",
+     "read": true,
+     "write": true
+    },
+    "runs": [
+     {
+      "classes": [
+       "dec6"
+      ],
+      "commands": [
+       0,
+       8,
+       55,
+       41,
+       2,
+       3,
+       9,
+       7,
+       13,
+       55,
+       51,
+       17,
+       17
+      ],
+      "ret": -5,
+      "write": "S"
+     },
+     {
+      "classes": [
+       "dec6"
+      ],
+      "commands": [],
+      "ret": -5,
+      "write": "N"
+     }
+    ]
+   },
+   "sector IRQ timeout disables": {
+    "misc": {
+     "minor": 255,
+     "mode": 384,
+     "name": "atm7039s-tf1",
+     "read": true,
+     "write": true
+    },
+    "runs": [
+     {
+      "classes": [
+       "correct"
+      ],
+      "commands": [
+       0,
+       8,
+       55,
+       41,
+       2,
+       3,
+       9,
+       7,
+       13,
+       17
+      ],
+      "ret": 1,
+      "write": "N"
+     },
+     {
+      "classes": [],
+      "commands": [
+       0,
+       8,
+       55,
+       41,
+       2,
+       3,
+       9,
+       7,
+       13,
+       55,
+       51,
+       17
+      ],
+      "ret": -5,
+      "write": "D"
+     },
+     {
+      "classes": [],
+      "commands": [],
+      "ret": -5,
+      "write": "N"
+     }
+    ]
+   },
+   "stale sector disables": {
+    "misc": {
+     "minor": 255,
+     "mode": 384,
+     "name": "atm7039s-tf1",
+     "read": true,
+     "write": true
+    },
+    "runs": [
+     {
+      "classes": [],
+      "commands": [
+       0,
+       8,
+       55,
+       41,
+       2,
+       3,
+       9,
+       7,
+       13,
+       17
+      ],
+      "ret": -5,
+      "write": "N"
+     },
+     {
+      "classes": [],
+      "commands": [],
+      "ret": -5,
+      "write": "D"
+     }
+    ]
+   }
+  },
+  "vmlinux_sha256": "e655b318fd79b6971e106719368386574f801584f0f4ceed7b2ff3644e93025f"
+ },
+ "operator_fixture": {
+  "corrupt_sector_refused": true,
+  "exact_package": true,
+  "original_files_verified": true,
+  "prepare_four_files": true,
+  "profile": "L0-BENCH",
+  "raw_checked": true,
+  "raw_skip_refused": true,
+  "restore_four_files": true,
+  "scope": "Owner CLI with simulated disk discovery and read-only raw-card input"
+ },
+ "package": "p3-bench-2019ba2390374",
+ "physical_validation": "NOT RUN. Every result here is emulation or a synthetic model; none is a hardware observation.",
+ "profile": "L0-BENCH",
+ "recovery_build": "r3-96e78a2cbcf8a",
+ "source": {
+  "dirty": false,
+  "revision": "e9c5321f6a2fa3d2afd3c155fc5742a3d83dab7a"
+ },
+ "source_ci": {
+  "artifact": "atm7039s-L0-BENCH-opt-in",
+  "artifact_id": 16089731504,
+  "job": "l0-bench",
+  "run": "https://github.com/CigThePig/ATM7039S/actions/runs/47885690840"
+ },
+ "target_checks": {
+  "config_delta": {
+   "added": {
+    "CONFIG_ATM7039S_TF1_BENCH": "y",
+    "CONFIG_CRYPTO_LIB_SHA256": "y",
+    "CONFIG_GPIOLIB": "y",
+    "CONFIG_GPIOLIB_FASTPATH_LIMIT": "512",
+    "CONFIG_GPIO_RG35XX_DPAD": "y",
+    "CONFIG_INPUT_EVDEV": "y",
+    "CONFIG_INPUT_KEYBOARD": "y",
+    "CONFIG_KEYBOARD_GPIO_POLLED": "y",
+    "CONFIG_OF_GPIO": "y"
+   },
+   "changed": {},
+   "removed": {
+    "CONFIG_DEVMEM": "y",
+    "CONFIG_STRICT_DEVMEM": "y"
+   }
+  },
+  "dt_delta_from_gamepad": [
+   {
+    "after": "Anbernic RG35XX (original, Actions ATM7039S) - OpenOyster bench",
+    "before": "Anbernic RG35XX (original, Actions ATM7039S) - OpenOyster",
+    "change": "property-changed",
+    "path": "/:model"
+   },
+   {
+    "change": "node-added",
+    "path": "/gpio-keys/button-menu-alt",
+    "properties": [
+     "debounce-interval",
+     "gpios",
+     "label",
+     "linux,code"
+    ]
+   },
+   {
+    "change": "node-added",
+    "path": "/gpio-keys/button-select-alt",
+    "properties": [
+     "debounce-interval",
+     "gpios",
+     "label",
+     "linux,code"
+    ]
+   },
+   {
+    "change": "node-added",
+    "path": "/gpio-keys/button-start-alt",
+    "properties": [
+     "debounce-interval",
+     "gpios",
+     "label",
+     "linux,code"
+    ]
+   },
+   {
+    "change": "node-added",
+    "path": "/gpio-keys/button-volume-down-alt",
+    "properties": [
+     "debounce-interval",
+     "gpios",
+     "label",
+     "linux,code"
+    ]
+   },
+   {
+    "change": "node-added",
+    "path": "/gpio-keys/button-volume-up-alt",
+    "properties": [
+     "debounce-interval",
+     "gpios",
+     "label",
+     "linux,code"
+    ]
+   },
+   {
+    "after": "anbernic,rg35xx-atm7039s-koriki-gpio",
+    "before": "anbernic,rg35xx-atm7039s-gamepad-gpio",
+    "change": "property-changed",
+    "path": "/gpio@b01b0000:compatible"
+   },
+   {
+    "change": "node-added",
+    "path": "/soc/tf1-bench@b0238000",
+    "properties": [
+     "compatible",
+     "interrupts",
+     "reg",
+     "reg-names"
+    ]
+   }
+  ],
+  "dt_warnings": [
+   "/home/user/pr12/linux/part3/bench/../input/../dts/../../dts/atm7039s-rg35xx.dts:26.9-29.4: Warning (unit_address_vs_reg): /memory: node has a reg or ranges property, but no unit name"
+  ],
+  "forbidden_config_absent": [
+   "BLOCK",
+   "MMC",
+   "DMADEVICES",
+   "DEVMEM",
+   "DEVKMEM",
+   "DEVPORT",
+   "MODULES",
+   "NET",
+   "MTD",
+   "USB_SUPPORT",
+   "I2C",
+   "POWER_RESET",
+   "CLK_OWL_S500",
+   "OWL_PM_DOMAINS"
+  ],
+  "initramfs_checks": [
+   {
+    "check": "ramdisk uImage: magic 0x27051956",
+    "detail": "0x27051956",
+    "passed": true
+   },
+   {
+    "check": "ramdisk uImage: header CRC",
+    "detail": "0x6e58ef16",
+    "passed": true
+   },
+   {
+    "check": "ramdisk uImage: payload CRC",
+    "detail": "0x20d5c41d",
+    "passed": true
+   },
+   {
+    "check": "ramdisk uImage: file length = 64 + size",
+    "detail": "26527 vs 26527",
+    "passed": true
+   },
+   {
+    "check": "ramdisk uImage: os = 0x5",
+    "detail": "0x5",
+    "passed": true
+   },
+   {
+    "check": "ramdisk uImage: arch = 0x2",
+    "detail": "0x2",
+    "passed": true
+   },
+   {
+    "check": "ramdisk uImage: type = 0x3",
+    "detail": "0x3",
+    "passed": true
+   },
+   {
+    "check": "ramdisk uImage: compression = 0x0",
+    "detail": "0x0",
+    "passed": true
+   },
+   {
+    "check": "ramdisk uImage: load = 0x0",
+    "detail": "0x0",
+    "passed": true
+   },
+   {
+    "check": "ramdisk uImage: entry = 0x0",
+    "detail": "0x0",
+    "passed": true
+   },
+   {
+    "check": "gzip member intact (CRC, length, no trailing data)",
+    "detail": "26463 -> 26440 bytes",
+    "passed": true
+   },
+   {
+    "check": "gzip header deterministic (mtime 0, no name)",
+    "detail": {
+     "flags": 0,
+     "method": 8,
+     "mtime": 0,
+     "os": 255,
+     "xfl": 0
+    },
+    "passed": true
+   },
+   {
+    "check": "gzip member uses stored deflate blocks (implementation-independent bytes)",
+    "detail": "26463 bytes",
+    "passed": true
+   },
+   {
+    "check": "newc structure (magic, padding, trailer, nothing after it)",
+    "detail": "8 entries",
+    "passed": true
+   },
+   {
+    "check": "entries in sorted path order",
+    "detail": [
+     "dev",
+     "dev/console",
+     "dev/null",
+     "init",
+     "proc",
+     "run",
+     "sys",
+     "tmp"
+    ],
+    "passed": true
+   },
+   {
+    "check": "no duplicate entries",
+    "detail": "",
+    "passed": true
+   },
+   {
+    "check": "safe names (relative, no \"..\", no empty component)",
+    "detail": "",
+    "passed": true
+   },
+   {
+    "check": "ownership root:root and mtime 0 for every entry",
+    "detail": "",
+    "passed": true
+   },
+   {
+    "check": "every parent directory precedes its children",
+    "detail": "",
+    "passed": true
+   },
+   {
+    "check": "exactly the specified entries (no host files)",
+    "detail": {
+     "extra": [],
+     "missing": []
+    },
+    "passed": true
+   },
+   {
+    "check": "/dev: type, permissions",
+    "detail": "mode 40755 rdev (0, 0)",
+    "passed": true
+   },
+   {
+    "check": "/dev/console: type, permissions and device number",
+    "detail": "mode 20600 rdev (5, 1)",
+    "passed": true
+   },
+   {
+    "check": "/dev/null: type, permissions and device number",
+    "detail": "mode 20666 rdev (1, 3)",
+    "passed": true
+   },
+   {
+    "check": "/init: type, permissions",
+    "detail": "mode 100755 rdev (0, 0)",
+    "passed": true
+   },
+   {
+    "check": "/init: executable permission bits",
+    "detail": "100755",
+    "passed": true
+   },
+   {
+    "check": "/init ELF: ELF magic",
+    "detail": "",
+    "passed": true
+   },
+   {
+    "check": "/init ELF: ELFCLASS32 little-endian",
+    "detail": "class 1 data 1",
+    "passed": true
+   },
+   {
+    "check": "/init ELF: ET_EXEC",
+    "detail": 2,
+    "passed": true
+   },
+   {
+    "check": "/init ELF: EM_ARM (40)",
+    "detail": 40,
+    "passed": true
+   },
+   {
+    "check": "/init ELF: EABI version 5",
+    "detail": "0x5000400",
+    "passed": true
+   },
+   {
+    "check": "/init ELF: hard-float ABI flag (EF_ARM_ABI_FLOAT_HARD)",
+    "detail": "0x5000400",
+    "passed": true
+   },
+   {
+    "check": "/init ELF: no PT_INTERP (static)",
+    "detail": [
+     6,
+     1,
+     1,
+     1,
+     1,
+     1685382482,
+     1685382481,
+     1879048193
+    ],
+    "passed": true
+   },
+   {
+    "check": "/init ELF: no PT_DYNAMIC (no shared libraries)",
+    "detail": [
+     6,
+     1,
+     1,
+     1,
+     1,
+     1685382482,
+     1685382481,
+     1879048193
+    ],
+    "passed": true
+   },
+   {
+    "check": "/init ELF: entry point inside an executable PT_LOAD",
+    "detail": "0x20aec",
+    "passed": true
+   },
+   {
+    "check": "/init ELF: no unexpected host paths or secrets in the file",
+    "detail": [],
+    "passed": true
+   },
+   {
+    "check": "/init contains 'ATM7039S-USERSPACE-OK'",
+    "detail": "",
+    "passed": true
+   },
+   {
+    "check": "/init contains 'NOT approved for physical execution'",
+    "detail": "",
+    "passed": true
+   },
+   {
+    "check": "/proc: type, permissions",
+    "detail": "mode 40555 rdev (0, 0)",
+    "passed": true
+   },
+   {
+    "check": "/run: type, permissions",
+    "detail": "mode 40755 rdev (0, 0)",
+    "passed": true
+   },
+   {
+    "check": "/sys: type, permissions",
+    "detail": "mode 40555 rdev (0, 0)",
+    "passed": true
+   },
+   {
+    "check": "/tmp: type, permissions",
+    "detail": "mode 41777 rdev (0, 0)",
+    "passed": true
+   },
+   {
+    "check": "/init present",
+    "detail": "",
+    "passed": true
+   }
+  ],
+  "kernel_config": {
+   "sha256": "eff5bebd7258babe3a68a3c6e690b533c0ae3f5f6f9782b8656decbd2e9d2b10",
+   "size": 37638
+  }
+ },
+ "tf1_classes": {
+  "correct": "0b74b6090bb166c54c903ee43bb162059f69ac7c0e657b212803c86834a39ee6",
+  "dec6": "ea1b18b9ee878c66303adbd15ed4d42ba525b4a23d56dca7f5a68621da06fbdd",
+  "held128": "25f4d70e6ca9735656a9cc788b0eec7eeadd0a1c1f3c14193e5531754ece786d",
+  "lba+1": "2df0137ae173e9e3c21920b50979fcded14e75ecc2af9dbb8e83a41f7c661f37",
+  "lba-1": "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560",
+  "word-swap": "f96da7b40e24cb85e037ad0a83839b02c6fa14d321f8701697189a1902858fa9"
+ },
+ "toolchain": {
+  "clang": {
+   "first_line": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+   "path": "/usr/local/bin/clang",
+   "resolved": "/usr/lib/llvm-18/bin/clang"
+  },
+  "dtc": {
+   "first_line": "Version: DTC 1.7.0",
+   "path": "/usr/bin/dtc",
+   "resolved": "/usr/bin/dtc"
+  },
+  "ld.lld": {
+   "first_line": "Ubuntu LLD 18.1.3 (compatible with GNU linkers)",
+   "path": "/usr/local/bin/ld.lld",
+   "resolved": "/usr/lib/llvm-18/bin/lld"
+  },
+  "make": {
+   "first_line": "GNU Make 4.3",
+   "path": "/usr/bin/make",
+   "resolved": "/usr/bin/make"
+  }
+ },
+ "zip": {
+  "local_rebuild_matches_ci": true,
+  "sha256": "4cbffa220f3c26803e7bfb3a21948519904f50cdd9ed91b98e929d8d48ae70f4"
+ }
+}
