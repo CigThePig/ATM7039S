@@ -121,6 +121,18 @@ class Part3OperatorTool(unittest.TestCase):
         self.assertIn('artifact ZIP SHA-256 does not match', str(e.exception))
         self.assertEqual(self.card_files(), before)
 
+    def test_bench_refuses_a_superseded_request_even_for_its_exact_zip(self):
+        before = self.card_files()
+        archive = self.tmp / 'ATM7039S-L0-BENCH.zip'
+        archive.write_bytes(b'old candidate')
+        request = self.tmp / 'bench-request.json'
+        request.write_text(json.dumps(dict(status='superseded', profile='L0-BENCH', candidate='test-bench',
+                                           artifact_zip_sha256=card.sha256_file(archive))))
+        with mock.patch.object(card, 'L0_BENCH_REQUEST', request):
+            with self.assertRaisesRegex(card.Stop, 'not available for owner confirmation'):
+                card.prepare_part3(self.args('L0-BENCH', package=str(archive)), raw=b'')
+        self.assertEqual(self.card_files(), before)
+
     def test_approval_of_another_profile_or_build_is_not_enough(self):
         self.approve('R')                                        # R approved, L0 requested
         self.approve('L0', **{'kernel.dtb': '0' * 64})           # L0 approved but for a different DTB

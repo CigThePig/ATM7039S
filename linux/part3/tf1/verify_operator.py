@@ -48,12 +48,13 @@ def verify(package, request, image, profile="L0-TF1"):
         confirm = card.confirm
         cli = ["prepare-part3", "--profile", profile, "--package", str(package)]
         reading = bytearray(raw)
+        answer = ""
 
         def boot_files():
             return {name: card.find_ci(boot, name).read_bytes() for name in card.CHECKED}
 
         def confirm_fixture(found, ask, action="use this card"):
-            return confirm(found, lambda prompt: str(boot), action)
+            return confirm(found, lambda prompt: answer, action)
 
         with (patch.object(card, "DATA", base / "data"),
               patch.object(card, REQUESTS[profile], request),
@@ -66,6 +67,14 @@ def verify(package, request, image, profile="L0-TF1"):
             assert card.main(cli) == 1
             assert boot_files() == original
             reading[:] = raw
+            assert card.main(cli) == 1  # Baseline alone does not authorize installation.
+            assert boot_files() == original
+            assert not list((base / "data").rglob("session-confirmation-*.json"))
+            altered = base / package.name
+            altered.write_bytes(package.read_bytes() + b"extra")
+            assert card.main([*cli[:-1], str(altered)]) == 1
+            assert boot_files() == original
+            answer = str(boot)
             assert card.main(cli) == 0
             assert boot_files() == expected
             assert card.main(["restore"]) == 0
@@ -74,6 +83,7 @@ def verify(package, request, image, profile="L0-TF1"):
 
     return dict(profile=profile, exact_package=True, original_files_verified=True, raw_checked=True, raw_skip_refused=True,
                 corrupt_sector_refused=True, prepare_four_files=True, restore_four_files=True,
+                altered_archive_refused=True, owner_cancellation_refused=True,
                 scope="Owner CLI with simulated disk discovery and read-only raw-card input")
 
 

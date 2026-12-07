@@ -52,3 +52,100 @@ index 7b2e034fc..8f7302881 100644
  	{ }
  };
  MODULE_DEVICE_TABLE(of, rg35xx_dpad_match);
+diff --git a/drivers/input/keyboard/gpio_keys_polled.c b/drivers/input/keyboard/gpio_keys_polled.c
+index 41ca0d3..3b028d9 100644
+--- a/drivers/input/keyboard/gpio_keys_polled.c
++++ b/drivers/input/keyboard/gpio_keys_polled.c
+@@ -36,6 +36,9 @@ struct gpio_keys_polled_dev {
+ 	struct input_dev *input;
+ 	struct device *dev;
+ 	const struct gpio_keys_platform_data *pdata;
++	bool bench_samples;
++	bool bench_followup;
++	unsigned long bench_last;
+ 	unsigned long rel_axis_seen[BITS_TO_LONGS(REL_CNT)];
+ 	unsigned long abs_axis_seen[BITS_TO_LONGS(ABS_CNT)];
+ 	struct gpio_keys_button_data data[];
+@@ -84,12 +87,50 @@ static void gpio_keys_polled_check_state(struct input_dev *input,
+ 	}
+ }
+ 
++/*
++ * The bench compares whole GPIO polls with the Koriki selection rule.
++ * Publish all changes together and also publish the next poll, even when
++ * unchanged: the rule can release shared keys for exactly one poll.
++ */
++static void gpio_keys_polled_bench_poll(struct gpio_keys_polled_dev *bdev)
++{
++	const struct gpio_keys_platform_data *pdata = bdev->pdata;
++	unsigned long sample = 0;
++	bool changed;
++	int i, state;
++
++	for (i = 0; i < pdata->nbuttons; i++) {
++		state = gpiod_get_value_cansleep(bdev->data[i].gpiod);
++		if (state < 0) {
++			dev_err_ratelimited(bdev->dev, "failed to read bench GPIO: %d\n", state);
++			return;
++		}
++		if (state)
++			sample |= BIT(i);
++	}
++
++	changed = sample != bdev->bench_last;
++	if (changed || bdev->bench_followup) {
++		for (i = 0; i < pdata->nbuttons; i++)
++			input_report_key(bdev->input, pdata->buttons[i].code, sample & BIT(i));
++		input_event(bdev->input, EV_MSC, MSC_RAW, 0);
++		input_sync(bdev->input);
++	}
++	bdev->bench_followup = changed;
++	bdev->bench_last = sample;
++}
++
+ static void gpio_keys_polled_poll(struct input_dev *input)
+ {
+ 	struct gpio_keys_polled_dev *bdev = input_get_drvdata(input);
+ 	const struct gpio_keys_platform_data *pdata = bdev->pdata;
+ 	int i;
+ 
++	if (bdev->bench_samples) {
++		gpio_keys_polled_bench_poll(bdev);
++		return;
++	}
++
+ 	memset(bdev->rel_axis_seen, 0, sizeof(bdev->rel_axis_seen));
+ 	memset(bdev->abs_axis_seen, 0, sizeof(bdev->abs_axis_seen));
+ 
+@@ -124,6 +165,7 @@ static int gpio_keys_polled_open(struct input_dev *input)
+ 	struct gpio_keys_polled_dev *bdev = input_get_drvdata(input);
+ 	const struct gpio_keys_platform_data *pdata = bdev->pdata;
+ 
++	bdev->bench_last = ~0UL; /* First poll and its follow-up are always visible. */
+ 	if (pdata->enable)
+ 		pdata->enable(bdev->dev);
+ 
+@@ -271,6 +313,13 @@ static int gpio_keys_polled_probe(struct platform_device *pdev)
+ 	input->close = gpio_keys_polled_close;
+ 
+ 	__set_bit(EV_KEY, input->evbit);
++	bdev->bench_samples = device_property_read_bool(dev, "anbernic,rg35xx-bench-polls");
++	if (bdev->bench_samples) {
++		if (pdata->nbuttons != 22)
++			return -EINVAL;
++		input_set_capability(input, EV_MSC, MSC_RAW);
++		input_set_events_per_packet(input, 24);
++	}
+ 	if (pdata->rep)
+ 		__set_bit(EV_REP, input->evbit);
+ 
+@@ -358,6 +407,9 @@ static int gpio_keys_polled_probe(struct platform_device *pdev)
+ 		return error;
+ 	}
+ 
++	if (bdev->bench_samples)
++		return 0; /* The first report belongs to the open-time poll. */
++
+ 	/* report initial state of the buttons */
+ 	for (i = 0; i < pdata->nbuttons; i++)
+ 		gpio_keys_polled_check_state(input, &pdata->buttons[i],

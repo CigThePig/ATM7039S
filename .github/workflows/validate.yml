@@ -188,6 +188,12 @@ jobs:
           $out = cmd /c "ATM7039S-BareMetal.cmd check < NUL" 2>&1 | Out-String
           Write-Host $out
           if ($out -notmatch 'No spare Koriki card was found') { throw "unexpected launcher output" }
+          Set-Content -Path 'unreviewed bench.zip' -Value 'unreviewed'
+          $out = cmd /c 'ATM7039S-BareMetal.cmd prepare-part3 --profile L0-BENCH --package "unreviewed bench.zip" < NUL' 2>&1 | Out-String
+          Write-Host $out
+          if ($LASTEXITCODE -eq 0 -or $out -notmatch 'L0-BENCH (artifact ZIP SHA-256 does not match|candidate is not available)') {
+            throw "bench launcher did not refuse the unreviewed package"
+          }
           # The launcher's refusal exits 1 by design; the check above is the assertion.
           exit 0
       # Packaging and start-up exactly as the operator runs it: project-local venv, no administrator rights.
@@ -514,7 +520,7 @@ jobs:
           python linux/part3/bench/build_bench.py --out build/l0-bench \
             --oracle build/research/adb_research/computational/gamepad-v1.json \
             --predictions build/research/adb_research/computational/evidence/tf1-datapath.json
-      - name: ARM Koriki rule against PR #13 selecting_events
+      - name: ARM Koriki rule against PR #13 selecting_events and SD menu state
         run: python linux/part3/bench/tests/koriki_rule.py --build build/l0-bench --pr13 build/research/adb_research/computational --out build/l0-bench/koriki-rule.json
       - name: Generic ARM guest (wiring, Koriki rule, absent SD device)
         run: |

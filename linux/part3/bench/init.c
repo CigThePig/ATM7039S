@@ -126,7 +126,7 @@ struct raw_frame {
 struct raw_state {
 	struct raw_frame current, pending;
 	unsigned int dropped, frames, first_poll;
-	int dropping, known, have_first;
+	int dropping, known, have_first, pending_poll;
 };
 
 static unsigned int raw_mask(const struct raw_frame *frame)
@@ -150,6 +150,7 @@ static int raw_snapshot(int fd, struct raw_state *raw)
 	raw->pending = raw->current;
 	raw->known = 1;
 	raw->dropping = 0;
+	raw->pending_poll = 0;
 	return 0;
 }
 
@@ -159,15 +160,22 @@ static enum input_action raw_update(struct raw_state *raw, const struct input_ev
 		input_count(&raw->dropped);
 		raw->pending = raw->current;
 		raw->dropping = 1;
+		raw->pending_poll = 0;
 		return INPUT_CONTINUE;
 	}
 	if (event->type == EV_SYN && event->code == SYN_REPORT) {
 		if (raw->dropping)
 			return INPUT_RESYNC;
+		if (!raw->pending_poll)
+			return INPUT_CONTINUE;
+		raw->pending_poll = 0;
 		raw->current = raw->pending;
+		raw->known = 1;
 		input_count(&raw->frames);
 		return INPUT_FRAME;
 	}
+	if (!raw->dropping && event->type == EV_MSC && event->code == MSC_RAW)
+		raw->pending_poll = 1;
 	if (raw->dropping || event->type != EV_KEY || event->value < 0 || event->value > 1)
 		return INPUT_CONTINUE;
 	for (unsigned int i = 0; i < ROW_COUNT; i++) {
@@ -185,12 +193,13 @@ static enum input_action raw_update(struct raw_state *raw, const struct input_ev
 
 /* ---- The Koriki selection rule (PR #13 gamepad_layouts.selecting_events) ---- */
 
-enum koriki_choice { KORIKI_UNDECIDED, KORIKI_DROP_A, KORIKI_DROP_C };
-static const char *const koriki_names[] = { "undecided", "drop-A", "drop-C" };
+enum koriki_choice { KORIKI_UNDECIDED, KORIKI_DROP_A, KORIKI_DROP_C, KORIKI_UNKNOWN };
+static const char *const koriki_names[] = { "undecided", "drop-A", "drop-C", "unknown" };
 
 struct koriki {
 	enum koriki_choice choice;
 	unsigned int frame;
+	int settling;
 	struct input_stream stream; /* The 17 controls after selection. */
 };
 
@@ -209,6 +218,10 @@ static int koriki_decide(struct koriki *k, const struct raw_state *raw)
 
 	if (k->choice != KORIKI_UNDECIDED)
 		return 0;
+	if (raw->dropped) {
+		k->choice = KORIKI_UNKNOWN;
+		return 0;
+	}
 	if (all_down(f, INPUT_MENU, INPUT_VOLUME_UP, INPUT_VOLUME_DOWN))
 		k->choice = KORIKI_DROP_A;
 	else if (all_down(f, ALT_FIRST + 2, ALT_FIRST + 3, ALT_FIRST + 4))
@@ -230,7 +243,8 @@ static int koriki_down(const struct koriki *k, const struct raw_frame *f, unsign
 	for (unsigned int s = 0; s < SHARED; s++) {
 		if (shared_primary[s] != i)
 			continue;
-		return !deciding && ((k->choice != KORIKI_DROP_A && f->key[i].down) ||
+		return !deciding && k->choice != KORIKI_UNKNOWN &&
+		       ((k->choice != KORIKI_DROP_A && f->key[i].down) ||
 		       (k->choice != KORIKI_DROP_C && f->key[ALT_FIRST + s].down));
 	}
 	return f->key[i].down;
@@ -245,11 +259,16 @@ static void koriki_apply(struct koriki *k, const struct raw_state *raw, int coun
 	for (unsigned int i = 0; i < INPUT_KEY_COUNT; i++) {
 		struct input_key *key = &frame->key[i];
 		int down = koriki_down(k, &raw->current, i, deciding);
+		int shared = 0;
 
-		if (count && down != key->down)
+		for (unsigned int s = 0; s < SHARED; s++)
+			shared |= shared_primary[s] == i;
+		/* A selection transition is not a physical press or release. */
+		if (count && down != key->down && !(shared && (deciding || k->settling)))
 			input_count(down ? &key->presses : &key->releases);
 		key->down = down;
 	}
+	k->settling = deciding;
 	k->stream.pending = k->stream.current;
 	k->stream.state_known = raw->known;
 	k->stream.dropping = raw->dropping;
@@ -258,9 +277,9 @@ static void koriki_apply(struct koriki *k, const struct raw_state *raw, int coun
 
 /* ---- Read-only SD variants ---- */
 
-enum sd_status { SD_NOT_RUN, SD_UNAVAILABLE, SD_SKIPPED, SD_FAILED, SD_DONE };
+enum sd_status { SD_NOT_RUN, SD_UNAVAILABLE, SD_SKIPPED, SD_FAILED, SD_EVIDENCE_LOST, SD_DONE };
 static const char *const sd_status_names[] = {
-	"not-run", "unavailable", "skipped", "fail", "done",
+	"not-run", "unavailable", "skipped", "fail", "evidence lost", "done",
 };
 static const char sd_variants[3] = { 'N', 'D', 'S' };
 static const char *const sd_titles[3] = {
@@ -299,52 +318,59 @@ static void copy_word(char *dest, unsigned int size, const char *src)
 }
 
 /* Parse "readN class=<name> sha256=<hex>" lines from the driver's result. */
-static void sd_parse(struct sd_result *r)
+static int sd_parse(struct sd_result *r)
 {
 	const char *line = r->text;
+	int complete = 0;
 
 	r->reads = 0;
 	while (*line) {
-		if (starts_with(line, "read") && line[5] == ' ' && starts_with(line + 6, "class=") &&
-		    r->reads < 2) {
-			const char *digest = line + 12;
+		if (r->reads < 2 && starts_with(line, r->reads ? "read2 class=" : "read1 class=")) {
+			const char *field = line + 12, *digest = field;
 
-			copy_word(r->classes[r->reads], sizeof(r->classes[0]), line + 12);
 			while (*digest && *digest != ' ' && *digest != '\n')
 				digest++;
-			if (starts_with(digest, " sha256="))
-				copy_word(r->digest[r->reads], sizeof(r->digest[0]), digest + 8);
-			r->reads++;
+			if (digest != field && starts_with(digest, " sha256=")) {
+				unsigned int n = 0;
+
+				digest += 8;
+				while (n < 64 && ((digest[n] >= '0' && digest[n] <= '9') ||
+						  (digest[n] >= 'a' && digest[n] <= 'f')))
+					n++;
+				if (n == 64 && digest[n] == '\n') {
+					copy_word(r->classes[r->reads], sizeof(r->classes[0]), field);
+					copy_word(r->digest[r->reads], sizeof(r->digest[0]), digest);
+					r->reads++;
+				}
+			}
 		}
+		if (starts_with(line, "result=ok\n"))
+			complete = 1;
 		while (*line && *line != '\n')
 			line++;
 		if (*line)
 			line++;
 	}
+	return complete;
 }
 
-static int sd_read_text(struct sd_result *r)
+static int sd_read_text(int fd, struct sd_result *r)
 {
-	int fd = open(TF1_DEVICE, O_RDONLY | O_CLOEXEC);
 	unsigned int used = 0;
 
-	r->text[0] = 0;
-	if (fd < 0)
-		return -1;
-	for (;;) {
+	while (used < RESULT_BYTES) {
 		int size = read(fd, r->text + used, RESULT_BYTES - used);
 
 		if (size < 0 && errno == EINTR)
 			continue;
-		if (size <= 0)
+		if (size < 0)
+			return -1;
+		if (!size)
 			break;
 		used += size;
-		if (used == RESULT_BYTES)
-			break;
 	}
-	close(fd);
 	r->text[used] = 0;
-	return 0;
+	return used && used < RESULT_BYTES ? 0 : -1;
 }
 
 static void sd_report(unsigned int index)
@@ -369,15 +395,16 @@ static void sd_report(unsigned int index)
 static void sd_run(unsigned int index)
 {
 	struct sd_result *r = &sd[index];
-	int fd, ret;
+	int fd, ret, received, complete = 0;
 
-	memset(r, 0, sizeof(*r));
+	if (r->status != SD_NOT_RUN)
+		return;
 	if (sd_disabled) {
 		r->status = SD_SKIPPED;
 		sd_report(index);
 		return;
 	}
-	fd = open(TF1_DEVICE, O_WRONLY | O_CLOEXEC);
+	fd = open(TF1_DEVICE, O_RDWR | O_CLOEXEC);
 	if (fd < 0) {
 		r->status = SD_UNAVAILABLE;
 		sd_report(index);
@@ -386,12 +413,20 @@ static void sd_run(unsigned int index)
 	do
 		ret = write(fd, &sd_variants[index], 1);
 	while (ret < 0 && errno == EINTR);
+	received = sd_read_text(fd, r);
 	close(fd);
-	sd_read_text(r);
-	sd_parse(r);
-	r->status = ret == 1 ? SD_DONE : SD_FAILED;
-	if (ret != 1)
-		sd_disabled = 1; /* The driver has disabled itself; do not ask again. */
+	if (!received && starts_with(r->text, "variant=") && r->text[8] == sd_variants[index])
+		complete = sd_parse(r);
+	else
+		r->text[0] = 0;
+	if (ret != 1) {
+		r->status = SD_FAILED;
+		sd_disabled = 1;
+	} else if (!complete || r->reads != (index == 2 ? 2u : 1u)) {
+		r->status = SD_EVIDENCE_LOST;
+	} else {
+		r->status = SD_DONE;
+	}
 	sd_report(index);
 }
 
@@ -404,8 +439,8 @@ static const char *const page_names[] = {
 };
 static const char *const home_items[] = { "Tests", "Results", "About this build" };
 static const char *const test_items[] = {
-	"Controller wiring (22 pads)", "Controller (Koriki rule)", "SD read N (no SCR)",
-	"SD read D (Dec 6 repeat)", "SD read S (second read)", "SD reads N, D, then S",
+	"Controller wiring (22 pads)", "Controller (Koriki rule)", "SD result N",
+	"SD result D", "SD result S", "Run SD reads N, D, then S",
 };
 enum { HOME_ITEMS = 3, TEST_ITEMS = 6 };
 
@@ -508,7 +543,7 @@ static void wiring_frame(const struct raw_frame *old)
 
 static void sd_lines(const char *text, int y, int max_lines)
 {
-	char line[79];
+	char line[(SCREEN_WIDTH - 2 * 27) / 8 + 1];
 
 	while (*text && max_lines-- > 0) {
 		unsigned int n = 0;
@@ -573,7 +608,7 @@ static void results_draw(void)
 	screen_text(400, 88, "Tested", 2, ink, bg);
 	screen_number(510, 88, tested, 2, ink, bg);
 	screen_text(550, 88, "/17", 2, muted, bg);
-	screen_text(27, 118, "Shared   A pad  idle  p/r     C pad  idle  p/r", 1, muted, bg);
+	screen_text(27, 118, "Shared   A pad  first p/r     C pad  first p/r", 1, muted, bg);
 	for (unsigned int s = 0; s < SHARED; s++) {
 		unsigned int a = shared_primary[s], c = ALT_FIRST + s;
 		int y = 134 + 18 * s;
@@ -670,16 +705,15 @@ static void sd_busy(unsigned int index)
 	out(" running\n");
 }
 
-static void run_tests(struct ui *ui, unsigned int first, unsigned int last)
+static void run_sd_tests(struct ui *ui)
 {
-	for (unsigned int i = first; i <= last; i++) {
-		sd_busy(i);
+	for (unsigned int i = 0; i < sizeof(sd_variants); i++) {
+		if (sd[i].status == SD_NOT_RUN && !sd_disabled)
+			sd_busy(i);
 		sd_run(i);
 	}
-	ui->page = first == last ? P_SD : P_RESULTS;
-	ui->sd_index = last;
-	if (first != last)
-		ui->selected = 0;
+	ui->page = P_RESULTS;
+	ui->selected = 0;
 }
 
 /* Only one new press among the 22 rows in a completed, loss-free frame navigates. */
@@ -716,9 +750,10 @@ static void ui_press(struct ui *ui, const struct raw_frame *before)
 				ui->page = P_KORIKI;
 				diagnostics.seen = 0;
 			} else if (ui->selected < 5) {
-				run_tests(ui, ui->selected - 2, ui->selected - 2);
+				ui->page = P_SD;
+				ui->sd_index = ui->selected - 2;
 			} else {
-				run_tests(ui, 0, 2);
+				run_sd_tests(ui);
 			}
 		}
 	} else if (key == INPUT_B && (ui->page == P_SD || ui->page == P_ABOUT || ui->page == P_RESULTS)) {
@@ -766,24 +801,8 @@ static void ui_error(const char *message)
 	out("\n");
 }
 
-static void ui_run(int fd)
+static void first_sample(void)
 {
-	struct ui ui = { 0 };
-	struct pollfd poll_input = { .fd = fd, .events = POLLIN };
-	struct input_event events[32];
-	struct exit_chord chord = { .blocked = 1 };
-
-	/*
-	 * gpio-keys-polled's first poll at open reports every key with its initial
-	 * state -1, which sets every key bit until the next poll 20 ms later reads
-	 * the pads. Let several polls pass and discard them, so the first levels
-	 * and the rule's first decision come from real pad reads.
-	 */
-	input_wait(NULL, 0, 200);
-	while (read(fd, events, sizeof(events)) > 0)
-		;
-	if (raw_snapshot(fd, &raw) < 0)
-		goto error;
 	raw.first_poll = raw_mask(&raw.current);
 	raw.have_first = 1;
 	out("BENCH first-poll held=");
@@ -793,18 +812,44 @@ static void ui_run(int fd)
 			out(",");
 		}
 	out("\n");
-	koriki_apply(&koriki, &raw, 0);
-	ui_draw(&ui);
-	ui_report(&ui);
+}
+
+static void controller_sample(int count)
+{
+	enum koriki_choice before = koriki.choice;
+
+	koriki_apply(&koriki, &raw, count);
+	if (before == koriki.choice)
+		return;
+
+	for (unsigned int s = 0; s < SHARED; s++) {
+		unsigned int key = shared_primary[s];
+
+		diagnostics.seen &= ~(1u << key);
+		diagnostics.verified &= ~(1u << key);
+		memset(&diagnostics.counts[key], 0, sizeof(diagnostics.counts[key]));
+	}
+}
+
+static void ui_run(int fd)
+{
+	struct ui ui = { 0 };
+	struct pollfd poll_input = { .fd = fd, .events = POLLIN };
+	struct input_event events[32];
+	struct exit_chord chord = { .blocked = 1 };
+	int draining = 0, started = 0;
+
 	for (;;) {
-		int timeout = -1, status, size, changed = 0;
+		int timeout = draining ? 0 : -1, status, size, changed = 0, initialised = 0;
 		struct ui before_ui = ui;
 
-		if (interactive(&ui) && !raw.dropping)
+		if (!draining && interactive(&ui) && !raw.dropping)
 			timeout = chord_timeout(&chord);
 		status = input_wait(&poll_input, 1, timeout);
 		if (status == 0) {
-			if (interactive(&ui) && chord_timeout(&chord) == 0) {
+			if (draining) {
+				draining = 0;
+			} else if (interactive(&ui) && chord_timeout(&chord) == 0) {
 				ui.selected = ui.page == P_KORIKI;
 				ui.page = P_TESTS;
 				ui_draw(&ui);
@@ -838,43 +883,43 @@ static void ui_run(int fd)
 			if (action == INPUT_RESYNC) {
 				if (raw_snapshot(fd, &raw) < 0)
 					goto error;
-				koriki_apply(&koriki, &raw, 0);
+				controller_sample(0);
+				initialised |= !started;
+				started = 1;
+				draining = 1;
 				changed = 1;
 				break; /* Drop stale events in the remainder of this read. */
 			}
 			if (action == INPUT_FRAME) {
-				koriki_apply(&koriki, &raw, 1);
+				if (!started && !raw.dropped)
+					first_sample();
+				controller_sample(started);
 				/* Each check counts only while its page is open. */
-				if (ui.page == P_WIRING)
+				if (!draining && ui.page == P_WIRING && before_ui.page == ui.page)
 					wiring_frame(&old);
-				else if (ui.page == P_KORIKI)
+				else if (!draining && ui.page == P_KORIKI && before_ui.page == ui.page)
 					controller_frame(&diagnostics, &old_selected, &koriki.stream.current);
 				if (interactive(&ui)) {
 					/* Observe releases even when queued with a new press. */
 					if (!raw.current.key[INPUT_UP].down || !raw.current.key[INPUT_B].down)
 						chord = (struct exit_chord){ 0 };
-				} else {
+				} else if (started && !draining && before_ui.page == ui.page) {
 					ui_press(&ui, &old);
+					if (ui.page != before_ui.page && (ui.page == P_SD || ui.page == P_RESULTS))
+						draining = 1; /* Ignore navigation queued during SD I/O. */
 				}
-				changed |= memcmp(&old, &raw.current, sizeof(old)) != 0;
+				initialised |= !started;
+				started = 1;
+				changed |= memcmp(&old, &raw.current, sizeof(old)) != 0 ||
+					   memcmp(&old_selected, &koriki.stream.current, sizeof(old_selected)) != 0;
 			}
 			changed |= was_dropping != raw.dropping;
-			if (ui.page != before_ui.page)
-				break; /* A test ran or the page changed: drop the stale rest. */
 		}
-		if (before_ui.page != ui.page || before_ui.selected != ui.selected ||
+		if (initialised || before_ui.page != ui.page || before_ui.selected != ui.selected ||
 		    (changed && interactive(&ui)))
 			ui_draw(&ui);
-		if (before_ui.page != ui.page || before_ui.selected != ui.selected)
+		if (initialised || before_ui.page != ui.page || before_ui.selected != ui.selected)
 			ui_report(&ui);
-		if (before_ui.page != ui.page && (ui.page == P_SD || ui.page == P_RESULTS)) {
-			/* Presses queued while an SD read blocked are discarded, not replayed. */
-			while (read(fd, events, sizeof(events)) > 0)
-				;
-			if (raw_snapshot(fd, &raw) < 0)
-				goto error;
-			koriki_apply(&koriki, &raw, 0);
-		}
 	}
 
 error:
@@ -886,10 +931,12 @@ static int expected_device(int fd)
 	char name[32] = { 0 };
 	unsigned char bits[KEY_BYTES] = { 0 };
 	unsigned char expected[KEY_BYTES] = { 0 };
+	unsigned char msc = 0;
 
 	if (ioctl(fd, EVIOCGNAME(sizeof(name)), name) != sizeof(expected_name) ||
 	    memcmp(name, expected_name, sizeof(expected_name)) ||
-	    ioctl(fd, EVIOCGBIT(EV_KEY, sizeof(bits)), bits) < 0)
+	    ioctl(fd, EVIOCGBIT(EV_KEY, sizeof(bits)), bits) < 0 ||
+	    ioctl(fd, EVIOCGBIT(EV_MSC, sizeof(msc)), &msc) < 0 || !(msc & (1u << MSC_RAW)))
 		return 0;
 	for (unsigned int i = 0; i < ROW_COUNT; i++)
 		expected[rows[i].code / 8] |= 1u << (rows[i].code % 8);

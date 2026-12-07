@@ -45,7 +45,7 @@ def signed(value):
 
 
 class Bench:
-    """One boot: probe once, then any number of writes and reads on the misc device."""
+    """One boot: probe once, then send requests to the misc device."""
 
     def __init__(self, vmlinux, sector, scr, model="nominal", fault=None, fault_at=None):
         with vmlinux.open("rb") as stream:
@@ -74,7 +74,7 @@ class Bench:
         }
         if fault == "power-off":
             self.registers[PADS + 0x100] &= ~0x1000
-        self.trace, self.writes, self.held, self.data_ops = [], [], [], 0
+        self.trace, self.reads, self.writes, self.held, self.data_ops = [], [], [], [], 0
         self.misc, self.text, self.irq, self.time = None, b"", {}, 0
         self.printk = []
         self._hooks()
@@ -102,6 +102,7 @@ class Bench:
 
     def mmio_read(self, _, access, address, size, value, user):
         assert size == 4 and address != SD + 0x28, f"unexpected MMIO read {address:#x}"
+        self.reads.append(address)
         self.word(address, self.reg(address))
 
     def mmio_write(self, _, access, address, size, value, user):
@@ -247,9 +248,8 @@ class Bench:
 
     # ---- the misc device as userspace sees it ----
     def probe(self):
-        writes = len(self.writes)
         assert self.call("tf1_probe", DEV) == 0
-        assert len(self.writes) == writes and not self.trace, "probe touched SD2, DMA0 or the CMU"
+        assert not self.reads and not self.writes, "probe touched hardware registers"
         return self.misc
 
     def write(self, data):
@@ -278,17 +278,18 @@ def classes_of(text):
 def scenario(vmlinux, sector, scr, name, model, steps, fault=None, fault_at=None):
     bench = Bench(vmlinux, sector, scr, model, fault, fault_at)
     misc = bench.probe()
-    if fault == "power-off":
-        assert misc is None and any("TF1 BENCH UNAVAILABLE" in p for p in bench.printk)
-        return dict(misc=None, printk=bench.printk)
     assert misc == dict(minor=255, name="atm7039s-tf1", mode=0o600, read=True, write=True), misc
     runs = []
+    previous_text = ""
     for data, wanted_ret, wanted in steps:
+        before = (len(bench.reads), len(bench.writes))
         ret, commands = bench.write(data)
         text = bench.read()
         assert ret == wanted_ret, (name, data, ret, text)
         if wanted is None:
             assert not commands, f"{name}: rejected write issued SD commands {commands}"
+            assert before == (len(bench.reads), len(bench.writes)), f"{name}: rejected write touched MMIO"
+            assert text == previous_text, f"{name}: rejected write erased a result"
         else:
             assert commands == COMMANDS[data.decode()][:len(commands)], (name, commands)
             if wanted_ret == 1:
@@ -301,6 +302,7 @@ def scenario(vmlinux, sector, scr, name, model, steps, fault=None, fault_at=None
                 assert f"result=fail stage={wanted}" in text and "disabled=1" in text, (name, text)
         runs.append(dict(write=data.decode(errors="replace"), ret=ret, commands=commands,
                          classes=classes_of(text), text=text))
+        previous_text = text
     return dict(misc=misc, runs=runs)
 
 
@@ -312,7 +314,7 @@ def main():
     parser.add_argument("--out", type=Path)
     args = parser.parse_args()
     oracle = json.loads((HERE.parent / "tf1/oracle.json").read_text())
-    sector, _ = sectors(args.image, oracle)
+    sector, controls = sectors(args.image, oracle)
     dec6 = json.loads(args.predictions.read_text())["dec6_photograph"]
     # The card answers with the SCR transcribed from the December 6 photograph.
     scr = bytes.fromhex(dec6["transcription"]["scr"])
@@ -329,24 +331,33 @@ def main():
                                       ok("S", ["correct", "correct"])], None, None),
         "held-unit N D S (PR #13 predictions)": (
             "held-unit", [ok("N", ["correct"]), ok("D", ["dec6"]), ok("S", ["dec6", "held128"])], None, None),
-        "held-unit repeated runs": ("held-unit", [ok("D", ["dec6"]), ok("N", ["correct"]),
-                                                  ok("D", ["dec6"])], None, None),
+        "out-of-order and duplicate requests": (
+            "held-unit", [refused(b"D", EINVAL), ok("N", ["correct"]), refused(b"N", EINVAL),
+                          refused(b"S", EINVAL), ok("D", ["dec6"]), refused(b"D", EINVAL),
+                          ok("S", ["dec6", "held128"]), refused(b"S", EINVAL)], None, None),
         "invalid requests": ("nominal", [refused(b"X", EINVAL), refused(b"NN", EINVAL), refused(b"n", EINVAL),
                                          ok("N", ["correct"])], None, None),
         "no card": ("nominal", [fail("N", "card command"), refused(b"N")], "no-card", None),
-        "SCR DMA timeout disables": ("nominal", [fail("D", "DMA completion"), refused(b"N"),
-                                                 refused(b"S")], "dma-timeout", 0),
+        "SCR DMA timeout disables": ("nominal", [ok("N", ["correct"]), fail("D", "DMA completion"),
+                                                 refused(b"N"), refused(b"S")], "dma-timeout", 1),
         "sector IRQ timeout disables": ("nominal", [ok("N", ["correct"]), fail("D", "SD2 data IRQ"),
                                                     refused(b"N")], "irq-timeout", 2),
-        "second read CRC disables": ("held-unit", [fail("S", "SD2 data IRQ"), refused(b"N")], "crc", 2),
+        "second read CRC disables": ("held-unit", [ok("N", ["correct"]), ok("D", ["dec6"]),
+                                                   fail("S", "SD2 data IRQ"), refused(b"N")], "crc", 5),
         "stale sector disables": ("nominal", [fail("N", "DMA completion"), refused(b"D")], "stale", 0),
-        "power-off: no device": ("nominal", [], "power-off", None),
+        "power-off: reject on request": (
+            "nominal", [fail("N", "inherited power/pads"), refused(b"D")], "power-off", None),
     }
     report = {}
     for name, (model, steps, fault, fault_at) in cases.items():
         report[name] = scenario(args.vmlinux, sector, scr, name, model, steps, fault, fault_at)
         print(f"{name}: " + "; ".join(f"{r['write']}={r['ret']} {','.join(r['classes'])}".rstrip()
                                       for r in report[name].get("runs") or []), flush=True)
+    controls["unmatched"] = bytes(oracle["size"])
+    for label, key in (("lba-1", "previous_lba"), ("lba+1", "next_lba"),
+                       ("word-swap", "reversed_each_32bit_word"), ("unmatched", "unmatched")):
+        report[label] = scenario(args.vmlinux, controls[key], scr, label, "nominal", [ok("N", [label])])
+        print(f"{label}: classified by the linked driver", flush=True)
     if args.out:
         args.out.write_text(json.dumps({"kind": "synthetic-MMIO-linked-ARM", "models": ["nominal", "held-unit"],
                                         "vmlinux_sha256": hashlib.sha256(args.vmlinux.read_bytes()).hexdigest(),

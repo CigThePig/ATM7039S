@@ -40,6 +40,7 @@ DRIVER = "atm7039s-tf1-bench"
 KCONFIG = "ATM7039S_TF1_BENCH"
 DEVICE = b"/dev/atm7039s-tf1"
 GPIO_PATH, KEYS_PATH = "/gpio@b01b0000", "/gpio-keys"
+POLL_PROPERTY = "anbernic,rg35xx-bench-polls"
 DT_PATH = "/soc/tf1-bench@b0238000"
 REG = [0xb0238000, 0x38, 0xb0260100, 0x50, 0xb0160004, 4, 0xb0160058, 4,
        0xb01600a0, 0x0c, 0xb01b004c, 0x20, 0xb01b0100, 4]
@@ -128,9 +129,11 @@ def check_tree(base_blob, gamepad_blob, blob, oracle):
     gamepad, tree = fdt.parse(gamepad_blob), fdt.parse(blob)
     diff = fdt.semantic_diff(gamepad, tree)
     expected = {("property-changed", "/:model"), ("property-changed", f"{GPIO_PATH}:compatible"),
+                ("property-added", f"{KEYS_PATH}:{POLL_PROPERTY}"),
                 ("node-added", DT_PATH),
                 *(("node-added", f"{KEYS_PATH}/button-{name}-alt") for name, _ in ALTERNATES)}
     require({(r["change"], r["path"]) for r in diff} == expected, f"Unexpected bench DT changes: {diff}")
+    require(tree.nodes[KEYS_PATH][POLL_PROPERTY] == b"", "Expected a boolean bench-poll property")
     require(fdt.strings(tree.nodes[GPIO_PATH]["compatible"]) == ["anbernic,rg35xx-atm7039s-koriki-gpio"],
             "Unexpected GPIO layout")
     phandle, = fdt.cells(tree.nodes[GPIO_PATH]["phandle"])

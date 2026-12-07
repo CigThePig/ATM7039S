@@ -51,8 +51,8 @@ def cases(model):
         a = all(levels[g] == 0 for g in (16, 20, 19))
         c = all(levels[g] == 0 for g in (71, 72, 73))
         decision = "drop-A" if a else "drop-C" if c else "undecided"
-        yield (f"first-poll {bits:010b}", lambda g, t, levels=levels: levels.get(g, 1) if t == 0 else 1,
-               2, decision)
+        yield (f"first-poll {bits:010b}", lambda g, t, levels=levels: levels.get(g, 1) if t < 2 else 1,
+               3, decision)
     variants = [("primary", "high", "same", False), ("primary", "low", "same", False),
                 ("primary", "noisy", "same", False), ("alternate", "high", "same", False),
                 ("alternate", "low", "same", False), ("alternate", "noisy", "same", False),
@@ -88,8 +88,13 @@ def run(args):
         if decision is not None and final != decision:
             mismatches.append(f"{name} decision {final} != {decision}")
     require(not mismatches, f"ARM rule differs from PR #13 selecting_events: {mismatches[:10]}")
+    sd_fixture = args.build / "sd-menu-fixture"
+    build_init(sd_fixture, args.build / "linux-src", args.build / "kernel-bench", "fixture",
+               source=HERE / "sd_menu_fixture.c", graphical=True, gamepad=True)
+    subprocess.run([args.qemu, sd_fixture], check=True, stdout=subprocess.DEVNULL)
     result = dict(kind="ARM init rule under qemu-arm vs PR #13 selecting_events (synthetic pin levels)",
-                  cases=len(expected), frames=len(frames), mismatches=0, final_decisions=decisions)
+                  cases=len(expected), frames=len(frames), mismatches=0, final_decisions=decisions,
+                  sd_menu=dict(success_revisit="pass", failure_revisit="pass"))
     print(json.dumps(result))
     if args.out:
         args.out.write_text(json.dumps(result, indent=2) + "\n")

@@ -27,7 +27,7 @@ sys.path.insert(0, str(HERE.parents[1] / "input" / "tests"))
 sys.path.insert(0, str(HERE.parent))
 from guest import FB, GATE, MACHINE, Guest, display_font, guest_tree, screen_text  # noqa: E402
 from gamepad_guest import HELD, LIGHT, TESTED, TILES, UNTESTED, bank_addr, pixel, wait_for  # noqa: E402
-from build_bench import PROFILE, check_tree  # noqa: E402
+from build_bench import KEYS_PATH, POLL_PROPERTY, PROFILE, check_tree  # noqa: E402
 from build import compile_tree, load, require  # noqa: E402
 import initramfs  # noqa: E402
 import legacy_uimage  # noqa: E402
@@ -84,6 +84,7 @@ def boot(args, entry, files, ramdisk, rows, stuck, directory):
     source_dt.write_bytes(files["kernel.dtb"])
     target_dt = directory / "guest.dtb"
     guest_tree(args.qemu, source_dt, target_dt, args.qemu_data, graphical=True, gpio_path=GPIO_PATH)
+    sub.run(["fdtput", "-t", "s", target_dt, KEYS_PATH, POLL_PROPERTY], check=True)
     fifo = directory / "qtest"
     for suffix in (".in", ".out"):
         os.mkfifo(str(fifo) + suffix)
@@ -163,12 +164,12 @@ def trial(args, guest, regs, rows, pins, stuck, kind):
         page(name, selected)
         release()
 
-    # The bench lets the open-time poll pass, so only the stuck pads read held at first.
+    # The first real sample is available before the menu.
     held = "".join(label + "," for label, gpio in zip(LABELS, rows) if gpio in stuck)
     guest.wait(f"BENCH first-poll held={held}\r\n".encode(), timeout=10)
     decision = "drop-A" if stuck else "undecided"
     if stuck:
-        guest.wait(b"BENCH koriki drop-A frame=0", timeout=5)
+        guest.wait(b"BENCH koriki drop-A frame=1", timeout=5)
     page("Home", 0)
     for bank, allow in enumerate(mask):
         for offset, expected in ((0, out[bank] & ~allow), (4, ins[bank] | allow), (8, idle[bank])):
@@ -227,15 +228,14 @@ def trial(args, guest, regs, rows, pins, stuck, kind):
         release()
     exit_chord("Tests", 1)
 
-    # SD tests: no bench device in this guest.
+    # SD detail pages never run the test, even when opened first.
     press("down")
     page("Tests", 2)
     release()
     press("a")
-    guest.wait(b"BENCH sd N unavailable", timeout=5)
     page("SD read", 2)
     release()
-    require(text(147, 110, 11, 2, UNKNOWN) == "unavailable", "SD result not shown")
+    require(text(147, 110, 7, 2, UNKNOWN) == "not-run", "Viewing a result ran the SD test")
     press("b")
     page("Tests", 2)
     release()
@@ -254,6 +254,16 @@ def trial(args, guest, regs, rows, pins, stuck, kind):
     press("b")
     page("Home", 0)
     release()
+    press("a")
+    page("Tests", 0)
+    release()
+    for selected in range(1, 6):
+        press("down")
+        page("Tests", selected)
+        release()
+    press("a")
+    repeated = guest.wait(b"UI Results selected=0", timeout=5)
+    require("BENCH sd" not in repeated, "Repeating the action ran SD checks again")
     return dict(wiring=kind, koriki=decision, rows_tested=tested, controls_tested=17,
                 sd="unavailable (no device in guest)", first_poll_a_pads=first_poll)
 
@@ -271,6 +281,14 @@ def run(args):
         with boot(args, entry, files, ramdisk, rows, stuck, args.out / kind) as (guest, *regs):
             results[kind] = trial(args, guest, regs, rows, pins, stuck, kind)
         print(f"{kind}: {results[kind]}", flush=True)
+    both_trigger_groups = (*A_PADS, 71, 72, 73)
+    with boot(args, entry, files, ramdisk, rows, both_trigger_groups,
+              args.out / "both-trigger-groups") as (guest, *_):
+        held = "".join(label + "," for label, gpio in zip(LABELS, rows) if gpio in both_trigger_groups)
+        guest.wait(f"BENCH first-poll held={held}\r\n".encode(), timeout=10)
+        guest.wait(b"BENCH koriki drop-A frame=1", timeout=5)
+        guest.wait(b"UI Home selected=0")
+    results["both_trigger_groups"] = dict(koriki="drop-A", first_sample=True)
     result = dict(package=manifest["build_identity"], source=manifest["repository"]["revision"],
                   zip_sha256=part3_build.fsha(args.zip), boot_files=entry["boot_files"],
                   scope="Generic ARM Linux, packaged init and 22-row GPIO DT with synthetic pin levels",

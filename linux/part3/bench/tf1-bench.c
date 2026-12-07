@@ -2,8 +2,8 @@
 /*
  * Read-only SD2 test bench for the original RG35XX only (L0-BENCH).
  * Derived from the L0-TF1 one-shot diagnostic: the register-level command,
- * DMA and cleanup paths are unchanged. Probe performs no SD access. Each
- * one-byte write to /dev/atm7039s-tf1 runs one variant from an SD2 reset:
+ * DMA and cleanup paths are unchanged. Probe performs no SD register I/O.
+ * One-byte writes to /dev/atm7039s-tf1 run N, D, then S once per boot:
  *   N  discovery, then CMD17 (no ACMD51 before the block read)
  *   D  discovery, ACMD51, CMD17 (the December 6 sequence)
  *   S  discovery, ACMD51, CMD17, CMD17 (a second read right after it)
@@ -61,7 +61,8 @@
 #define DMA_SRC_STRIDE         0x1c
 #define DMA_DST_STRIDE         0x20
 #define DMA_START              0x24
-#define DMA_PAUSE              0x28
+/* Vendor sources call this ACP_ATTRIBUTE, upstream calls it PAUSE (PR #13). */
+#define DMA_REG_28             0x28
 #define DMA_INT_CTL            0x40
 #define DMA_SD2_TO_DDR         0x00080804
 #define SD2_FIFO               0xb0238028
@@ -153,7 +154,7 @@ static int tf1_dma_arm(struct tf1 *t, unsigned int bytes, u8 poison)
 	memset(t->buffer, poison, PAGE_SIZE);
 	dma_wmb();
 	writel(0, t->dma + DMA_INT_CTL);
-	writel(0, t->dma + DMA_PAUSE);
+	writel(0, t->dma + DMA_REG_28);
 	writel(0, t->dma + DMA_SRC_STRIDE);
 	writel(0, t->dma + DMA_DST_STRIDE);
 	writel(DMA_SD2_TO_DDR, t->dma + DMA_MODE);
@@ -167,7 +168,7 @@ static int tf1_dma_arm(struct tf1 *t, unsigned int bytes, u8 poison)
 	    readl(t->dma + DMA_DST) != t->bus ||
 	    readl(t->dma + DMA_FRAME_LEN) != 1 ||
 	    readl(t->dma + DMA_FRAME_CNT) != bytes ||
-	    readl(t->dma + DMA_INT_CTL) || readl(t->dma + DMA_PAUSE) ||
+	    readl(t->dma + DMA_INT_CTL) || readl(t->dma + DMA_REG_28) ||
 	    readl(t->dma + DMA_SRC_STRIDE) || readl(t->dma + DMA_DST_STRIDE))
 		return -EIO;
 
@@ -362,9 +363,7 @@ static const char *tf1_class(const u8 *digest)
 	return "unmatched";
 }
 
-static int tf1_inherited(struct tf1 *t);
-
-static int tf1_preflight(struct tf1 *t, struct platform_device *pdev)
+static int tf1_map_resources(struct tf1 *t, struct platform_device *pdev)
 {
 	void __iomem *pads, *power, *pll;
 
@@ -383,7 +382,7 @@ static int tf1_preflight(struct tf1 *t, struct platform_device *pdev)
 	t->pll = pll;
 	t->pads = pads;
 	t->power = power;
-	return tf1_inherited(t);
+	return 0;
 }
 
 /* Checked before every run: the inherited state this path relies on. */
@@ -454,11 +453,6 @@ static noinline int tf1_run(struct tf1 *t, char variant)
 	ret = tf1_inherited(t);
 	if (ret)
 		goto report;
-	if ((readl(t->sd + SD_CTL) & SD_TS) || (readl(t->dma + DMA_START) & 1)) {
-		t->stage = "inherited SD2/DMA0 idle";
-		ret = -EBUSY;
-		goto report;
-	}
 
 	t->stage = "SD2 reset/identification clock";
 	touched = true;
@@ -525,6 +519,7 @@ report:
 
 static ssize_t tf1_write(struct file *file, const char __user *buf, size_t len, loff_t *ppos)
 {
+	static const char variants[] = "NDS";
 	char variant;
 	ssize_t ret = 1;
 
@@ -537,6 +532,8 @@ static ssize_t tf1_write(struct file *file, const char __user *buf, size_t len, 
 	mutex_lock(&bench.lock);
 	if (bench.disabled)
 		ret = -EIO;
+	else if (variant != variants[bench.runs])
+		ret = -EINVAL;
 	else if (tf1_run(&bench, variant))
 		ret = -EIO;
 	mutex_unlock(&bench.lock);
@@ -568,7 +565,7 @@ static int tf1_probe(struct platform_device *pdev)
 	t->dev = &pdev->dev;
 	mutex_init(&t->lock);
 	dev_notice(t->dev, "TF1: read-only SD2 bench probing (no SD access)\n");
-	ret = tf1_preflight(t, pdev);
+	ret = tf1_map_resources(t, pdev);
 	if (ret)
 		goto report;
 	t->stage = "IRQ setup";

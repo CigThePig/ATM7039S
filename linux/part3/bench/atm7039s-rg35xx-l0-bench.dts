@@ -11,6 +11,8 @@
 	model = "Anbernic RG35XX (original, Actions ATM7039S) - OpenOyster bench";
 
 	gpio-keys {
+		anbernic,rg35xx-bench-polls;
+
 		button-start-alt {
 			label = "Start C21";
 			gpios = <&gamepad_gpio 85 1>;
