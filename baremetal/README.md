@@ -1,5 +1,7 @@
 # Bare-metal display test: operator guide
 
+**New: [bare-metal test suite](suite/README.md)** — one reviewed program, many tests chosen per session by a plan (option 8 of `ATM7039S-BareMetal.cmd`); offline-verified, not yet run on hardware.
+
 **Current test: [diag-2 operator guide](diag/README.md)** (second-generation diagnostic, reviewed power-down, results ZIP). The `ATM7039S-BareMetal.cmd` menu now prepares diag-2 by default; the first payload stays available with `prepare --payload fb-diag`.
 
 **Status: historical procedure, not authorized for reuse.** The first physical run on 2026-12-01 [displayed the expected pattern and restored the card successfully](physical/2026-12-01/README.md), but the 10-second power hold restarted the device instead of shutting it down. Do not repeat the test until a reviewed safe stop/recovery strategy is established. The instructions below are preserved as the original protocol, not current authorization.

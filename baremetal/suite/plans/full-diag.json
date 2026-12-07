@@ -1,0 +1,11 @@
+{
+ "name": "full-diag",
+ "description": "diag-2 equivalent: stage A sections, QR checkpoint, stage B sections and PMIC (as diag-2), then timer rates.",
+ "end": "poweroff",
+ "entries": [
+  {"test": "handoff"},
+  {"test": "capture", "params": {"sections": ["mpcore", "gic", "timers", "watchdog", "cmu", "sps", "gpio", "pinmux"]}, "checkpoint": true},
+  {"test": "capture", "params": {"sections": ["dram", "display", "storage", "uart", "i2c", "l2c", "pmic"]}},
+  {"test": "timer-rate", "params": {"seconds": 30}}
+ ]
+}

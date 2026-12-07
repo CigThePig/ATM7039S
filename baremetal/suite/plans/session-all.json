@@ -1,0 +1,12 @@
+{
+ "name": "session-all",
+ "description": "Everything in one boot: handoff, timer rates, button survey (checkpoint), full capture, DRAM pattern (restart window offered).",
+ "end": "poweroff",
+ "entries": [
+  {"test": "handoff"},
+  {"test": "timer-rate", "params": {"seconds": 20}},
+  {"test": "input-survey", "checkpoint": true},
+  {"test": "capture"},
+  {"test": "dram-retention"}
+ ]
+}

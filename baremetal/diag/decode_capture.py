@@ -30,8 +30,30 @@ CHECKPOINTS = {0: 'A', 1: 'final', 2: 'pre-linux-record', 3: 'linux-export', 4: 
 PREFERENCE = {4: -1, 1: 0, 3: 1, 2: 2, 0: 3}
 
 
+# Test suite (baremetal/suite): 0x100 + n = checkpoint after test n, 0xffff = final.
+SUITE_FINAL = 0xffff
+SUITE_AFTER_TEST = 0x100
+
+
 def checkpoint_name(value):
-    return CHECKPOINTS.get(value, f'unknown-{value}')
+    if value in CHECKPOINTS:
+        return CHECKPOINTS[value]
+    if value == SUITE_FINAL:
+        return 'final'
+    if value > SUITE_AFTER_TEST:
+        return f'after-test-{value - SUITE_AFTER_TEST}'
+    return f'unknown-{value}'
+
+
+def preference(value):
+    """Sort key, lower first: PREFERENCE for diag-2 and part 3; a suite's final export, then its latest checkpoint."""
+    if value in PREFERENCE:
+        return PREFERENCE[value], 0
+    if value == SUITE_FINAL:
+        return 0, 0
+    if value > SUITE_AFTER_TEST:
+        return 4, -value
+    return 9, 0
 
 IMAGE_EXT = {'.png', '.jpg', '.jpeg', '.bmp', '.tif', '.tiff', '.webp'}
 VIDEO_EXT = {'.mp4', '.mov', '.avi', '.mkv', '.m4v', '.3gp', '.webm'}
@@ -146,10 +168,11 @@ def decode(paths, video_step=3, progress=False, frame_sink=None):
     attempts = []
     best = None
     verified = []
-    for key in sorted(groups, key=lambda k: (PREFERENCE.get(k[1], 9), -len(groups[k]))):
+    for key in sorted(groups, key=lambda k: (*preference(k[1]), -len(groups[k]))):
         frames = groups[key]
         have = sorted({f['index'] for f in frames})
-        entry = dict(capture_id=f'{key[0]:08x}', checkpoint=checkpoint_name(key[1]), frames_expected=key[2],
+        entry = dict(capture_id=f'{key[0]:08x}', checkpoint=checkpoint_name(key[1]), checkpoint_value=key[1],
+                     frames_expected=key[2],
                      frames_seen=len(have), missing=[i for i in range(key[2]) if i not in have],
                      symbols=len(frames), duplicate_symbols=len(frames) - len(have))
         try:
