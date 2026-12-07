@@ -24,7 +24,9 @@
 #include "fdt.h"
 #include "export.h"
 
-#define CAPTURE_MAX   (160u * 1024u)
+/* The shared transport has room for 199 data frames of 640 bytes each, even without compression. */
+#define CAPTURE_MAX   ((EXPORT_MAX_FRAMES - 1u) * 640u)
+#define TEST_CAPTURE_MAX (CAPTURE_MAX - (PLAN_MAX_ENTRIES + 1u) * SEC_HDR - 10u * REC_SIZE)
 #define HDR_SIZE      64u
 #define SEC_HDR       64u
 #define REC_SIZE      12u
@@ -73,6 +75,19 @@ static int current = -1;
 enum { F_COMPLETE = 1, F_TIMER = 2, F_VECTORS = 4, F_PLAN_SLOT = 8, F_PLAN_INVALID = 16, F_MENU = 32,
        F_MENU_FALLBACK = 64, F_ASYNC_ABORT = 128, F_PMIC_OK = 256, F_TRUNCATED = 512 };
 
+static bool plan_text(const u8 *p, u32 n)
+{
+    u32 len = 0;
+    while (len < n && p[len] >= 32 && p[len] < 127)
+        len++;
+    if (!len || len == n)
+        return false;
+    for (; len < n; len++)
+        if (p[len])
+            return false;
+    return true;
+}
+
 static const struct test_def *def_of(u32 number)
 {
     for (int i = 0; i < SUITE_TEST_COUNT; i++)
@@ -120,6 +135,11 @@ static int load_plan(void)
     if (le32(b + 20) != SUITE_TESTS_TAG)
         return 4;
     u32 fl = le32(b + 8);
+    if (fl & ~3u || !plan_text(b + 24, 24))
+        return 11;
+    for (u32 i = len + 4; i < PLAN_SLOT_SIZE; i++)
+        if (b[i])
+            return 11;
     plan.menu = fl & 1;
     plan.checkpoint_each = fl & 2;
     plan.end = b[12];
@@ -130,9 +150,18 @@ static int load_plan(void)
     plan.next_bank = b[13]; plan.next_bit = b[14]; plan.sel_bank = b[15]; plan.sel_bit = b[16];
     plan.active_low = b[17];
     plan.idle_s = (u16)le16(b + 18);
-    if (plan.menu && (plan.next_bank > 4 || plan.sel_bank > 4 || plan.next_bit > 31 || plan.sel_bit > 31 ||
-                      (plan.next_bank == plan.sel_bank && plan.next_bit == plan.sel_bit) || plan.idle_s < 30))
-        return 7;
+    if (plan.menu) {
+        if (plan.next_bank > 4 || plan.sel_bank > 4 || plan.next_bit > 31 || plan.sel_bit > 31 ||
+            (plan.next_bank == plan.sel_bank && plan.next_bit == plan.sel_bit) || b[17] > 1 ||
+            plan.idle_s < 30 || plan.idle_s > 1800 || !plan_text(b + 48, 8) || !plan_text(b + 56, 8))
+            return 7;
+    } else {
+        if (plan.next_bank || plan.next_bit || plan.sel_bank || plan.sel_bit || b[17] != 1 || plan.idle_s)
+            return 7;
+        for (u32 i = 48; i < 64; i++)
+            if (b[i])
+                return 7;
+    }
     memcpy(plan.name, b + 24, 23);
     memcpy(plan.next_label, b + 48, 8);
     memcpy(plan.sel_label, b + 56, 8);
@@ -141,6 +170,11 @@ static int load_plan(void)
         const struct test_def *d = def_of(le16(e));
         if (!d)
             return 8;
+        if ((le16(e + 2) & ~1u) || le32(e + 28))
+            return 11;
+        if ((FN[d->number] == test_dram_retention && (n != 1 || plan.menu || DIAG_PROFILE != PROFILE_FULL)) ||
+            (FN[d->number] == test_capture && DIAG_PROFILE != PROFILE_FULL && (le32(e + 4) & (1u << SEC_PMIC))))
+            return 12;
         plan.e[i].number = (u16)le16(e);
         plan.e[i].flags = (u16)le16(e + 2);
         for (int k = 0; k < MAX_PARAMS; k++) {
@@ -187,11 +221,12 @@ static void section_close(int v)
     if (!sec.open)
         return;
     u32 rec_end = sec.off + SEC_HDR + sec.n_records * REC_SIZE;
-    if (rec_end + sec.blob_len + 32 > CAPTURE_MAX) {
+    u32 limit = sec.number ? TEST_CAPTURE_MAX : CAPTURE_MAX;
+    if (rec_end + sec.blob_len + 32 > limit) {
         sec.blob_len = 0;
         sec.sflags |= 2;
     }
-    if (rec_end + 32 > CAPTURE_MAX) {      /* cannot happen: rec() keeps room for the header and trailer */
+    if (rec_end + 32 > CAPTURE_MAX) {      /* rec() and the reserved headers keep this unreachable */
         sec.n_records = 0;
         rec_end = sec.off + SEC_HDR;
     }
@@ -223,7 +258,7 @@ void rec(u32 key, int status, int sample, u32 value)
     if (!sec.open)
         return;
     u32 at = sec.off + SEC_HDR + sec.n_records * REC_SIZE;
-    if (at + REC_SIZE + sec.blob_len + 32 > CAPTURE_MAX) {
+    if (at + REC_SIZE + sec.blob_len + 32 > (sec.number ? TEST_CAPTURE_MAX : CAPTURE_MAX)) {
         sec.sflags |= 1;
         return;
     }
@@ -394,6 +429,11 @@ static void test_header(int i)
 
 static u32 jb[10];
 static volatile bool in_test;
+volatile bool pmic_capture_active;
+bool pmic_capture_interrupted;
+extern volatile u32 survey_prompt;
+static u32 restart_window_s;
+static const char *restart_reason;
 
 static void run_entry(int i)
 {
@@ -406,12 +446,16 @@ static void run_entry(int i)
     section_open(plan.e[i].number, (u16)i, plan.e[i].params);
     u32 t0 = suite_ms();
     int v;
-    in_test = true;
     suite_state = 2;
+    pmic_identity_ok = false;
+    probe_fault.kind = 0;
     if (suite_setjmp(jb) == 0) {
+        in_test = true;
         v = FN[d->number](plan.e[i].params);
         in_test = false;
     } else {
+        pmic_capture_interrupted |= pmic_capture_active;
+        restart_window_s = 0;
         v = TR_CRASHED;
         char *p = fmt_str(line, "CRASHED: exception ");
         p = fmt_dec(p, sec.crash_kind);
@@ -419,6 +463,11 @@ static void run_entry(int i)
         fmt_hex(p, sec.crash_pc, 8);
         test_summary(line);
     }
+    pmic_capture_active = false;
+    survey_prompt = 0;
+    probe_fault.kind = 0;
+    if (sec.sflags && v == TR_PASS)
+        v = TR_INCONCLUSIVE;
     section_close(v);
     verdict[i] = (u8)v;
     duration_ms[i] = suite_ms() - t0;
@@ -686,8 +735,10 @@ static bool menu_loop(void)
         } else if (b == 1) {
             idle = 0;
             if (cursor < plan.count) {
-                run_entry(cursor);
-                after_test(cursor);
+                if (verdict[cursor] == TR_NOT_RUN) {
+                    run_entry(cursor);
+                    after_test(cursor);
+                }
             } else if (cursor == plan.count) {
                 for (int i = 0; i < plan.count; i++)
                     if (verdict[i] == TR_NOT_RUN) {
@@ -710,8 +761,11 @@ static bool menu_loop(void)
 
 /* -------------------------------------------------------------------------------------- termination */
 
-static u32 restart_window_s;
-static const char *restart_reason;
+void runner_retention_followup(void)
+{
+    /* Distinguish the two boots even when the inherited timers repeat exactly. */
+    capture_id ^= 0xa7d29c65u;
+}
 
 void runner_offer_restart(u32 seconds, const char *why)
 {
@@ -726,7 +780,7 @@ static void termination_preconditions(void)
 {
     if (plan.end != 2 || DIAG_PROFILE != PROFILE_FULL)
         return;
-    if (!pmic_bus_ready()) {
+    if (pmic_capture_interrupted || !pmic_bus_ready()) {
         s_saddr = s_ctl0 = s_ctl1 = ST_SKIP_GATE;
         return;
     }
@@ -784,7 +838,9 @@ static NORETURN void power_off(void)
     }
     u16 b0 = 0, a0 = 0, b3 = 0, a3 = 0, b1 = 0, a1 = 0;
     const char *why = 0;
-    if (!pmic_identity_ok)
+    if (pmic_capture_interrupted)
+        why = "PMIC transfer was interrupted: no shutdown command sent";
+    else if (!pmic_identity_ok)
         why = "PMIC identity not confirmed: no write was made";
     else if (s_ctl1 != ST_OK || !(r_ctl1 & 1u))
         why = "SYS_CTL1.EN_S1 not read as 1: no write was made";
@@ -902,10 +958,14 @@ NORETURN void diag_main(u32 *save)
         capture_id = crc32(0, &t_start, 4) ^ g ^ 0x5017u;
     }
     int problem = load_plan();
+    capture_id ^= plan_crc;
     if (plan.from_slot)
         flags |= F_PLAN_SLOT;
-    if (problem)
+    if (problem) {
         flags |= F_PLAN_INVALID;
+        plan.end = 1;                           /* rejected bytes must never select power-off */
+        plan.menu = false;
+    }
     plan_screen(problem);
     if (!problem) {
         bool menu_ok = false;
@@ -946,9 +1006,10 @@ NORETURN void diag_main(u32 *save)
         if (isr & 0x100u)
             flags |= F_ASYNC_ABORT;
     }
-    section_close(TR_PASS);
+    section_close(problem ? TR_FAIL : TR_PASS);
     flags |= F_COMPLETE;
-    run_export(CHECKPOINT_FINAL, QR_CYCLES, true);
+    if (!run_export(CHECKPOINT_FINAL, QR_CYCLES, true))
+        diag_fatal("Final export failed; use a recorded checkpoint if available.", 0, 0);
     restart_window();
     if (plan.end == 2 && DIAG_PROFILE == PROFILE_FULL)
         power_off();

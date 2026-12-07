@@ -112,6 +112,8 @@ def run(plan, profile='full', sc=None, out=OUT, snapshots=None, timeout_us=emu.T
     by_id = registry.by_id()
     for e in normalized['entries']:
         for a, n in by_id[e['test']]['ram_writes'] + by_id[e['test']]['ram_reads']:
+            if e['test'] == 'dram-retention':
+                n = min(n, 16 + 4 * e['params']['words'])
             regions.add((a, n))
     result, capture, _, snaps = emu.run(profile, sc, out=out, snapshots=snapshots, timeout_us=timeout_us,
                                         elf=out / f'suite-{profile}.elf', payload=payload,

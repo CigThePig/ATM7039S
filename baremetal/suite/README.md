@@ -2,7 +2,7 @@
 
 **Status: offline-verified only (build with diag-2's static checks, isolated emulation, optical round trip). It has not run on hardware. Any physical run needs a separate owner decision.** Design and rationale: [reports/bare-metal-test-suite.md](../../reports/bare-metal-test-suite.md).
 
-The suite is one reviewed program that holds several independent tests. A **plan** chooses which tests run, in which order, with which settings, and how the run ends. The plan is written into a reserved slot of the program file when the card is prepared, so a new plan needs no new program and no new review of the program. Each test's results are kept separately; if one test crashes, the next one still runs. All results leave the handheld the same way as diag-2's: QR codes filmed with a phone.
+The suite is one reviewed program that holds several independent tests. A **plan** chooses which tests run, in which order, with which settings, and how the run ends. The plan is written into a reserved slot of the program file when the card is prepared, so a new plan needs no new program and no new review of the program. Each test's results are kept separately; if a test raises a recoverable CPU exception, the runner records it and can continue. A hung bus or a power loss can still end the session. All results leave the handheld the same way as diag-2's: QR codes filmed with a phone.
 
 What changes compared with diag-2:
 
@@ -11,7 +11,7 @@ What changes compared with diag-2:
 | One program = one experiment | One program, many tests, chosen per session by a plan |
 | New experiment = new build, new review, new image hash | New plan = a few lines of JSON, checked by the tool and again by the handheld |
 | Restore the card between sessions | `prepare` can switch from one plan to the next directly; restore once at the end |
-| A crash ends the run | A crash marks that test CRASHED; the runner continues |
+| A crash ends the run | A recoverable exception marks the test CRASHED. A crash during a PMIC transfer blocks subsequent PMIC access |
 | One QR export at the end (plus checkpoint A) | Optional QR checkpoint after any test, so a later hang loses nothing earlier |
 | No input | Optional on-screen menu driven by two buttons (once `input-survey` has found them) |
 | One boot | Tests can span two boots (`dram-retention`) |
@@ -34,11 +34,12 @@ The registry with every parameter and result key is [tests.json](tests.json) (ge
 
 | Plan | Tests | Ends with |
 |---|---|---|
+| `quick-check-readonly` | handoff, timer-rate 20 s, capture of cmu/timers/gpio/pinmux | halt |
 | `quick-check` | handoff, timer-rate 20 s, capture of cmu/timers/gpio/pinmux | power-off |
 | `input-survey` | handoff, input-survey (all 17 buttons, 3 s each) | power-off |
 | `dram-retention` | dram-retention (first boot offers a 60 s restart window) | power-off |
 | `full-diag` | diag-2 equivalent: handoff, capture stage A, **QR checkpoint**, capture stage B + PMIC, then timer-rate 30 s | power-off |
-| `session-all` | everything above in one boot; QR checkpoint after the survey (before the full capture) | power-off |
+| `session-all` | handoff, timers, survey and full capture in one boot; QR checkpoint before full capture | power-off |
 
 ### Writing a plan
 
@@ -51,7 +52,7 @@ The registry with every parameter and result key is [tests.json](tests.json) (ge
 
 * `end`: `poweroff` (the reviewed diag-2 PMIC power-down, full profile only) or `halt` (device stays on).
 * `checkpoint_each`, or `"checkpoint": true` on one entry: one QR cycle right after that test. Each checkpoint re-exports all results so far (about as long as diag-2's checkpoint A, since QR encoding is slow with caches off), so place them before tests that might hang rather than everywhere.
-* `menu` (optional): `{"next": "C5", "select": "C7", "active": "low", "idle_timeout_s": 300, "next_label": "DOWN", "select_label": "A"}`. Keys are GPIO bank+bit **as found by `input-survey`**; no key mapping is known before that test has run on hardware. The menu lists the plan's tests plus "run all not yet run" and "finish". If nothing is pressed for `idle_timeout_s`, the session finishes (export, then the end action). If the keys cannot be read, the plan runs in order.
+* `menu` (optional): `{"next": "C5", "select": "C7", "active": "low", "idle_timeout_s": 300, "next_label": "DOWN", "select_label": "A"}`. Keys are GPIO bank+bit **as found by `input-survey`**; no key mapping is known before that test has run on hardware. The menu lists the plan's tests plus "run all not yet run" and "finish". A plan entry can run once per boot. If nothing is pressed for `idle_timeout_s`, the session finishes (export, then the end action). If the keys cannot be read, the plan runs in order.
 
 Check a plan without a card: `python baremetal/suite/plan.py show my-plan.json`.
 
@@ -62,12 +63,12 @@ The same tool and safeguards as diag-2 (spare Koriki v1.0 card only; card identi
 1. `ATM7039S-BareMetal.cmd`, option **8**: pick a plan (or type the path of your own plan file). The tool prints the plan, then prepares the card as usual. Only `/uImage` is changed.
 2. Run the handheld exactly as for diag-2 (TF1, no cable, TF2 empty, phone filming the whole screen). The start screen lists the plan; each test shows its own status; the results pages and QR codes come at the end.
 3. Next session with another plan: option **8** again; no restore needed in between (the tool checks that the card holds a recognised diag-2, fb-diag or suite image and that the original is backed up on this computer). A card holding a PR #12 part 3 image (recovery stage or L0 package) must be restored first.
-4. At the end: option **2** (restore) and option **4** (decode the media). Option 4 recognises suite results automatically and writes `ATM7039S-suite-results-<time>.zip`.
+4. At the end: option **2** (restore) and option **4** (decode the media). Keep the media from both boots in the same folder for a retention trial. Option 4 recognises suite results and keeps each verified boot in `ATM7039S-suite-results-<time>.zip`. If the media folder also contains other diagnostics, use `ATM7039S-BareMetal.cmd collect --suite-results`.
 
 Stop conditions, shutdown-failure recovery and the "confirm it was off" step are those of the [diag-2 guide](../diag/README.md) §3–§4. Additional suite-specific points:
 
 * **input-survey:** never press or hold POWER. Hold each named button until the bar is full, then release. A button nobody pressed simply shows `none`.
-* **dram-retention:** after the first boot's export, a magenta **OPTIONAL RESTART WINDOW** counts down 60 s. To test retention, hold POWER about 10 s during the window (the PMIC long-press reset, physically observed to restart the handheld on 2026-12-01); the same card boots again and the test reports `RETAINED`, `PARTLY LOST` or `NO PATTERN`. If you do nothing, the handheld powers off as usual. If the second boot again says `NO PATTERN` and offers the window, do nothing: that is the result (not retained), and it will power off.
+* **dram-retention:** use the dedicated automatic full-profile plan. Each preparation assigns a fresh trial identifier. The runtime checks the reviewed 256 MiB memory handoff and the incoming MMU and data-cache state before touching the test region. After writing a pattern and verifying immediate readback, it exports its result and shows **OPTIONAL RESTART WINDOW**. For an approved trial, film both boots and hold POWER as described in the window. The second boot reports how many test words survived if its trial header is intact. If it reports no current-trial pattern again, let it power off. The header was unavailable after the observed restart, so the surviving byte count is unknown. The result applies to this RAM range and boot path only.
 * A **halt** plan leaves the handheld on. Holding POWER ~10 s restarts it and runs the same plan again; to stop, remove the card while the halt screen is shown, then hold POWER (as in the diag-2 guide).
 
 ## Developer notes

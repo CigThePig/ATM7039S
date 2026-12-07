@@ -114,20 +114,19 @@ def tests():
              records=survey_records, buttons=BUTTONS,
              duration='about 5 s per button', status='offline-verified'),
         dict(number=5, id='dram-retention', title='DRAM retention across a restart (two boots)',
-             purpose='Checks a 64 KiB pattern written by the previous boot of this test, then writes a new one. '
-                     'Run it, restart with the long power-key hold (PMIC reset) or a power cycle, and run it '
-                     'again: the second boot reports how much of the pattern survived. Answers whether '
-                     'pstore/ramoops can carry a Linux log across a reset, and whether boot-to-boot state can '
-                     'be kept in DRAM.',
-             classes=['C2', 'R1'], ram_writes=[[RETENTION_BASE, RETENTION_SIZE]],
+             purpose='Checks whether this RAM window survives a restart through the reviewed Koriki handoff. '
+                     'The first boot writes and verifies a trial pattern. The second checks and consumes the header '
+                     'if it survives. This is a bounded probe for pstore/ramoops research.',
+             classes=['C1', 'C2', 'R1'], ram_writes=[[RETENTION_BASE, RETENTION_SIZE]],
              ram_reads=[[RETENTION_BASE, RETENTION_SIZE]], interactive=False,
              params=[dict(name='words', default=(RETENTION_SIZE - 16) // 4, min=256, max=(RETENTION_SIZE - 16) // 4,
-                          help='32-bit pattern words after the 16-byte header (whole region by default)')],
-             records={'0x0': 'previous pattern found (1) or not (0)', '0x1': 'previous boot counter',
+                          help='32-bit pattern words after the 16-byte header (whole region by default)'),
+                     dict(name='trial', default=1, min=1, max=0xffffffff,
+                          help='trial identifier assigned by card.py at each preparation')],
+             records={'0x0': 'current trial pattern found (1) or not (0)', '0x1': 'verified prior trial header (1)',
                       '0x2': 'previous pattern words', '0x3': 'mismatched words', '0x4': 'first mismatch offset',
-                      '0x5': 'first mismatch value read', '0x6': 'flipped bits in total',
-                      '0x7': 'zero words in the region', '0x8': 'header word 0 as read (magic)',
-                      '0x9': 'new boot counter written', '0xa': 'words that failed the immediate read-back'},
+                      '0x6': 'flipped bits in total', '0x9': 'new trial header written (1)',
+                      '0xa': 'immediate read-back failures', '0xb': 'reviewed RAM handoff confirmed'},
              duration='a few seconds', status='offline-verified'),
     ]
 

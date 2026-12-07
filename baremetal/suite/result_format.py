@@ -58,20 +58,32 @@ def parse(raw):
     (schema, profile) = struct.unpack_from('<HH', raw, 4)
     build_id = raw[8:24].decode('ascii', 'replace')
     (cid, nsec, flags, tag, plan_crc, t0s, t0e, elapsed, first, length) = struct.unpack_from('<10I', raw, 24)
-    if schema != 1 or length + 32 != len(raw) or first != 64:
+    if schema != 1 or profile not in cf.PROFILES or length + 32 != len(raw) or first != 64:
         raise FormatError('bad schema, length or layout')
     if hashlib.sha256(raw[:length]).digest() != raw[length:]:
         raise FormatError('SHA-256 trailer mismatch')
     doc = registry.document()
-    tests = {t['number']: t for t in doc['tests']}
+    registry_matches = tag == registry.tests_tag()
+    tests = {t['number']: t for t in doc['tests']} if registry_matches else {}
+    if not 1 <= nsec <= 33:
+        raise FormatError('invalid result section count')
     inv = cf.inventory()['measurements']
     sections, off = [], first
+    entries_seen = set()
     for _ in range(nsec):
         if off + 64 > length:
             raise FormatError('section header beyond the data')
         number, verdict, entry, sflags = struct.unpack_from('<4H', raw, off)
         start_ms, end_ms, nrec, blen, ckind, cpc, cspsr, _ = struct.unpack_from('<8I', raw, off + 8)
         params = list(struct.unpack_from('<6I', raw, off + 40))
+        if verdict not in (1, 2, 3, 4, 5) or sflags & ~3 or end_ms < start_ms:
+            raise FormatError('invalid section verdict, flags or timing')
+        if number == 0:
+            if entry != 0xffff or len(sections) != nsec - 1 or not flags & 1:
+                raise FormatError('runner section outside a final export')
+        elif entry >= 32 or entry in entries_seen or (registry_matches and number not in tests):
+            raise FormatError('invalid or repeated test entry')
+        entries_seen.add(entry)
         t = tests.get(number)
         name = 'runner' if number == 0 else (t['id'] if t else f'#{number}')
         rec_off = off + 64
@@ -85,13 +97,18 @@ def parse(raw):
         blobs, b = [], rec_off + 12 * nrec
         end = b + blen
         while b < end:
+            if end - b < 16:
+                raise FormatError(f'blob header of {name} beyond its section')
             key, st, addr, n, crc = struct.unpack_from('<HHIII', raw, b)
+            next_blob = b + 16 + ((n + 3) & ~3)
+            if next_blob > end:
+                raise FormatError(f'blob {key} of {name} beyond its section')
             data = raw[b + 16:b + 16 + n]
-            if len(data) != n or (n and zlib.crc32(data) != crc):
-                raise FormatError(f'blob {key} of {name} truncated or CRC mismatch')
+            if zlib.crc32(data) != crc or any(raw[b + 16 + n:next_blob]):
+                raise FormatError(f'blob {key} of {name} CRC or padding mismatch')
             blobs.append(dict(key=key, name=key_name(name, key, inv, t), status=cf.STATUS.get(st, st),
                               address=addr, length=n, sha256=hashlib.sha256(data).hexdigest(), data=data))
-            b += 16 + ((n + 3) & ~3)
+            b = next_blob
         sec = dict(test=name, number=number, verdict=VERDICT.get(verdict, verdict),
                    entry=None if entry == 0xffff else entry + 1, flags=_flags(sflags, SECTION_FLAGS),
                    start_ms=start_ms, end_ms=end_ms, records=records, blobs=blobs)
@@ -102,12 +119,28 @@ def parse(raw):
         sec['interpretation'] = interpret(sec)
         sections.append(sec)
         off = end
-    if off != length:
-        raise FormatError('trailing bytes after the last section')
+    if off != length or bool(flags & 1) != (sections[-1]['number'] == 0):
+        raise FormatError('result length or completion flags disagree with its sections')
     return dict(format='A7S1', schema=schema, profile=cf.PROFILES.get(profile, profile), build_id=build_id,
-                capture_id=f'{cid:08x}', flags=_flags(flags, FLAGS), registry_tag=f'{tag:08x}',
-                registry_matches=tag == registry.tests_tag(), plan_crc=f'{plan_crc:08x}', t0_start=t0s,
+                capture_id=f'{cid:08x}', flags=_flags(flags, FLAGS), flags_raw=flags, registry_tag=f'{tag:08x}',
+                registry_matches=registry_matches, plan_crc=f'{plan_crc:08x}', t0_start=t0s,
                 t0_end=t0e, elapsed_ms=elapsed, sha256=hashlib.sha256(raw).hexdigest(), sections=sections)
+
+
+def verify_transport(raw, capture_id, checkpoint, manifest):
+    parsed = parse(raw)
+    expected = (parsed['capture_id'], parsed['build_id'], parsed['profile'], parsed['flags_raw'],
+                int(parsed['registry_tag'], 16))
+    observed = (f'{capture_id:08x}', manifest['build_id'], manifest['profile'], manifest['flags'],
+                manifest['inventory_tag'])
+    if expected != observed:
+        raise FormatError('suite result identity differs from the optical transport')
+    if 'complete' in parsed['flags']:
+        if checkpoint != 0xffff:
+            raise FormatError('final suite result has a non-final checkpoint')
+    elif not 0x101 <= checkpoint <= 0x120 or parsed['sections'][-1]['entry'] != checkpoint - 0x100:
+        raise FormatError('suite checkpoint does not match the last completed entry')
+    return parsed
 
 
 def key_name(test, key, inv, t):
@@ -118,6 +151,8 @@ def key_name(test, key, inv, t):
     if test == 'input-survey':
         if key >= 0x100:
             p, low = key >> 8, key & 0xff
+            if low not in (*range(5), *range(8, 13), 15):
+                return f'{key:#x}'
             button = registry.BUTTONS[p - 1] if p - 1 < len(registry.BUTTONS) else f'#{p}'
             if low == 0xf:
                 return f'{button}: samples'
@@ -153,18 +188,18 @@ def interpret(sec):
             bits = []
             for bank in range(5):
                 r = v.get((p << 8) + bank)
-                if r:
+                if r and ok((p << 8) + bank):
                     bits += [f'{"ABCDE"[bank]}{b}' for b in range(32) if r['value'] >> b & 1]
-            if (p << 8) + 0xf in v:
+            if ok((p << 8) + 0xf) and all(ok((p << 8) + bank) for bank in range(5)):
                 buttons[name] = bits[0] if len(bits) == 1 else (bits or None)
         return dict(button_map=buttons,
                     note='a single bit per button is a candidate mapping; confirm active level from the idle '
                          'baseline (1 at idle usually means active-low with a pull-up)')
     if sec['test'] == 'dram-retention':
         out = {}
-        if 0x0 in v:
+        if ok(0x0):
             out['previous_pattern_found'] = bool(v[0x0]['value'])
-            if v[0x0]['value']:
+            if v[0x0]['value'] and ok(0x2) and ok(0x3) and 0 <= v[0x3]['value'] <= v[0x2]['value']:
                 words = v[0x2]['value']
                 out['words_intact'] = words - v[0x3]['value']
                 out['words_checked'] = words

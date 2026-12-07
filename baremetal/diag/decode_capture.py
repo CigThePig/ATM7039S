@@ -40,7 +40,7 @@ def checkpoint_name(value):
         return CHECKPOINTS[value]
     if value == SUITE_FINAL:
         return 'final'
-    if value > SUITE_AFTER_TEST:
+    if SUITE_AFTER_TEST < value <= SUITE_AFTER_TEST + 32:
         return f'after-test-{value - SUITE_AFTER_TEST}'
     return f'unknown-{value}'
 
@@ -51,7 +51,7 @@ def preference(value):
         return PREFERENCE[value], 0
     if value == SUITE_FINAL:
         return 0, 0
-    if value > SUITE_AFTER_TEST:
+    if SUITE_AFTER_TEST < value <= SUITE_AFTER_TEST + 32:
         return 4, -value
     return 9, 0
 
@@ -177,6 +177,17 @@ def decode(paths, video_step=3, progress=False, frame_sink=None):
                      symbols=len(frames), duplicate_symbols=len(frames) - len(have))
         try:
             raw, rep = cf.assemble(frames)
+            if raw[:4] == b'A7S1':
+                # Import through the suite's isolated loader, also used by the card operator.
+                sys.path.insert(0, str(HERE.parent))
+                try:
+                    from card import suite_import
+                    suite_format, = suite_import('result_format')
+                    suite_format.verify_transport(raw, key[0], key[1], rep['manifest'])
+                except ValueError as e:
+                    raise cf.FormatError(str(e)) from e
+                finally:
+                    sys.path.pop(0)
             entry.update(result='verified', **rep)
             entry['build_id'] = rep['manifest']['build_id']
             verified.append((raw, entry))

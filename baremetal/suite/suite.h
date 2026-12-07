@@ -32,6 +32,7 @@ u32 suite_t0_ticks(void);     /* wrap-corrected T0 ticks since the runner starte
 void test_line(int row, const char *s, u32 colour);   /* row 0 .. TEST_ROWS-1 of the test area */
 void test_clear(void);
 void test_summary(const char *s);                      /* one line for the results page (<= 71 characters) */
+void runner_retention_followup(void);
 void runner_offer_restart(u32 seconds, const char *why); /* after the export: a window to restart instead */
 extern char tline[96];
 
@@ -39,6 +40,8 @@ extern char tline[96];
 extern u32 boot_value[M_COUNT];
 extern u8 boot_status[M_COUNT];
 extern bool cbar_ok;
+extern volatile bool pmic_capture_active;
+extern bool pmic_capture_interrupted;
 
 /* Tests (one file each). p = the plan entry's parameters, in tests.json order. */
 int test_handoff(const u32 *p);

@@ -175,7 +175,7 @@ jobs:
       - run: python -m unittest discover -s tests -p test_part3_operator.py -v
       # PR #12 part 4 recovery qualification workflow (approve-recovery / prepare-recovery; simulated card).
       - run: python -m unittest discover -s tests -p test_part4_operator.py -v
-      # Test-suite registry, plans and operator tool on Windows paths (toolchain tests skip here).
+      # Test-suite registry, plans and simulated prepare/restore run without a compiler.
       - run: python -m unittest discover -s tests -p test_baremetal_suite.py -v
       - name: Bare-metal launcher runs without administrator rights and refuses when no spare card is present
         shell: pwsh
@@ -183,6 +183,8 @@ jobs:
           $dest = Join-Path $env:RUNNER_TEMP 'ATM7039S BareMetal ü'
           Copy-Item -Recurse -Path $PWD -Destination $dest
           Set-Location $dest
+          $plans = cmd /c "ATM7039S-BareMetal.cmd plans < NUL" 2>&1 | Out-String
+          if ($LASTEXITCODE -ne 0 -or $plans -notmatch 'quick-check-readonly') { throw "suite plans did not load" }
           $out = cmd /c "ATM7039S-BareMetal.cmd check < NUL" 2>&1 | Out-String
           Write-Host $out
           if ($out -notmatch 'No spare Koriki card was found') { throw "unexpected launcher output" }

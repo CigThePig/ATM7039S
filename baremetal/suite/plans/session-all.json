@@ -1,12 +1,11 @@
 {
  "name": "session-all",
- "description": "Everything in one boot: handoff, timer rates, button survey (checkpoint), full capture, DRAM pattern (restart window offered).",
+ "description": "One boot: handoff, timer rates, button survey (checkpoint), and full capture. Run the separate dram-retention plan for the reboot trial.",
  "end": "poweroff",
  "entries": [
   {"test": "handoff"},
   {"test": "timer-rate", "params": {"seconds": 20}},
   {"test": "input-survey", "checkpoint": true},
-  {"test": "capture"},
-  {"test": "dram-retention"}
+  {"test": "capture"}
  ]
 }

@@ -30,6 +30,7 @@ Binary block (little-endian, PLAN_SLOT_SIZE bytes in the image, zero-filled when
 """
 import argparse
 import json
+import secrets
 from pathlib import Path
 import struct
 import sys
@@ -53,7 +54,7 @@ class PlanError(ValueError):
 
 
 def _key(spec, what):
-    if not isinstance(spec, str) or len(spec) < 2 or spec[0].upper() not in BANKS or not spec[1:].isdigit():
+    if not isinstance(spec, str) or len(spec) < 2 or spec[0].upper() not in BANKS or not spec[1:].isascii() or not spec[1:].isdigit() or len(spec) > 3:
         raise PlanError(f'menu {what} key must look like "C5" (GPIO bank A-E and bit 0-31), not {spec!r}')
     bit = int(spec[1:])
     if bit > 31:
@@ -62,20 +63,19 @@ def _key(spec, what):
 
 
 def _ascii(text, size, what):
-    raw = (text or '').encode('ascii', 'strict') if all(32 <= ord(c) < 127 for c in (text or '')) else None
-    if raw is None or len(raw) >= size:
+    if not isinstance(text, str) or not 0 < len(text) < size or not all(32 <= ord(c) < 127 for c in text):
         raise PlanError(f'{what} must be printable ASCII of at most {size - 1} characters')
-    return raw.ljust(size, b'\0')
+    return text.encode('ascii').ljust(size, b'\0')
 
 
 def _param_value(test, p, value):
     kind = p.get('kind')
     if kind in ('section-mask', 'button-mask') and isinstance(value, list):
         choices = p['choices']
-        unknown = [v for v in value if v not in choices]
+        unknown = [v for v in value if not isinstance(v, str) or v not in choices]
         if unknown:
             raise PlanError(f'{test["id"]}.{p["name"]}: unknown {unknown}; choose from {sorted(choices)}')
-        value = sum(1 << choices[v] for v in value)
+        value = sum(1 << choices[v] for v in set(value))
     if not isinstance(value, int) or isinstance(value, bool):
         raise PlanError(f'{test["id"]}.{p["name"]} must be an integer' + (' or a list of names' if kind else ''))
     if kind in ('section-mask', 'button-mask'):
@@ -96,7 +96,7 @@ def normalize(plan, profile='full'):
         raise PlanError(f'unknown plan fields {sorted(unknown)}')
     reg = registry.by_id()
     end = plan.get('end', 'poweroff' if profile == 'full' else 'halt')
-    if end not in END:
+    if not isinstance(end, str) or end not in END:
         raise PlanError(f'end must be one of {sorted(END)}')
     if end == 'poweroff' and profile != 'full':
         raise PlanError('end "poweroff" needs the full profile (the readonly image has no I2C code)')
@@ -107,13 +107,18 @@ def normalize(plan, profile='full'):
     for e in entries:
         if isinstance(e, str):
             e = dict(test=e)
-        if not isinstance(e, dict) or e.get('test') not in reg:
+        if not isinstance(e, dict) or not isinstance(e.get('test'), str) or e['test'] not in reg:
             raise PlanError(f'unknown test in {e!r}; known: {sorted(reg)}')
         extra = set(e) - {'test', 'params', 'checkpoint'}
         if extra:
             raise PlanError(f'unknown entry fields {sorted(extra)}')
         t = reg[e['test']]
-        given = dict(e.get('params') or {})
+        given = e.get('params', {})
+        if not isinstance(given, dict):
+            raise PlanError(f'{t["id"]}.params must be an object')
+        checkpoint = e.get('checkpoint', False)
+        if not isinstance(checkpoint, bool):
+            raise PlanError(f'{t["id"]}.checkpoint must be true or false')
         names = {p['name'] for p in t['params']}
         if set(given) - names:
             raise PlanError(f'{t["id"]} has no parameter(s) {sorted(set(given) - names)}; it takes {sorted(names)}')
@@ -126,7 +131,7 @@ def normalize(plan, profile='full'):
             if not params['sections']:
                 raise PlanError('capture: only "pmic" selected, which the readonly profile cannot read')
         out_entries.append(dict(test=t['id'], number=t['number'], params=params,
-                                checkpoint=bool(e.get('checkpoint', False))))
+                                checkpoint=checkpoint))
     menu = plan.get('menu')
     if menu is not None:
         if not isinstance(menu, dict) or set(menu) - {'next', 'select', 'active', 'idle_timeout_s', 'next_label',
@@ -147,12 +152,28 @@ def normalize(plan, profile='full'):
                     select_label=menu.get('select_label', f'{BANKS[sb]}{sbit}'))
         _ascii(menu['next_label'], 8, 'next_label')
         _ascii(menu['select_label'], 8, 'select_label')
+    if any(e['test'] == 'dram-retention' for e in out_entries) and (profile != 'full' or
+            len(out_entries) != 1 or menu is not None):
+        raise PlanError('dram-retention requires a dedicated automatic full-profile plan')
     name = plan.get('name', 'unnamed')
     _ascii(name, 24, 'name')
     if not isinstance(plan.get('checkpoint_each', False), bool):
         raise PlanError('checkpoint_each must be true or false')
-    return dict(name=name, description=plan.get('description', ''), end=end,
+    description = plan.get('description', '')
+    if not isinstance(description, str) or not all(c.isprintable() for c in description):
+        raise PlanError('description must be a single line of printable text')
+    return dict(name=name, description=description, end=end,
                 checkpoint_each=plan.get('checkpoint_each', False), menu=menu, entries=out_entries)
+
+
+def with_preparation_trial(plan, profile):
+    """Give each installed retention trial a fresh identifier shared by its two boots."""
+    n = normalize(plan, profile)
+    if n['entries'][0]['test'] != 'dram-retention':
+        return plan
+    n['entries'][0]['params']['trial'] = secrets.randbelow(0xffffffff) + 1
+    entries = [{k: v for k, v in e.items() if k != 'number'} for e in n['entries']]
+    return dict(n, entries=entries)
 
 
 def encode(plan, profile='full'):
@@ -165,8 +186,8 @@ def encode(plan, profile='full'):
     head = struct.pack('<4sHHIBBBBBBHI', b'A7PL', VERSION, len(n['entries']), flags, END[n['end']], nb, nbit, sb, sbit,
                        1 if m.get('active', 'low') == 'low' else 0, m.get('idle_timeout_s', 0),
                        registry.tests_tag())
-    head += _ascii(n['name'], 24, 'name') + _ascii(m.get('next_label', ''), 8, 'label') + \
-        _ascii(m.get('select_label', ''), 8, 'label')
+    head += _ascii(n['name'], 24, 'name')
+    head += _ascii(m['next_label'], 8, 'label') + _ascii(m['select_label'], 8, 'label') if m else bytes(16)
     assert len(head) == 64
     body = b''
     for e in n['entries']:
@@ -181,34 +202,44 @@ def encode(plan, profile='full'):
     return blob.ljust(PLAN_SLOT_SIZE, b'\0')
 
 
-def decode(blob):
-    """Binary block -> dict (for logs and tests). An all-zero slot is the built-in default plan."""
+def decode(blob, profile='full'):
+    """Decode and validate the exact on-card representation for this profile."""
+    if len(blob) != PLAN_SLOT_SIZE:
+        raise PlanError('incorrect plan slot length')
     if not any(blob):
         return dict(empty=True)
-    if blob[:4] != b'A7PL':
-        raise PlanError('no A7PL magic')
-    (magic, version, count, flags, end, nb, nbit, sb, sbit, low, idle, tag) = struct.unpack_from('<4sHHIBBBBBBHI',
-                                                                                                blob, 0)
-    if version != VERSION or not 1 <= count <= MAX_ENTRIES:
-        raise PlanError('bad version or entry count')
+    magic, version, count, flags, end, nb, nbit, sb, sbit, low, idle, tag = struct.unpack_from(
+        '<4sHHIBBBBBBHI', blob)
+    if magic != b'A7PL' or version != VERSION or not 1 <= count <= MAX_ENTRIES:
+        raise PlanError('bad magic, version or entry count')
     length = 64 + 32 * count
-    if struct.unpack_from('<I', blob, length)[0] != zlib.crc32(blob[:length]):
+    crc, = struct.unpack_from('<I', blob, length)
+    if crc != zlib.crc32(blob[:length]):
         raise PlanError('plan CRC-32 mismatch')
+    if tag != registry.tests_tag():
+        raise PlanError('unrecognized test registry')
     nums = {t['number']: t for t in registry.document()['tests']}
     entries = []
     for i in range(count):
         num, fl, *params = struct.unpack_from('<HH6II', blob, 64 + 32 * i)
-        t = nums.get(num)
-        entries.append(dict(test=t['id'] if t else f'#{num}', number=num, checkpoint=bool(fl & 1),
-                            params={p['name']: params[k] for k, p in enumerate(t['params'])} if t else params[:6]))
-    menu = None
-    if flags & FLAG_MENU:
-        menu = dict(next=f'{BANKS[nb]}{nbit}', select=f'{BANKS[sb]}{sbit}', active='low' if low else 'high',
-                    idle_timeout_s=idle, next_label=blob[48:56].rstrip(b'\0').decode(),
-                    select_label=blob[56:64].rstrip(b'\0').decode())
-    return dict(empty=False, name=blob[24:48].rstrip(b'\0').decode(), end={v: k for k, v in END.items()}.get(end),
-                checkpoint_each=bool(flags & FLAG_CHECKPOINT_EACH), menu=menu, registry_tag=tag,
-                registry_tag_matches=tag == registry.tests_tag(), entries=entries)
+        if num not in nums:
+            raise PlanError(f'unknown test number {num}')
+        t = nums[num]
+        entries.append(dict(test=t['id'], checkpoint=bool(fl & 1),
+                            params={p['name']: params[k] for k, p in enumerate(t['params'])}))
+    try:
+        menu = None
+        if flags & FLAG_MENU:
+            menu = dict(next=f'{BANKS[nb]}{nbit}', select=f'{BANKS[sb]}{sbit}', active='low' if low else 'high',
+                        idle_timeout_s=idle, next_label=blob[48:56].rstrip(b'\0').decode('ascii'),
+                        select_label=blob[56:64].rstrip(b'\0').decode('ascii'))
+        plan = dict(name=blob[24:48].rstrip(b'\0').decode('ascii'), end={v: k for k, v in END.items()}.get(end),
+                    checkpoint_each=bool(flags & FLAG_CHECKPOINT_EACH), menu=menu, entries=entries)
+    except (IndexError, UnicodeDecodeError) as e:
+        raise PlanError('invalid key bank or text field') from e
+    if encode(plan, profile) != blob:
+        raise PlanError('invalid reserved fields, padding, flags or profile-specific parameters')
+    return dict(normalize(plan, profile), empty=False, registry_tag=tag, registry_tag_matches=True, crc32=crc)
 
 
 def load(name_or_path):
@@ -219,7 +250,7 @@ def load(name_or_path):
         raise PlanError(f'plan {name_or_path} not found (committed plans: {", ".join(committed())})')
     try:
         return json.loads(p.read_text(encoding='utf-8')), p
-    except json.JSONDecodeError as e:
+    except (OSError, UnicodeError, ValueError) as e:
         raise PlanError(f'{p}: not valid JSON ({e})') from e
 
 

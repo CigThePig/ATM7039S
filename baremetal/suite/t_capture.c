@@ -18,7 +18,11 @@ int test_capture(const u32 *p)
         fmt_dec(q, n);
         test_line(0, tline, C_YELLOW);
         if (section == SEC_PMIC) {
-            pmic_capture();
+            if (!pmic_capture_interrupted) {
+                pmic_capture_active = true;
+                pmic_capture();
+                pmic_capture_active = false;
+            }
             continue;
         }
         for (int i = 0; i < M_COUNT; i++) {
@@ -71,5 +75,5 @@ int test_capture(const u32 *p)
     fmt_dec(q, skip);
     test_summary(tline);
     delay_ms(2000);
-    return fault ? TR_INCONCLUSIVE : TR_PASS;
+    return fault || ((mask >> SEC_PMIC & 1u) && !pmic_identity_ok) || (!ok && !pmic_identity_ok) ? TR_INCONCLUSIVE : TR_PASS;
 }

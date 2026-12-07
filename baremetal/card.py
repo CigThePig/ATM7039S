@@ -270,6 +270,14 @@ def confirm(found, ask=input, action="use this card"):
         raise Stop('Cancelled: the card was not confirmed. Nothing was changed.')
 
 
+def recheck_card(found, inventory=None):
+    current = identify(inventory)
+    keys = ('id', 'number', 'path', 'size', 'signature', 'media_id')
+    if (current['boot_mount'] != found['boot_mount'] or
+            any(current['card'].get(k) != found['card'].get(k) for k in keys)):
+        raise Stop('The confirmed card or drive changed. Start again with only the spare card inserted.')
+
+
 def check_boot_files(boot, expect_uimage):
     """Targeted checks of the few files U-Boot reads. ``expect_uimage``: 'original', 'diagnostic' or 'either'."""
     cat = catalogue()
@@ -346,18 +354,27 @@ def load_image(path=None, payload='fb-diag'):
     """The diagnostic image, from --image, the build directory or a downloaded CI artifact zip; verified."""
     ident = payload_identity(payload)
     fname, zname = ident['file'], ident['zip']
-    build_dir = HERE / 'out' if payload == 'fb-diag' else HERE / 'diag' / 'out'
+    build_dir = HERE / 'out'
+    if payload.startswith('suite-'):
+        build_dir = SUITE_DIR / 'out'
+    elif payload.startswith('diag2-'):
+        build_dir = HERE / 'diag' / 'out'
     candidates = [Path(path)] if path else [build_dir / fname, ROOT / fname, ROOT / zname,
                                              Path.home() / 'Downloads' / fname, Path.home() / 'Downloads' / zname]
     for c in candidates:
         if not c.is_file():
             continue
         if c.suffix.lower() == '.zip':
-            with zipfile.ZipFile(c) as z:
-                names = [n for n in z.namelist() if n.rsplit('/', 1)[-1] == fname]
-                if len(names) != 1:
-                    continue
-                data = z.read(names[0])
+            try:
+                with zipfile.ZipFile(c) as z:
+                    names = [n for n in z.infolist() if n.filename.rsplit('/', 1)[-1] == fname]
+                    if len(names) != 1 or names[0].file_size != ident['size']:
+                        raise Stop(f'{c} does not contain one expected {fname} of the reviewed size.')
+                    data = z.read(names[0])
+            except Stop:
+                raise
+            except (OSError, zipfile.BadZipFile, RuntimeError) as e:
+                raise Stop(f'Could not read the diagnostic package {c}: {e}') from e
         else:
             data = c.read_bytes()
         if hashlib.sha256(data).hexdigest() != ident['sha256'] or len(data) != ident['size']:
@@ -397,7 +414,7 @@ def replace_file_verified(boot, name, data, expect_sha):
 
 def write_log(kind, record):
     DATA.mkdir(parents=True, exist_ok=True)
-    stamp = datetime.datetime.now().strftime('%Y%m%d-%H%M%S')
+    stamp = datetime.datetime.now().strftime('%Y%m%d-%H%M%S-%f')
     path = DATA / f'{kind}-{stamp}.json'
     text = json.dumps(record, indent=1, sort_keys=True, default=str) + '\n'
     path.write_bytes(text.encode('utf-8'))
@@ -421,7 +438,8 @@ def compose_suite(data, payload, plan_arg):
     suite_image, suite_plan = suite_modules()
     profile = payload.split('-', 1)[1]
     try:
-        plan_json, plan_path = suite_plan.load(plan_arg or DEFAULT_PLAN)
+        plan_json, plan_path = suite_plan.load(plan_arg or ('quick-check-readonly' if profile == 'readonly' else DEFAULT_PLAN))
+        plan_json = suite_plan.with_preparation_trial(plan_json, profile)
         image, normalized = suite_image.compose(data, plan_json, profile)
     except (suite_plan.PlanError, suite_image.ImageError) as e:
         raise Stop(f'The test plan cannot be used: {e}. Nothing was written.') from e
@@ -448,7 +466,10 @@ def prepare(args, ask=input, inventory=None, raw=None):
     if args.skip_raw_check:
         raw_rows = [dict(file='raw boot region', status='SKIPPED', detail='--skip-raw-check given by the operator')]
     else:
-        raw_rows = check_raw(raw if raw is not None else raw_head(found))
+        try:
+            raw_rows = check_raw(raw if raw is not None else raw_head(found))
+        except OSError as e:
+            raise Stop(f'The read-only boot-region check could not run: {e}. Nothing was written.') from e
     record = base_record('prepare', found)
     record.update(payload=payload, diagnostic_image_sha256=ident['sha256'])
     if plan_record:
@@ -486,6 +507,9 @@ def prepare(args, ask=input, inventory=None, raw=None):
             raise Stop('the backup copy of the original uImage did not verify; nothing was written to the card')
         os.replace(tmp, backup)
     record['backup'] = dict(path=str(backup), sha256=sha256_file(backup))
+    recheck_card(found, inventory)
+    if check_boot_files(boot, 'either') != files:
+        raise Stop('The boot files changed during preparation. Nothing was written to the card.')
     final = replace_verified(boot, data, ident['sha256'])
     record.update(card_uimage_after=final, result='prepared: /uImage replaced by the diagnostic image')
     if final == before.get('sha256'):
@@ -879,6 +903,7 @@ def restore(args, ask=input, inventory=None, raw=None):
     state = next(r for r in files if r['file'] == 'uImage').get('state')
     if state == 'unknown':
         record['note'] = 'uImage was neither the original nor the diagnostic image before the restore'
+    recheck_card(found, inventory)
     if state != 'original':
         final = replace_verified(boot, source.read_bytes(), want)
         record['card_uimage_after'] = final
@@ -956,7 +981,7 @@ def collect(args, ask=input):
     if not media.is_dir():
         raise Stop(f'Put the photos and videos of the handheld screen in {media} (create the folder), then run '
                    'option 4 again.')
-    stamp = datetime.datetime.now().strftime('%Y%m%d-%H%M%S')
+    stamp = datetime.datetime.now().strftime('%Y%m%d-%H%M%S-%f')
     work = DATA / f'results-{stamp}'
     # Do not reuse an earlier evidence workspace, even with a timestamp collision.
     work.mkdir(parents=True, exist_ok=False)
@@ -964,6 +989,7 @@ def collect(args, ask=input):
                   time=datetime.datetime.now().astimezone().isoformat(timespec='seconds'))
     if request is not None:
         report.update(profile=request['profile'], experiment=request['experiment'], package_build=request['package_build'])
+    verified = []
     if dev:
         best, dec = None, {'status': 'NOT APPLICABLE', 'reason': f'{profile} has no QR export'}
     else:
@@ -983,6 +1009,8 @@ def collect(args, ask=input):
             verified = dec.pop('_verified', [])
             if request is not None:
                 best = decode_capture.select_l0(verified, request)
+            elif getattr(args, 'suite_results', False) is True:
+                best = next((row for row in verified if row[0][:4] == b'A7S1'), None)
         except ImportError as e:
             raise Stop(f'The decoder needs OpenCV and zxing-cpp ({e}). Start the tool with ATM7039S-BareMetal.cmd, '
                        'which installs them into a private folder, or: pip install -r requirements-baremetal-host.txt')
@@ -991,14 +1019,13 @@ def collect(args, ask=input):
     suite_result = bool(best) and best[0][:4] == b'A7S1'
     if suite_result:
         suite_decode, = suite_import('decode')
-        raw, entry = best
-        parsed = suite_decode.write_outputs(raw, work / 'decoded')
-        report['suite'] = dict(sha256=parsed['sha256'], capture_id=parsed['capture_id'], build_id=parsed['build_id'],
-                               profile=parsed['profile'], flags=parsed['flags'], checkpoint=entry['checkpoint'],
-                               tests=[dict(entry=x['entry'], test=x['test'], verdict=x['verdict'])
-                                      for x in parsed['sections']])
-        print(f"Test-suite results recovered and verified: id {parsed['capture_id']}, {entry['checkpoint']}.")
-        print(suite_decode.rf.summary(parsed))
+        results = suite_decode.write_verified(verified, work / 'decoded')
+        report['suite'] = [dict(sha256=p['sha256'], capture_id=p['capture_id'], build_id=p['build_id'],
+                                profile=p['profile'], plan_crc=p['plan_crc'], flags=p['flags'],
+                                checkpoint=entry['checkpoint'],
+                                tests=[dict(entry=x['entry'], test=x['test'], verdict=x['verdict'])
+                                       for x in p['sections']]) for entry, p in results]
+        print(f'Test-suite results recovered and verified: {len(results)} captures.')
     elif best and best[1]['checkpoint'] == 'l0-shutdown':
         raw, entry = best
         summary = decode_capture.write_part3(raw, work / 'decoded')
@@ -1053,14 +1080,39 @@ def collect(args, ask=input):
     preparations = sorted(DATA.glob('prepare-*.json'))
     restorations = sorted(DATA.glob('restore-*.json'))
     logs = preparations[-1:] + restorations[-1:]
-    if request is not None:
-        # An unrelated later run must not be packaged as evidence for the requested session.
-        def read_record(path):
-            try:
-                return json.loads(path.read_text(encoding='utf-8'))
-            except (OSError, ValueError):
-                return {}
+    def read_record(path):
+        try:
+            return json.loads(path.read_text(encoding='utf-8'))
+        except (OSError, ValueError):
+            return {}
 
+    if suite_result:
+        logs = []
+        suite_image, _ = suite_modules()
+        identities = suite_image.identities()
+        prepared = [(f, read_record(f)) for f in preparations]
+        for capture in report['suite']:
+            profile = capture['profile']
+            ident = identities.get(profile, {})
+            matches = [(i, f, r) for i, (f, r) in enumerate(prepared)
+                       if r.get('payload') == f'suite-{profile}' and ident.get('build_id') == capture['build_id']
+                       and r.get('reviewed_image_sha256') == ident.get('image', {}).get('sha256')
+                       and (r.get('plan') or {}).get('crc32') == capture['plan_crc']
+                       and str(r.get('result', '')).startswith('prepared:')]
+            capture['matching_installation_logs'] = len(matches)
+            if len(matches) == 1:
+                i, path, installation = matches[0]
+                logs.append(path)
+                next_prepare = next((f for f, r in prepared[i + 1:]
+                                     if str(r.get('result', '')).startswith('prepared:')), None)
+                following = next((f for f in restorations if f.name[8:] >= path.name[8:]
+                                  and (next_prepare is None or f.name[8:] < next_prepare.name[8:])
+                                  and read_record(f).get('card') == installation.get('card')), None)
+                if following:
+                    logs.append(following)
+        logs = sorted(set(logs))
+    elif request is not None:
+        # An unrelated later run must not be packaged as evidence for the requested session.
         preparation = None
         installation = {}
         next_prepare = None
@@ -1105,17 +1157,24 @@ def collect(args, ask=input):
     return zpath
 
 
-def list_plans(out=print):
+def list_plans(out=print, profile=None):
     _, suite_plan = suite_modules()
-    names = suite_plan.committed()
-    for i, name in enumerate(names, 1):
+    names = []
+    for name in suite_plan.committed():
         plan_json, _ = suite_plan.load(name)
-        out(f'{i}) ' + suite_plan.describe(suite_plan.normalize(plan_json)) + '\n')
+        try:
+            normalized = suite_plan.normalize(plan_json, profile or 'full')
+        except suite_plan.PlanError:
+            if profile:
+                continue
+            raise
+        names.append(name)
+        out(f'{len(names)}) ' + suite_plan.describe(normalized) + '\n')
     return names
 
 
-def choose_plan(ask=input, out=print):
-    names = list_plans(out)
+def choose_plan(ask=input, out=print, profile='full'):
+    names = list_plans(out, profile)
     answer = ask(f'Choose a plan 1-{len(names)}, or type the path of a plan JSON file: ').strip().strip('"')
     if answer.isdigit() and 1 <= int(answer) <= len(names):
         return names[int(answer) - 1]
@@ -1144,6 +1203,7 @@ def main(argv=None):
     p.add_argument('command', nargs='?', choices=('prepare', 'restore', 'check', 'collect', 'prepare-part3',
                                                   'approve-recovery', 'prepare-recovery', 'approve-l0', 'suite',
                                                   'plans'))
+    p.add_argument('--suite-results', action='store_true', help='collect: select suite results in mixed media')
     p.add_argument('--part7', action='store_true', help='prepare-part3, approve-l0 or collect: select the exact Part 7 L0 request')
     p.add_argument('--profile', choices=PART3_PROFILES, help='prepare-part3 profile, or bounded-session profile for collect')
     p.add_argument('--package', help='prepare-part3/approve-l0/approve-recovery/prepare-recovery: the artifact zip or build directory')
@@ -1168,13 +1228,16 @@ def main(argv=None):
     command = a.command or menu()
     if a.part7 and command not in ('prepare-part3', 'approve-l0', 'collect'):
         p.error('--part7 is available with prepare-part3, approve-l0 or collect')
+    if a.suite_results and (command != 'collect' or a.profile or a.part7):
+        p.error('--suite-results is available with collect and without a bounded-session profile')
     if command == 'collect' and a.profile is not None and (a.profile not in PART3_SESSION_PROFILES or a.part7):
         p.error('select a bounded-session --profile or --part7 for collection')
     try:
         if command == 'prepare':
             prepare(a)
         elif command == 'restore':
-            restore(a)
+            if restore(a)['result'] != 'restored':
+                return 1
         elif command == 'check':
             check(a)
         elif command == 'collect':
@@ -1192,11 +1255,14 @@ def main(argv=None):
         elif command == 'suite':
             a.payload = a.payload if a.payload.startswith('suite-') else 'suite-full'
             if not a.plan:
-                a.plan = choose_plan()
+                a.plan = choose_plan(profile=a.payload.split('-', 1)[1])
             prepare(a)
         else:
             print('Nothing chosen.')
             return 2
+    except EOFError:
+        print('\nSTOPPED: no confirmation was entered.')
+        return 1
     except Stop as e:
         print('\nSTOPPED: ' + str(e))
         return 1
