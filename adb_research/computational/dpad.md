@@ -33,7 +33,7 @@ The optional Lean example proves that OR enables the selected bits, AND with the
 
 ## Decision
 
-Carry the corrected wait into the opt-in input profile and keep the real ARM evdev check. Preserve the focused linked GPIO, DT and Kconfig checks. Inherited mux and bias, physical DAT behavior, the visible handheld display, and recovery from the actual input completion screen remain open. One owner trial can observe directions, hold, diagonal, completion, recovery and restoration. These findings add no ADB measurements. [Current implementation and trial](https://github.com/CigThePig/ATM7039S/blob/modern-linux-bringup/linux/part3/input/README.md) · [PR #12](https://github.com/CigThePig/ATM7039S/pull/12)
+Carry the corrected wait into the opt-in input profile and keep the real ARM evdev check. Preserve the focused linked GPIO, DT and Kconfig checks. Inherited mux and bias, physical DAT behavior, the visible handheld display, and recovery from the actual input completion screen remain open. One owner trial can observe directions, hold, diagonal, completion, recovery and restoration. These findings add no ADB measurements. [Current implementation and trial](../../linux/part3/input/README.md) · [PR #12](https://github.com/CigThePig/ATM7039S/pull/12)
 
 The pilot used project revision `9fb9120a49ef49ae66b31bec92679764e8c99cf6` and Linux v6.12 `adc218676eef25575469234709c2d87185ca223a`. The original and corrected pilot packages were offline only. [Selected evidence checksums](evidence/SHA256SUMS) · [Source handoff checksums](evidence/handoff-archives.sha256)
 
