@@ -1,6 +1,6 @@
 # L0-INPUT on the original RG35XX
 
-Start with the [owner trial and exact artifact status](../../../baremetal/recovery/L0-INPUT-PHYSICAL-TEST-GUIDE.md). The [PR #13 D-pad demonstration](https://github.com/CigThePig/ATM7039S/blob/adb-research-toolkit/adb_research/computational/dpad.md) contains the release-derived key map, before/after logs and the reason for the ARM wait correction.
+Start with the [owner trial and exact artifact status](../../../baremetal/recovery/L0-INPUT-PHYSICAL-TEST-GUIDE.md). The [PR #13 D-pad demonstration](../../../adb_research/computational/dpad.md) contains the release-derived key map, before/after logs and the reason for the ARM wait correction.
 
 For the follow-on, see the [graphical verification](graphical-verification.md) and [short graphical owner guide](../../../baremetal/recovery/L0-INPUT-GFX-PHYSICAL-TEST-GUIDE.md).
 

@@ -27,7 +27,7 @@ Generic vexpress-a9 emulation reached the idle completion screen with three adva
 
 ## L0-INPUT opt-in D-pad trial
 
-The [L0-INPUT profile](part3/input/README.md) uses the inherited framebuffer console for a bounded four-direction diagnostic and the L0-DEV POWER exit convention. Start with the [owner trial and artifact status](../baremetal/recovery/L0-INPUT-PHYSICAL-TEST-GUIDE.md). The [PR #13 D-pad demonstration](https://github.com/CigThePig/ATM7039S/blob/adb-research-toolkit/adb_research/computational/dpad.md) records where the mapping came from and why the initial userspace wait failed.
+The [L0-INPUT profile](part3/input/README.md) uses the inherited framebuffer console for a bounded four-direction diagnostic and the L0-DEV POWER exit convention. Start with the [owner trial and artifact status](../baremetal/recovery/L0-INPUT-PHYSICAL-TEST-GUIDE.md). The [PR #13 D-pad demonstration](../adb_research/computational/dpad.md) records where the mapping came from and why the initial userspace wait failed.
 
 ## L0-BENCH: several questions per boot
 
