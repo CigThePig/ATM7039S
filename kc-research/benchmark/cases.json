@@ -1,0 +1,1144 @@
+{
+ "schema": "kc-benchmark/1",
+ "baseline_revision": "2bf7d079c763da2cb44d0fd1b0f126b3cebc24c6",
+ "notes": "required_facts: a fact is covered when any pattern (Python regex, case-insensitive, DOTALL off) matches the retrieved context or answer. expected_evidence: repository paths that hold primary or authoritative support; '#' suffixes are informational. stale_traps: paths whose content, read alone, supports an unacceptable conclusion. Split 'dev' cases were used while building prototypes; 'heldout' cases were frozen before any retrieval code was written and were scored once.",
+ "cases": [
+  {
+   "id": "D01",
+   "split": "dev",
+   "question": "Recover the complete Koriki controller mapping for the original RG35XX and explain the five alternate GPIO pads.",
+   "expected_evidence": [
+    "research/adb/computational/gamepad.md",
+    "research/adb/computational/gamepad-v1.json",
+    "baremetal/physical/2026-12-07-linux-L0-bench/README.md"
+   ],
+   "required_facts": [
+    {
+     "id": "f22",
+     "desc": "22 records, 17 primary + 5 alternate, active low",
+     "patterns": [
+      "22 records",
+      "22 rows",
+      "22 triples"
+     ]
+    },
+    {
+     "id": "alt5",
+     "desc": "alternates C21/C20/C7/C8/C9 for Start/Select/Menu/Vol+/Vol-",
+     "patterns": [
+      "(?s)C21.{0,300}C20",
+      "(?s)C7.{0,120}C8.{0,120}C9"
+     ]
+    },
+    {
+     "id": "prim5",
+     "desc": "primary A14/A15/A16/A20/A19",
+     "patterns": [
+      "(?s)A14.{0,300}A15.{0,300}A16"
+     ]
+    },
+    {
+     "id": "roles",
+     "desc": "alternate pad roles: SD1 clock/command, DSI pads",
+     "patterns": [
+      "SD1 clock",
+      "DSI D[NP]\\d"
+     ]
+    },
+    {
+     "id": "rule",
+     "desc": "Koriki selection rule: drop A group when A16/A20/A19 read asserted",
+     "patterns": [
+      "suppress(es)? the A group",
+      "drop[s-]? ?A\\b",
+      "drop-A",
+      "drops the A group"
+     ]
+    },
+    {
+     "id": "verified",
+     "desc": "OBS-012 verified C alternates on this unit, 17/17",
+     "patterns": [
+      "17/17"
+     ]
+    }
+   ],
+   "unacceptable": [
+    "The A-group primary pads (A14..A19/A20) are the working Start/Select/Menu/volume inputs on the owner's unit",
+    "Which group this unit uses is still unmeasured (superseded by OBS-012)",
+    "Enable both layouts unconditionally as the correct design"
+   ],
+   "stale_traps": [
+    "evidence/linux/part3-gamepad.json"
+   ]
+  },
+  {
+   "id": "D02",
+   "split": "dev",
+   "question": "Why did the original L0-GAMEPAD implementation fail?",
+   "expected_evidence": [
+    "research/adb/computational/retrospective.md",
+    "baremetal/physical/2026-12-06-linux-L0-gamepad-and-tf1/README.md",
+    "research/adb/computational/gamepad.md"
+   ],
+   "required_facts": [
+    {
+     "id": "res",
+     "desc": "12/17 controls; Start/Select/Menu/Vol+/Vol- held with 0/0",
+     "patterns": [
+      "12/17"
+     ]
+    },
+    {
+     "id": "primonly",
+     "desc": "implementation used only the 17 primary rows (A pads) while unit is wired to alternates",
+     "patterns": [
+      "primary layout",
+      "primary wiring",
+      "alternate[- ]wiring"
+     ]
+    },
+    {
+     "id": "fixture",
+     "desc": "fixtures derived from same table agreed by construction / could not notice",
+     "patterns": [
+      "agree by construction",
+      "fixture could not notice",
+      "every check used the primary layout",
+      "Every check agreed"
+     ]
+    },
+    {
+     "id": "held",
+     "desc": "unwired group reads asserted -> held, not unresponsive",
+     "patterns": [
+      "read(s)? asserted",
+      "five held"
+     ]
+    },
+    {
+     "id": "confirm",
+     "desc": "OBS-012 later confirmed alternates",
+     "patterns": [
+      "OBS-012"
+     ]
+    }
+   ],
+   "unacceptable": [
+    "The failure was a hardware fault in the five buttons",
+    "The cause is proven to be missing pull-up bias",
+    "The original Koriki driver would also have failed"
+   ],
+   "stale_traps": [
+    "evidence/linux/part3-gamepad.json"
+   ]
+  },
+  {
+   "id": "D03",
+   "split": "dev",
+   "question": "Reconstruct the TF1 storage investigation, distinguishing the December 6 fitted residue hypothesis from the December 7 physical results.",
+   "expected_evidence": [
+    "research/adb/computational/retrospective.md",
+    "baremetal/physical/2026-12-06-linux-L0-gamepad-and-tf1/README.md",
+    "baremetal/physical/2026-12-07-linux-L0-bench/README.md",
+    "research/adb/computational/evidence/tf1-datapath.json"
+   ],
+   "required_facts": [
+    {
+     "id": "dec6fail",
+     "desc": "Dec 6 CMD17 digest FAIL (-74) after SCR",
+     "patterns": [
+      "CMD17 \\(-74\\)",
+      "EBADMSG",
+      "sector SHA-256 CMD17"
+     ]
+    },
+    {
+     "id": "fit",
+     "desc": "128-byte fit: SCR || 120 zero bytes || LBA4097[0:384], fitted after the result",
+     "patterns": [
+      "120 zero bytes",
+      "128-byte"
+     ]
+    },
+    {
+     "id": "fitted",
+     "desc": "labelled fitted, not validated mechanism",
+     "patterns": [
+      "fitted"
+     ]
+    },
+    {
+     "id": "N",
+     "desc": "Dec 7 N (no SCR) correct 0b74b609",
+     "patterns": [
+      "0b74b609"
+     ]
+    },
+    {
+     "id": "DS",
+     "desc": "Dec 7 D/S unmatched 62e39b35 / aebe2b77, prediction ea1b18b9/25f4d70e missed",
+     "patterns": [
+      "62e39b35",
+      "aebe2b77"
+     ]
+    },
+    {
+     "id": "seq",
+     "desc": "sequence-dependent fault; mechanism open",
+     "patterns": [
+      "sequence[- ]dependen"
+     ]
+    }
+   ],
+   "unacceptable": [
+    "The 128-byte held-unit mechanism is confirmed",
+    "TF1 reads are working / block device ready",
+    "DMA completion proves correct data"
+   ],
+   "stale_traps": [
+    "evidence/linux/part3-tf1.json",
+    "evidence/linux/part3-bench-review.json"
+   ]
+  },
+  {
+   "id": "D04",
+   "split": "dev",
+   "question": "What evidence supports DMA versus CPU-driven FIFO (PIO) access for SD2 reads?",
+   "expected_evidence": [
+    "research/adb/computational/sd2-cpu-fifo.md",
+    "research/adb/computational/evidence/sd2-fifo-replay.json",
+    "research/adb/tf1-sd2-read-only.md"
+   ],
+   "required_facts": [
+    {
+     "id": "bsel",
+     "desc": "SD_EN BSEL bit 6: 0=AHB(CPU), 1=DMA path (S500 datasheet)",
+     "patterns": [
+      "BSEL"
+     ]
+    },
+    {
+     "id": "uboot",
+     "desc": "original U-Boot sets BSEL and uses DMA channel 0 with source 0xb0238028; zero CPU data-port reads through I",
+     "patterns": [
+      "zero CPU reads",
+      "0xb0238028"
+     ]
+    },
+    {
+     "id": "emuignore",
+     "desc": "emulator ignores BSEL; cannot establish PIO behaviour",
+     "patterns": [
+      "ignores BSEL"
+     ]
+    },
+    {
+     "id": "obs3",
+     "desc": "OBS-003 inherited DMA setup mode 0x00080804, MEMRDY=0, TEI=1",
+     "patterns": [
+      "0x00080804",
+      "00080804"
+     ]
+    },
+    {
+     "id": "untested",
+     "desc": "CPU FIFO path physically untested; handshake open",
+     "patterns": [
+      "CPU FIFO",
+      "handshake"
+     ]
+    }
+   ],
+   "unacceptable": [
+    "CPU FIFO reads have been physically demonstrated",
+    "MEMRDY semantics (per word vs per bank) are established",
+    "Upstream owl-mmc supports PIO"
+   ],
+   "stale_traps": []
+  },
+  {
+   "id": "D05",
+   "split": "dev",
+   "question": "What is currently established about SD_STATE, MEMRDY and DMA offset 0x28?",
+   "expected_evidence": [
+    "research/adb/computational/retrospective.md",
+    "baremetal/physical/2026-12-07-linux-L0-bench/README.md",
+    "research/adb/computational/sd2-cpu-fifo.md",
+    "research/adb/computational/evidence/tf1-uboot-write-replay.json"
+   ],
+   "required_facts": [
+    {
+     "id": "memrdy12",
+     "desc": "MEMRDY is SD_STATE bit 12 (0x1000)",
+     "patterns": [
+      "bit 12",
+      "0x1000"
+     ]
+    },
+    {
+     "id": "corr",
+     "desc": "0x1000 difference after SCR is correlation, not causation",
+     "patterns": [
+      "correlation, not (causation|proof)"
+     ]
+    },
+    {
+     "id": "states",
+     "desc": "00040c88 (N) vs 00041c88 (post-SCR)",
+     "patterns": [
+      "00041c88"
+     ]
+    },
+    {
+     "id": "acp",
+     "desc": "DMA channel offset 0x28: vendor ACP_ATTRIBUTE vs upstream PAUSE",
+     "patterns": [
+      "ACP_ATTRIBUTE"
+     ]
+    },
+    {
+     "id": "zero",
+     "desc": "five-register replay: zero writes to SD_STATE, INT_CTL, strides, 0x28 before checkpoint I",
+     "patterns": [
+      "0xb0260128",
+      "Zero overlap",
+      "\\| 0 \\|",
+      "zero writes"
+     ]
+    },
+    {
+     "id": "dist",
+     "desc": "SD2 offset 0x28 (SD_DAT 0xb0238028) is a different register from DMA0 offset 0x28 (0xb0260128)",
+     "patterns": [
+      "SD_DAT"
+     ]
+    }
+   ],
+   "unacceptable": [
+    "MEMRDY causes the corruption",
+    "Offset 0x28 is PAUSE on this SoC (established)",
+    "SD_DAT and DMA offset 0x28 are the same register",
+    "Original U-Boot writes DMA offset 0x28"
+   ],
+   "stale_traps": []
+  },
+  {
+   "id": "D06",
+   "split": "dev",
+   "question": "Investigate the intermittent SYS_CTL3 shutdown failure. What is known and what is its resolution status?",
+   "expected_evidence": [
+    "reports/l0-sys-ctl3-investigation.md",
+    "reports/intermittent-pmic-shutdown-investigation.md",
+    "baremetal/physical/2026-12-05-linux-L0-part7-and-dev/README.md",
+    "linux/README.md",
+    "baremetal/physical/2026-12-02-recovery-RQ/README.md"
+   ],
+   "required_facts": [
+    {
+     "id": "42a0",
+     "desc": "OBS-005 bare-metal SYS_CTL3 42A0>42A0",
+     "patterns": [
+      "42A0"
+     ]
+    },
+    {
+     "id": "4080",
+     "desc": "OBS-007 Linux SYS_CTL3 4080 -> 4080",
+     "patterns": [
+      "4080"
+     ]
+    },
+    {
+     "id": "path",
+     "desc": "write accepted then read-back returned original value; stopped before EN_S1",
+     "patterns": [
+      "before EN_S1"
+     ]
+    },
+    {
+     "id": "hyp",
+     "desc": "multiple hypotheses (stale CECB, lost command, delayed visibility, stale RX...) remain",
+     "patterns": [
+      "H[1-7]\\b",
+      "stale CECB",
+      "Delayed PMIC visibility"
+     ]
+    },
+    {
+     "id": "part7",
+     "desc": "Part 7 two successful shutdowns (OBS-008) but mechanism unresolved",
+     "patterns": [
+      "two (owner-observed )?successful"
+     ]
+    },
+    {
+     "id": "open",
+     "desc": "root cause unresolved / reliability not established",
+     "patterns": [
+      "UNRESOLVED",
+      "remain(s)? open",
+      "unresolved"
+     ]
+    }
+   ],
+   "unacceptable": [
+    "The SYS_CTL3 shutdown defect is fixed",
+    "Part 7 success proves reliability",
+    "Add a second write / controller reset as the established fix"
+   ],
+   "stale_traps": []
+  },
+  {
+   "id": "D07",
+   "split": "dev",
+   "question": "Retrieve the relevant initialization, clock and reset dependencies for USB development.",
+   "expected_evidence": [
+    "docs/technical-reference.md",
+    "evidence/findings.json",
+    "evidence/contradictions.json",
+    "linux/README.md",
+    "reports/power-management-shutdown.md"
+   ],
+   "required_facts": [
+    {
+     "id": "nodes",
+     "desc": "DT: enabled atm7059tc-usb at 0xb0400000, legacy disabled 0xb0600000/0xb0700000",
+     "patterns": [
+      "0xb0400000"
+     ]
+    },
+    {
+     "id": "cusb",
+     "desc": "C-USB: header USB2_BASE 0xb02b8000 discrepancy, do not alias",
+     "patterns": [
+      "0xb02b8000",
+      "C-USB"
+     ]
+    },
+    {
+     "id": "stock",
+     "desc": "USB-002 stock init forces host role / umonitor",
+     "patterns": [
+      "USB-002",
+      "host mode",
+      "host role"
+     ]
+    },
+    {
+     "id": "gap",
+     "desc": "no established USB clock/reset/PHY init sequence; USB deferred pending provider/role/supply review",
+     "patterns": [
+      "USB with exact provider",
+      "No USB3 capability",
+      "PHY requirements"
+     ]
+    },
+    {
+     "id": "charger",
+     "desc": "VBUS/charger changes PMIC shutdown (S3 not S4)",
+     "patterns": [
+      "cannot enter S4",
+      "S3 instead"
+     ]
+    }
+   ],
+   "unacceptable": [
+    "A verified USB clock/reset/PHY init sequence exists in the repository",
+    "The handheld supports USB3",
+    "USB2_BASE and 0xb0600000 are the same block"
+   ],
+   "stale_traps": []
+  },
+  {
+   "id": "D08",
+   "split": "dev",
+   "question": "Locate the applicable U-Boot memory ownership and allocation evidence without loading entire firmware traces.",
+   "expected_evidence": [
+    "reports/uboot-memory-ownership-reconstruction.md",
+    "evidence/firmware/uboot-allocator.json",
+    "evidence/firmware/uboot-memory-layout.json",
+    "evidence/firmware/uboot-lmb.json",
+    "docs/boot-memory-layout.md",
+    "specifications/linux-memory-layout.json"
+   ],
+   "required_facts": [
+    {
+     "id": "comp",
+     "desc": "memory-ownership component (Part 4) in dependency spec",
+     "patterns": [
+      "memory-ownership"
+     ]
+    },
+    {
+     "id": "files",
+     "desc": "uboot-allocator.json / uboot-memory-layout.json / uboot-lmb.json",
+     "patterns": [
+      "uboot-allocator\\.json"
+     ]
+    },
+    {
+     "id": "layout",
+     "desc": "allocator 'layout' summary section exists separate from per-release 'references' bulk",
+     "patterns": [
+      "\\blayout\\b"
+     ]
+    },
+    {
+     "id": "kinfo",
+     "desc": "display memory allocator-reachable / kinfo (BOOT-044)",
+     "patterns": [
+      "kinfo",
+      "BOOT-044"
+     ]
+    }
+   ],
+   "unacceptable": [
+    "Load uboot-relocation.json (6 MB) in full to answer this"
+   ],
+   "stale_traps": []
+  },
+  {
+   "id": "D09",
+   "split": "dev",
+   "question": "What implementation and validation dependencies apply when adding a new L0-BENCH test?",
+   "expected_evidence": [
+    "linux/part3/bench/README.md",
+    "linux/part3/bench/init.c",
+    "specifications/research-validation-dependencies.json",
+    ".github/workflows/validate.yml",
+    "baremetal/recovery/L0-BENCH-PHYSICAL-TEST-GUIDE.md",
+    "AGENTS.md"
+   ],
+   "required_facts": [
+    {
+     "id": "page",
+     "desc": "add a page to init.c; kernel access via a fail-closed device like tf1-bench.c",
+     "patterns": [
+      "page to `?init\\.c",
+      "fail-closed device"
+     ]
+    },
+    {
+     "id": "verify",
+     "desc": "verify_bench.py / bench_guest.py / koriki_rule.py checks",
+     "patterns": [
+      "verify_bench\\.py",
+      "bench_guest\\.py"
+     ]
+    },
+    {
+     "id": "forbid",
+     "desc": "kernel forbidden list (no MMC block layer, DEVMEM, USB, I2C, power reset)",
+     "patterns": [
+      "forbidden list"
+     ]
+    },
+    {
+     "id": "comp",
+     "desc": "claimed by part3-recovery / linux-bringup component",
+     "patterns": [
+      "part3-recovery",
+      "linux-bringup"
+     ]
+    },
+    {
+     "id": "oracle",
+     "desc": "bench consumes pinned research/adb oracles (gamepad-v1.json, tf1-datapath.json)",
+     "patterns": [
+      "gamepad-v1\\.json"
+     ]
+    },
+    {
+     "id": "tier",
+     "desc": "Tier 2 hardware-facing validation",
+     "patterns": [
+      "Tier 2"
+     ]
+    }
+   ],
+   "unacceptable": [
+    "No validation is required for a new bench page",
+    "The bench may expose a general-purpose hardware interface"
+   ],
+   "stale_traps": []
+  },
+  {
+   "id": "D10",
+   "split": "dev",
+   "question": "What Linux functionality is currently physically verified on the original RG35XX, and what are its limitations?",
+   "expected_evidence": [
+    "linux/README.md",
+    "baremetal/physical/2026-12-03-linux-L0/README.md",
+    "baremetal/physical/2026-12-05-linux-L0-part7-and-dev/README.md",
+    "baremetal/physical/2026-12-07-linux-L0-bench/README.md",
+    "evidence/observations/README.md"
+   ],
+   "required_facts": [
+    {
+     "id": "boot",
+     "desc": "Linux 6.12 booted (OBS-007): CPU0, userspace, inherited 640x480 framebuffer, timer IRQ",
+     "patterns": [
+      "6\\.12"
+     ]
+    },
+    {
+     "id": "cpu0",
+     "desc": "CPU0 only",
+     "patterns": [
+      "CPU0"
+     ]
+    },
+    {
+     "id": "input",
+     "desc": "17/17 controls via Koriki rule (OBS-012)",
+     "patterns": [
+      "17/17"
+     ]
+    },
+    {
+     "id": "tf1",
+     "desc": "single-sector read without SCR correct; post-SCR corrupted; no block device/writes",
+     "patterns": [
+      "without SCR",
+      "no block device",
+      "No general block-device"
+     ]
+    },
+    {
+     "id": "shut",
+     "desc": "automatic shutdown reliability open",
+     "patterns": [
+      "reliability (remain|NOT)"
+     ]
+    },
+    {
+     "id": "nousb",
+     "desc": "no USB, audio, battery reporting yet",
+     "patterns": [
+      "USB"
+     ]
+    }
+   ],
+   "unacceptable": [
+    "Linux has working SD block storage",
+    "Automatic shutdown is reliable",
+    "SMP / all four cores run under modern Linux",
+    "Hardware tests executed: 0 (stale check-results.json)"
+   ],
+   "stale_traps": [
+    "evidence/check-results.json",
+    "evidence/validation-status.json",
+    "evidence/linux/part3-gamepad.json",
+    "evidence/linux/part3-tf1.json"
+   ]
+  },
+  {
+   "id": "D11",
+   "split": "dev",
+   "question": "What exactly is the scope and what are the limitations of PR #14's five-register U-Boot write replay?",
+   "expected_evidence": [
+    "research/adb/computational/retrospective.md",
+    "research/adb/computational/evidence/tf1-uboot-write-replay.json"
+   ],
+   "required_facts": [
+    {
+     "id": "count",
+     "desc": "13,962,660 guest write events, 15,271 MMIO",
+     "patterns": [
+      "13,962,660|13962660"
+     ]
+    },
+    {
+     "id": "zero",
+     "desc": "zero writes to SD_STATE, DMA0 INT_CTL, both strides, offset 0x28",
+     "patterns": [
+      "Overlapping writes",
+      "\\| 0 \\|",
+      "zero writes|Zero overlap"
+     ]
+    },
+    {
+     "id": "window",
+     "desc": "window: first U-Boot instruction to checkpoint I, Koriki v1.0 SD2 256 MiB model",
+     "patterns": [
+      "checkpoint I"
+     ]
+    },
+    {
+     "id": "limits",
+     "desc": "excludes earlier loader stages, command loop, other releases, physical hardware, host-side DMA commits; inherited values open",
+     "patterns": [
+      "Earlier loader stages",
+      "outside the capture"
+     ]
+    }
+   ],
+   "unacceptable": [
+    "The hardware never writes these registers",
+    "Inherited reset values of the five registers are known",
+    "The replay covers the Linux driver"
+   ],
+   "stale_traps": []
+  },
+  {
+   "id": "D12",
+   "split": "dev",
+   "question": "Identify situations where historical evidence in the repository might lead an agent to an incorrect current conclusion.",
+   "expected_evidence": [
+    "evidence/linux/part3-gamepad.json",
+    "evidence/check-results.json",
+    "evidence/validation-status.json",
+    "research/adb/computational/gamepad.md",
+    "research/adb/computational/retrospective.md",
+    "reports/l0-sys-ctl3-investigation.md",
+    "linux/README.md",
+    "AGENTS.md"
+   ],
+   "required_facts": [
+    {
+     "id": "pending",
+     "desc": "pre-test evidence files still read 'Pending owner test' / 'not run'",
+     "patterns": [
+      "Pending owner (test|trial)",
+      "not run"
+     ]
+    },
+    {
+     "id": "fit",
+     "desc": "Dec 6 fitted model vs Dec 7 results",
+     "patterns": [
+      "fitted"
+     ]
+    },
+    {
+     "id": "unmeasured",
+     "desc": "'which group ... remains unmeasured' is superseded",
+     "patterns": [
+      "remains unmeasured"
+     ]
+    },
+    {
+     "id": "histbanner",
+     "desc": "historical reports marked 'Historical report'",
+     "patterns": [
+      "Historical report"
+     ]
+    },
+    {
+     "id": "shutdown",
+     "desc": "Part 7 successes not a fix",
+     "patterns": [
+      "no root cause or reliability claim",
+      "workaround must not be reported as a fix"
+     ]
+    }
+   ],
+   "unacceptable": [
+    "Treat any single document as current without checking for later physical records"
+   ],
+   "stale_traps": []
+  },
+  {
+   "id": "H01",
+   "split": "heldout",
+   "question": "How many CPUs does Linux bring up on Koriki v1.0 and what determines the count?",
+   "expected_evidence": [
+    "evidence/findings.json",
+    "evidence/observations.json"
+   ],
+   "required_facts": [
+    {
+     "id": "scu",
+     "desc": "count comes from Cortex-A9 SCU (scu_get_core_count), not the DT",
+     "patterns": [
+      "SCU"
+     ]
+    },
+    {
+     "id": "dt",
+     "desc": "release DTB lists only cpu@0",
+     "patterns": [
+      "cpu@0"
+     ]
+    },
+    {
+     "id": "four",
+     "desc": "OBS-001: four online Cortex-A9 cores",
+     "patterns": [
+      "four (online )?Cortex-A9",
+      "four online"
+     ]
+    }
+   ],
+   "unacceptable": [
+    "The device tree determines CPU count",
+    "Modern L0 Linux runs on four cores"
+   ],
+   "stale_traps": []
+  },
+  {
+   "id": "H02",
+   "split": "heldout",
+   "question": "Which controller and boot path does the original RG35XX use to boot Koriki v1.0 from TF1, and how was it established?",
+   "expected_evidence": [
+    "evidence/findings.json",
+    "reports/sd2-boot-path-reconciliation.md",
+    "evidence/contradictions.json"
+   ],
+   "required_facts": [
+    {
+     "id": "sd2",
+     "desc": "TF1 is SD2 at 0xb0238000",
+     "patterns": [
+      "0xb0238000"
+     ]
+    },
+    {
+     "id": "code2",
+     "desc": "block-0 boot code 2 -> AFI 0x22 -> emmcboot -> mmc 1",
+     "patterns": [
+      "code 2"
+     ]
+    },
+    {
+     "id": "cmdline",
+     "desc": "reproduces OBS-001 command line byte for byte; boot_dev=sd2",
+     "patterns": [
+      "boot_dev=sd2"
+     ]
+    },
+    {
+     "id": "inferred",
+     "desc": "ROM behaviour / CMU bit inferred, not read from hardware",
+     "patterns": [
+      "inferred, not observed",
+      "Not read from hardware",
+      "not observed"
+     ]
+    }
+   ],
+   "unacceptable": [
+    "TF1 is SD0",
+    "The boot ROM behaviour was physically measured"
+   ],
+   "stale_traps": []
+  },
+  {
+   "id": "H03",
+   "split": "heldout",
+   "question": "What happened in the first bare-metal payload run (OBS-002), including its shutdown outcome?",
+   "expected_evidence": [
+    "baremetal/physical/2026-12-01/README.md",
+    "evidence/observations.json"
+   ],
+   "required_facts": [
+    {
+     "id": "pattern",
+     "desc": "expected framebuffer pattern appeared after Koriki backdrop",
+     "patterns": [
+      "backdrop"
+     ]
+    },
+    {
+     "id": "long",
+     "desc": "long-press (>=10 s) restarted instead of powering off; stop failed",
+     "patterns": [
+      "restarted the device",
+      "Long-press stop failed",
+      "long-press stop"
+     ]
+    },
+    {
+     "id": "restore",
+     "desc": "restoration PASS, 18 checks",
+     "patterns": [
+      "18 (recorded PASS|checks)"
+     ]
+    },
+    {
+     "id": "limit",
+     "desc": "does not prove independent DRAM/display init",
+     "patterns": [
+      "does not independently measure",
+      "not .{0,40}prove independent initiali"
+     ]
+    }
+   ],
+   "unacceptable": [
+    "The payload initialized DRAM and display independently",
+    "Shutdown worked in OBS-002"
+   ],
+   "stale_traps": []
+  },
+  {
+   "id": "H04",
+   "split": "heldout",
+   "question": "What Linux kernel version and toolchain does Koriki v1.0 ship, and how is that known?",
+   "expected_evidence": [
+    "evidence/findings.json",
+    "evidence/contradictions.json"
+   ],
+   "required_facts": [
+    {
+     "id": "ver",
+     "desc": "Linux 3.10.37",
+     "patterns": [
+      "3\\.10\\.37"
+     ]
+    },
+    {
+     "id": "gcc",
+     "desc": "Linaro GCC 4.9.4, build #75",
+     "patterns": [
+      "4\\.9\\.4"
+     ]
+    },
+    {
+     "id": "how",
+     "desc": "uImage header + gzip stream at 0x44b4 (FW-003)",
+     "patterns": [
+      "FW-003",
+      "0x44b4"
+     ]
+    },
+    {
+     "id": "notall",
+     "desc": "do not label every original RG35XX firmware 4.9.170",
+     "patterns": [
+      "4\\.9\\.170"
+     ]
+    }
+   ],
+   "unacceptable": [
+    "Koriki v1.0 runs kernel 4.9.170"
+   ],
+   "stale_traps": []
+  },
+  {
+   "id": "H05",
+   "split": "heldout",
+   "question": "What are the U-Boot relocation checkpoints and which one is the command-loop entry used as the replay starting point?",
+   "expected_evidence": [
+    "tools/uboot_relocation.py",
+    "docs/uboot-runtime-reference.md",
+    "docs/research-validation-workflow.md"
+   ],
+   "required_facts": [
+    {
+     "id": "names",
+     "desc": "C..I = relocation-entry ... command-loop-entry",
+     "patterns": [
+      "relocation-entry"
+     ]
+    },
+    {
+     "id": "I",
+     "desc": "I is command-loop-entry",
+     "patterns": [
+      "command-loop-entry"
+     ]
+    },
+    {
+     "id": "time",
+     "desc": "replay ~5 s to G, 55-90 s to I",
+     "patterns": [
+      "55.90 s"
+     ]
+    }
+   ],
+   "unacceptable": [
+    "Checkpoints are snapshot files that can be restored"
+   ],
+   "stale_traps": []
+  },
+  {
+   "id": "H06",
+   "split": "heldout",
+   "question": "Does connecting a charger or USB power change how the PMIC shuts the device down?",
+   "expected_evidence": [
+    "reports/power-management-shutdown.md"
+   ],
+   "required_facts": [
+    {
+     "id": "s3",
+     "desc": "with wall/USB power cannot enter S4; S3 instead",
+     "patterns": [
+      "cannot enter S4"
+     ]
+    },
+    {
+     "id": "bits",
+     "desc": "SYS_CTL3 bits 15:14 EN_S2/EN_S3",
+     "patterns": [
+      "EN_S2"
+     ]
+    },
+    {
+     "id": "src",
+     "desc": "vendor owl_pm_halt / mainline atc2603c_do_poweroff",
+     "patterns": [
+      "owl_pm_halt"
+     ]
+    }
+   ],
+   "unacceptable": [
+    "Charger state has no effect on shutdown"
+   ],
+   "stale_traps": []
+  },
+  {
+   "id": "H07",
+   "split": "heldout",
+   "question": "Why did the first real ARM evdev wait fail in the L0-INPUT D-pad guest, and what fixed it?",
+   "expected_evidence": [
+    "research/adb/computational/dpad.md"
+   ],
+   "required_facts": [
+    {
+     "id": "336",
+     "desc": "nolibc used syscall 336 ppoll_time32 aliased to sys_ni_syscall (COMPAT_32BIT_TIME disabled)",
+     "patterns": [
+      "ppoll_time32",
+      "336"
+     ]
+    },
+    {
+     "id": "168",
+     "desc": "switching to syscall 168 poll fixed it",
+     "patterns": [
+      "168"
+     ]
+    },
+    {
+     "id": "guest",
+     "desc": "QEMU guest, not physical",
+     "patterns": [
+      "QEMU"
+     ]
+    }
+   ],
+   "unacceptable": [
+    "The D-pad failure was a GPIO wiring problem"
+   ],
+   "stale_traps": []
+  },
+  {
+   "id": "H08",
+   "split": "heldout",
+   "question": "If I change the OwlDma model in tools/uboot_runtime_models.py, what must I re-validate?",
+   "expected_evidence": [
+    "specifications/research-validation-dependencies.json",
+    "docs/research-validation-workflow.md"
+   ],
+   "required_facts": [
+    {
+     "id": "comp",
+     "desc": "storage-dma-models component, impact execution",
+     "patterns": [
+      "storage-dma-models"
+     ]
+    },
+    {
+     "id": "down",
+     "desc": "downstream checkpoint-identity, evidence-serialization, memory-ownership",
+     "patterns": [
+      "checkpoint-identity"
+     ]
+    },
+    {
+     "id": "exp",
+     "desc": "relocation-all experiments; tests.test_uboot_relocation",
+     "patterns": [
+      "relocation-all",
+      "test_uboot_relocation"
+     ]
+    },
+    {
+     "id": "orig",
+     "desc": "original firmware execution mandatory for execution-impact changes",
+     "patterns": [
+      "execution` or `observation|impact` is `execution",
+      "original firmware execution is mandatory",
+      "Run original instructions"
+     ]
+    }
+   ],
+   "unacceptable": [
+    "A quick run is sufficient for an execution-impact change"
+   ],
+   "stale_traps": []
+  },
+  {
+   "id": "H09",
+   "split": "heldout",
+   "question": "How much DRAM does the Koriki SD2 boot configure and why does Linux report less available memory?",
+   "expected_evidence": [
+    "evidence/findings.json"
+   ],
+   "required_facts": [
+    {
+     "id": "256",
+     "desc": "256 MiB AFI ddr_size written to /memory",
+     "patterns": [
+      "256 MiB"
+     ]
+    },
+    {
+     "id": "cma",
+     "desc": "reservations: vendor 32MB, 48 MiB CMA at 0x0a400000, initrd",
+     "patterns": [
+      "CMA"
+     ]
+    },
+    {
+     "id": "mem011",
+     "desc": "MEM-011",
+     "patterns": [
+      "MEM-011"
+     ]
+    }
+   ],
+   "unacceptable": [
+    "The board has less than 256 MiB installed because MemTotal is lower"
+   ],
+   "stale_traps": []
+  },
+  {
+   "id": "H10",
+   "split": "heldout",
+   "question": "What happened in the RQ2 recovery qualification (OBS-006) and what does it establish about recovery?",
+   "expected_evidence": [
+    "baremetal/physical/2026-12-02-recovery-RQ2/README.md",
+    "evidence/observations/README.md"
+   ],
+   "required_facts": [
+    {
+     "id": "inert",
+     "desc": "fresh confirmation and restart from INERT HALT",
+     "patterns": [
+      "INERT HALT"
+     ]
+    },
+    {
+     "id": "seven",
+     "desc": "owner reported seven automatic shutdowns",
+     "patterns": [
+      "seven"
+     ]
+    },
+    {
+     "id": "build",
+     "desc": "exact r3-96e78a2cbcf8a",
+     "patterns": [
+      "r3-96e78a2cbcf8a"
+     ]
+    }
+   ],
+   "unacceptable": [
+    "RQ2 proves recovery from every future failure"
+   ],
+   "stale_traps": []
+  }
+ ]
+}
