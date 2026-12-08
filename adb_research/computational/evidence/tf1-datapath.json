@@ -512,10 +512,11 @@
         "0x28"
       ]
     },
+    "original_scope": "selected SD2/DMA setup values snapshotted at the original firmware's first data, CMD17 and CMD18 transfer starts (evidence/sd2-fifo-replay.json). SD_STATE, DMA INT_CTL, both strides and DMA offset 0x28 are outside that snapshot, and intermediate values are not kept, so absence here is not evidence that the original firmware never writes a register; that needs a complete write capture",
     "registers": [
       {
         "candidate": "0x20",
-        "finding": "written by candidate, never by original firmware through checkpoint I",
+        "finding": "written by candidate; absent from the original firmware's recorded setup at its first data, CMD17 and CMD18 transfer starts",
         "fixture_asserts": false,
         "note": "STATE W1C TEI (tf1_command)",
         "original_cmd17": null,
@@ -591,7 +592,7 @@
       },
       {
         "candidate": "0x0",
-        "finding": "written by candidate, never by original firmware through checkpoint I",
+        "finding": "written by candidate; absent from the original firmware's recorded setup at its first data, CMD17 and CMD18 transfer starts",
         "fixture_asserts": false,
         "note": "INT_CTL",
         "original_cmd17": null,
@@ -600,7 +601,7 @@
       },
       {
         "candidate": "0x0",
-        "finding": "written by candidate, never by original firmware through checkpoint I",
+        "finding": "written by candidate; absent from the original firmware's recorded setup at its first data, CMD17 and CMD18 transfer starts",
         "fixture_asserts": false,
         "identity_conflict": {
           "upstream owl-dma.c adc218676eef (S500 uses S900 layout)": "PAUSE",
@@ -614,7 +615,7 @@
       },
       {
         "candidate": "0x0",
-        "finding": "written by candidate, never by original firmware through checkpoint I",
+        "finding": "written by candidate; absent from the original firmware's recorded setup at its first data, CMD17 and CMD18 transfer starts",
         "fixture_asserts": true,
         "note": "SRC_STRIDE",
         "original_cmd17": null,
@@ -623,7 +624,7 @@
       },
       {
         "candidate": "0x0",
-        "finding": "written by candidate, never by original firmware through checkpoint I",
+        "finding": "written by candidate; absent from the original firmware's recorded setup at its first data, CMD17 and CMD18 transfer starts",
         "fixture_asserts": true,
         "note": "DST_STRIDE",
         "original_cmd17": null,
@@ -696,7 +697,7 @@
       },
       {
         "candidate": "0x40",
-        "finding": "written by candidate, never by original firmware through checkpoint I",
+        "finding": "written by candidate; absent from the original firmware's recorded setup at its first data, CMD17 and CMD18 transfer starts",
         "fixture_asserts": false,
         "note": "STATE TEIE (interrupt completion)",
         "original_cmd17": null,

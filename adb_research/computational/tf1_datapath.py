@@ -121,9 +121,10 @@ def register_differential():
         if identity and len(set(identity)) > 1 and identity[0] != identity[1]:
             row["identity_conflict"] = dict(zip(LINEAGES, identity))
         if address not in original:
-            row["finding"] = "written by candidate, never by original firmware through checkpoint I"
+            row["finding"] = ("written by candidate; absent from the original firmware's recorded setup at its "
+                              "first data, CMD17 and CMD18 transfer starts")
         elif value is not None and address not in DATA_FIELDS and value not in original[address]:
-            row["finding"] = "value never written by original firmware"
+            row["finding"] = "value absent from the original firmware's recorded setup at those transfer starts"
         rows.append(row)
     configurations = {
         "original": [{"opcode": replay["witness"][k]["opcode"],
@@ -136,7 +137,12 @@ def register_differential():
     tested = {(c["width"], c["bytes"]) for c in configurations["original"]}
     configurations["candidate_only"] = [c for c in configurations["candidate"]
                                         if (c["width"], c["bytes"]) not in tested]
-    return {"registers": rows, "transfer_configurations": configurations,
+    return {"original_scope": ("selected SD2/DMA setup values snapshotted at the original firmware's first data, "
+                               "CMD17 and CMD18 transfer starts (evidence/sd2-fifo-replay.json). SD_STATE, DMA "
+                               "INT_CTL, both strides and DMA offset 0x28 are outside that snapshot, and "
+                               "intermediate values are not kept, so absence here is not evidence that the "
+                               "original firmware never writes a register; that needs a complete write capture"),
+            "registers": rows, "transfer_configurations": configurations,
             "obs003_channel0": {"mode": "0x80804", "frame_len": "0x1", "frame_cnt": "0x200",
                                 "int_ctl": "0x0", "not_captured": ["0x1c", "0x20", "0x28"]}}
 

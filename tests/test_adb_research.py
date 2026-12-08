@@ -107,7 +107,9 @@ class PredictiveVerification(unittest.TestCase):
         conflict = rows["0xb0260128"]["identity_conflict"]
         self.assertEqual(sorted(set(conflict.values())), ["ACP_ATTR", "ACP_ATTRIBUTE", "PAUSE"])
         self.assertFalse(rows["0xb0260128"]["fixture_asserts"])
-        only = {r["register"] for r in diff["registers"] if "never by original" in r.get("finding", "")}
+        self.assertIn("not evidence that the original firmware never writes", diff["original_scope"])
+        only = {r["register"] for r in diff["registers"] if "absent from the original" in r.get("finding", "")
+                and r.get("finding", "").startswith("written by candidate")}
         self.assertEqual(only, {"0xb0238008", "0xb0260140", "0xb0260128", "0xb026011c", "0xb0260120"})
         self.assertEqual(diff["transfer_configurations"]["candidate_only"],
                          [{"opcode": 17, "width": "1-bit", "bytes": 512}])

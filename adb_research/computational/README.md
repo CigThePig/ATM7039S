@@ -14,7 +14,7 @@ The December 6 trials showed that steps 2–5 can pass while the selected branch
 
 6. **Turn each recognized unknown into executable hypotheses.** Use [`predictive.py`](predictive.py). Generate the alternatives from pre-test evidence (for example, every layout the original table supports, or every plausible data-path transform, swept over its parameter range rather than one representative value) and mark each `pre-test`.
 7. **Run three models under every hypothesis:** the candidate, the original firmware or driver where it exists, and the existing fixture. A hypothesis where the candidate fails, the original survives and the fixture is blind is a pre-trial risk. Resolve it, cover it, or name it in the trial plan.
-8. **Diff the candidate against the original instruction trace.** Flag registers the original never writes, values it never uses, and register names that disagree between source lineages ([`tf1_datapath.py`](tf1_datapath.py) is the template).
+8. **Diff the candidate against the original instruction trace.** Use a complete write capture of the replay; absence from selected snapshots does not show a register is never written. Flag registers the original never writes, values it never uses, and register names that disagree between source lineages ([`tf1_datapath.py`](tf1_datapath.py) is the template).
 9. **Attack the oracle and the model.** Feed degenerate data to every check before the final one. Mutate the reference model, and add a scenario for any mutant that survives.
 10. **Make the trial diagnostic.** Prefer self-describing data and capture enough of the raw result to evaluate every open hypothesis. Use the engine's cost-ranked discriminators to pick the cheapest observation that separates them.
 
