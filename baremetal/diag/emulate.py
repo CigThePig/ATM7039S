@@ -516,6 +516,11 @@ def run(profile='full', scenario=None, out=HERE / 'out', snapshots=None, timeout
             error = str(ex)
         if st['violations'] or st['outcome'] or error:
             break
+        if time.monotonic() >= deadline:
+            # Unicorn stopped because the time ran out. Report that even if no instruction ran since the last
+            # start (possible with a short bound or a slow timer thread), rather than treating it as a halt.
+            error = f'wall-clock timeout after {timeout_us / 1e6:.0f} s without halt or power-off'
+            break
         new_pc = uc.reg_read(A.UC_ARM_REG_PC)
         if new_pc == pc and not st['faults_injected']:
             break
