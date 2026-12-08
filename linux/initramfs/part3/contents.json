@@ -1,0 +1,18 @@
+{
+ "schema_version": 1,
+ "id": "atm7039s-initramfs-part3-contents",
+ "status": "PR #12 part 3: initramfs of profiles L0/L1 (init profile 0) and L2 (init profile 2). Same tree as Part 2; only /init differs. NOT approved for physical execution without owner approval of a specific build.",
+ "notes": {
+  "init": "linux/initramfs/part3/init.c + diag-2 pmic.c/lib.c (+ export.c, qrcodegen.c for L2), static, built by tools/part3_build.py"
+ },
+ "entries": [
+  {"path": "/dev", "type": "dir", "mode": "0755"},
+  {"path": "/dev/console", "type": "char", "mode": "0600", "major": 5, "minor": 1},
+  {"path": "/dev/null", "type": "char", "mode": "0666", "major": 1, "minor": 3},
+  {"path": "/init", "type": "file", "mode": "0755", "elf": true, "must_contain": ["ATM7039S-USERSPACE-OK", "NOT approved for physical execution"]},
+  {"path": "/proc", "type": "dir", "mode": "0555"},
+  {"path": "/run", "type": "dir", "mode": "0755"},
+  {"path": "/sys", "type": "dir", "mode": "0555"},
+  {"path": "/tmp", "type": "dir", "mode": "1777"}
+ ]
+}

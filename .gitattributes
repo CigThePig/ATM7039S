@@ -5,3 +5,6 @@ device/capture.sh text eol=lf
 
 # diag-2 sources are hashed (vendored-file pins, build id): identical bytes on every checkout
 baremetal/diag/** text eol=lf
+
+# Test-suite sources are hashed the same way (baremetal/suite/manifest.json)
+baremetal/suite/** text eol=lf

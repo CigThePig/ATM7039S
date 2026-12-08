@@ -1,0 +1,42 @@
+{
+ "schema_version": 1,
+ "status": "inactive",
+ "profile": "L0",
+ "experiment": "PR12-P7-L0-shutdown-diagnostics",
+ "source_revision": "56d6c6181edf4df19aad58ef64faa849b1e37329",
+ "package_build": "p3-1cddbf2db531e",
+ "recovery_build": "r3-96e78a2cbcf8a",
+ "kernel_build": "l2-2fcc3f8ea0bac",
+ "userspace_build": "i3-bc85e77c5668b",
+ "artifact_url": "https://github.com/CigThePig/ATM7039S/actions/runs/47074635275/artifacts/15704734591",
+ "artifact_zip_sha256": "328ccd2c93263767fde28969eb76365dffd8a297192396c435cc1229c038bc80",
+ "procedure": "baremetal/recovery/L0-PART7-PHYSICAL-TEST-GUIDE.md",
+ "limitations": [
+  "Use the verified spare Koriki card on battery power, with USB disconnected.",
+  "One no-input recovery control, then one intentional Linux run if the control passes.",
+  "Linux exercises the existing reviewed PMIC sequence. SYS_CTL3 can still fail.",
+  "On a contained failure, film the QR and use the single POWER reset described in the guide.",
+  "Stop on uncertain power, failed recovery, wrong identity or abnormal electrical behavior."
+ ],
+ "boot_files": {
+  "uImage": {
+   "size": 1126216,
+   "sha256": "4ab50f6e50b59c27a9bd533746833f6ec6356f3852ab092128f82bf18521f785"
+  },
+  "ramdisk.img": {
+   "size": 56135,
+   "sha256": "b93e552ffca4b7ace3fac61b300558961ab2b846256a02672ac8fcc6aa04854d"
+  },
+  "kernel.dtb": {
+   "size": 1717,
+   "sha256": "790d968c1ce3d844cf581e4f0a7c4dc34c8d6aafa4a0252f5f65e64655ae2e0b"
+  },
+  "uEnv.txt": {
+   "size": 206,
+   "sha256": "a6ccc69c41275fe0ca9d5daa3ea730460caee67904d79c1b9784a8d5e34665c1"
+  }
+ },
+ "candidate": "diagnostic-only",
+ "pr_head_revision": "5501593fc5f3cd8e7e2793e2ccf7fe4d7ee7c417",
+ "diagnostic_format": "l0-cp11-1"
+}

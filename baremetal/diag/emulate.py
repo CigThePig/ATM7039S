@@ -262,15 +262,20 @@ def restore_entry_registers(uc, A, sc):
         uc.reg_write(A.UC_ARM_REG_SPSR, e.get('spsr', 0))
 
 
-def run(profile='full', scenario=None, out=HERE / 'out', snapshots=None, timeout_us=TIMEOUT_US, image_bin=None):
+def run(profile='full', scenario=None, out=HERE / 'out', snapshots=None, timeout_us=TIMEOUT_US, image_bin=None,
+        elf=None, payload=None, extra_ram=()):
+    """Run one payload. ``elf``/``payload`` select another image built on this runtime (the test suite; default the
+    diag-2 build in ``out``); ``extra_ram`` lists (address, size) RAM regions the payload declares it reads and
+    writes (suite test regions), mapped as zero-filled RAM unless the scenario supplies their contents."""
     from unicorn import (Uc, UcError, UC_ARCH_ARM, UC_MODE_ARM, UC_HOOK_CODE, UC_HOOK_MEM_READ, UC_HOOK_MEM_WRITE,
                          UC_HOOK_MEM_INVALID, UC_PROT_ALL, UC_PROT_READ, UC_PROT_WRITE)
     from unicorn import arm_const as A
     sc = scenario or synthetic_scenario()
     doc = inventory.document()
     ms = doc['measurements']
-    elf = out / f'diag2-{profile}.elf'
-    payload = (image_bin or out / f'diag2-{profile}.bin').read_bytes()
+    elf = Path(elf) if elf else out / f'diag2-{profile}.elf'
+    if payload is None:
+        payload = (image_bin or out / f'diag2-{profile}.bin').read_bytes()
     syms, secs = symbols(elf)
     sym = {k: v[0] for k, v in syms.items()}
     image_end = 0x8000 + len(payload)
@@ -295,6 +300,10 @@ def run(profile='full', scenario=None, out=HERE / 'out', snapshots=None, timeout
             if p not in mapped:
                 uc.mem_map(p, PAGE, prot)
                 mapped.add(p)
+    for a, n in extra_ram:
+        map_range(a, n, UC_PROT_READ | UC_PROT_WRITE)
+        ram_read_ok.append((a, a + n))
+        data_rw.append((a, a + n))
     for r in sc['ram']:
         data = bytes.fromhex(r['data'])
         map_range(r['address'], len(data))
@@ -316,8 +325,20 @@ def run(profile='full', scenario=None, out=HERE / 'out', snapshots=None, timeout
             pmic.regs.setdefault(r, sc['pmic']['default'])
     i2c = I2c1(pmic, {a - I2C1: v for a, v in sc['mmio'].items() if I2C1 <= a < I2C1 + 0x30})
     counters = dict(sc.get('mmio_counters', {}))
+    # Scripted inputs (suite tests): address -> [[T0 value from which it applies, value], ...] in order, keyed on
+    # the emulated T0 counter so a script is independent of how often the payload polls.
+    timeline = {int(a, 0) if isinstance(a, str) else a: sorted(v) for a, v in sc.get('mmio_timeline', {}).items()}
+    # In-process scripted inputs (tests only): address -> f(peek) where peek(symbol) reads a u32 payload global,
+    # e.g. a simulated operator who holds the button the survey screen asks for.
+    funcs = dict(sc.get('mmio_func', {}))
+
+    def peek(name):
+        return struct.unpack('<I', uc.mem_read(sym[name], 4))[0]
     counter_val = {a: sc['mmio'].get(a, 0) for a in counters}
     aborts = set(sc['faults'].get('abort', []))
+    # Suite tests: an undefined-instruction exception at the first instruction of these functions (by symbol),
+    # i.e. outside the probe region, to exercise crash containment.
+    undef_pcs = {sym[n] for n in sc['faults'].get('undef_at', [])}
     undefs = set(sc['faults'].get('undef', []))
 
     # CP15 stubs: answer from the scenario at the MRC (the stub's second instruction), never from Unicorn.
@@ -364,6 +385,9 @@ def run(profile='full', scenario=None, out=HERE / 'out', snapshots=None, timeout
             uc.reg_write(A.UC_ARM_REG_R0, v)
             uc.reg_write(A.UC_ARM_REG_PC, address + 4)
             return
+        if address in undef_pcs:
+            take_exception(uc, 'undef', address, 0x04, 4)
+            return
         if address == probe_ldr:
             a = uc.reg_read(A.UC_ARM_REG_R1)
             if a in aborts:
@@ -404,6 +428,14 @@ def run(profile='full', scenario=None, out=HERE / 'out', snapshots=None, timeout
                 return
             if I2C1 <= address < I2C1 + 0x30 and profile == 'full' and address - I2C1 in (0x14, 0x18, 0x1c, 0x20):
                 v = i2c.read(address - I2C1)
+            elif address in funcs:
+                v = funcs[address](peek) & 0xffffffff
+            elif address in timeline:
+                now = counter_val.get(0xb0168010, 0)
+                v = sc['mmio'].get(address, 0)
+                for start, value in timeline[address]:
+                    if now >= start:
+                        v = value
             elif address in counters:
                 counter_val[address] = (counter_val[address] + counters[address]) & 0xffffffff
                 v = counter_val[address]
@@ -457,7 +489,7 @@ def run(profile='full', scenario=None, out=HERE / 'out', snapshots=None, timeout
     # the halt loop.
     uc.hook_add(UC_HOOK_CODE, on_code, begin=0, end=text[0] - 1)
     uc.hook_add(UC_HOOK_CODE, on_code, begin=text[1], end=0xffffffff)
-    for a in sorted(stub_at) + [probe_ldr, vbar_mcr, delay_pc, halt_pc + 4]:
+    for a in sorted(stub_at) + [probe_ldr, vbar_mcr, delay_pc, halt_pc + 4] + sorted(undef_pcs):
         uc.hook_add(UC_HOOK_CODE, on_code, begin=a, end=a)
     uc.hook_add(UC_HOOK_MEM_READ, on_read, begin=0, end=0x7fff)
     uc.hook_add(UC_HOOK_MEM_READ, on_read, begin=image_end, end=0x000fffff)
@@ -472,11 +504,14 @@ def run(profile='full', scenario=None, out=HERE / 'out', snapshots=None, timeout
     restore_entry_registers(uc, A, sc)
     error = None
     pc = 0x8000
-    deadline = time.monotonic() + timeout_us / 1e6     # one bound for the whole run, not per emu_start call
+    # One bound for the whole run, not per emu_start call. perf_counter is high resolution on every host
+    # (time.monotonic can advance in ~16 ms steps on Windows).
+    deadline = time.perf_counter() + timeout_us / 1e6
+    timeout_error = f'wall-clock timeout after {timeout_us / 1e6:.0f} s without halt or power-off'
     while True:
-        remaining = int((deadline - time.monotonic()) * 1e6)
+        remaining = int((deadline - time.perf_counter()) * 1e6)
         if remaining <= 0:
-            error = f'wall-clock timeout after {timeout_us / 1e6:.0f} s without halt or power-off'
+            error = timeout_error
             break
         try:
             uc.emu_start(pc, 0xffffffff, timeout=remaining)
@@ -485,7 +520,11 @@ def run(profile='full', scenario=None, out=HERE / 'out', snapshots=None, timeout
         if st['violations'] or st['outcome'] or error:
             break
         new_pc = uc.reg_read(A.UC_ARM_REG_PC)
-        if new_pc == pc and not st['faults_injected']:
+        if time.perf_counter() >= deadline or (new_pc == pc and not st['faults_injected']):
+            # Every hook that calls emu_stop records an outcome or a violation, so a return without either and
+            # without progress can only be Unicorn's own timeout (its timer may fire before this host clock
+            # shows the deadline, or before the first instruction runs). Never treat it as a halt.
+            error = timeout_error
             break
         pc = new_pc
         if len(st['faults_injected']) > 1000:

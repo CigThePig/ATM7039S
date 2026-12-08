@@ -1,0 +1,2862 @@
+{
+ "all_passed": true,
+ "build_identity": "p3-2a1a244fb5f8d",
+ "cases": {
+  "L0-confirmed": {
+   "boundaries": [
+    {
+     "at_expected_address": true,
+     "blocks": 816928,
+     "boundary": "recovery-entry",
+     "cp15": {
+      "sctlr": "0xc5087a",
+      "ttbr0": "0xfff0000"
+     },
+     "pc": "0x8000",
+     "region_sha256": {
+      "dtb": "a7bc0e82a851a7b87cc046f3462bb3eea0e5e6c2d6fb64d6754acb15f036d324",
+      "framebuffer": "461c717c4ce6df8bfda4721ebcc45644e15a549a4a4af3983b0f9264a97ceff0",
+      "initrd": "f8e807eec2368ddf8904a4223e325dddc151bfed989ad79661eaa524ad51ffb4",
+      "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
+     },
+     "registers": {
+      "cpsr": "0x600001d3",
+      "r0": "0x0",
+      "r1": "0x0",
+      "r2": "0x3800000"
+     }
+    },
+    {
+     "at_expected_address": true,
+     "blocks": 4999832,
+     "boundary": "zimage-entry",
+     "cp15": {
+      "sctlr": "0xc5087a",
+      "ttbr0": "0xfff0000"
+     },
+     "pc": "0x14000",
+     "region_sha256": {
+      "dtb": "a7bc0e82a851a7b87cc046f3462bb3eea0e5e6c2d6fb64d6754acb15f036d324",
+      "framebuffer": "6c60856e5db07f43d36b9e0144e97dbbf1889b15ccb0a0dbc81245b8d87e769a",
+      "initrd": "f8e807eec2368ddf8904a4223e325dddc151bfed989ad79661eaa524ad51ffb4",
+      "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
+     },
+     "registers": {
+      "cpsr": "0x600001d3",
+      "r0": "0x0",
+      "r1": "0x0",
+      "r2": "0x3800000"
+     }
+    },
+    {
+     "at_expected_address": true,
+     "blocks": 5091827,
+     "boundary": "decompressor-relocated",
+     "cp15": {
+      "sctlr": "0xc5587d",
+      "ttbr0": "0x4000"
+     },
+     "pc": "0x265c1c",
+     "region_sha256": {
+      "dtb": "a7bc0e82a851a7b87cc046f3462bb3eea0e5e6c2d6fb64d6754acb15f036d324",
+      "framebuffer": "6c60856e5db07f43d36b9e0144e97dbbf1889b15ccb0a0dbc81245b8d87e769a",
+      "initrd": "f8e807eec2368ddf8904a4223e325dddc151bfed989ad79661eaa524ad51ffb4",
+      "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
+     },
+     "registers": {
+      "cpsr": "0x200001d3",
+      "r0": "0x265c1c",
+      "r1": "0x40",
+      "r2": "0x3f"
+     }
+    },
+    {
+     "at_expected_address": true,
+     "blocks": 12070650,
+     "boundary": "decompression-complete",
+     "cp15": {
+      "sctlr": "0xc55878",
+      "ttbr0": "0x4000"
+     },
+     "pc": "0x266460",
+     "region_sha256": {
+      "dtb": "a7bc0e82a851a7b87cc046f3462bb3eea0e5e6c2d6fb64d6754acb15f036d324",
+      "framebuffer": "6c60856e5db07f43d36b9e0144e97dbbf1889b15ccb0a0dbc81245b8d87e769a",
+      "initrd": "f8e807eec2368ddf8904a4223e325dddc151bfed989ad79661eaa524ad51ffb4",
+      "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
+     },
+     "registers": {
+      "cpsr": "0x800001d3",
+      "r0": "0x13",
+      "r1": "0x4120c0f1",
+      "r2": "0xf0000"
+     }
+    },
+    {
+     "at_expected_address": true,
+     "blocks": 12070651,
+     "boundary": "kernel-entry",
+     "cp15": {
+      "sctlr": "0xc55878",
+      "ttbr0": "0x4000"
+     },
+     "pc": "0x8000",
+     "region_sha256": {
+      "dtb": "a7bc0e82a851a7b87cc046f3462bb3eea0e5e6c2d6fb64d6754acb15f036d324",
+      "framebuffer": "6c60856e5db07f43d36b9e0144e97dbbf1889b15ccb0a0dbc81245b8d87e769a",
+      "initrd": "f8e807eec2368ddf8904a4223e325dddc151bfed989ad79661eaa524ad51ffb4",
+      "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
+     },
+     "registers": {
+      "cpsr": "0x800001d3",
+      "r0": "0x0",
+      "r1": "0x0",
+      "r2": "0x3800000"
+     }
+    },
+    {
+     "at_expected_address": true,
+     "blocks": 12072557,
+     "boundary": "kernel-virtual",
+     "cp15": {
+      "sctlr": "0x10c53c7d",
+      "ttbr0": "0x4059"
+     },
+     "pc": "0xc01ce2d0",
+     "region_sha256": {
+      "dtb": "a7bc0e82a851a7b87cc046f3462bb3eea0e5e6c2d6fb64d6754acb15f036d324",
+      "framebuffer": "6c60856e5db07f43d36b9e0144e97dbbf1889b15ccb0a0dbc81245b8d87e769a",
+      "initrd": "f8e807eec2368ddf8904a4223e325dddc151bfed989ad79661eaa524ad51ffb4",
+      "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
+     },
+     "registers": {
+      "cpsr": "0x500001d3",
+      "r0": "0x10c53c7d",
+      "r1": "0x0",
+      "r2": "0x3800000"
+     }
+    },
+    {
+     "at_expected_address": true,
+     "blocks": 12075405,
+     "boundary": "start-kernel",
+     "cp15": {
+      "sctlr": "0x10c53c7d",
+      "ttbr0": "0x4059"
+     },
+     "pc": "0xc01ce5ec",
+     "region_sha256": {
+      "dtb": "a7bc0e82a851a7b87cc046f3462bb3eea0e5e6c2d6fb64d6754acb15f036d324",
+      "framebuffer": "6c60856e5db07f43d36b9e0144e97dbbf1889b15ccb0a0dbc81245b8d87e769a",
+      "initrd": "f8e807eec2368ddf8904a4223e325dddc151bfed989ad79661eaa524ad51ffb4",
+      "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
+     },
+     "registers": {
+      "cpsr": "0xa00001d3",
+      "r0": "0xc0266100",
+      "r1": "0xc01f500c",
+      "r2": "0xc01e8a38"
+     }
+    },
+    {
+     "at_expected_address": true,
+     "blocks": 12076862,
+     "boundary": "setup-arch",
+     "cp15": {
+      "sctlr": "0x10c53c7d",
+      "ttbr0": "0x4059"
+     },
+     "pc": "0xc01d1aa8",
+     "region_sha256": {
+      "dtb": "a7bc0e82a851a7b87cc046f3462bb3eea0e5e6c2d6fb64d6754acb15f036d324",
+      "framebuffer": "6c60856e5db07f43d36b9e0144e97dbbf1889b15ccb0a0dbc81245b8d87e769a",
+      "initrd": "f8e807eec2368ddf8904a4223e325dddc151bfed989ad79661eaa524ad51ffb4",
+      "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
+     },
+     "registers": {
+      "cpsr": "0x800001d3",
+      "r0": "0xc01f3fe4",
+      "r1": "0x0",
+      "r2": "0x0"
+     }
+    },
+    {
+     "at_expected_address": true,
+     "blocks": 12144474,
+     "boundary": "paging-init",
+     "cp15": {
+      "sctlr": "0x10c53c7d",
+      "ttbr0": "0x4059"
+     },
+     "pc": "0xc01d3818",
+     "region_sha256": {
+      "dtb": "a7bc0e82a851a7b87cc046f3462bb3eea0e5e6c2d6fb64d6754acb15f036d324",
+      "framebuffer": "6c60856e5db07f43d36b9e0144e97dbbf1889b15ccb0a0dbc81245b8d87e769a",
+      "initrd": "f8e807eec2368ddf8904a4223e325dddc151bfed989ad79661eaa524ad51ffb4",
+      "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
+     },
+     "registers": {
+      "cpsr": "0x600001d3",
+      "r0": "0xc01e735c",
+      "r1": "0x1",
+      "r2": "0x9"
+     }
+    },
+    {
+     "at_expected_address": true,
+     "blocks": 12719366,
+     "boundary": "unflatten-device-tree",
+     "cp15": {
+      "sctlr": "0x10c53c7d",
+      "ttbr0": "0x4059"
+     },
+     "pc": "0xc01e5220",
+     "region_sha256": {
+      "dtb": "a7bc0e82a851a7b87cc046f3462bb3eea0e5e6c2d6fb64d6754acb15f036d324",
+      "framebuffer": "6c60856e5db07f43d36b9e0144e97dbbf1889b15ccb0a0dbc81245b8d87e769a",
+      "initrd": "f8e807eec2368ddf8904a4223e325dddc151bfed989ad79661eaa524ad51ffb4",
+      "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
+     },
+     "registers": {
+      "cpsr": "0x600000d3",
+      "r0": "0x0",
+      "r1": "0x0",
+      "r2": "0x9"
+     }
+    },
+    {
+     "at_expected_address": true,
+     "blocks": 12805808,
+     "boundary": "mm-core-init",
+     "cp15": {
+      "sctlr": "0x10c53c7d",
+      "ttbr0": "0x4059"
+     },
+     "pc": "0xc01db10c",
+     "region_sha256": {
+      "dtb": "a7bc0e82a851a7b87cc046f3462bb3eea0e5e6c2d6fb64d6754acb15f036d324",
+      "framebuffer": "6c60856e5db07f43d36b9e0144e97dbbf1889b15ccb0a0dbc81245b8d87e769a",
+      "initrd": "f8e807eec2368ddf8904a4223e325dddc151bfed989ad79661eaa524ad51ffb4",
+      "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
+     },
+     "registers": {
+      "cpsr": "0x600000d3",
+      "r0": "0x0",
+      "r1": "0xc01b9b4c",
+      "r2": "0xc01f9278"
+     }
+    },
+    {
+     "at_expected_address": true,
+     "blocks": 13096057,
+     "boundary": "sched-init",
+     "cp15": {
+      "sctlr": "0x10c53c7d",
+      "ttbr0": "0x4059"
+     },
+     "pc": "0xc01d7d64",
+     "region_sha256": {
+      "dtb": "a7bc0e82a851a7b87cc046f3462bb3eea0e5e6c2d6fb64d6754acb15f036d324",
+      "framebuffer": "6c60856e5db07f43d36b9e0144e97dbbf1889b15ccb0a0dbc81245b8d87e769a",
+      "initrd": "f8e807eec2368ddf8904a4223e325dddc151bfed989ad79661eaa524ad51ffb4",
+      "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
+     },
+     "registers": {
+      "cpsr": "0x600000d3",
+      "r0": "0xc0401a80",
+      "r1": "0xc026627c",
+      "r2": "0x0"
+     }
+    },
+    {
+     "at_expected_address": true,
+     "blocks": 13111829,
+     "boundary": "init-irq",
+     "cp15": {
+      "sctlr": "0x10c53c7d",
+      "ttbr0": "0x4059"
+     },
+     "pc": "0xc01d1538",
+     "region_sha256": {
+      "dtb": "a7bc0e82a851a7b87cc046f3462bb3eea0e5e6c2d6fb64d6754acb15f036d324",
+      "framebuffer": "6c60856e5db07f43d36b9e0144e97dbbf1889b15ccb0a0dbc81245b8d87e769a",
+      "initrd": "f8e807eec2368ddf8904a4223e325dddc151bfed989ad79661eaa524ad51ffb4",
+      "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
+     },
+     "registers": {
+      "cpsr": "0x600000d3",
+      "r0": "0x0",
+      "r1": "0xc0407e0c",
+      "r2": "0xc025d5d0"
+     }
+    }
+   ],
+   "checks": [
+    {
+     "check": "original U-Boot accepted the image set (Part 2 acceptance checks)",
+     "detail": [],
+     "passed": true
+    },
+    {
+     "check": "reached the embedded zImage after the modelled confirmation",
+     "detail": "continuation-boundary",
+     "passed": true
+    },
+    {
+     "check": "zImage entered with every register, CPSR, SPSR, banked ABT/UND register, VBAR and SCTLR equal to the U-Boot handoff state (only PC differs)",
+     "detail": {},
+     "passed": true
+    },
+    {
+     "check": "DTB, initrd and kinfo unchanged by the recovery stage",
+     "detail": {
+      "dtb": [
+       "a7bc0e82a851",
+       "a7bc0e82a851"
+      ],
+      "initrd": [
+       "f8e807eec236",
+       "f8e807eec236"
+      ],
+      "kinfo": [
+       "30e14955ebf1",
+       "30e14955ebf1"
+      ]
+     },
+     "passed": true
+    },
+    {
+     "check": "no recovery-stage store into the DTB, initrd or kinfo",
+     "detail": [],
+     "passed": true
+    },
+    {
+     "check": "no PMIC write on the Linux-launch path",
+     "detail": [],
+     "passed": true
+    },
+    {
+     "check": "every planned Linux boundary reached in order",
+     "detail": [
+      "recovery-entry",
+      "zimage-entry",
+      "decompressor-relocated",
+      "decompression-complete",
+      "kernel-entry",
+      "kernel-virtual",
+      "start-kernel",
+      "setup-arch",
+      "paging-init",
+      "unflatten-device-tree",
+      "mm-core-init",
+      "sched-init",
+      "init-irq"
+     ],
+     "passed": true
+    },
+    {
+     "check": "decompressor-relocated: at the planned address",
+     "detail": "0x265c1c",
+     "passed": true
+    },
+    {
+     "check": "decompression-complete: at the planned address",
+     "detail": "0x266460",
+     "passed": true
+    },
+    {
+     "check": "kernel-entry: at the planned address",
+     "detail": "0x8000",
+     "passed": true
+    },
+    {
+     "check": "kernel-virtual: at the planned address",
+     "detail": "0xc01ce2d0",
+     "passed": true
+    },
+    {
+     "check": "decompressed kernel byte-identical to arch/arm/boot/Image",
+     "detail": "",
+     "passed": true
+    },
+    {
+     "check": "kernel entered with r0 = 0, r2 = DTB and MMU/D-cache off",
+     "detail": {
+      "cpsr": "0x800001d3",
+      "lr": "0x265db4",
+      "pc": "0x8000",
+      "r0": "0x0",
+      "r1": "0x0",
+      "r2": "0x3800000",
+      "r3": "0xc",
+      "r4": "0x8000",
+      "r7": "0x0",
+      "sp": "0x369a60"
+     },
+     "passed": true
+    },
+    {
+     "check": "framebuffer constant from zimage-entry on (Linux early boot draws nothing)",
+     "detail": "",
+     "passed": true
+    },
+    {
+     "check": "DTB, initrd and kinfo constant through every Linux boundary",
+     "detail": "",
+     "passed": true
+    },
+    {
+     "check": "no store into a protected region after the zImage entry",
+     "detail": [],
+     "passed": true
+    },
+    {
+     "check": "no MMIO, I2C or GPIO access by Linux code",
+     "detail": {
+      "gpio_log_entries_since_entry": 0,
+      "i2c_transactions_since_entry": 0,
+      "mmio_accesses_since_entry": 0
+     },
+     "passed": true
+    }
+   ],
+   "deepest": "init-irq",
+   "expect": "init-irq",
+   "final_dtb": {
+    "sha256": "a7bc0e82a851a7b87cc046f3462bb3eea0e5e6c2d6fb64d6754acb15f036d324",
+    "size": 4224
+   },
+   "guard": {
+    "blocks": 13111829,
+    "boundaries": 12,
+    "state": "removed",
+    "violations": 0
+   },
+   "image_sha256": "a7434c63e2982421f8b8d72310db2ad9da5525a1f4d87f4dcea01517468180df",
+   "injections": [
+    {
+     "basis": "physical OBS-003 capture (the PR #10 model has no value: firmware never reads it)",
+     "value": "0x2680",
+     "what": "PMIC SYS_CTL2 configuration bits"
+    },
+    {
+     "basis": "declared modelled operator timeline (T0 time since recovery entry)",
+     "value": "pressed during [(3000, 3300)] ms",
+     "what": "PMIC SYS_CTL2 bit 15 (power key)"
+    }
+   ],
+   "kernel_log": [
+    "[    0.000000] Booting Linux on physical CPU 0x0",
+    "[    0.000000] Linux version 6.12.0-atm7039s-exp (atm7039s@reproducible) (Ubuntu clang version 18.1.3 (1ubuntu1), Ubuntu LLD 18.1.3) #l2-2fcc3f8ea0bac Sun Nov 17 22:15:08 UTC 2024",
+    "[    0.000000] CPU: ARMv7 Processor [412fc0f1] revision 1 (ARMv7), cr=10c53c7d",
+    "[    0.000000] CPU: PIPT / VIPT nonaliasing data cache, PIPT instruction cache",
+    "[    0.000000] OF: fdt: Machine model: Anbernic RG35XX (original, Actions ATM7039S) - experimental, PR #12 part 3",
+    "[    0.000000] Memory policy: Data cache writeback",
+    "[    0.000000] OF: reserved mem: 0x0fb00000..0x0fbfffff (1024 KiB) map non-reusable kinfo@fb00000",
+    "[    0.000000] OF: reserved mem: 0x0fc00000..0x0fd2bfff (1200 KiB) nomap non-reusable framebuffer@fc00000",
+    "[    0.000000] Zone ranges:",
+    "[    0.000000]   Normal   [mem 0x0000000000000000-0x000000000fffffff]",
+    "[    0.000000] Movable zone start for each node",
+    "[    0.000000] Early memory node ranges",
+    "[    0.000000]   node   0: [mem 0x0000000000000000-0x000000000fbfffff]",
+    "[    0.000000]   node   0: [mem 0x000000000fc00000-0x000000000fd2bfff]",
+    "[    0.000000]   node   0: [mem 0x000000000fd2c000-0x000000000fffffff]",
+    "[    0.000000] Initmem setup node 0 [mem 0x0000000000000000-0x000000000fffffff]",
+    "[    0.000000] CPU: All CPU(s) started in SVC mode.",
+    "[    0.000000] pcpu-alloc: s0 r0 d32768 u32768 alloc=1*32768",
+    "[    0.000000] pcpu-alloc: [0] 0 ",
+    "[    0.000000] Kernel command line: console=ttyS3 console=tty0 clk_ignore_unused rdinit=/init loglevel=8 panic=0 androidboot.dvfslevel=0x705x androidboot.bootdev=sd boot_dev=sd2",
+    "[    0.000000] Unknown kernel command line parameters \"boot_dev=sd2\", will be passed to user space.",
+    "[    0.000000] Dentry cache hash table entries: 32768 (order: 5, 131072 bytes, linear)",
+    "[    0.000000] Inode-cache hash table entries: 16384 (order: 4, 65536 bytes, linear)",
+    "[    0.000000] Built 1 zonelists, mobility grouping on.  Total pages: 65536",
+    "[    0.000000] mem auto-init: stack:all(zero), heap alloc:off, heap free:off",
+    "[    0.000000] SLUB: HWalign=64, Order=0-3, MinObjects=0, CPUs=1, Nodes=1",
+    "[    0.000000] NR_IRQS: 16, nr_irqs: 16, preallocated irqs: 16"
+   ],
+   "marker_pixels": null,
+   "passed": true,
+   "recovery-entry_all_registers": {
+    "abt_lr": "0x0",
+    "abt_sp": "0x0",
+    "abt_spsr": "0x0",
+    "cpsr": "0x600001d3",
+    "lr": "0xff08858",
+    "r0": "0x0",
+    "r1": "0x0",
+    "r10": "0xe8c8b5c",
+    "r11": "0xff088e0",
+    "r12": "0xc",
+    "r2": "0x3800000",
+    "r3": "0x6b5",
+    "r4": "0x0",
+    "r5": "0xffa5d00",
+    "r6": "0x8000",
+    "r7": "0x0",
+    "r8": "0x0",
+    "r9": "0xdec4f08",
+    "sctlr": "0xc5087a",
+    "sp": "0xdebe470",
+    "spsr": "0x0",
+    "und_lr": "0x0",
+    "und_sp": "0x0",
+    "und_spsr": "0x0",
+    "vbar": "0xff05000"
+   },
+   "recovery_phase": {
+    "first_key_sample_ms": [
+     0.6
+    ],
+    "framebuffer_word_writes": 1624576,
+    "key_samples": 166,
+    "last_key_sample_ms": [
+     3300.5
+    ],
+    "pmic_reads": [
+     2,
+     255
+    ],
+    "pmic_writes": [],
+    "protected_region_writes": []
+   },
+   "terminal": "continuation-boundary",
+   "terminal_detail": {
+    "outcome": "continuation-boundary",
+    "pc": "0xc01d1538"
+   },
+   "zimage-entry_all_registers": {
+    "abt_lr": "0x0",
+    "abt_sp": "0x0",
+    "abt_spsr": "0x0",
+    "cpsr": "0x600001d3",
+    "lr": "0xff08858",
+    "r0": "0x0",
+    "r1": "0x0",
+    "r10": "0xe8c8b5c",
+    "r11": "0xff088e0",
+    "r12": "0xc",
+    "r2": "0x3800000",
+    "r3": "0x6b5",
+    "r4": "0x0",
+    "r5": "0xffa5d00",
+    "r6": "0x8000",
+    "r7": "0x0",
+    "r8": "0x0",
+    "r9": "0xdec4f08",
+    "sctlr": "0xc5087a",
+    "sp": "0xdebe470",
+    "spsr": "0x0",
+    "und_lr": "0x0",
+    "und_sp": "0x0",
+    "und_spsr": "0x0",
+    "vbar": "0xff05000"
+   }
+  },
+  "L0-corrupted-embedded-kernel": {
+   "boundaries": [
+    {
+     "at_expected_address": true,
+     "blocks": 816402,
+     "boundary": "recovery-entry",
+     "cp15": {
+      "sctlr": "0xc5087a",
+      "ttbr0": "0xfff0000"
+     },
+     "pc": "0x8000",
+     "region_sha256": {
+      "dtb": "ec6877d38965ebad577551cd0fe3ce217f6e6a010a9da4d90dc996fcd35fcc67",
+      "framebuffer": "461c717c4ce6df8bfda4721ebcc45644e15a549a4a4af3983b0f9264a97ceff0",
+      "initrd": "74b2f57095002a9770cfdc1fabc4bd4de1b41984d985e9586f1a78d5837e083b",
+      "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
+     },
+     "registers": {
+      "cpsr": "0x600001d3",
+      "r0": "0x0",
+      "r1": "0x0",
+      "r2": "0x3800000"
+     }
+    }
+   ],
+   "checks": [
+    {
+     "check": "original U-Boot accepted the image set (Part 2 acceptance checks)",
+     "detail": [],
+     "passed": true
+    },
+    {
+     "check": "recovery stage halted, Linux never entered",
+     "detail": "recovery-halted",
+     "passed": true
+    },
+    {
+     "check": "no PMIC write",
+     "detail": [],
+     "passed": true
+    },
+    {
+     "check": "no recovery-stage store into the DTB, initrd or kinfo",
+     "detail": "",
+     "passed": true
+    }
+   ],
+   "deepest": "recovery-entry",
+   "expect": "recovery-halted",
+   "final_dtb": {
+    "sha256": "ec6877d38965ebad577551cd0fe3ce217f6e6a010a9da4d90dc996fcd35fcc67",
+    "size": 4224
+   },
+   "guard": {
+    "blocks": 3901319,
+    "boundaries": 1,
+    "state": "removed",
+    "violations": 0
+   },
+   "image_sha256": "f2427747cd28cb953b1bac9a0337551f358afa0d6589d88e389fa99db43a3b1d",
+   "injections": [
+    {
+     "basis": "physical OBS-003 capture (the PR #10 model has no value: firmware never reads it)",
+     "value": "0x2680",
+     "what": "PMIC SYS_CTL2 configuration bits"
+    },
+    {
+     "basis": "declared modelled operator timeline (T0 time since recovery entry)",
+     "value": "pressed during [(3000, 3300)] ms",
+     "what": "PMIC SYS_CTL2 bit 15 (power key)"
+    }
+   ],
+   "marker_pixels": null,
+   "passed": true,
+   "recovery-entry_all_registers": {
+    "abt_lr": "0x0",
+    "abt_sp": "0x0",
+    "abt_spsr": "0x0",
+    "cpsr": "0x600001d3",
+    "lr": "0xff08858",
+    "r0": "0x0",
+    "r1": "0x0",
+    "r10": "0xe8c8b5c",
+    "r11": "0xff088e0",
+    "r12": "0xc",
+    "r2": "0x3800000",
+    "r3": "0x789",
+    "r4": "0x0",
+    "r5": "0xffa5d00",
+    "r6": "0x8000",
+    "r7": "0x0",
+    "r8": "0x0",
+    "r9": "0xdec4f08",
+    "sctlr": "0xc5087a",
+    "sp": "0xdebe470",
+    "spsr": "0x0",
+    "und_lr": "0x0",
+    "und_sp": "0x0",
+    "und_spsr": "0x0",
+    "vbar": "0xff05000"
+   },
+   "recovery_phase": {
+    "first_key_sample_ms": [
+     0.6
+    ],
+    "framebuffer_word_writes": 1616832,
+    "key_samples": 167,
+    "last_key_sample_ms": [
+     3300.6
+    ],
+    "pmic_reads": [
+     1,
+     2,
+     255
+    ],
+    "pmic_writes": [],
+    "protected_region_writes": []
+   },
+   "terminal": "recovery-halted",
+   "terminal_detail": {
+    "outcome": "recovery-halted",
+    "pc": "0x85b8"
+   }
+  },
+  "L0-equivalence-control": {
+   "boundaries": [
+    {
+     "at_expected_address": true,
+     "blocks": 816446,
+     "boundary": "recovery-entry",
+     "cp15": {
+      "sctlr": "0xc5087a",
+      "ttbr0": "0xfff0000"
+     },
+     "pc": "0x8000",
+     "region_sha256": {
+      "dtb": "ec6877d38965ebad577551cd0fe3ce217f6e6a010a9da4d90dc996fcd35fcc67",
+      "framebuffer": "461c717c4ce6df8bfda4721ebcc45644e15a549a4a4af3983b0f9264a97ceff0",
+      "initrd": "74b2f57095002a9770cfdc1fabc4bd4de1b41984d985e9586f1a78d5837e083b",
+      "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
+     },
+     "registers": {
+      "cpsr": "0x600001d3",
+      "r0": "0x0",
+      "r1": "0x0",
+      "r2": "0x3800000"
+     }
+    },
+    {
+     "at_expected_address": true,
+     "blocks": 4999506,
+     "boundary": "zimage-entry",
+     "cp15": {
+      "sctlr": "0xc5087a",
+      "ttbr0": "0xfff0000"
+     },
+     "pc": "0x14000",
+     "region_sha256": {
+      "dtb": "ec6877d38965ebad577551cd0fe3ce217f6e6a010a9da4d90dc996fcd35fcc67",
+      "framebuffer": "6c60856e5db07f43d36b9e0144e97dbbf1889b15ccb0a0dbc81245b8d87e769a",
+      "initrd": "74b2f57095002a9770cfdc1fabc4bd4de1b41984d985e9586f1a78d5837e083b",
+      "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
+     },
+     "registers": {
+      "cpsr": "0x600001d3",
+      "r0": "0x0",
+      "r1": "0x0",
+      "r2": "0x3800000"
+     }
+    },
+    {
+     "at_expected_address": true,
+     "blocks": 5094597,
+     "boundary": "decompressor-relocated",
+     "cp15": {
+      "sctlr": "0xc5587d",
+      "ttbr0": "0x4000"
+     },
+     "pc": "0x265c1c",
+     "region_sha256": {
+      "dtb": "ec6877d38965ebad577551cd0fe3ce217f6e6a010a9da4d90dc996fcd35fcc67",
+      "framebuffer": "6c60856e5db07f43d36b9e0144e97dbbf1889b15ccb0a0dbc81245b8d87e769a",
+      "initrd": "74b2f57095002a9770cfdc1fabc4bd4de1b41984d985e9586f1a78d5837e083b",
+      "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
+     },
+     "registers": {
+      "cpsr": "0x200001d3",
+      "r0": "0x265c1c",
+      "r1": "0x40",
+      "r2": "0x3f"
+     }
+    },
+    {
+     "at_expected_address": true,
+     "blocks": 12073420,
+     "boundary": "decompression-complete",
+     "cp15": {
+      "sctlr": "0xc55878",
+      "ttbr0": "0x4000"
+     },
+     "pc": "0x266460",
+     "region_sha256": {
+      "dtb": "ec6877d38965ebad577551cd0fe3ce217f6e6a010a9da4d90dc996fcd35fcc67",
+      "framebuffer": "6c60856e5db07f43d36b9e0144e97dbbf1889b15ccb0a0dbc81245b8d87e769a",
+      "initrd": "74b2f57095002a9770cfdc1fabc4bd4de1b41984d985e9586f1a78d5837e083b",
+      "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
+     },
+     "registers": {
+      "cpsr": "0x800001d3",
+      "r0": "0x13",
+      "r1": "0x4120c0f1",
+      "r2": "0xf0000"
+     }
+    },
+    {
+     "at_expected_address": true,
+     "blocks": 12073421,
+     "boundary": "kernel-entry",
+     "cp15": {
+      "sctlr": "0xc55878",
+      "ttbr0": "0x4000"
+     },
+     "pc": "0x8000",
+     "region_sha256": {
+      "dtb": "ec6877d38965ebad577551cd0fe3ce217f6e6a010a9da4d90dc996fcd35fcc67",
+      "framebuffer": "6c60856e5db07f43d36b9e0144e97dbbf1889b15ccb0a0dbc81245b8d87e769a",
+      "initrd": "74b2f57095002a9770cfdc1fabc4bd4de1b41984d985e9586f1a78d5837e083b",
+      "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
+     },
+     "registers": {
+      "cpsr": "0x800001d3",
+      "r0": "0x0",
+      "r1": "0x0",
+      "r2": "0x3800000"
+     }
+    },
+    {
+     "at_expected_address": true,
+     "blocks": 12075327,
+     "boundary": "kernel-virtual",
+     "cp15": {
+      "sctlr": "0x10c53c7d",
+      "ttbr0": "0x4059"
+     },
+     "pc": "0xc01ce2d0",
+     "region_sha256": {
+      "dtb": "ec6877d38965ebad577551cd0fe3ce217f6e6a010a9da4d90dc996fcd35fcc67",
+      "framebuffer": "6c60856e5db07f43d36b9e0144e97dbbf1889b15ccb0a0dbc81245b8d87e769a",
+      "initrd": "74b2f57095002a9770cfdc1fabc4bd4de1b41984d985e9586f1a78d5837e083b",
+      "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
+     },
+     "registers": {
+      "cpsr": "0x500001d3",
+      "r0": "0x10c53c7d",
+      "r1": "0x0",
+      "r2": "0x3800000"
+     }
+    },
+    {
+     "at_expected_address": true,
+     "blocks": 12078175,
+     "boundary": "start-kernel",
+     "cp15": {
+      "sctlr": "0x10c53c7d",
+      "ttbr0": "0x4059"
+     },
+     "pc": "0xc01ce5ec",
+     "region_sha256": {
+      "dtb": "ec6877d38965ebad577551cd0fe3ce217f6e6a010a9da4d90dc996fcd35fcc67",
+      "framebuffer": "6c60856e5db07f43d36b9e0144e97dbbf1889b15ccb0a0dbc81245b8d87e769a",
+      "initrd": "74b2f57095002a9770cfdc1fabc4bd4de1b41984d985e9586f1a78d5837e083b",
+      "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
+     },
+     "registers": {
+      "cpsr": "0xa00001d3",
+      "r0": "0xc0266100",
+      "r1": "0xc01f500c",
+      "r2": "0xc01e8a38"
+     }
+    },
+    {
+     "at_expected_address": true,
+     "blocks": 12079632,
+     "boundary": "setup-arch",
+     "cp15": {
+      "sctlr": "0x10c53c7d",
+      "ttbr0": "0x4059"
+     },
+     "pc": "0xc01d1aa8",
+     "region_sha256": {
+      "dtb": "ec6877d38965ebad577551cd0fe3ce217f6e6a010a9da4d90dc996fcd35fcc67",
+      "framebuffer": "6c60856e5db07f43d36b9e0144e97dbbf1889b15ccb0a0dbc81245b8d87e769a",
+      "initrd": "74b2f57095002a9770cfdc1fabc4bd4de1b41984d985e9586f1a78d5837e083b",
+      "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
+     },
+     "registers": {
+      "cpsr": "0x800001d3",
+      "r0": "0xc01f3fe4",
+      "r1": "0x0",
+      "r2": "0x0"
+     }
+    },
+    {
+     "at_expected_address": true,
+     "blocks": 12150282,
+     "boundary": "paging-init",
+     "cp15": {
+      "sctlr": "0x10c53c7d",
+      "ttbr0": "0x4059"
+     },
+     "pc": "0xc01d3818",
+     "region_sha256": {
+      "dtb": "ec6877d38965ebad577551cd0fe3ce217f6e6a010a9da4d90dc996fcd35fcc67",
+      "framebuffer": "6c60856e5db07f43d36b9e0144e97dbbf1889b15ccb0a0dbc81245b8d87e769a",
+      "initrd": "74b2f57095002a9770cfdc1fabc4bd4de1b41984d985e9586f1a78d5837e083b",
+      "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
+     },
+     "registers": {
+      "cpsr": "0x600001d3",
+      "r0": "0xc01e735c",
+      "r1": "0x1",
+      "r2": "0x9"
+     }
+    },
+    {
+     "at_expected_address": true,
+     "blocks": 12725174,
+     "boundary": "unflatten-device-tree",
+     "cp15": {
+      "sctlr": "0x10c53c7d",
+      "ttbr0": "0x4059"
+     },
+     "pc": "0xc01e5220",
+     "region_sha256": {
+      "dtb": "ec6877d38965ebad577551cd0fe3ce217f6e6a010a9da4d90dc996fcd35fcc67",
+      "framebuffer": "6c60856e5db07f43d36b9e0144e97dbbf1889b15ccb0a0dbc81245b8d87e769a",
+      "initrd": "74b2f57095002a9770cfdc1fabc4bd4de1b41984d985e9586f1a78d5837e083b",
+      "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
+     },
+     "registers": {
+      "cpsr": "0x600000d3",
+      "r0": "0x0",
+      "r1": "0x0",
+      "r2": "0x9"
+     }
+    },
+    {
+     "at_expected_address": true,
+     "blocks": 12831242,
+     "boundary": "mm-core-init",
+     "cp15": {
+      "sctlr": "0x10c53c7d",
+      "ttbr0": "0x4059"
+     },
+     "pc": "0xc01db10c",
+     "region_sha256": {
+      "dtb": "ec6877d38965ebad577551cd0fe3ce217f6e6a010a9da4d90dc996fcd35fcc67",
+      "framebuffer": "6c60856e5db07f43d36b9e0144e97dbbf1889b15ccb0a0dbc81245b8d87e769a",
+      "initrd": "74b2f57095002a9770cfdc1fabc4bd4de1b41984d985e9586f1a78d5837e083b",
+      "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
+     },
+     "registers": {
+      "cpsr": "0x600000d3",
+      "r0": "0x0",
+      "r1": "0xc01b9b4c",
+      "r2": "0xc01f9278"
+     }
+    },
+    {
+     "at_expected_address": true,
+     "blocks": 13121476,
+     "boundary": "sched-init",
+     "cp15": {
+      "sctlr": "0x10c53c7d",
+      "ttbr0": "0x4059"
+     },
+     "pc": "0xc01d7d64",
+     "region_sha256": {
+      "dtb": "ec6877d38965ebad577551cd0fe3ce217f6e6a010a9da4d90dc996fcd35fcc67",
+      "framebuffer": "6c60856e5db07f43d36b9e0144e97dbbf1889b15ccb0a0dbc81245b8d87e769a",
+      "initrd": "74b2f57095002a9770cfdc1fabc4bd4de1b41984d985e9586f1a78d5837e083b",
+      "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
+     },
+     "registers": {
+      "cpsr": "0x600000d3",
+      "r0": "0xc0401a80",
+      "r1": "0xc026627c",
+      "r2": "0x0"
+     }
+    },
+    {
+     "at_expected_address": true,
+     "blocks": 13137248,
+     "boundary": "init-irq",
+     "cp15": {
+      "sctlr": "0x10c53c7d",
+      "ttbr0": "0x4059"
+     },
+     "pc": "0xc01d1538",
+     "region_sha256": {
+      "dtb": "ec6877d38965ebad577551cd0fe3ce217f6e6a010a9da4d90dc996fcd35fcc67",
+      "framebuffer": "6c60856e5db07f43d36b9e0144e97dbbf1889b15ccb0a0dbc81245b8d87e769a",
+      "initrd": "74b2f57095002a9770cfdc1fabc4bd4de1b41984d985e9586f1a78d5837e083b",
+      "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
+     },
+     "registers": {
+      "cpsr": "0x600000d3",
+      "r0": "0x0",
+      "r1": "0xc0407e0c",
+      "r2": "0xc025d5d0"
+     }
+    }
+   ],
+   "checks": [
+    {
+     "check": "original U-Boot accepted the image set (Part 2 acceptance checks)",
+     "detail": [],
+     "passed": true
+    },
+    {
+     "check": "reached the embedded zImage after the modelled confirmation",
+     "detail": "continuation-boundary",
+     "passed": true
+    },
+    {
+     "check": "zImage entered with every register, CPSR, SPSR, banked ABT/UND register, VBAR and SCTLR equal to the U-Boot handoff state (only PC differs)",
+     "detail": {},
+     "passed": true
+    },
+    {
+     "check": "DTB, initrd and kinfo unchanged by the recovery stage",
+     "detail": {
+      "dtb": [
+       "ec6877d38965",
+       "ec6877d38965"
+      ],
+      "initrd": [
+       "74b2f5709500",
+       "74b2f5709500"
+      ],
+      "kinfo": [
+       "30e14955ebf1",
+       "30e14955ebf1"
+      ]
+     },
+     "passed": true
+    },
+    {
+     "check": "no recovery-stage store into the DTB, initrd or kinfo",
+     "detail": [],
+     "passed": true
+    },
+    {
+     "check": "no PMIC write on the Linux-launch path",
+     "detail": [],
+     "passed": true
+    },
+    {
+     "check": "every planned Linux boundary reached in order",
+     "detail": [
+      "recovery-entry",
+      "zimage-entry",
+      "decompressor-relocated",
+      "decompression-complete",
+      "kernel-entry",
+      "kernel-virtual",
+      "start-kernel",
+      "setup-arch",
+      "paging-init",
+      "unflatten-device-tree",
+      "mm-core-init",
+      "sched-init",
+      "init-irq"
+     ],
+     "passed": true
+    },
+    {
+     "check": "decompressor-relocated: at the planned address",
+     "detail": "0x265c1c",
+     "passed": true
+    },
+    {
+     "check": "decompression-complete: at the planned address",
+     "detail": "0x266460",
+     "passed": true
+    },
+    {
+     "check": "kernel-entry: at the planned address",
+     "detail": "0x8000",
+     "passed": true
+    },
+    {
+     "check": "kernel-virtual: at the planned address",
+     "detail": "0xc01ce2d0",
+     "passed": true
+    },
+    {
+     "check": "decompressed kernel byte-identical to arch/arm/boot/Image",
+     "detail": "",
+     "passed": true
+    },
+    {
+     "check": "kernel entered with r0 = 0, r2 = DTB and MMU/D-cache off",
+     "detail": {
+      "cpsr": "0x800001d3",
+      "lr": "0x265db4",
+      "pc": "0x8000",
+      "r0": "0x0",
+      "r1": "0x0",
+      "r2": "0x3800000",
+      "r3": "0xc",
+      "r4": "0x8000",
+      "r7": "0x0",
+      "sp": "0x369a60"
+     },
+     "passed": true
+    },
+    {
+     "check": "framebuffer constant from zimage-entry on (Linux early boot draws nothing)",
+     "detail": "",
+     "passed": true
+    },
+    {
+     "check": "DTB, initrd and kinfo constant through every Linux boundary",
+     "detail": "",
+     "passed": true
+    },
+    {
+     "check": "no store into a protected region after the zImage entry",
+     "detail": [],
+     "passed": true
+    },
+    {
+     "check": "no MMIO, I2C or GPIO access by Linux code",
+     "detail": {
+      "gpio_log_entries_since_entry": 0,
+      "i2c_transactions_since_entry": 0,
+      "mmio_accesses_since_entry": 0
+     },
+     "passed": true
+    },
+    {
+     "check": "every Linux boundary at the same address as the direct boot",
+     "detail": "",
+     "passed": true
+    },
+    {
+     "check": "same r0-r2/CPSR, SCTLR/TTBR0 and DTB/initrd/kinfo hashes as the direct boot at every shared boundary (same DTB and initramfs)",
+     "detail": {},
+     "passed": true
+    },
+    {
+     "check": "identical decoded kernel log up to init_IRQ",
+     "detail": "",
+     "passed": true
+    }
+   ],
+   "deepest": "init-irq",
+   "expect": "init-irq",
+   "final_dtb": {
+    "sha256": "ec6877d38965ebad577551cd0fe3ce217f6e6a010a9da4d90dc996fcd35fcc67",
+    "size": 4224
+   },
+   "guard": {
+    "blocks": 13137248,
+    "boundaries": 12,
+    "state": "removed",
+    "violations": 0
+   },
+   "image_sha256": "6201ceeca9bda373bc873cac9cf2ea4eb8151cb221718820e5e7f571b31adec9",
+   "injections": [
+    {
+     "basis": "physical OBS-003 capture (the PR #10 model has no value: firmware never reads it)",
+     "value": "0x2680",
+     "what": "PMIC SYS_CTL2 configuration bits"
+    },
+    {
+     "basis": "declared modelled operator timeline (T0 time since recovery entry)",
+     "value": "pressed during [(3000, 3300)] ms",
+     "what": "PMIC SYS_CTL2 bit 15 (power key)"
+    }
+   ],
+   "kernel_log": [
+    "[    0.000000] Booting Linux on physical CPU 0x0",
+    "[    0.000000] Linux version 6.12.0-atm7039s-exp (atm7039s@reproducible) (Ubuntu clang version 18.1.3 (1ubuntu1), Ubuntu LLD 18.1.3) #l2-2fcc3f8ea0bac Sun Nov 17 22:15:08 UTC 2024",
+    "[    0.000000] CPU: ARMv7 Processor [412fc0f1] revision 1 (ARMv7), cr=10c53c7d",
+    "[    0.000000] CPU: PIPT / VIPT nonaliasing data cache, PIPT instruction cache",
+    "[    0.000000] OF: fdt: Machine model: Anbernic RG35XX (original, Actions ATM7039S) - experimental",
+    "[    0.000000] Memory policy: Data cache writeback",
+    "[    0.000000] OF: reserved mem: 0x0fb00000..0x0fbfffff (1024 KiB) map non-reusable kinfo@fb00000",
+    "[    0.000000] OF: reserved mem: 0x0fc00000..0x0fd2bfff (1200 KiB) nomap non-reusable framebuffer@fc00000",
+    "[    0.000000] Zone ranges:",
+    "[    0.000000]   Normal   [mem 0x0000000000000000-0x000000000fffffff]",
+    "[    0.000000] Movable zone start for each node",
+    "[    0.000000] Early memory node ranges",
+    "[    0.000000]   node   0: [mem 0x0000000000000000-0x000000000fbfffff]",
+    "[    0.000000]   node   0: [mem 0x000000000fc00000-0x000000000fd2bfff]",
+    "[    0.000000]   node   0: [mem 0x000000000fd2c000-0x000000000fffffff]",
+    "[    0.000000] Initmem setup node 0 [mem 0x0000000000000000-0x000000000fffffff]",
+    "[    0.000000] ------------[ cut here ]------------",
+    "[    0.000000] WARNING: CPU: 0 PID: 0 at arch/arm/kernel/devtree.c:131 0xc01d2658",
+    "[    0.000000] DT /cpu 2 nodes greater than max cores 1, capping them",
+    "[    0.000000] CPU: 0 UID: 0 PID: 0 Comm: swapper Not tainted 6.12.0-atm7039s-exp #l2-2fcc3f8ea0bac",
+    "[    0.000000] Hardware name: Generic DT based system",
+    "[    0.000000] Call trace: ",
+    "[    0.000000] Function entered at [<c00114c4>] from [<c00105b4>]",
+    "[    0.000000] Function entered at [<c00105b4>] from [<c0189b70>]",
+    "[    0.000000] Function entered at [<c0189b70>] from [<c001a054>]",
+    "[    0.000000] Function entered at [<c001a054>] from [<c001a104>]",
+    "[    0.000000] Function entered at [<c001a104>] from [<c01d2658>]",
+    "[    0.000000] Function entered at [<c01d2658>] from [<c01d1bf0>]",
+    "[    0.000000] Function entered at [<c01d1bf0>] from [<c01ce640>]",
+    "[    0.000000] Function entered at [<c01ce640>] from [<00000000>]",
+    "[    0.000000] ---[ end trace 0000000000000000 ]---",
+    "[    0.000000] CPU: All CPU(s) started in SVC mode.",
+    "[    0.000000] pcpu-alloc: s0 r0 d32768 u32768 alloc=1*32768",
+    "[    0.000000] pcpu-alloc: [0] 0 ",
+    "[    0.000000] Kernel command line: console=ttyS3 console=tty0 clk_ignore_unused rdinit=/init loglevel=8 panic=0 androidboot.dvfslevel=0x705x androidboot.bootdev=sd boot_dev=sd2",
+    "[    0.000000] Unknown kernel command line parameters \"boot_dev=sd2\", will be passed to user space.",
+    "[    0.000000] Dentry cache hash table entries: 32768 (order: 5, 131072 bytes, linear)",
+    "[    0.000000] Inode-cache hash table entries: 16384 (order: 4, 65536 bytes, linear)",
+    "[    0.000000] Built 1 zonelists, mobility grouping on.  Total pages: 65536",
+    "[    0.000000] mem auto-init: stack:all(zero), heap alloc:off, heap free:off",
+    "[    0.000000] SLUB: HWalign=64, Order=0-3, MinObjects=0, CPUs=1, Nodes=1",
+    "[    0.000000] NR_IRQS: 16, nr_irqs: 16, preallocated irqs: 16"
+   ],
+   "marker_pixels": null,
+   "passed": true,
+   "recovery-entry_all_registers": {
+    "abt_lr": "0x0",
+    "abt_sp": "0x0",
+    "abt_spsr": "0x0",
+    "cpsr": "0x600001d3",
+    "lr": "0xff08858",
+    "r0": "0x0",
+    "r1": "0x0",
+    "r10": "0xe8c8b5c",
+    "r11": "0xff088e0",
+    "r12": "0xc",
+    "r2": "0x3800000",
+    "r3": "0x789",
+    "r4": "0x0",
+    "r5": "0xffa5d00",
+    "r6": "0x8000",
+    "r7": "0x0",
+    "r8": "0x0",
+    "r9": "0xdec4f08",
+    "sctlr": "0xc5087a",
+    "sp": "0xdebe470",
+    "spsr": "0x0",
+    "und_lr": "0x0",
+    "und_sp": "0x0",
+    "und_spsr": "0x0",
+    "vbar": "0xff05000"
+   },
+   "recovery_phase": {
+    "first_key_sample_ms": [
+     0.6
+    ],
+    "framebuffer_word_writes": 1624576,
+    "key_samples": 166,
+    "last_key_sample_ms": [
+     3300.5
+    ],
+    "pmic_reads": [
+     2,
+     255
+    ],
+    "pmic_writes": [],
+    "protected_region_writes": []
+   },
+   "terminal": "continuation-boundary",
+   "terminal_detail": {
+    "outcome": "continuation-boundary",
+    "pc": "0xc01d1538"
+   },
+   "zimage-entry_all_registers": {
+    "abt_lr": "0x0",
+    "abt_sp": "0x0",
+    "abt_spsr": "0x0",
+    "cpsr": "0x600001d3",
+    "lr": "0xff08858",
+    "r0": "0x0",
+    "r1": "0x0",
+    "r10": "0xe8c8b5c",
+    "r11": "0xff088e0",
+    "r12": "0xc",
+    "r2": "0x3800000",
+    "r3": "0x789",
+    "r4": "0x0",
+    "r5": "0xffa5d00",
+    "r6": "0x8000",
+    "r7": "0x0",
+    "r8": "0x0",
+    "r9": "0xdec4f08",
+    "sctlr": "0xc5087a",
+    "sp": "0xdebe470",
+    "spsr": "0x0",
+    "und_lr": "0x0",
+    "und_sp": "0x0",
+    "und_spsr": "0x0",
+    "vbar": "0xff05000"
+   }
+  },
+  "L1-confirmed": {
+   "boundaries": [
+    {
+     "at_expected_address": true,
+     "blocks": 818533,
+     "boundary": "recovery-entry",
+     "cp15": {
+      "sctlr": "0xc5087a",
+      "ttbr0": "0xfff0000"
+     },
+     "pc": "0x8000",
+     "region_sha256": {
+      "dtb": "0c71cba1567925a8330413ebdf0693d9383e865456a755877de78febd6958d65",
+      "framebuffer": "461c717c4ce6df8bfda4721ebcc45644e15a549a4a4af3983b0f9264a97ceff0",
+      "initrd": "f8e807eec2368ddf8904a4223e325dddc151bfed989ad79661eaa524ad51ffb4",
+      "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
+     },
+     "registers": {
+      "cpsr": "0x600001d3",
+      "r0": "0x0",
+      "r1": "0x0",
+      "r2": "0x3800000"
+     }
+    },
+    {
+     "at_expected_address": true,
+     "blocks": 5002913,
+     "boundary": "zimage-entry",
+     "cp15": {
+      "sctlr": "0xc5087a",
+      "ttbr0": "0xfff0000"
+     },
+     "pc": "0x14000",
+     "region_sha256": {
+      "dtb": "0c71cba1567925a8330413ebdf0693d9383e865456a755877de78febd6958d65",
+      "framebuffer": "e9c28482f4cac522d7ff021547c7c812384a71383c1c81593514591ca068b7d9",
+      "initrd": "f8e807eec2368ddf8904a4223e325dddc151bfed989ad79661eaa524ad51ffb4",
+      "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
+     },
+     "registers": {
+      "cpsr": "0x600001d3",
+      "r0": "0x0",
+      "r1": "0x0",
+      "r2": "0x3800000"
+     }
+    },
+    {
+     "at_expected_address": true,
+     "blocks": 5094951,
+     "boundary": "decompressor-relocated",
+     "cp15": {
+      "sctlr": "0xc5587d",
+      "ttbr0": "0x4000"
+     },
+     "pc": "0x265c1c",
+     "region_sha256": {
+      "dtb": "0c71cba1567925a8330413ebdf0693d9383e865456a755877de78febd6958d65",
+      "framebuffer": "e9c28482f4cac522d7ff021547c7c812384a71383c1c81593514591ca068b7d9",
+      "initrd": "f8e807eec2368ddf8904a4223e325dddc151bfed989ad79661eaa524ad51ffb4",
+      "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
+     },
+     "registers": {
+      "cpsr": "0x200001d3",
+      "r0": "0x265c1c",
+      "r1": "0x40",
+      "r2": "0x3f"
+     }
+    },
+    {
+     "at_expected_address": true,
+     "blocks": 12077611,
+     "boundary": "decompression-complete",
+     "cp15": {
+      "sctlr": "0xc55878",
+      "ttbr0": "0x4000"
+     },
+     "pc": "0x266460",
+     "region_sha256": {
+      "dtb": "0c71cba1567925a8330413ebdf0693d9383e865456a755877de78febd6958d65",
+      "framebuffer": "e9c28482f4cac522d7ff021547c7c812384a71383c1c81593514591ca068b7d9",
+      "initrd": "f8e807eec2368ddf8904a4223e325dddc151bfed989ad79661eaa524ad51ffb4",
+      "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
+     },
+     "registers": {
+      "cpsr": "0x800001d3",
+      "r0": "0x13",
+      "r1": "0x4120c0f1",
+      "r2": "0xf0000"
+     }
+    },
+    {
+     "at_expected_address": true,
+     "blocks": 12077612,
+     "boundary": "kernel-entry",
+     "cp15": {
+      "sctlr": "0xc55878",
+      "ttbr0": "0x4000"
+     },
+     "pc": "0x8000",
+     "region_sha256": {
+      "dtb": "0c71cba1567925a8330413ebdf0693d9383e865456a755877de78febd6958d65",
+      "framebuffer": "e9c28482f4cac522d7ff021547c7c812384a71383c1c81593514591ca068b7d9",
+      "initrd": "f8e807eec2368ddf8904a4223e325dddc151bfed989ad79661eaa524ad51ffb4",
+      "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
+     },
+     "registers": {
+      "cpsr": "0x800001d3",
+      "r0": "0x0",
+      "r1": "0x0",
+      "r2": "0x3800000"
+     }
+    },
+    {
+     "at_expected_address": true,
+     "blocks": 12079518,
+     "boundary": "kernel-virtual",
+     "cp15": {
+      "sctlr": "0x10c53c7d",
+      "ttbr0": "0x4059"
+     },
+     "pc": "0xc01cf2d0",
+     "region_sha256": {
+      "dtb": "0c71cba1567925a8330413ebdf0693d9383e865456a755877de78febd6958d65",
+      "framebuffer": "e9c28482f4cac522d7ff021547c7c812384a71383c1c81593514591ca068b7d9",
+      "initrd": "f8e807eec2368ddf8904a4223e325dddc151bfed989ad79661eaa524ad51ffb4",
+      "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
+     },
+     "registers": {
+      "cpsr": "0x500001d3",
+      "r0": "0x10c53c7d",
+      "r1": "0x0",
+      "r2": "0x3800000"
+     }
+    },
+    {
+     "at_expected_address": true,
+     "blocks": 12082366,
+     "boundary": "start-kernel",
+     "cp15": {
+      "sctlr": "0x10c53c7d",
+      "ttbr0": "0x4059"
+     },
+     "pc": "0xc01cf5ec",
+     "region_sha256": {
+      "dtb": "0c71cba1567925a8330413ebdf0693d9383e865456a755877de78febd6958d65",
+      "framebuffer": "e9c28482f4cac522d7ff021547c7c812384a71383c1c81593514591ca068b7d9",
+      "initrd": "f8e807eec2368ddf8904a4223e325dddc151bfed989ad79661eaa524ad51ffb4",
+      "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
+     },
+     "registers": {
+      "cpsr": "0xa00001d3",
+      "r0": "0xc0266100",
+      "r1": "0xc01f500c",
+      "r2": "0xc01e9a38"
+     }
+    },
+    {
+     "at_expected_address": true,
+     "blocks": 12083805,
+     "boundary": "setup-arch",
+     "cp15": {
+      "sctlr": "0x10c53c7d",
+      "ttbr0": "0x4059"
+     },
+     "pc": "0xc01d2abc",
+     "region_sha256": {
+      "dtb": "0c71cba1567925a8330413ebdf0693d9383e865456a755877de78febd6958d65",
+      "framebuffer": "e9c28482f4cac522d7ff021547c7c812384a71383c1c81593514591ca068b7d9",
+      "initrd": "f8e807eec2368ddf8904a4223e325dddc151bfed989ad79661eaa524ad51ffb4",
+      "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
+     },
+     "registers": {
+      "cpsr": "0x800001d3",
+      "r0": "0xc01f3fe4",
+      "r1": "0x0",
+      "r2": "0x0"
+     }
+    },
+    {
+     "at_expected_address": true,
+     "blocks": 12151897,
+     "boundary": "paging-init",
+     "cp15": {
+      "sctlr": "0x10c53c7d",
+      "ttbr0": "0x4059"
+     },
+     "pc": "0xc01d482c",
+     "region_sha256": {
+      "dtb": "0c71cba1567925a8330413ebdf0693d9383e865456a755877de78febd6958d65",
+      "framebuffer": "e9c28482f4cac522d7ff021547c7c812384a71383c1c81593514591ca068b7d9",
+      "initrd": "f8e807eec2368ddf8904a4223e325dddc151bfed989ad79661eaa524ad51ffb4",
+      "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
+     },
+     "registers": {
+      "cpsr": "0x600001d3",
+      "r0": "0xc01e8558",
+      "r1": "0x1",
+      "r2": "0x9"
+     }
+    },
+    {
+     "at_expected_address": true,
+     "blocks": 12661195,
+     "boundary": "unflatten-device-tree",
+     "cp15": {
+      "sctlr": "0x10c53c7d",
+      "ttbr0": "0x4059"
+     },
+     "pc": "0xc01e641c",
+     "region_sha256": {
+      "dtb": "0c71cba1567925a8330413ebdf0693d9383e865456a755877de78febd6958d65",
+      "framebuffer": "e9c28482f4cac522d7ff021547c7c812384a71383c1c81593514591ca068b7d9",
+      "initrd": "f8e807eec2368ddf8904a4223e325dddc151bfed989ad79661eaa524ad51ffb4",
+      "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
+     },
+     "registers": {
+      "cpsr": "0x600000d3",
+      "r0": "0x0",
+      "r1": "0x0",
+      "r2": "0x9"
+     }
+    },
+    {
+     "at_expected_address": true,
+     "blocks": 12749993,
+     "boundary": "mm-core-init",
+     "cp15": {
+      "sctlr": "0x10c53c7d",
+      "ttbr0": "0x4059"
+     },
+     "pc": "0xc01dc308",
+     "region_sha256": {
+      "dtb": "0c71cba1567925a8330413ebdf0693d9383e865456a755877de78febd6958d65",
+      "framebuffer": "e9c28482f4cac522d7ff021547c7c812384a71383c1c81593514591ca068b7d9",
+      "initrd": "f8e807eec2368ddf8904a4223e325dddc151bfed989ad79661eaa524ad51ffb4",
+      "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
+     },
+     "registers": {
+      "cpsr": "0x600000d3",
+      "r0": "0x0",
+      "r1": "0xc01b9c0c",
+      "r2": "0xc01f9278"
+     }
+    },
+    {
+     "at_expected_address": true,
+     "blocks": 13107907,
+     "boundary": "sched-init",
+     "cp15": {
+      "sctlr": "0x10c53c7d",
+      "ttbr0": "0x4059"
+     },
+     "pc": "0xc01d8f60",
+     "region_sha256": {
+      "dtb": "0c71cba1567925a8330413ebdf0693d9383e865456a755877de78febd6958d65",
+      "framebuffer": "c511687e8f2b9db05951061ab59a12c7fde6edff6a4330a4c681c900b968355c",
+      "initrd": "f8e807eec2368ddf8904a4223e325dddc151bfed989ad79661eaa524ad51ffb4",
+      "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
+     },
+     "registers": {
+      "cpsr": "0x600000d3",
+      "r0": "0xc0266280",
+      "r1": "0x0",
+      "r2": "0xc026627c"
+     }
+    },
+    {
+     "at_expected_address": true,
+     "blocks": 13123877,
+     "boundary": "init-irq",
+     "cp15": {
+      "sctlr": "0x10c53c7d",
+      "ttbr0": "0x4059"
+     },
+     "pc": "0xc01d254c",
+     "region_sha256": {
+      "dtb": "0c71cba1567925a8330413ebdf0693d9383e865456a755877de78febd6958d65",
+      "framebuffer": "c511687e8f2b9db05951061ab59a12c7fde6edff6a4330a4c681c900b968355c",
+      "initrd": "f8e807eec2368ddf8904a4223e325dddc151bfed989ad79661eaa524ad51ffb4",
+      "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
+     },
+     "registers": {
+      "cpsr": "0x600000d3",
+      "r0": "0x0",
+      "r1": "0xc0408e0c",
+      "r2": "0xc025d5d0"
+     }
+    }
+   ],
+   "checks": [
+    {
+     "check": "original U-Boot accepted the image set (Part 2 acceptance checks)",
+     "detail": [],
+     "passed": true
+    },
+    {
+     "check": "reached the embedded zImage after the modelled confirmation",
+     "detail": "continuation-boundary",
+     "passed": true
+    },
+    {
+     "check": "zImage entered with every register, CPSR, SPSR, banked ABT/UND register, VBAR and SCTLR equal to the U-Boot handoff state (only PC differs)",
+     "detail": {},
+     "passed": true
+    },
+    {
+     "check": "DTB, initrd and kinfo unchanged by the recovery stage",
+     "detail": {
+      "dtb": [
+       "0c71cba15679",
+       "0c71cba15679"
+      ],
+      "initrd": [
+       "f8e807eec236",
+       "f8e807eec236"
+      ],
+      "kinfo": [
+       "30e14955ebf1",
+       "30e14955ebf1"
+      ]
+     },
+     "passed": true
+    },
+    {
+     "check": "no recovery-stage store into the DTB, initrd or kinfo",
+     "detail": [],
+     "passed": true
+    },
+    {
+     "check": "no PMIC write on the Linux-launch path",
+     "detail": [],
+     "passed": true
+    },
+    {
+     "check": "every planned Linux boundary reached in order",
+     "detail": [
+      "recovery-entry",
+      "zimage-entry",
+      "decompressor-relocated",
+      "decompression-complete",
+      "kernel-entry",
+      "kernel-virtual",
+      "start-kernel",
+      "setup-arch",
+      "paging-init",
+      "unflatten-device-tree",
+      "mm-core-init",
+      "sched-init",
+      "init-irq"
+     ],
+     "passed": true
+    },
+    {
+     "check": "decompressor-relocated: at the planned address",
+     "detail": "0x265c1c",
+     "passed": true
+    },
+    {
+     "check": "decompression-complete: at the planned address",
+     "detail": "0x266460",
+     "passed": true
+    },
+    {
+     "check": "kernel-entry: at the planned address",
+     "detail": "0x8000",
+     "passed": true
+    },
+    {
+     "check": "kernel-virtual: at the planned address",
+     "detail": "0xc01cf2d0",
+     "passed": true
+    },
+    {
+     "check": "decompressed kernel byte-identical to arch/arm/boot/Image",
+     "detail": "",
+     "passed": true
+    },
+    {
+     "check": "kernel entered with r0 = 0, r2 = DTB and MMU/D-cache off",
+     "detail": {
+      "cpsr": "0x800001d3",
+      "lr": "0x265db4",
+      "pc": "0x8000",
+      "r0": "0x0",
+      "r1": "0x0",
+      "r2": "0x3800000",
+      "r3": "0xc",
+      "r4": "0x8000",
+      "r7": "0x0",
+      "sp": "0x369d18"
+     },
+     "passed": true
+    },
+    {
+     "check": "Linux stores into protected regions only on the declared marker surface (framebuffer rows 0-19)",
+     "detail": [],
+     "passed": true
+    },
+    {
+     "check": "CP4 and CP5 tiles drawn by the instrumented kernel before init_IRQ, and the checkpoint word of the latest (rightmost) marker CP5 complete",
+     "detail": {
+      "CP4": true,
+      "CP5": true,
+      "CP6": false,
+      "CP7": false,
+      "word_of_latest_CP5": true
+     },
+     "passed": true
+    },
+    {
+     "check": "no CP6/CP7 marker before init_IRQ (markers never claim a later step)",
+     "detail": {
+      "CP4": true,
+      "CP5": true,
+      "CP6": false,
+      "CP7": false,
+      "word_of_latest_CP5": true
+     },
+     "passed": true
+    },
+    {
+     "check": "no MMIO, I2C or GPIO access by Linux code",
+     "detail": {
+      "gpio_log_entries_since_entry": 0,
+      "i2c_transactions_since_entry": 0,
+      "mmio_accesses_since_entry": 0
+     },
+     "passed": true
+    }
+   ],
+   "deepest": "init-irq",
+   "expect": "init-irq",
+   "final_dtb": {
+    "sha256": "0c71cba1567925a8330413ebdf0693d9383e865456a755877de78febd6958d65",
+    "size": 4224
+   },
+   "guard": {
+    "blocks": 13123877,
+    "boundaries": 12,
+    "state": "removed",
+    "violations": 0
+   },
+   "image_sha256": "0cea32bed0d8bf1041ad79cde6c0578078661daebfc352c364e1a6dff739c176",
+   "injections": [
+    {
+     "basis": "physical OBS-003 capture (the PR #10 model has no value: firmware never reads it)",
+     "value": "0x2680",
+     "what": "PMIC SYS_CTL2 configuration bits"
+    },
+    {
+     "basis": "declared modelled operator timeline (T0 time since recovery entry)",
+     "value": "pressed during [(3000, 3300)] ms",
+     "what": "PMIC SYS_CTL2 bit 15 (power key)"
+    }
+   ],
+   "kernel_log": [
+    "[    0.000000] Booting Linux on physical CPU 0x0",
+    "[    0.000000] Linux version 6.12.0-atm7039s-l1 (atm7039s@reproducible) (Ubuntu clang version 18.1.3 (1ubuntu1), Ubuntu LLD 18.1.3) #l3-1c70d1e532283 Sun Nov 17 22:15:08 UTC 2024",
+    "[    0.000000] CPU: ARMv7 Processor [412fc0f1] revision 1 (ARMv7), cr=10c53c7d",
+    "[    0.000000] CPU: PIPT / VIPT nonaliasing data cache, PIPT instruction cache",
+    "[    0.000000] OF: fdt: Machine model: Anbernic RG35XX (original, Actions ATM7039S) - experimental, PR #12 part 3",
+    "[    0.000000] Memory policy: Data cache writeback",
+    "[    0.000000] OF: reserved mem: 0x0fb00000..0x0fbfffff (1024 KiB) map non-reusable kinfo@fb00000",
+    "[    0.000000] OF: reserved mem: 0x0fc00000..0x0fd2bfff (1200 KiB) nomap non-reusable framebuffer@fc00000",
+    "[    0.000000] Zone ranges:",
+    "[    0.000000]   Normal   [mem 0x0000000000000000-0x000000000fffffff]",
+    "[    0.000000] Movable zone start for each node",
+    "[    0.000000] Early memory node ranges",
+    "[    0.000000]   node   0: [mem 0x0000000000000000-0x000000000fbfffff]",
+    "[    0.000000]   node   0: [mem 0x000000000fc00000-0x000000000fd2bfff]",
+    "[    0.000000]   node   0: [mem 0x000000000fd2c000-0x000000000fffffff]",
+    "[    0.000000] Initmem setup node 0 [mem 0x0000000000000000-0x000000000fffffff]",
+    "[    0.000000] CPU: All CPU(s) started in SVC mode.",
+    "[    0.000000] pcpu-alloc: s0 r0 d32768 u32768 alloc=1*32768",
+    "[    0.000000] pcpu-alloc: [0] 0 ",
+    "[    0.000000] Kernel command line: console=ttyS3 console=tty0 clk_ignore_unused rdinit=/init loglevel=8 panic=0 androidboot.dvfslevel=0x705x androidboot.bootdev=sd boot_dev=sd2",
+    "[    0.000000] Unknown kernel command line parameters \"boot_dev=sd2\", will be passed to user space.",
+    "[    0.000000] Dentry cache hash table entries: 32768 (order: 5, 131072 bytes, linear)",
+    "[    0.000000] Inode-cache hash table entries: 16384 (order: 4, 65536 bytes, linear)",
+    "[    0.000000] Built 1 zonelists, mobility grouping on.  Total pages: 65536",
+    "[    0.000000] mem auto-init: stack:all(zero), heap alloc:off, heap free:off",
+    "[    0.000000] SLUB: HWalign=64, Order=0-3, MinObjects=0, CPUs=1, Nodes=1",
+    "[    0.000000] atm7039s-cp: boot checkpoints: markers on, record off",
+    "[    0.000000] NR_IRQS: 16, nr_irqs: 16, preallocated irqs: 16"
+   ],
+   "marker_pixels": {
+    "CP4": true,
+    "CP5": true,
+    "CP6": false,
+    "CP7": false,
+    "word_of_latest_CP5": true
+   },
+   "passed": true,
+   "recovery-entry_all_registers": {
+    "abt_lr": "0x0",
+    "abt_sp": "0x0",
+    "abt_spsr": "0x0",
+    "cpsr": "0x600001d3",
+    "lr": "0xff08858",
+    "r0": "0x0",
+    "r1": "0x0",
+    "r10": "0xe8c8b5c",
+    "r11": "0xff088e0",
+    "r12": "0xc",
+    "r2": "0x3800000",
+    "r3": "0x731",
+    "r4": "0x0",
+    "r5": "0xffa5d00",
+    "r6": "0x8000",
+    "r7": "0x0",
+    "r8": "0x0",
+    "r9": "0xdec4f08",
+    "sctlr": "0xc5087a",
+    "sp": "0xdebe470",
+    "spsr": "0x0",
+    "und_lr": "0x0",
+    "und_sp": "0x0",
+    "und_spsr": "0x0",
+    "vbar": "0xff05000"
+   },
+   "recovery_phase": {
+    "first_key_sample_ms": [
+     0.6
+    ],
+    "framebuffer_word_writes": 1624576,
+    "key_samples": 166,
+    "last_key_sample_ms": [
+     3300.5
+    ],
+    "pmic_reads": [
+     2,
+     255
+    ],
+    "pmic_writes": [],
+    "protected_region_writes": []
+   },
+   "terminal": "continuation-boundary",
+   "terminal_detail": {
+    "outcome": "continuation-boundary",
+    "pc": "0xc01d254c"
+   },
+   "zimage-entry_all_registers": {
+    "abt_lr": "0x0",
+    "abt_sp": "0x0",
+    "abt_spsr": "0x0",
+    "cpsr": "0x600001d3",
+    "lr": "0xff08858",
+    "r0": "0x0",
+    "r1": "0x0",
+    "r10": "0xe8c8b5c",
+    "r11": "0xff088e0",
+    "r12": "0xc",
+    "r2": "0x3800000",
+    "r3": "0x731",
+    "r4": "0x0",
+    "r5": "0xffa5d00",
+    "r6": "0x8000",
+    "r7": "0x0",
+    "r8": "0x0",
+    "r9": "0xdec4f08",
+    "sctlr": "0xc5087a",
+    "sp": "0xdebe470",
+    "spsr": "0x0",
+    "und_lr": "0x0",
+    "und_sp": "0x0",
+    "und_spsr": "0x0",
+    "vbar": "0xff05000"
+   }
+  },
+  "L2-confirmed": {
+   "boundaries": [
+    {
+     "at_expected_address": true,
+     "blocks": 835016,
+     "boundary": "recovery-entry",
+     "cp15": {
+      "sctlr": "0xc5087a",
+      "ttbr0": "0xfff0000"
+     },
+     "pc": "0x8000",
+     "region_sha256": {
+      "dtb": "41c47fd65b9c713ddc3fee4886eec0f70222ad10f491d1b18552baf7778ba506",
+      "framebuffer": "461c717c4ce6df8bfda4721ebcc45644e15a549a4a4af3983b0f9264a97ceff0",
+      "initrd": "6b402723017bf93dd0fe588523b945e742b4842e2be44fb3b38ac279ded7e161",
+      "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58",
+      "record": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31"
+     },
+     "registers": {
+      "cpsr": "0x600001d3",
+      "r0": "0x0",
+      "r1": "0x0",
+      "r2": "0x3800000"
+     }
+    }
+   ],
+   "checks": [
+    {
+     "check": "original U-Boot accepted the image set (Part 2 acceptance checks)",
+     "detail": [],
+     "passed": true
+    },
+    {
+     "check": "the guard stopped at a register the PR #10 models do not hold (no value invented)",
+     "detail": {
+      "address": 2952929280,
+      "detail": null,
+      "outcome": "unmodeled-mmio-read"
+     },
+     "passed": true
+    },
+    {
+     "check": "that register is an S0 row of the reviewed recovery inventory",
+     "detail": 2952929280,
+     "passed": true
+    },
+    {
+     "check": "no PMIC write and no store into the DTB, initrd or kinfo before the boundary",
+     "detail": "",
+     "passed": true
+    }
+   ],
+   "deepest": "recovery-entry",
+   "expect": "model-boundary-in-s0",
+   "final_dtb": {
+    "sha256": "41c47fd65b9c713ddc3fee4886eec0f70222ad10f491d1b18552baf7778ba506",
+    "size": 4224
+   },
+   "guard": {
+    "blocks": 992618,
+    "boundaries": 1,
+    "state": "removed",
+    "violations": 0
+   },
+   "image_sha256": "ae3419e61eb529feb59af3c0c0c36ff4044cdacd563b7022221b6a15bcdde290",
+   "injections": [
+    {
+     "basis": "physical OBS-003 capture (the PR #10 model has no value: firmware never reads it)",
+     "value": "0x2680",
+     "what": "PMIC SYS_CTL2 configuration bits"
+    },
+    {
+     "basis": "declared modelled operator timeline (T0 time since recovery entry)",
+     "value": "pressed during [(3000, 3300)] ms",
+     "what": "PMIC SYS_CTL2 bit 15 (power key)"
+    }
+   ],
+   "marker_pixels": null,
+   "passed": true,
+   "recovery-entry_all_registers": {
+    "abt_lr": "0x0",
+    "abt_sp": "0x0",
+    "abt_spsr": "0x0",
+    "cpsr": "0x600001d3",
+    "lr": "0xff08858",
+    "r0": "0x0",
+    "r1": "0x0",
+    "r10": "0xe8c8b5c",
+    "r11": "0xff088e0",
+    "r12": "0xc",
+    "r2": "0x3800000",
+    "r3": "0x78d",
+    "r4": "0x0",
+    "r5": "0xffa5d00",
+    "r6": "0x8000",
+    "r7": "0x0",
+    "r8": "0x0",
+    "r9": "0xdec4f08",
+    "sctlr": "0xc5087a",
+    "sp": "0xdebe470",
+    "spsr": "0x0",
+    "und_lr": "0x0",
+    "und_sp": "0x0",
+    "und_spsr": "0x0",
+    "vbar": "0xff05000"
+   },
+   "recovery_phase": {
+    "first_key_sample_ms": [
+     4.4
+    ],
+    "framebuffer_word_writes": 0,
+    "key_samples": 1,
+    "last_key_sample_ms": [
+     4.4
+    ],
+    "pmic_reads": [
+     0,
+     1,
+     2,
+     3,
+     255
+    ],
+    "pmic_writes": [],
+    "protected_region_writes": []
+   },
+   "terminal": "unmodeled-mmio-read",
+   "terminal_detail": {
+    "address": 2952929280,
+    "outcome": "unmodeled-mmio-read",
+    "pc": "0x8590"
+   }
+  },
+  "R-confirmed-inert": {
+   "boundaries": [
+    {
+     "at_expected_address": true,
+     "blocks": 444336,
+     "boundary": "recovery-entry",
+     "cp15": {
+      "sctlr": "0xc5087a",
+      "ttbr0": "0xfff0000"
+     },
+     "pc": "0x8000",
+     "region_sha256": {
+      "dtb": "a7bc0e82a851a7b87cc046f3462bb3eea0e5e6c2d6fb64d6754acb15f036d324",
+      "framebuffer": "461c717c4ce6df8bfda4721ebcc45644e15a549a4a4af3983b0f9264a97ceff0",
+      "initrd": "f8e807eec2368ddf8904a4223e325dddc151bfed989ad79661eaa524ad51ffb4",
+      "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
+     },
+     "registers": {
+      "cpsr": "0x600001d3",
+      "r0": "0x0",
+      "r1": "0x0",
+      "r2": "0x3800000"
+     }
+    }
+   ],
+   "checks": [
+    {
+     "check": "original U-Boot accepted the image set (Part 2 acceptance checks)",
+     "detail": [],
+     "passed": true
+    },
+    {
+     "check": "recovery stage halted, Linux never entered",
+     "detail": "recovery-halted",
+     "passed": true
+    },
+    {
+     "check": "no PMIC write",
+     "detail": [],
+     "passed": true
+    },
+    {
+     "check": "no recovery-stage store into the DTB, initrd or kinfo",
+     "detail": "",
+     "passed": true
+    }
+   ],
+   "deepest": "recovery-entry",
+   "expect": "recovery-halted",
+   "final_dtb": {
+    "sha256": "a7bc0e82a851a7b87cc046f3462bb3eea0e5e6c2d6fb64d6754acb15f036d324",
+    "size": 4224
+   },
+   "guard": {
+    "blocks": 2168274,
+    "boundaries": 1,
+    "state": "removed",
+    "violations": 0
+   },
+   "image_sha256": "2d211b0a745fb239ff772ba701a50b198abec318db953fcc9d3fc3babf623c46",
+   "injections": [
+    {
+     "basis": "physical OBS-003 capture (the PR #10 model has no value: firmware never reads it)",
+     "value": "0x2680",
+     "what": "PMIC SYS_CTL2 configuration bits"
+    },
+    {
+     "basis": "declared modelled operator timeline (T0 time since recovery entry)",
+     "value": "pressed during [(3000, 3300)] ms",
+     "what": "PMIC SYS_CTL2 bit 15 (power key)"
+    }
+   ],
+   "marker_pixels": null,
+   "passed": true,
+   "recovery-entry_all_registers": {
+    "abt_lr": "0x0",
+    "abt_sp": "0x0",
+    "abt_spsr": "0x0",
+    "cpsr": "0x600001d3",
+    "lr": "0xff08858",
+    "r0": "0x0",
+    "r1": "0x0",
+    "r10": "0xe8c8b5c",
+    "r11": "0xff088e0",
+    "r12": "0xc",
+    "r2": "0x3800000",
+    "r3": "0x6b5",
+    "r4": "0x0",
+    "r5": "0xffa5d00",
+    "r6": "0x8000",
+    "r7": "0x0",
+    "r8": "0x0",
+    "r9": "0xdec4f08",
+    "sctlr": "0xc5087a",
+    "sp": "0xdebe470",
+    "spsr": "0x0",
+    "und_lr": "0x0",
+    "und_sp": "0x0",
+    "und_spsr": "0x0",
+    "vbar": "0xff05000"
+   },
+   "recovery_phase": {
+    "first_key_sample_ms": [
+     0.6
+    ],
+    "framebuffer_word_writes": 1300608,
+    "key_samples": 166,
+    "last_key_sample_ms": [
+     3300.5
+    ],
+    "pmic_reads": [
+     2,
+     255
+    ],
+    "pmic_writes": [],
+    "protected_region_writes": []
+   },
+   "terminal": "recovery-halted",
+   "terminal_detail": {
+    "outcome": "recovery-halted",
+    "pc": "0x85b8"
+   }
+  },
+  "R-timeout-obs003-pmic": {
+   "boundaries": [
+    {
+     "at_expected_address": true,
+     "blocks": 444336,
+     "boundary": "recovery-entry",
+     "cp15": {
+      "sctlr": "0xc5087a",
+      "ttbr0": "0xfff0000"
+     },
+     "pc": "0x8000",
+     "region_sha256": {
+      "dtb": "a7bc0e82a851a7b87cc046f3462bb3eea0e5e6c2d6fb64d6754acb15f036d324",
+      "framebuffer": "461c717c4ce6df8bfda4721ebcc45644e15a549a4a4af3983b0f9264a97ceff0",
+      "initrd": "f8e807eec2368ddf8904a4223e325dddc151bfed989ad79661eaa524ad51ffb4",
+      "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
+     },
+     "registers": {
+      "cpsr": "0x600001d3",
+      "r0": "0x0",
+      "r1": "0x0",
+      "r2": "0x3800000"
+     }
+    }
+   ],
+   "checks": [
+    {
+     "check": "original U-Boot accepted the image set (Part 2 acceptance checks)",
+     "detail": [],
+     "passed": true
+    },
+    {
+     "check": "recovery stage halted, Linux never entered",
+     "detail": "recovery-halted",
+     "passed": true
+    },
+    {
+     "check": "PMIC writes: the termination rows in order (a step whose register already holds its target is skipped), ending with the EN_S1 clear",
+     "detail": [
+      [
+       "w",
+       0,
+       57408
+      ],
+      [
+       "w",
+       1,
+       78
+      ]
+     ],
+     "passed": true
+    },
+    {
+     "check": "no recovery-stage store into the DTB, initrd or kinfo",
+     "detail": "",
+     "passed": true
+    }
+   ],
+   "deepest": "recovery-entry",
+   "expect": "recovery-halted-after-3-writes",
+   "final_dtb": {
+    "sha256": "a7bc0e82a851a7b87cc046f3462bb3eea0e5e6c2d6fb64d6754acb15f036d324",
+    "size": 4224
+   },
+   "guard": {
+    "blocks": 5413555,
+    "boundaries": 1,
+    "state": "removed",
+    "violations": 0
+   },
+   "image_sha256": "2d211b0a745fb239ff772ba701a50b198abec318db953fcc9d3fc3babf623c46",
+   "injections": [
+    {
+     "basis": "physical OBS-003 capture (the PR #10 model has no value: firmware never reads it)",
+     "value": "0x2680",
+     "what": "PMIC SYS_CTL2 configuration bits"
+    },
+    {
+     "basis": "declared modelled operator timeline (T0 time since recovery entry)",
+     "value": "pressed during [] ms",
+     "what": "PMIC SYS_CTL2 bit 15 (power key)"
+    },
+    {
+     "basis": "physical OBS-003 value instead of the PR #10 hypothesis 0",
+     "value": "0x4f",
+     "what": "PMIC SYS_CTL1"
+    }
+   ],
+   "marker_pixels": null,
+   "passed": true,
+   "recovery-entry_all_registers": {
+    "abt_lr": "0x0",
+    "abt_sp": "0x0",
+    "abt_spsr": "0x0",
+    "cpsr": "0x600001d3",
+    "lr": "0xff08858",
+    "r0": "0x0",
+    "r1": "0x0",
+    "r10": "0xe8c8b5c",
+    "r11": "0xff088e0",
+    "r12": "0xc",
+    "r2": "0x3800000",
+    "r3": "0x6b5",
+    "r4": "0x0",
+    "r5": "0xffa5d00",
+    "r6": "0x8000",
+    "r7": "0x0",
+    "r8": "0x0",
+    "r9": "0xdec4f08",
+    "sctlr": "0xc5087a",
+    "sp": "0xdebe470",
+    "spsr": "0x0",
+    "und_lr": "0x0",
+    "und_sp": "0x0",
+    "und_spsr": "0x0",
+    "vbar": "0xff05000"
+   },
+   "recovery_phase": {
+    "first_key_sample_ms": [
+     0.6
+    ],
+    "framebuffer_word_writes": 2378816,
+    "key_samples": 751,
+    "last_key_sample_ms": [
+     15000.5
+    ],
+    "pmic_reads": [
+     0,
+     1,
+     2,
+     3,
+     255
+    ],
+    "pmic_writes": [
+     [
+      "w",
+      0,
+      57408
+     ],
+     [
+      "w",
+      1,
+      78
+     ]
+    ],
+    "protected_region_writes": []
+   },
+   "terminal": "recovery-halted",
+   "terminal_detail": {
+    "outcome": "recovery-halted",
+    "pc": "0x85b8"
+   }
+  },
+  "R-timeout-pr10-pmic": {
+   "boundaries": [
+    {
+     "at_expected_address": true,
+     "blocks": 444336,
+     "boundary": "recovery-entry",
+     "cp15": {
+      "sctlr": "0xc5087a",
+      "ttbr0": "0xfff0000"
+     },
+     "pc": "0x8000",
+     "region_sha256": {
+      "dtb": "a7bc0e82a851a7b87cc046f3462bb3eea0e5e6c2d6fb64d6754acb15f036d324",
+      "framebuffer": "461c717c4ce6df8bfda4721ebcc45644e15a549a4a4af3983b0f9264a97ceff0",
+      "initrd": "f8e807eec2368ddf8904a4223e325dddc151bfed989ad79661eaa524ad51ffb4",
+      "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
+     },
+     "registers": {
+      "cpsr": "0x600001d3",
+      "r0": "0x0",
+      "r1": "0x0",
+      "r2": "0x3800000"
+     }
+    }
+   ],
+   "checks": [
+    {
+     "check": "original U-Boot accepted the image set (Part 2 acceptance checks)",
+     "detail": [],
+     "passed": true
+    },
+    {
+     "check": "recovery stage halted, Linux never entered",
+     "detail": "recovery-halted",
+     "passed": true
+    },
+    {
+     "check": "no PMIC write",
+     "detail": [],
+     "passed": true
+    },
+    {
+     "check": "no recovery-stage store into the DTB, initrd or kinfo",
+     "detail": "",
+     "passed": true
+    }
+   ],
+   "deepest": "recovery-entry",
+   "expect": "recovery-halted",
+   "final_dtb": {
+    "sha256": "a7bc0e82a851a7b87cc046f3462bb3eea0e5e6c2d6fb64d6754acb15f036d324",
+    "size": 4224
+   },
+   "guard": {
+    "blocks": 4963304,
+    "boundaries": 1,
+    "state": "removed",
+    "violations": 0
+   },
+   "image_sha256": "2d211b0a745fb239ff772ba701a50b198abec318db953fcc9d3fc3babf623c46",
+   "injections": [
+    {
+     "basis": "physical OBS-003 capture (the PR #10 model has no value: firmware never reads it)",
+     "value": "0x2680",
+     "what": "PMIC SYS_CTL2 configuration bits"
+    },
+    {
+     "basis": "declared modelled operator timeline (T0 time since recovery entry)",
+     "value": "pressed during [] ms",
+     "what": "PMIC SYS_CTL2 bit 15 (power key)"
+    }
+   ],
+   "marker_pixels": null,
+   "passed": true,
+   "recovery-entry_all_registers": {
+    "abt_lr": "0x0",
+    "abt_sp": "0x0",
+    "abt_spsr": "0x0",
+    "cpsr": "0x600001d3",
+    "lr": "0xff08858",
+    "r0": "0x0",
+    "r1": "0x0",
+    "r10": "0xe8c8b5c",
+    "r11": "0xff088e0",
+    "r12": "0xc",
+    "r2": "0x3800000",
+    "r3": "0x6b5",
+    "r4": "0x0",
+    "r5": "0xffa5d00",
+    "r6": "0x8000",
+    "r7": "0x0",
+    "r8": "0x0",
+    "r9": "0xdec4f08",
+    "sctlr": "0xc5087a",
+    "sp": "0xdebe470",
+    "spsr": "0x0",
+    "und_lr": "0x0",
+    "und_sp": "0x0",
+    "und_spsr": "0x0",
+    "vbar": "0xff05000"
+   },
+   "recovery_phase": {
+    "first_key_sample_ms": [
+     0.6
+    ],
+    "framebuffer_word_writes": 2376896,
+    "key_samples": 751,
+    "last_key_sample_ms": [
+     15000.5
+    ],
+    "pmic_reads": [
+     1,
+     2,
+     255
+    ],
+    "pmic_writes": [],
+    "protected_region_writes": []
+   },
+   "terminal": "recovery-halted",
+   "terminal_detail": {
+    "outcome": "recovery-halted",
+    "pc": "0x85b8"
+   }
+  },
+  "direct-part2": {
+   "boundaries": [
+    {
+     "at_expected_address": true,
+     "blocks": 799221,
+     "boundary": "linux-entry",
+     "cp15": {
+      "sctlr": "0xc5087a",
+      "ttbr0": "0xfff0000"
+     },
+     "pc": "0x8000",
+     "region_sha256": {
+      "dtb": "ec6877d38965ebad577551cd0fe3ce217f6e6a010a9da4d90dc996fcd35fcc67",
+      "framebuffer": "461c717c4ce6df8bfda4721ebcc45644e15a549a4a4af3983b0f9264a97ceff0",
+      "initrd": "74b2f57095002a9770cfdc1fabc4bd4de1b41984d985e9586f1a78d5837e083b",
+      "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
+     },
+     "registers": {
+      "cpsr": "0x600001d3",
+      "r0": "0x0",
+      "r1": "0x0",
+      "r2": "0x3800000"
+     }
+    },
+    {
+     "at_expected_address": true,
+     "blocks": 894312,
+     "boundary": "decompressor-relocated",
+     "cp15": {
+      "sctlr": "0xc5587d",
+      "ttbr0": "0x4000"
+     },
+     "pc": "0x265c1c",
+     "region_sha256": {
+      "dtb": "ec6877d38965ebad577551cd0fe3ce217f6e6a010a9da4d90dc996fcd35fcc67",
+      "framebuffer": "461c717c4ce6df8bfda4721ebcc45644e15a549a4a4af3983b0f9264a97ceff0",
+      "initrd": "74b2f57095002a9770cfdc1fabc4bd4de1b41984d985e9586f1a78d5837e083b",
+      "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
+     },
+     "registers": {
+      "cpsr": "0x200001d3",
+      "r0": "0x265c1c",
+      "r1": "0x40",
+      "r2": "0x3f"
+     }
+    },
+    {
+     "at_expected_address": true,
+     "blocks": 7873135,
+     "boundary": "decompression-complete",
+     "cp15": {
+      "sctlr": "0xc55878",
+      "ttbr0": "0x4000"
+     },
+     "pc": "0x266460",
+     "region_sha256": {
+      "dtb": "ec6877d38965ebad577551cd0fe3ce217f6e6a010a9da4d90dc996fcd35fcc67",
+      "framebuffer": "461c717c4ce6df8bfda4721ebcc45644e15a549a4a4af3983b0f9264a97ceff0",
+      "initrd": "74b2f57095002a9770cfdc1fabc4bd4de1b41984d985e9586f1a78d5837e083b",
+      "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
+     },
+     "registers": {
+      "cpsr": "0x800001d3",
+      "r0": "0x13",
+      "r1": "0x4120c0f1",
+      "r2": "0xf0000"
+     }
+    },
+    {
+     "at_expected_address": true,
+     "blocks": 7873136,
+     "boundary": "kernel-entry",
+     "cp15": {
+      "sctlr": "0xc55878",
+      "ttbr0": "0x4000"
+     },
+     "pc": "0x8000",
+     "region_sha256": {
+      "dtb": "ec6877d38965ebad577551cd0fe3ce217f6e6a010a9da4d90dc996fcd35fcc67",
+      "framebuffer": "461c717c4ce6df8bfda4721ebcc45644e15a549a4a4af3983b0f9264a97ceff0",
+      "initrd": "74b2f57095002a9770cfdc1fabc4bd4de1b41984d985e9586f1a78d5837e083b",
+      "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
+     },
+     "registers": {
+      "cpsr": "0x800001d3",
+      "r0": "0x0",
+      "r1": "0x0",
+      "r2": "0x3800000"
+     }
+    },
+    {
+     "at_expected_address": true,
+     "blocks": 7875042,
+     "boundary": "kernel-virtual",
+     "cp15": {
+      "sctlr": "0x10c53c7d",
+      "ttbr0": "0x4059"
+     },
+     "pc": "0xc01ce2d0",
+     "region_sha256": {
+      "dtb": "ec6877d38965ebad577551cd0fe3ce217f6e6a010a9da4d90dc996fcd35fcc67",
+      "framebuffer": "461c717c4ce6df8bfda4721ebcc45644e15a549a4a4af3983b0f9264a97ceff0",
+      "initrd": "74b2f57095002a9770cfdc1fabc4bd4de1b41984d985e9586f1a78d5837e083b",
+      "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
+     },
+     "registers": {
+      "cpsr": "0x500001d3",
+      "r0": "0x10c53c7d",
+      "r1": "0x0",
+      "r2": "0x3800000"
+     }
+    },
+    {
+     "at_expected_address": true,
+     "blocks": 7877890,
+     "boundary": "start-kernel",
+     "cp15": {
+      "sctlr": "0x10c53c7d",
+      "ttbr0": "0x4059"
+     },
+     "pc": "0xc01ce5ec",
+     "region_sha256": {
+      "dtb": "ec6877d38965ebad577551cd0fe3ce217f6e6a010a9da4d90dc996fcd35fcc67",
+      "framebuffer": "461c717c4ce6df8bfda4721ebcc45644e15a549a4a4af3983b0f9264a97ceff0",
+      "initrd": "74b2f57095002a9770cfdc1fabc4bd4de1b41984d985e9586f1a78d5837e083b",
+      "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
+     },
+     "registers": {
+      "cpsr": "0xa00001d3",
+      "r0": "0xc0266100",
+      "r1": "0xc01f500c",
+      "r2": "0xc01e8a38"
+     }
+    },
+    {
+     "at_expected_address": true,
+     "blocks": 7879347,
+     "boundary": "setup-arch",
+     "cp15": {
+      "sctlr": "0x10c53c7d",
+      "ttbr0": "0x4059"
+     },
+     "pc": "0xc01d1aa8",
+     "region_sha256": {
+      "dtb": "ec6877d38965ebad577551cd0fe3ce217f6e6a010a9da4d90dc996fcd35fcc67",
+      "framebuffer": "461c717c4ce6df8bfda4721ebcc45644e15a549a4a4af3983b0f9264a97ceff0",
+      "initrd": "74b2f57095002a9770cfdc1fabc4bd4de1b41984d985e9586f1a78d5837e083b",
+      "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
+     },
+     "registers": {
+      "cpsr": "0x800001d3",
+      "r0": "0xc01f3fe4",
+      "r1": "0x0",
+      "r2": "0x0"
+     }
+    },
+    {
+     "at_expected_address": true,
+     "blocks": 7949997,
+     "boundary": "paging-init",
+     "cp15": {
+      "sctlr": "0x10c53c7d",
+      "ttbr0": "0x4059"
+     },
+     "pc": "0xc01d3818",
+     "region_sha256": {
+      "dtb": "ec6877d38965ebad577551cd0fe3ce217f6e6a010a9da4d90dc996fcd35fcc67",
+      "framebuffer": "461c717c4ce6df8bfda4721ebcc45644e15a549a4a4af3983b0f9264a97ceff0",
+      "initrd": "74b2f57095002a9770cfdc1fabc4bd4de1b41984d985e9586f1a78d5837e083b",
+      "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
+     },
+     "registers": {
+      "cpsr": "0x600001d3",
+      "r0": "0xc01e735c",
+      "r1": "0x1",
+      "r2": "0x9"
+     }
+    },
+    {
+     "at_expected_address": true,
+     "blocks": 8524889,
+     "boundary": "unflatten-device-tree",
+     "cp15": {
+      "sctlr": "0x10c53c7d",
+      "ttbr0": "0x4059"
+     },
+     "pc": "0xc01e5220",
+     "region_sha256": {
+      "dtb": "ec6877d38965ebad577551cd0fe3ce217f6e6a010a9da4d90dc996fcd35fcc67",
+      "framebuffer": "461c717c4ce6df8bfda4721ebcc45644e15a549a4a4af3983b0f9264a97ceff0",
+      "initrd": "74b2f57095002a9770cfdc1fabc4bd4de1b41984d985e9586f1a78d5837e083b",
+      "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
+     },
+     "registers": {
+      "cpsr": "0x600000d3",
+      "r0": "0x0",
+      "r1": "0x0",
+      "r2": "0x9"
+     }
+    },
+    {
+     "at_expected_address": true,
+     "blocks": 8630957,
+     "boundary": "mm-core-init",
+     "cp15": {
+      "sctlr": "0x10c53c7d",
+      "ttbr0": "0x4059"
+     },
+     "pc": "0xc01db10c",
+     "region_sha256": {
+      "dtb": "ec6877d38965ebad577551cd0fe3ce217f6e6a010a9da4d90dc996fcd35fcc67",
+      "framebuffer": "461c717c4ce6df8bfda4721ebcc45644e15a549a4a4af3983b0f9264a97ceff0",
+      "initrd": "74b2f57095002a9770cfdc1fabc4bd4de1b41984d985e9586f1a78d5837e083b",
+      "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
+     },
+     "registers": {
+      "cpsr": "0x600000d3",
+      "r0": "0x0",
+      "r1": "0xc01b9b4c",
+      "r2": "0xc01f9278"
+     }
+    },
+    {
+     "at_expected_address": true,
+     "blocks": 8921191,
+     "boundary": "sched-init",
+     "cp15": {
+      "sctlr": "0x10c53c7d",
+      "ttbr0": "0x4059"
+     },
+     "pc": "0xc01d7d64",
+     "region_sha256": {
+      "dtb": "ec6877d38965ebad577551cd0fe3ce217f6e6a010a9da4d90dc996fcd35fcc67",
+      "framebuffer": "461c717c4ce6df8bfda4721ebcc45644e15a549a4a4af3983b0f9264a97ceff0",
+      "initrd": "74b2f57095002a9770cfdc1fabc4bd4de1b41984d985e9586f1a78d5837e083b",
+      "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
+     },
+     "registers": {
+      "cpsr": "0x600000d3",
+      "r0": "0xc0401a80",
+      "r1": "0xc026627c",
+      "r2": "0x0"
+     }
+    },
+    {
+     "at_expected_address": true,
+     "blocks": 8936963,
+     "boundary": "init-irq",
+     "cp15": {
+      "sctlr": "0x10c53c7d",
+      "ttbr0": "0x4059"
+     },
+     "pc": "0xc01d1538",
+     "region_sha256": {
+      "dtb": "ec6877d38965ebad577551cd0fe3ce217f6e6a010a9da4d90dc996fcd35fcc67",
+      "framebuffer": "461c717c4ce6df8bfda4721ebcc45644e15a549a4a4af3983b0f9264a97ceff0",
+      "initrd": "74b2f57095002a9770cfdc1fabc4bd4de1b41984d985e9586f1a78d5837e083b",
+      "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
+     },
+     "registers": {
+      "cpsr": "0x600000d3",
+      "r0": "0x0",
+      "r1": "0xc0407e0c",
+      "r2": "0xc025d5d0"
+     }
+    }
+   ],
+   "checks": [
+    {
+     "check": "original U-Boot accepted the image set (Part 2 acceptance checks)",
+     "detail": [],
+     "passed": true
+    },
+    {
+     "check": "every planned boundary reached in order",
+     "detail": [
+      "linux-entry",
+      "decompressor-relocated",
+      "decompression-complete",
+      "kernel-entry",
+      "kernel-virtual",
+      "start-kernel",
+      "setup-arch",
+      "paging-init",
+      "unflatten-device-tree",
+      "mm-core-init",
+      "sched-init",
+      "init-irq"
+     ],
+     "passed": true
+    },
+    {
+     "check": "decompressor relocated itself to the address predicted by the memory model",
+     "detail": "0x265c1c",
+     "passed": true
+    },
+    {
+     "check": "decompressed kernel is byte-identical to arch/arm/boot/Image",
+     "detail": "21be78cda31cec4fba79aced753ee196fd3fc39189fa755cb924159538f39c93",
+     "passed": true
+    },
+    {
+     "check": "decompressed kernel entered at 0x8000 with r0 = 0 and r2 = DTB (0x3800000)",
+     "detail": {
+      "cpsr": "0x800001d3",
+      "lr": "0x265db4",
+      "pc": "0x8000",
+      "r0": "0x0",
+      "r1": "0x0",
+      "r2": "0x3800000",
+      "r3": "0xc",
+      "r4": "0x8000",
+      "r7": "0x0",
+      "sp": "0x369a60"
+     },
+     "passed": true
+    },
+    {
+     "check": "MMU and caches off at kernel entry (SCTLR.M = SCTLR.C = 0)",
+     "detail": {
+      "dacr": "0xfffffffd",
+      "midr": "0x412fc0f1",
+      "sctlr": "0xc55878",
+      "ttbr0": "0x4000"
+     },
+     "passed": true
+    },
+    {
+     "check": "kernel reached its first virtual-address instruction with the MMU on (SCTLR.M = 1)",
+     "detail": {
+      "dacr": "0x55",
+      "midr": "0x412fc0f1",
+      "sctlr": "0x10c53c7d",
+      "ttbr0": "0x4059"
+     },
+     "passed": true
+    },
+    {
+     "check": "DTB, initrd, framebuffer and kinfo bytes unchanged at every boundary",
+     "detail": {
+      "decompression-complete": {
+       "dtb": "ec6877d38965",
+       "framebuffer": "461c717c4ce6",
+       "initrd": "74b2f5709500",
+       "kinfo": "30e14955ebf1"
+      },
+      "decompressor-relocated": {
+       "dtb": "ec6877d38965",
+       "framebuffer": "461c717c4ce6",
+       "initrd": "74b2f5709500",
+       "kinfo": "30e14955ebf1"
+      },
+      "init-irq": {
+       "dtb": "ec6877d38965",
+       "framebuffer": "461c717c4ce6",
+       "initrd": "74b2f5709500",
+       "kinfo": "30e14955ebf1"
+      },
+      "kernel-entry": {
+       "dtb": "ec6877d38965",
+       "framebuffer": "461c717c4ce6",
+       "initrd": "74b2f5709500",
+       "kinfo": "30e14955ebf1"
+      },
+      "kernel-virtual": {
+       "dtb": "ec6877d38965",
+       "framebuffer": "461c717c4ce6",
+       "initrd": "74b2f5709500",
+       "kinfo": "30e14955ebf1"
+      },
+      "linux-entry": {
+       "dtb": "ec6877d38965",
+       "framebuffer": "461c717c4ce6",
+       "initrd": "74b2f5709500",
+       "kinfo": "30e14955ebf1"
+      },
+      "mm-core-init": {
+       "dtb": "ec6877d38965",
+       "framebuffer": "461c717c4ce6",
+       "initrd": "74b2f5709500",
+       "kinfo": "30e14955ebf1"
+      },
+      "paging-init": {
+       "dtb": "ec6877d38965",
+       "framebuffer": "461c717c4ce6",
+       "initrd": "74b2f5709500",
+       "kinfo": "30e14955ebf1"
+      },
+      "sched-init": {
+       "dtb": "ec6877d38965",
+       "framebuffer": "461c717c4ce6",
+       "initrd": "74b2f5709500",
+       "kinfo": "30e14955ebf1"
+      },
+      "setup-arch": {
+       "dtb": "ec6877d38965",
+       "framebuffer": "461c717c4ce6",
+       "initrd": "74b2f5709500",
+       "kinfo": "30e14955ebf1"
+      },
+      "start-kernel": {
+       "dtb": "ec6877d38965",
+       "framebuffer": "461c717c4ce6",
+       "initrd": "74b2f5709500",
+       "kinfo": "30e14955ebf1"
+      },
+      "unflatten-device-tree": {
+       "dtb": "ec6877d38965",
+       "framebuffer": "461c717c4ce6",
+       "initrd": "74b2f5709500",
+       "kinfo": "30e14955ebf1"
+      }
+     },
+     "passed": true
+    },
+    {
+     "check": "no store into a protected region after the Linux entry",
+     "detail": [],
+     "passed": true
+    },
+    {
+     "check": "no MMIO, I2C or GPIO access by Linux code up to the deepest boundary",
+     "detail": {
+      "gpio_log_entries_since_entry": 0,
+      "i2c_transactions_since_entry": 0,
+      "mmio_accesses_since_entry": 0
+     },
+     "passed": true
+    }
+   ],
+   "deepest": "init-irq",
+   "expect": "init-irq",
+   "final_dtb": {
+    "sha256": "ec6877d38965ebad577551cd0fe3ce217f6e6a010a9da4d90dc996fcd35fcc67",
+    "size": 4224
+   },
+   "guard": {
+    "blocks": 8936963,
+    "boundaries": 11,
+    "state": "removed",
+    "violations": 0
+   },
+   "image_sha256": "4ea37b65849e653887bf44f8a064d4e0480d404d4c4d8dcf8de2c340ac7d8717",
+   "injections": null,
+   "kernel_log": [
+    "[    0.000000] Booting Linux on physical CPU 0x0",
+    "[    0.000000] Linux version 6.12.0-atm7039s-exp (atm7039s@reproducible) (Ubuntu clang version 18.1.3 (1ubuntu1), Ubuntu LLD 18.1.3) #l2-2fcc3f8ea0bac Sun Nov 17 22:15:08 UTC 2024",
+    "[    0.000000] CPU: ARMv7 Processor [412fc0f1] revision 1 (ARMv7), cr=10c53c7d",
+    "[    0.000000] CPU: PIPT / VIPT nonaliasing data cache, PIPT instruction cache",
+    "[    0.000000] OF: fdt: Machine model: Anbernic RG35XX (original, Actions ATM7039S) - experimental",
+    "[    0.000000] Memory policy: Data cache writeback",
+    "[    0.000000] OF: reserved mem: 0x0fb00000..0x0fbfffff (1024 KiB) map non-reusable kinfo@fb00000",
+    "[    0.000000] OF: reserved mem: 0x0fc00000..0x0fd2bfff (1200 KiB) nomap non-reusable framebuffer@fc00000",
+    "[    0.000000] Zone ranges:",
+    "[    0.000000]   Normal   [mem 0x0000000000000000-0x000000000fffffff]",
+    "[    0.000000] Movable zone start for each node",
+    "[    0.000000] Early memory node ranges",
+    "[    0.000000]   node   0: [mem 0x0000000000000000-0x000000000fbfffff]",
+    "[    0.000000]   node   0: [mem 0x000000000fc00000-0x000000000fd2bfff]",
+    "[    0.000000]   node   0: [mem 0x000000000fd2c000-0x000000000fffffff]",
+    "[    0.000000] Initmem setup node 0 [mem 0x0000000000000000-0x000000000fffffff]",
+    "[    0.000000] ------------[ cut here ]------------",
+    "[    0.000000] WARNING: CPU: 0 PID: 0 at arch/arm/kernel/devtree.c:131 0xc01d2658",
+    "[    0.000000] DT /cpu 2 nodes greater than max cores 1, capping them",
+    "[    0.000000] CPU: 0 UID: 0 PID: 0 Comm: swapper Not tainted 6.12.0-atm7039s-exp #l2-2fcc3f8ea0bac",
+    "[    0.000000] Hardware name: Generic DT based system",
+    "[    0.000000] Call trace: ",
+    "[    0.000000] Function entered at [<c00114c4>] from [<c00105b4>]",
+    "[    0.000000] Function entered at [<c00105b4>] from [<c0189b70>]",
+    "[    0.000000] Function entered at [<c0189b70>] from [<c001a054>]",
+    "[    0.000000] Function entered at [<c001a054>] from [<c001a104>]",
+    "[    0.000000] Function entered at [<c001a104>] from [<c01d2658>]",
+    "[    0.000000] Function entered at [<c01d2658>] from [<c01d1bf0>]",
+    "[    0.000000] Function entered at [<c01d1bf0>] from [<c01ce640>]",
+    "[    0.000000] Function entered at [<c01ce640>] from [<00000000>]",
+    "[    0.000000] ---[ end trace 0000000000000000 ]---",
+    "[    0.000000] CPU: All CPU(s) started in SVC mode.",
+    "[    0.000000] pcpu-alloc: s0 r0 d32768 u32768 alloc=1*32768",
+    "[    0.000000] pcpu-alloc: [0] 0 ",
+    "[    0.000000] Kernel command line: console=ttyS3 console=tty0 clk_ignore_unused rdinit=/init loglevel=8 panic=0 androidboot.dvfslevel=0x705x androidboot.bootdev=sd boot_dev=sd2",
+    "[    0.000000] Unknown kernel command line parameters \"boot_dev=sd2\", will be passed to user space.",
+    "[    0.000000] Dentry cache hash table entries: 32768 (order: 5, 131072 bytes, linear)",
+    "[    0.000000] Inode-cache hash table entries: 16384 (order: 4, 65536 bytes, linear)",
+    "[    0.000000] Built 1 zonelists, mobility grouping on.  Total pages: 65536",
+    "[    0.000000] mem auto-init: stack:all(zero), heap alloc:off, heap free:off",
+    "[    0.000000] SLUB: HWalign=64, Order=0-3, MinObjects=0, CPUs=1, Nodes=1",
+    "[    0.000000] NR_IRQS: 16, nr_irqs: 16, preallocated irqs: 16"
+   ],
+   "marker_pixels": null,
+   "passed": true,
+   "recovery_phase": null,
+   "terminal": "continuation-boundary",
+   "terminal_detail": {
+    "outcome": "continuation-boundary",
+    "pc": "0xc01d1538"
+   }
+  }
+ },
+ "classification": "emulated original Koriki v1.0 firmware (PR #10 models, fresh verified replay to checkpoint I), then genuine execution of the compiled recovery stage and Linux by the Unicorn ARM core; declared operator/PMIC injections; caches/TLB not modelled; NOT a hardware observation and NOT a Linux boot",
+ "command": "python tools/part3_validate.py --firmware-dir <FIRMWARE-DIR>",
+ "id": "atm7039s-part3-firmware-validation",
+ "schema_version": 1
+}

@@ -618,9 +618,12 @@ class ReviewRegressionTests(unittest.TestCase):
     def test_wall_clock_bound_covers_the_whole_run(self):
         em = diag_emulate()
         out, _ = built()
-        res, _, _, _ = em.run('full', em.synthetic_scenario(), out=out, timeout_us=200_000)
-        self.assertIsNone(res['outcome'])
-        self.assertRegex(res['error'] or '', 'wall-clock timeout')
+        # 50 us can expire before the first instruction runs, leaving the PC unchanged: still a timeout.
+        for timeout_us in (50, 200_000):
+            with self.subTest(timeout_us=timeout_us):
+                res, _, _, _ = em.run('full', em.synthetic_scenario(), out=out, timeout_us=timeout_us)
+                self.assertIsNone(res['outcome'])
+                self.assertRegex(res['error'] or '', 'wall-clock timeout')
 
     def test_unmodelled_pmic_registers_are_not_predictions(self):
         import compare

@@ -1,0 +1,248 @@
+diff --git a/Documentation/devicetree/bindings/gpio/anbernic,rg35xx-atm7039s-dpad-gpio.yaml b/Documentation/devicetree/bindings/gpio/anbernic,rg35xx-atm7039s-dpad-gpio.yaml
+index 5ebe652..4e8b84d 100644
+--- a/Documentation/devicetree/bindings/gpio/anbernic,rg35xx-atm7039s-dpad-gpio.yaml
++++ b/Documentation/devicetree/bindings/gpio/anbernic,rg35xx-atm7039s-dpad-gpio.yaml
+@@ -4,25 +4,29 @@
+ $id: http://devicetree.org/schemas/gpio/anbernic,rg35xx-atm7039s-dpad-gpio.yaml#
+ $schema: http://devicetree.org/meta-schemas/core.yaml#
+ 
+-title: Original Anbernic RG35XX ATM7039S D-pad GPIOs
++title: Original Anbernic RG35XX ATM7039S gamepad GPIOs
+ 
+ maintainers:
+   - CigThePig <130598968+CigThePig@users.noreply.github.com>
+ 
+ description: |
+-  Input-only view of GPIO bank C on the original Anbernic RG35XX.
+-  Only bank offsets 22 through 25 are available. The first GPIO cell
+-  is the bank offset and the second is the standard GPIO flags cell.
++  Input-only view on the original Anbernic RG35XX. The D-pad variant
++  exposes offsets 22 through 25 of bank C. The gamepad variant uses
++  SoC GPIO numbering (bank index times 32 plus bit) and only exposes
++  the reviewed primary gamepad lines. The second GPIO cell contains
++  standard GPIO flags.
+   Firmware must leave the GPIO clock enabled. The second register is
+   used only to verify that prerequisite.
+ 
+ properties:
+   compatible:
+-    const: anbernic,rg35xx-atm7039s-dpad-gpio
++    enum:
++      - anbernic,rg35xx-atm7039s-dpad-gpio
++      - anbernic,rg35xx-atm7039s-gamepad-gpio
+ 
+   reg:
+     items:
+-      - description: Bank C output enable, input enable and data registers
++      - description: GPIO bank output enable, input enable and data registers
+       - description: Inherited clock gate status register (read only)
+ 
+   reg-names:
+diff --git a/drivers/gpio/Kconfig b/drivers/gpio/Kconfig
+index 2fb733f..f0a4b52 100644
+--- a/drivers/gpio/Kconfig
++++ b/drivers/gpio/Kconfig
+@@ -591,11 +591,11 @@ config GPIO_REG
+ 	  can be used to represent any register as a set of GPIO signals.
+ 
+ config GPIO_RG35XX_DPAD
+-	bool "Original RG35XX D-pad input GPIOs"
++	bool "Original RG35XX gamepad input GPIOs"
+ 	depends on ARCH_ACTIONS && OF_GPIO && HAS_IOMEM
+ 	help
+-	  Expose only the four input GPIO lines used by the D-pad on the
+-	  original Actions ATM7039S Anbernic RG35XX. The boot firmware must
++	  Expose only the reviewed gamepad GPIO inputs on the original
++	  Actions ATM7039S Anbernic RG35XX. The boot firmware must
+ 	  have left the GPIO clock enabled.
+ 
+ config GPIO_ROCKCHIP
+diff --git a/drivers/gpio/gpio-rg35xx-dpad.c b/drivers/gpio/gpio-rg35xx-dpad.c
+index 313b81b..7b2e034 100644
+--- a/drivers/gpio/gpio-rg35xx-dpad.c
++++ b/drivers/gpio/gpio-rg35xx-dpad.c
+@@ -1,6 +1,6 @@
+ // SPDX-License-Identifier: GPL-2.0-only
+ /*
+- * Input-only GPIO lines for the original ATM7039S Anbernic RG35XX D-pad.
++ * Input-only GPIO lines for the original ATM7039S Anbernic RG35XX.
+  * Registration never changes a pad. GPIO direction is set by the consumer.
+  */
+ #include <linux/bitmap.h>
+@@ -9,30 +9,62 @@
+ #include <linux/io.h>
+ #include <linux/module.h>
+ #include <linux/of.h>
++#include <linux/of_device.h>
+ #include <linux/platform_device.h>
+ #include <linux/spinlock.h>
+ 
+-#define RG35XX_C_OUTEN		0x00
+-#define RG35XX_C_INEN		0x04
+-#define RG35XX_C_DAT		0x08
++#define RG35XX_OUTEN		0x00
++#define RG35XX_INEN		0x04
++#define RG35XX_DAT		0x08
++#define RG35XX_BANK_STRIDE	0x0c
+ #define RG35XX_GPIO_CLOCK	BIT(18)
+ 
++struct rg35xx_gpio_layout {
++	phys_addr_t start;
++	unsigned int bank_count;
++	u32 allowed[4];
++};
++
++static const struct rg35xx_gpio_layout dpad_layout = {
++	.start = 0xb01b0018,
++	.bank_count = 1,
++	.allowed = { GENMASK(25, 22) },
++};
++
++static const struct rg35xx_gpio_layout gamepad_layout = {
++	.start = 0xb01b0000,
++	.bank_count = 4,
++	/* The primary Koriki layout. Bank B and the five aliases are out. */
++	.allowed = { GENMASK(16, 14) | GENMASK(20, 19), 0,
++		     GENMASK(29, 22), GENMASK(21, 18) },
++};
++
+ struct rg35xx_dpad_gpio {
++	const struct rg35xx_gpio_layout *layout;
+ 	void __iomem *base;
+ 	spinlock_t lock;
+ 	struct gpio_chip chip;
+ };
+ 
+-static bool rg35xx_dpad_valid(unsigned int offset)
++static bool rg35xx_dpad_valid(const struct rg35xx_dpad_gpio *dpad,
++			      unsigned int offset)
+ {
+-	return offset >= 22 && offset <= 25;
++	unsigned int bank = offset / 32;
++
++	return bank < dpad->layout->bank_count &&
++	       (dpad->layout->allowed[bank] & BIT(offset % 32));
+ }
+ 
+ static int rg35xx_dpad_valid_mask(struct gpio_chip *chip,
+ 				unsigned long *valid_mask, unsigned int ngpios)
+ {
++	struct rg35xx_dpad_gpio *dpad = gpiochip_get_data(chip);
++	unsigned int offset;
++
+ 	bitmap_zero(valid_mask, ngpios);
+-	bitmap_set(valid_mask, 22, 4);
++	for (offset = 0; offset < ngpios; offset++)
++		if (rg35xx_dpad_valid(dpad, offset))
++			__set_bit(offset, valid_mask);
+ 	return 0;
+ }
+ 
+@@ -40,38 +72,41 @@ static int rg35xx_dpad_get(struct gpio_chip *chip, unsigned int offset)
+ {
+ 	struct rg35xx_dpad_gpio *dpad = gpiochip_get_data(chip);
+ 
+-	if (!rg35xx_dpad_valid(offset))
++	if (!rg35xx_dpad_valid(dpad, offset))
+ 		return -EINVAL;
+ 
+-	return !!(readl_relaxed(dpad->base + RG35XX_C_DAT) & BIT(offset));
++	return !!(readl_relaxed(dpad->base + (offset / 32) * RG35XX_BANK_STRIDE +
++			       RG35XX_DAT) & BIT(offset % 32));
+ }
+ 
+ static int rg35xx_dpad_direction_input(struct gpio_chip *chip,
+ 				      unsigned int offset)
+ {
+ 	struct rg35xx_dpad_gpio *dpad = gpiochip_get_data(chip);
++	void __iomem *bank;
+ 	unsigned long flags;
+ 	u32 bit, value;
+ 	int ret = -EIO;
+ 
+-	if (!rg35xx_dpad_valid(offset))
++	if (!rg35xx_dpad_valid(dpad, offset))
+ 		return -EINVAL;
+ 
+-	bit = BIT(offset);
++	bank = dpad->base + (offset / 32) * RG35XX_BANK_STRIDE;
++	bit = BIT(offset % 32);
+ 	spin_lock_irqsave(&dpad->lock, flags);
+ 
+ 	/* Ordered Device accesses within one bank. Verify output is off first. */
+-	value = readl_relaxed(dpad->base + RG35XX_C_OUTEN);
++	value = readl_relaxed(bank + RG35XX_OUTEN);
+ 	if (value & bit) {
+-		writel_relaxed(value & ~bit, dpad->base + RG35XX_C_OUTEN);
+-		if (readl_relaxed(dpad->base + RG35XX_C_OUTEN) & bit)
++		writel_relaxed(value & ~bit, bank + RG35XX_OUTEN);
++		if (readl_relaxed(bank + RG35XX_OUTEN) & bit)
+ 			goto unlock;
+ 	}
+ 
+-	value = readl_relaxed(dpad->base + RG35XX_C_INEN);
++	value = readl_relaxed(bank + RG35XX_INEN);
+ 	if (!(value & bit)) {
+-		writel_relaxed(value | bit, dpad->base + RG35XX_C_INEN);
+-		if (!(readl_relaxed(dpad->base + RG35XX_C_INEN) & bit))
++		writel_relaxed(value | bit, bank + RG35XX_INEN);
++		if (!(readl_relaxed(bank + RG35XX_INEN) & bit))
+ 			goto unlock;
+ 	}
+ 
+@@ -84,6 +119,7 @@ unlock:
+ static int rg35xx_dpad_probe(struct platform_device *pdev)
+ {
+ 	struct device *dev = &pdev->dev;
++	const struct rg35xx_gpio_layout *layout = of_device_get_match_data(dev);
+ 	struct rg35xx_dpad_gpio *dpad;
+ 	void __iomem *gate;
+ 	struct resource *gpio_res, *gate_res;
+@@ -94,21 +130,23 @@ static int rg35xx_dpad_probe(struct platform_device *pdev)
+ 
+ 	gpio_res = platform_get_resource_byname(pdev, IORESOURCE_MEM, "gpio");
+ 	gate_res = platform_get_resource_byname(pdev, IORESOURCE_MEM, "clock-gate");
+-	if (!gpio_res || gpio_res->start != 0xb01b0018 ||
+-	    resource_size(gpio_res) != 0x0c ||
++	if (!layout || !gpio_res || gpio_res->start != layout->start ||
++	    resource_size(gpio_res) != layout->bank_count * RG35XX_BANK_STRIDE ||
+ 	    !gate_res || gate_res->start != 0xb01600a0 ||
+ 	    resource_size(gate_res) != 4)
+ 		return dev_err_probe(dev, -EINVAL, "unexpected GPIO resources\n");
+ 
+-	gate = devm_ioremap_resource(dev, gate_res);
+-	if (IS_ERR(gate))
+-		return PTR_ERR(gate);
++	/* CMU can be shared with storage. Only read the inherited gate. */
++	gate = devm_ioremap(dev, gate_res->start, resource_size(gate_res));
++	if (!gate)
++		return -ENOMEM;
+ 	if (!(readl(gate) & RG35XX_GPIO_CLOCK))
+ 		return dev_err_probe(dev, -ENODEV, "inherited GPIO clock is off\n");
+ 
+ 	dpad = devm_kzalloc(dev, sizeof(*dpad), GFP_KERNEL);
+ 	if (!dpad)
+ 		return -ENOMEM;
++	dpad->layout = layout;
+ 	dpad->base = devm_ioremap_resource(dev, gpio_res);
+ 	if (IS_ERR(dpad->base))
+ 		return PTR_ERR(dpad->base);
+@@ -119,7 +157,7 @@ static int rg35xx_dpad_probe(struct platform_device *pdev)
+ 		.parent = dev,
+ 		.owner = THIS_MODULE,
+ 		.base = -1,
+-		.ngpio = 32,
++		.ngpio = layout->bank_count * 32,
+ 		.init_valid_mask = rg35xx_dpad_valid_mask,
+ 		.direction_input = rg35xx_dpad_direction_input,
+ 		.get = rg35xx_dpad_get,
+@@ -128,7 +166,8 @@ static int rg35xx_dpad_probe(struct platform_device *pdev)
+ }
+ 
+ static const struct of_device_id rg35xx_dpad_match[] = {
+-	{ .compatible = "anbernic,rg35xx-atm7039s-dpad-gpio" },
++	{ .compatible = "anbernic,rg35xx-atm7039s-dpad-gpio", .data = &dpad_layout },
++	{ .compatible = "anbernic,rg35xx-atm7039s-gamepad-gpio", .data = &gamepad_layout },
+ 	{ }
+ };
+ MODULE_DEVICE_TABLE(of, rg35xx_dpad_match);

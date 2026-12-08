@@ -7,6 +7,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # PR #12: tools/physical_evidence.py verifies the tested diag-2 revision and the historical expectation
+          # from Git history (git show), so the full history is needed.
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
@@ -15,11 +19,20 @@ jobs:
       - run: sudo apt-get install -y --no-install-recommends busybox dash
       # LLVM assembler/linker for the bare-metal payload (baremetal/build.py; tests.test_baremetal_payload).
       - run: sudo apt-get install -y --no-install-recommends llvm lld
+      # dtc for the PR #12 candidate device tree (tests.test_linux_bringup, tools/linux_dt_check.py).
+      - run: sudo apt-get install -y --no-install-recommends device-tree-compiler
       - run: python -m pip install shellcheck-py==0.10.0.1
-      - run: python -m unittest discover -s tests -v
+      # The recovery-stage emulation suite (~9 min) runs in the part3-profiles job with the pinned toolchain.
+      - run: ATM7039S_RECOVERY_EMULATION=0 python -m unittest discover -s tests -v
       # Tiered validation, quick level: compile check, committed-evidence digests and ledger checks (the unit tests
       # ran above). Firmware-backed levels are local and explicitly opted in (docs/research-validation-workflow.md).
       - run: python tools/validate_research.py quick --no-tests --report quick-validation.json
+      # PR #12 part 1: independent physical-evidence validation, generated reconciliation evidence, Linux DT and
+      # memory-layout policy checks (offline; the firmware-backed U-Boot acceptance is local only).
+      - run: python tools/physical_evidence.py validate
+      - run: python tools/physical_evidence.py generate --check
+      - run: python tools/linux_dt_check.py
+      - run: python tools/linux_memory_layout.py validate
       - name: Lab launcher self-test (fresh venv, as the operator runs it)
         run: ./start-lab.sh selftest | tee selftest.txt && grep -q 'selftest OK' selftest.txt
       - run: python tools/research.py validate
@@ -89,6 +102,44 @@ jobs:
             baremetal/diag/README.md
             baremetal/diag/OBSERVATION-RECORD.txt
 
+  # Bare-metal test suite (baremetal/suite): the diag-2 runtime with a test runner, boot plans and per-test results.
+  # Same pinned toolchain as diag-2; the operator tool accepts only the committed image (empty plan slot) and writes
+  # the chosen plan into its slot.
+  baremetal-suite:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: sudo apt-get install -y --no-install-recommends clang-18 lld-18 llvm-18
+      - run: python -m pip install -r requirements-dev.txt -r requirements-firmware.txt -r requirements-baremetal-host.txt
+      - run: python baremetal/suite/registry.py
+      - run: python baremetal/suite/build.py
+      - name: Isolated execution of the committed plans (synthetic scenario), with screen snapshots
+        run: |
+          python baremetal/suite/emulate.py --plan quick-check --snapshots baremetal/suite/out/screens-quick-check --capture-out baremetal/suite/out/synthetic-quick-check.bin --json baremetal/suite/out/emulation-quick-check.json
+          python baremetal/suite/emulate.py --plan input-survey --press-survey --json baremetal/suite/out/emulation-input-survey.json
+      - name: Optical round trip from the emulated screens
+        run: python baremetal/suite/decode.py baremetal/suite/out/screens-quick-check --out baremetal/suite/out/decoded && cmp baremetal/suite/out/decoded/results.bin baremetal/suite/out/synthetic-quick-check.bin
+      - run: python -m unittest tests.test_baremetal_suite -v
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bare-metal-suite
+          path: |
+            baremetal/suite/out/suite-full.uimg
+            baremetal/suite/out/suite-readonly.uimg
+            baremetal/suite/out/suite-*.elf
+            baremetal/suite/out/suite-*.map
+            baremetal/suite/out/suite-*.dis
+            baremetal/suite/out/build-manifest-*.json
+            baremetal/suite/out/emulation-*.json
+            baremetal/suite/out/screens-quick-check/
+            baremetal/suite/manifest.json
+            baremetal/suite/tests.json
+            baremetal/suite/plans/
+            baremetal/suite/README.md
+
   # Keep browser coverage independent of the research job. Playwright 1.51
   # supports Ubuntu 24.04, not the Ubuntu 26.04 ubuntu-latest image.
   browser-validation:
@@ -120,15 +171,29 @@ jobs:
       - run: python -m unittest discover -s tests -p test_baremetal_payload.py -v
       # diag-2 host tools on Windows (inventory, capture format, frame assembly; toolchain tests skip here).
       - run: python -m unittest discover -s tests -p test_baremetal_diag.py -v
+      # PR #12 part 3 operator workflow (prepare-part3 approval gate, four-file install and restore; simulated card).
+      - run: python -m unittest discover -s tests -p test_part3_operator.py -v
+      # PR #12 part 4 recovery qualification workflow (approve-recovery / prepare-recovery; simulated card).
+      - run: python -m unittest discover -s tests -p test_part4_operator.py -v
+      # Test-suite registry, plans and simulated prepare/restore run without a compiler.
+      - run: python -m unittest discover -s tests -p test_baremetal_suite.py -v
       - name: Bare-metal launcher runs without administrator rights and refuses when no spare card is present
         shell: pwsh
         run: |
           $dest = Join-Path $env:RUNNER_TEMP 'ATM7039S BareMetal ü'
           Copy-Item -Recurse -Path $PWD -Destination $dest
           Set-Location $dest
+          $plans = cmd /c "ATM7039S-BareMetal.cmd plans < NUL" 2>&1 | Out-String
+          if ($LASTEXITCODE -ne 0 -or $plans -notmatch 'quick-check-readonly') { throw "suite plans did not load" }
           $out = cmd /c "ATM7039S-BareMetal.cmd check < NUL" 2>&1 | Out-String
           Write-Host $out
           if ($out -notmatch 'No spare Koriki card was found') { throw "unexpected launcher output" }
+          Set-Content -Path 'unreviewed bench.zip' -Value 'unreviewed'
+          $out = cmd /c 'ATM7039S-BareMetal.cmd prepare-part3 --profile L0-BENCH --package "unreviewed bench.zip" < NUL' 2>&1 | Out-String
+          Write-Host $out
+          if ($LASTEXITCODE -eq 0 -or $out -notmatch 'L0-BENCH (artifact ZIP SHA-256 does not match|candidate is not available)') {
+            throw "bench launcher did not refuse the unreviewed package"
+          }
           # The launcher's refusal exits 1 by design; the check above is the assertion.
           exit 0
       # Packaging and start-up exactly as the operator runs it: project-local venv, no administrator rights.
@@ -155,3 +220,326 @@ jobs:
         shell: pwsh
         run: python -c "import sys; sys.path.insert(0,'tools'); from v3lab import disks; d=disks.collect(); print(len(d),'disks'); print(disks.public_view(disks.identify(d))['status'])"
 
+
+  # PR #12 part 1: resolve the first-experiment Kconfig fragment against the pinned Linux v6.12 source (no kernel
+  # is compiled) and check it against linux/config/kconfig-policy.json.
+  linux-kconfig:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: sudo apt-get install -y --no-install-recommends clang-18 lld-18 llvm-18 flex bison make bc device-tree-compiler
+      - run: sudo ln -sf /usr/bin/clang-18 /usr/local/bin/clang && sudo ln -sf /usr/bin/ld.lld-18 /usr/local/bin/ld.lld && for t in llvm-ar llvm-nm llvm-objcopy llvm-objdump llvm-readelf llvm-strip; do sudo ln -sf /usr/bin/$t-18 /usr/local/bin/$t; done
+      - name: Fetch the exact pinned Linux revision
+        run: |
+          git init -q "$RUNNER_TEMP/linux"
+          git -C "$RUNNER_TEMP/linux" fetch -q --depth 1 https://github.com/torvalds/linux adc218676eef25575469234709c2d87185ca223a
+          git -C "$RUNNER_TEMP/linux" checkout -q FETCH_HEAD
+      - run: python tools/linux_kconfig_check.py resolve --linux-src "$RUNNER_TEMP/linux" --build-dir "$RUNNER_TEMP/kcfg"
+      - run: ATM7039S_LINUX_SRC="$RUNNER_TEMP/linux" python -m unittest tests.test_linux_bringup -v
+
+  # PR #12 part 2: reproducible build of the experimental Linux image set (NOT approved for physical execution).
+  # Pinned Linux v6.12 source and Ubuntu 24.04 LLVM 18 toolchain (linux/build-lock.json). Two clean builds in this job
+  # are compared byte for byte, and the result is compared with the committed reference build (cross-environment
+  # reproducibility). The generic QEMU run is labelled generic ARM emulation, never ATM7039S hardware validation.
+  linux-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install the pinned toolchain
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends clang-18 lld-18 llvm-18 flex bison make bc device-tree-compiler u-boot-tools cpio qemu-system-arm
+          sudo ln -sf /usr/bin/clang-18 /usr/local/bin/clang && sudo ln -sf /usr/bin/ld.lld-18 /usr/local/bin/ld.lld
+          for t in llvm-ar llvm-nm llvm-objcopy llvm-objdump llvm-readelf llvm-strip; do sudo ln -sf /usr/bin/$t-18 /usr/local/bin/$t; done
+      - run: python -m pip install -r requirements-dev.txt -r requirements-firmware.txt
+      - run: python tools/linux_build.py toolchain
+      - name: Cache the pinned Linux source (exact commit; verified again by the build)
+        uses: actions/cache@v4
+        with:
+          path: build/cache/linux-src
+          key: linux-src-adc218676eef25575469234709c2d87185ca223a
+      - run: python tools/linux_build.py fetch
+      - name: Clean build 1
+        run: python tools/linux_build.py build --clean --out build/linux
+      - name: Clean build 2 (separate output directory)
+        run: python tools/linux_build.py build --clean --out build/linux-repeat
+      - run: python tools/linux_build.py verify --out build/linux
+      - run: python tools/linux_build.py compare build/linux build/linux-repeat --json build/linux/reproducibility-in-job.json
+      - name: Compare with the committed reference build (cross-environment reproducibility)
+        run: python tools/linux_build.py check-reference --out build/linux --json build/linux/reference-comparison.json
+      - run: ATM7039S_LINUX_BUILD=build/linux python -m unittest tests.test_linux_part2 -v
+      - name: Generic ARM emulation (QEMU vexpress-a9; NOT ATM7039S hardware validation)
+        run: python tools/linux_generic_emulation.py run --build build/linux --src build/cache/linux-src --timeout 180
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: atm7039s-linux-image-set-NOT-FOR-PHYSICAL-EXECUTION
+          retention-days: 90
+          include-hidden-files: true
+          path: |
+            build/linux/boot/
+            build/linux/manifest.json
+            build/linux/reproducibility-in-job.json
+            build/linux/reference-comparison.json
+            build/linux/logs/
+            build/linux/kernel/.config
+            build/linux/kernel/System.map
+            build/linux/kernel/vmlinux
+            build/linux/kernel/arch/arm/boot/zImage
+            build/linux/kernel/arch/arm/boot/Image
+            build/linux/kernel/arch/arm/boot/compressed/vmlinux
+            build/linux/initramfs/
+            build/linux/dts/
+            build/linux/generic-emulation/
+
+  # PR #12 part 3: recovery stage, experimental profiles R/L0/L1/L2 and controls (NOT approved for physical execution).
+  # Two clean builds compared byte for byte; the Part 2 reference must stay identical to the committed manifest; the
+  # recovery stage is executed in isolation (scripted operator) and the Linux profiles in generic ARM emulation
+  # (QEMU; simulated PMIC backend; never a power-off and never ATM7039S validation). Firmware-backed validation
+  # (tools/part3_validate.py) needs the Koriki image and is local only.
+  part3-profiles:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # PR #12 part 4: the tests rebuild the physically tested recovery image from Git history (b52ba6e).
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install the pinned toolchain
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends clang-18 lld-18 llvm-18 flex bison make bc device-tree-compiler cpio qemu-system-arm
+          sudo ln -sf /usr/bin/clang-18 /usr/local/bin/clang && sudo ln -sf /usr/bin/ld.lld-18 /usr/local/bin/ld.lld
+          for t in llvm-ar llvm-nm llvm-objcopy llvm-objdump llvm-readelf llvm-strip; do sudo ln -sf /usr/bin/$t-18 /usr/local/bin/$t; done
+      - run: python -m pip install -r requirements-dev.txt -r requirements-firmware.txt -r requirements-baremetal-host.txt
+      - name: Cache the pinned Linux source (exact commit; verified again by the build)
+        uses: actions/cache@v4
+        with:
+          path: build/cache/linux-src
+          key: linux-src-adc218676eef25575469234709c2d87185ca223a
+      - run: python tools/linux_build.py fetch
+      - run: python tools/linux_build.py build --clean --out build/linux
+      - run: python tools/linux_build.py check-reference --out build/linux
+      - run: python baremetal/recovery/inventory.py && python linux/initramfs/part3/inventory.py
+      - name: Part 3 clean build 1
+        run: python tools/part3_build.py build --out build/part3
+      - name: Part 3 clean build 2 (separate output directory)
+        run: python tools/part3_build.py build --out build/part3-repeat
+      - run: python tools/part3_build.py compare build/part3 build/part3-repeat --json build/part3/reproducibility-in-job.json
+      - run: python tools/part3_build.py verify --out build/part3
+      - name: Recovery stage, Linux profile and operator tests (isolated emulation; synthetic scenarios)
+        run: ATM7039S_PART3_BUILD=build/part3 ATM7039S_LINUX_BUILD=build/linux ATM7039S_REQUIRE_HISTORY=1 python -m unittest tests.test_part3_recovery tests.test_part3_linux tests.test_part3_operator tests.test_part4_recovery_confirmation tests.test_part4_shutdown_reliability tests.test_part4_operator -v
+      - name: Generic ARM emulation of L0, L0-DEV, L1, L2 and the corrupted-record control (NOT ATM7039S validation)
+        run: python tools/part3_generic_emulation.py --profiles build/part3 --json build/part3/generic-emulation.json
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: atm7039s-part3-profiles-NOT-FOR-PHYSICAL-EXECUTION
+          retention-days: 90
+          path: |
+            build/part3/profiles.json
+            build/part3/*/boot/
+            build/part3/*/layout.json
+            build/part3/stage/rcv-*.bin
+            build/part3/stage/rcv-*.elf
+            build/part3/stage/rcv-*.map
+            build/part3/stage/rcv-*.dis
+            build/part3/kernel-l1/arch/arm/boot/zImage
+            build/part3/kernel-l1/System.map
+            build/part3/kernel-l1/.config
+            build/part3/init/init-p0
+            build/part3/init/init-p1
+            build/part3/init/init-p2
+            build/part3/reproducibility-in-job.json
+            build/part3/generic-emulation.json
+            build/part3/generic-emulation/*/result.json
+            build/part3/generic-emulation/*/kernel-log.txt
+
+  # PR #12 part 4: the recovery qualification image (profile R only, diagnostics rcv-diag-2 since corrective phase 2;
+  # NOT approved for physical execution). Two clean builds compared byte for byte, package verification (descriptor:
+  # profile R, no payload; the inactive approval request names this exact uImage), both physically tested images
+  # rebuilt from Git history and checked against their recorded SHA-256, and the isolated-emulation suites.
+  recovery-qualification:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: sudo apt-get install -y --no-install-recommends clang-18 lld-18 llvm-18
+      - run: python -m pip install -r requirements-dev.txt -r requirements-firmware.txt -r requirements-baremetal-host.txt
+      - name: Clean build 1
+        run: python baremetal/recovery/package.py build --out build/recovery-qualification
+      - name: Clean build 2 (separate output directory)
+        run: python baremetal/recovery/package.py build --out build/recovery-qualification-repeat
+      - run: python baremetal/recovery/package.py compare build/recovery-qualification build/recovery-qualification-repeat --json build/recovery-qualification/reproducibility-in-job.json
+      - run: python baremetal/recovery/package.py verify --out build/recovery-qualification
+      - name: Rebuild the physically tested image (r3-072b7b9f1b82a) from Git history
+        run: python baremetal/recovery/package.py tested --out build/recovery-tested --json build/recovery-qualification/tested-image-rebuild.json
+      - name: Rebuild the physically tested image (r3-4fab1e8c876d1, OBS-005) from Git history
+        run: python baremetal/recovery/package.py tested --which rq --out build/recovery-tested-rq --json build/recovery-qualification/tested-image-rebuild-rq.json
+      - name: Correction and diagnostics (isolated emulation; declared PMIC and controller models; synthetic scenarios)
+        run: ATM7039S_REQUIRE_HISTORY=1 python -m unittest tests.test_part4_recovery_confirmation tests.test_part4_shutdown_reliability tests.test_part4_operator -v
+      - uses: actions/upload-artifact@v4
+        with:
+          name: atm7039s-recovery-qualification
+          retention-days: 90
+          path: |
+            build/recovery-qualification/profiles.json
+            build/recovery-qualification/R/boot/
+            build/recovery-qualification/stage/rcv-R.bin
+            build/recovery-qualification/stage/rcv-R.elf
+            build/recovery-qualification/stage/rcv-R.map
+            build/recovery-qualification/stage/rcv-R.dis
+            build/recovery-qualification/stage/stage-manifest.json
+            build/recovery-qualification/PHYSICAL-TEST-GUIDE.md
+            build/recovery-qualification/approval-request-rq.json
+            build/recovery-qualification/reproducibility-in-job.json
+            build/recovery-qualification/tested-image-rebuild.json
+            build/recovery-qualification/tested-image-rebuild-rq.json
+
+  # Opt-in input packages. Publish only after their packaged ARM PID 1 passes the guest check.
+  l0-input:
+    name: Input package (${{ matrix.profile }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - profile: L0-INPUT
+            flags: ''
+          - profile: L0-INPUT-GFX
+            flags: --graphical
+          - profile: L0-GAMEPAD
+            flags: --gamepad-oracle build/research/adb_research/computational/gamepad-v1.json
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install the Part 3 toolchain and generic ARM guest
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends clang-18 lld-18 llvm-18 flex bison make bc device-tree-compiler qemu-system-arm qemu-user
+          sudo ln -sf /usr/bin/clang-18 /usr/local/bin/clang && sudo ln -sf /usr/bin/ld.lld-18 /usr/local/bin/ld.lld
+          for t in llvm-ar llvm-nm llvm-objcopy llvm-objdump llvm-readelf llvm-strip; do sudo ln -sf /usr/bin/$t-18 /usr/local/bin/$t; done
+      - run: python -m pip install -r requirements-dev.txt -r requirements-firmware.txt
+      - uses: actions/cache@v4
+        with:
+          path: build/cache/linux-src
+          key: linux-src-adc218676eef25575469234709c2d87185ca223a
+      - run: python tools/linux_build.py fetch
+      - uses: actions/checkout@v4
+        if: matrix.profile == 'L0-GAMEPAD'
+        with:
+          ref: b1c7b3ca6b2421dad3b4333f1069b4c6b9c68f05
+          path: build/research
+          sparse-checkout: adb_research/computational
+      - run: python linux/part3/input/build.py --out build/l0-input ${{ matrix.flags }}
+      - name: Linked ARM GPIO and input fixtures
+        if: matrix.profile != 'L0-GAMEPAD'
+        run: |
+          python linux/part3/input/tests/gpio_callbacks.py build/l0-input/kernel-input/vmlinux
+          PYTHONPATH=linux/part3/input python -c 'from pathlib import Path; from build import build_init, HERE; p = Path("build/l0-input"); build_init(p / "init-fixture", p / "linux-src", p / "kernel-input", source=HERE / "tests/init_test.c")'
+          qemu-arm build/l0-input/init-fixture
+      - name: Run the packaged ARM init through real evdev
+        if: matrix.profile != 'L0-GAMEPAD'
+        run: python linux/part3/input/tests/guest.py --build build/l0-input ${{ matrix.flags }}
+      - name: Full controller guest and queue-loss fixture
+        if: matrix.profile == 'L0-GAMEPAD'
+        run: |
+          python linux/part3/input/tests/gamepad_guest.py \
+            --zip build/l0-input/ATM7039S-L0-GAMEPAD.zip \
+            --oracle build/research/adb_research/computational/gamepad-v1.json \
+            --baseline-dtb build/l0-input/baseline.dtb \
+            --kernel build/l0-input/kernel-guest/arch/arm/boot/zImage \
+            --out build/l0-input/controller-guest
+          PYTHONPATH=linux/part3/input python -c 'from pathlib import Path; from build import build_init, HERE; p = Path("build/l0-input"); build_init(p / "loss-fixture", p / "linux-src", p / "kernel-input", "fixture", source=HERE / "tests/controller_loss.c", graphical=True, gamepad=True)'
+          qemu-arm build/l0-input/loss-fixture
+      - uses: actions/upload-artifact@v4
+        with:
+          name: atm7039s-${{ matrix.profile }}-opt-in
+          if-no-files-found: error
+          retention-days: 90
+          path: |
+            build/l0-input/profiles.json
+            build/l0-input/${{ matrix.profile }}/boot/
+            build/l0-input/layout.json
+            build/l0-input/target-checks.json
+            build/l0-input/ATM7039S-L0-GAMEPAD.zip
+            build/l0-input/controller-guest/result.json
+            build/l0-input/guest-check/result.json
+            build/l0-input/guest-check/serial.log
+            build/l0-input/guest-swap-check/result.json
+            build/l0-input/guest-swap-check/serial.log
+
+  l0-bench:
+    name: L0-BENCH test bench package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install the Part 3 toolchain and generic ARM guest
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends clang-18 lld-18 llvm-18 flex bison make bc device-tree-compiler qemu-system-arm qemu-user
+          sudo ln -sf /usr/bin/clang-18 /usr/local/bin/clang && sudo ln -sf /usr/bin/ld.lld-18 /usr/local/bin/ld.lld
+          for t in llvm-ar llvm-nm llvm-objcopy llvm-objdump llvm-readelf llvm-strip; do sudo ln -sf /usr/bin/$t-18 /usr/local/bin/$t; done
+      - run: python -m pip install -r requirements-dev.txt -r requirements-firmware.txt
+      - uses: actions/cache@v4
+        with:
+          path: build/cache/linux-src
+          key: linux-src-adc218676eef25575469234709c2d87185ca223a
+      - run: python tools/linux_build.py fetch
+      # PR #13 oracles: the 22-row controller table and the pre-registered SD predictions.
+      - uses: actions/checkout@v4
+        with:
+          ref: ac13dfafe2018405b3ac3515f432033eeeea917e
+          path: build/research
+          sparse-checkout: adb_research/computational
+      - run: |
+          python linux/part3/bench/build_bench.py --out build/l0-bench \
+            --oracle build/research/adb_research/computational/gamepad-v1.json \
+            --predictions build/research/adb_research/computational/evidence/tf1-datapath.json
+      - name: ARM Koriki rule against PR #13 selecting_events and SD menu state
+        run: python linux/part3/bench/tests/koriki_rule.py --build build/l0-bench --pr13 build/research/adb_research/computational --out build/l0-bench/koriki-rule.json
+      - name: Generic ARM guest (wiring, Koriki rule, absent SD device)
+        run: |
+          python linux/part3/bench/tests/bench_guest.py \
+            --zip build/l0-bench/ATM7039S-L0-BENCH.zip \
+            --oracle build/research/adb_research/computational/gamepad-v1.json \
+            --kernel build/l0-bench/kernel-guest/arch/arm/boot/zImage \
+            --out build/l0-bench/guest
+      - uses: actions/upload-artifact@v4
+        with:
+          name: atm7039s-L0-BENCH-opt-in
+          if-no-files-found: error
+          retention-days: 90
+          path: |
+            build/l0-bench/ATM7039S-L0-BENCH.zip
+            build/l0-bench/approval-request-l0-bench.json
+            build/l0-bench/profiles.json
+            build/l0-bench/layout.json
+            build/l0-bench/target-checks.json
+            build/l0-bench/koriki-rule.json
+            build/l0-bench/guest/result.json
+            build/l0-bench/guest/*/serial.log

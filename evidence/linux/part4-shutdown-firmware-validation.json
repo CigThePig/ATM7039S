@@ -1,0 +1,151 @@
+{
+ "schema_version": 1,
+ "id": "part4-shutdown-firmware-validation",
+ "classification": "emulated original Koriki v1.0 firmware (PR #10 models, fresh verified replay to checkpoint I), then genuine execution of the compiled rcv-diag-2 recovery stage and Linux by the Unicorn ARM core; declared operator/PMIC injections; NOT a hardware observation and NOT a Linux boot",
+ "command": "python tools/part3_validate.py --firmware-dir <FIRMWARE-DIR> --profiles build/part3 [--cases ...]",
+ "part3_build": "p3-8b46f5b5849ff",
+ "recovery_build": "r3-96e78a2cbcf8a",
+ "part2_reference": "identical to the committed manifest",
+ "run1": {
+  "note": "all 9 cases without the STAT injection: L0/L1/L2/equivalence/direct as expected; R-timeout-pr10-pmic, R-timeout-obs003-pmic and L0-corrupted-embedded-kernel stopped at 0xb0174008 (I2C1 STAT), a register the PR #10 I2C model does not hold (the guard stops rather than invent a value): the rcv-diag-2 termination observation reads it",
+  "passed": {
+   "direct-part2": true,
+   "R-confirmed-inert": true,
+   "R-timeout-pr10-pmic": false,
+   "R-timeout-obs003-pmic": false,
+   "L0-confirmed": true,
+   "L1-confirmed": true,
+   "L2-confirmed": true,
+   "L0-equivalence-control": true,
+   "L0-corrupted-embedded-kernel": false
+  },
+  "cases": {
+   "direct-part2": {
+    "terminal": "continuation-boundary",
+    "stop_address": null,
+    "deepest": "init-irq",
+    "pmic_writes": null,
+    "injected_i2c_stat_reads": null
+   },
+   "R-confirmed-inert": {
+    "terminal": "recovery-halted",
+    "stop_address": null,
+    "deepest": "recovery-entry",
+    "pmic_writes": [],
+    "injected_i2c_stat_reads": null
+   },
+   "R-timeout-pr10-pmic": {
+    "terminal": "unmodeled-peripheral",
+    "stop_address": 2954313736,
+    "deepest": "recovery-entry",
+    "pmic_writes": [],
+    "injected_i2c_stat_reads": null
+   },
+   "R-timeout-obs003-pmic": {
+    "terminal": "unmodeled-peripheral",
+    "stop_address": 2954313736,
+    "deepest": "recovery-entry",
+    "pmic_writes": [],
+    "injected_i2c_stat_reads": null
+   },
+   "L0-confirmed": {
+    "terminal": "continuation-boundary",
+    "stop_address": null,
+    "deepest": "init-irq",
+    "pmic_writes": [],
+    "injected_i2c_stat_reads": null
+   },
+   "L1-confirmed": {
+    "terminal": "continuation-boundary",
+    "stop_address": null,
+    "deepest": "init-irq",
+    "pmic_writes": [],
+    "injected_i2c_stat_reads": null
+   },
+   "L2-confirmed": {
+    "terminal": "unmodeled-mmio-read",
+    "stop_address": 2952929280,
+    "deepest": "recovery-entry",
+    "pmic_writes": [],
+    "injected_i2c_stat_reads": null
+   },
+   "L0-equivalence-control": {
+    "terminal": "continuation-boundary",
+    "stop_address": null,
+    "deepest": "init-irq",
+    "pmic_writes": [],
+    "injected_i2c_stat_reads": null
+   },
+   "L0-corrupted-embedded-kernel": {
+    "terminal": "unmodeled-peripheral",
+    "stop_address": 2954313736,
+    "deepest": "recovery-entry",
+    "pmic_writes": [],
+    "injected_i2c_stat_reads": null
+   }
+  }
+ },
+ "run2": {
+  "note": "the four power-down cases plus direct-part2 with a DECLARED injection of the physical OBS-003 I2C1 STAT value 0x94 for reads made by the recovery stage (display only; no decision reads STAT)",
+  "passed": {
+   "direct-part2": true,
+   "R-confirmed-inert": true,
+   "R-timeout-pr10-pmic": true,
+   "R-timeout-obs003-pmic": true,
+   "L0-corrupted-embedded-kernel": true
+  },
+  "cases": {
+   "direct-part2": {
+    "terminal": "continuation-boundary",
+    "stop_address": null,
+    "deepest": "init-irq",
+    "pmic_writes": null,
+    "injected_i2c_stat_reads": null
+   },
+   "R-confirmed-inert": {
+    "terminal": "recovery-halted",
+    "stop_address": null,
+    "deepest": "recovery-entry",
+    "pmic_writes": [],
+    "injected_i2c_stat_reads": 0
+   },
+   "R-timeout-pr10-pmic": {
+    "terminal": "recovery-halted",
+    "stop_address": null,
+    "deepest": "recovery-entry",
+    "pmic_writes": [],
+    "injected_i2c_stat_reads": 2
+   },
+   "R-timeout-obs003-pmic": {
+    "terminal": "recovery-halted",
+    "stop_address": null,
+    "deepest": "recovery-entry",
+    "pmic_writes": [
+     [
+      "w",
+      0,
+      57408
+     ],
+     [
+      "w",
+      1,
+      78
+     ]
+    ],
+    "injected_i2c_stat_reads": 10
+   },
+   "L0-corrupted-embedded-kernel": {
+    "terminal": "recovery-halted",
+    "stop_address": null,
+    "deepest": "recovery-entry",
+    "pmic_writes": [],
+    "injected_i2c_stat_reads": 2
+   }
+  }
+ },
+ "combined": {
+  "all_cases_pass": true,
+  "detail": "L0-confirmed, L1-confirmed, L2-confirmed (model boundary in S0, unchanged), L0-equivalence-control, direct-part2 from run 1; R-confirmed-inert, R-timeout-pr10-pmic (refusal, no write), R-timeout-obs003-pmic (SYS_CTL0 then EN_S1; SYS_CTL3 already at target in the PR #10 model, skipped by the unchanged rule), L0-corrupted-embedded-kernel from run 2"
+ },
+ "historical": "evidence/linux/part4-firmware-validation.json (rcv-diag-1, unchanged)"
+}

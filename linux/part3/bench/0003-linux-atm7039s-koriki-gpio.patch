@@ -1,0 +1,151 @@
+diff --git a/Documentation/devicetree/bindings/gpio/anbernic,rg35xx-atm7039s-dpad-gpio.yaml b/Documentation/devicetree/bindings/gpio/anbernic,rg35xx-atm7039s-dpad-gpio.yaml
+index 4e8b84d7a..b710ac239 100644
+--- a/Documentation/devicetree/bindings/gpio/anbernic,rg35xx-atm7039s-dpad-gpio.yaml
++++ b/Documentation/devicetree/bindings/gpio/anbernic,rg35xx-atm7039s-dpad-gpio.yaml
+@@ -13,7 +13,9 @@ description: |
+   Input-only view on the original Anbernic RG35XX. The D-pad variant
+   exposes offsets 22 through 25 of bank C. The gamepad variant uses
+   SoC GPIO numbering (bank index times 32 plus bit) and only exposes
+-  the reviewed primary gamepad lines. The second GPIO cell contains
++  the reviewed primary gamepad lines. The Koriki variant also exposes
++  the five alternate pads C7-C9, C20 and C21 that the stock firmware
++  reads for the shared controls. The second GPIO cell contains
+   standard GPIO flags.
+   Firmware must leave the GPIO clock enabled. The second register is
+   used only to verify that prerequisite.
+@@ -23,6 +25,7 @@ properties:
+     enum:
+       - anbernic,rg35xx-atm7039s-dpad-gpio
+       - anbernic,rg35xx-atm7039s-gamepad-gpio
++      - anbernic,rg35xx-atm7039s-koriki-gpio
+ 
+   reg:
+     items:
+diff --git a/drivers/gpio/gpio-rg35xx-dpad.c b/drivers/gpio/gpio-rg35xx-dpad.c
+index 7b2e034fc..8f7302881 100644
+--- a/drivers/gpio/gpio-rg35xx-dpad.c
++++ b/drivers/gpio/gpio-rg35xx-dpad.c
+@@ -39,6 +39,18 @@ static const struct rg35xx_gpio_layout gamepad_layout = {
+ 		     GENMASK(29, 22), GENMASK(21, 18) },
+ };
+ 
++/*
++ * All 22 Koriki rows: the primary layout plus the alternate pads C7-C9,
++ * C20 and C21 for Menu, Vol+, Vol-, Select and Start. Input only. The
++ * consumer decides which group of shared controls to use.
++ */
++static const struct rg35xx_gpio_layout koriki_layout = {
++	.start = 0xb01b0000,
++	.bank_count = 4,
++	.allowed = { GENMASK(16, 14) | GENMASK(20, 19), 0,
++		     GENMASK(29, 20) | GENMASK(9, 7), GENMASK(21, 18) },
++};
++
+ struct rg35xx_dpad_gpio {
+ 	const struct rg35xx_gpio_layout *layout;
+ 	void __iomem *base;
+@@ -168,6 +180,7 @@ static int rg35xx_dpad_probe(struct platform_device *pdev)
+ static const struct of_device_id rg35xx_dpad_match[] = {
+ 	{ .compatible = "anbernic,rg35xx-atm7039s-dpad-gpio", .data = &dpad_layout },
+ 	{ .compatible = "anbernic,rg35xx-atm7039s-gamepad-gpio", .data = &gamepad_layout },
++	{ .compatible = "anbernic,rg35xx-atm7039s-koriki-gpio", .data = &koriki_layout },
+ 	{ }
+ };
+ MODULE_DEVICE_TABLE(of, rg35xx_dpad_match);
+diff --git a/drivers/input/keyboard/gpio_keys_polled.c b/drivers/input/keyboard/gpio_keys_polled.c
+index 41ca0d3..3b028d9 100644
+--- a/drivers/input/keyboard/gpio_keys_polled.c
++++ b/drivers/input/keyboard/gpio_keys_polled.c
+@@ -36,6 +36,9 @@ struct gpio_keys_polled_dev {
+ 	struct input_dev *input;
+ 	struct device *dev;
+ 	const struct gpio_keys_platform_data *pdata;
++	bool bench_samples;
++	bool bench_followup;
++	unsigned long bench_last;
+ 	unsigned long rel_axis_seen[BITS_TO_LONGS(REL_CNT)];
+ 	unsigned long abs_axis_seen[BITS_TO_LONGS(ABS_CNT)];
+ 	struct gpio_keys_button_data data[];
+@@ -84,12 +87,50 @@ static void gpio_keys_polled_check_state(struct input_dev *input,
+ 	}
+ }
+ 
++/*
++ * The bench compares whole GPIO polls with the Koriki selection rule.
++ * Publish all changes together and also publish the next poll, even when
++ * unchanged: the rule can release shared keys for exactly one poll.
++ */
++static void gpio_keys_polled_bench_poll(struct gpio_keys_polled_dev *bdev)
++{
++	const struct gpio_keys_platform_data *pdata = bdev->pdata;
++	unsigned long sample = 0;
++	bool changed;
++	int i, state;
++
++	for (i = 0; i < pdata->nbuttons; i++) {
++		state = gpiod_get_value_cansleep(bdev->data[i].gpiod);
++		if (state < 0) {
++			dev_err_ratelimited(bdev->dev, "failed to read bench GPIO: %d\n", state);
++			return;
++		}
++		if (state)
++			sample |= BIT(i);
++	}
++
++	changed = sample != bdev->bench_last;
++	if (changed || bdev->bench_followup) {
++		for (i = 0; i < pdata->nbuttons; i++)
++			input_report_key(bdev->input, pdata->buttons[i].code, sample & BIT(i));
++		input_event(bdev->input, EV_MSC, MSC_RAW, 0);
++		input_sync(bdev->input);
++	}
++	bdev->bench_followup = changed;
++	bdev->bench_last = sample;
++}
++
+ static void gpio_keys_polled_poll(struct input_dev *input)
+ {
+ 	struct gpio_keys_polled_dev *bdev = input_get_drvdata(input);
+ 	const struct gpio_keys_platform_data *pdata = bdev->pdata;
+ 	int i;
+ 
++	if (bdev->bench_samples) {
++		gpio_keys_polled_bench_poll(bdev);
++		return;
++	}
++
+ 	memset(bdev->rel_axis_seen, 0, sizeof(bdev->rel_axis_seen));
+ 	memset(bdev->abs_axis_seen, 0, sizeof(bdev->abs_axis_seen));
+ 
+@@ -124,6 +165,7 @@ static int gpio_keys_polled_open(struct input_dev *input)
+ 	struct gpio_keys_polled_dev *bdev = input_get_drvdata(input);
+ 	const struct gpio_keys_platform_data *pdata = bdev->pdata;
+ 
++	bdev->bench_last = ~0UL; /* First poll and its follow-up are always visible. */
+ 	if (pdata->enable)
+ 		pdata->enable(bdev->dev);
+ 
+@@ -271,6 +313,13 @@ static int gpio_keys_polled_probe(struct platform_device *pdev)
+ 	input->close = gpio_keys_polled_close;
+ 
+ 	__set_bit(EV_KEY, input->evbit);
++	bdev->bench_samples = device_property_read_bool(dev, "anbernic,rg35xx-bench-polls");
++	if (bdev->bench_samples) {
++		if (pdata->nbuttons != 22)
++			return -EINVAL;
++		input_set_capability(input, EV_MSC, MSC_RAW);
++		input_set_events_per_packet(input, 24);
++	}
+ 	if (pdata->rep)
+ 		__set_bit(EV_REP, input->evbit);
+ 
+@@ -358,6 +407,9 @@ static int gpio_keys_polled_probe(struct platform_device *pdev)
+ 		return error;
+ 	}
+ 
++	if (bdev->bench_samples)
++		return 0; /* The first report belongs to the open-time poll. */
++
+ 	/* report initial state of the buttons */
+ 	for (i = 0; i < pdata->nbuttons; i++)
+ 		gpio_keys_polled_check_state(input, &pdata->buttons[i],

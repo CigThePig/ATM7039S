@@ -1,6 +1,6 @@
 # Research validation workflow
 
-This is the standing method for validating ATM7039S research changes. It is meant for every engineer and agent working on the repository. It aims for fast feedback during development and complete, uncached verification before a pull request closes. Rigor is never traded for speed. The tools are [`tools/validate_research.py`](../tools/validate_research.py) (levels, selection, campaigns), [`tools/benchmark_research.py`](../tools/benchmark_research.py) (performance) and the component map [`specifications/research-validation-dependencies.json`](../specifications/research-validation-dependencies.json).
+This is the standing method for validating ATM7039S research changes. It is meant for every engineer and agent working on the repository. It aims for fast feedback during development and proportionate verification of the change before a pull request closes. Rigor is never traded for speed. The tools are [`tools/validate_research.py`](../tools/validate_research.py) (levels, selection, campaigns), [`tools/benchmark_research.py`](../tools/benchmark_research.py) (performance) and the component map [`specifications/research-validation-dependencies.json`](../specifications/research-validation-dependencies.json).
 
 ## 1. Look at the plan before running anything
 
@@ -25,7 +25,7 @@ python tools/validate_research.py list                      # components and exp
 | `targeted --component C` or explicit selection | Working on one subsystem | That component's tests and experiments, plus its downstream components | When experiments are selected |
 | `smoke` | Before pushing a change that touches execution | `quick` plus 4 experiments compared with committed evidence: Koriki SD2 and stock-221203 SD0 to `main_loop`, the relocation-copy control and the unknown-peripheral control | Yes |
 | `affected --base REV` | Before asking for review | Everything the changed files and symbols select. Any change that no component claims, and any path in the specification's `escalate_to_full` list (the emulator pins in `requirements-firmware.txt`), escalates to `full`. An escalated plan applies the same completion rules as an explicit `full` | When selected |
-| `full` | Before PR closeout, or after a foundational change | All tests with all inputs, startup check, all 51 relocation experiments executed afresh into a campaign, byte-for-byte reassembly of the evidence, and the listed historical obligations | Yes |
+| `full` | For an affected plan that escalates, a foundational execution change, or closeout where the full matrix answers a remaining question | All tests with all inputs, startup check, all 51 relocation experiments executed afresh into a campaign, byte-for-byte reassembly of the evidence, and the listed historical obligations | Yes |
 
 `smoke` covers both executable families and both boot media. It is not cross-release validation. Never describe a smoke pass as comprehensive.
 

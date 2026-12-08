@@ -1,0 +1,1046 @@
+{
+ "schema_version": 1,
+ "id": "atm7039s-physical-discrepancy-analysis",
+ "classification": "Reconciliation of the 26 PR #11 unexpected differences (physical OBS-003 versus the firmware-backed expectation for build d2-7433e5718b802)",
+ "method": "Values and masks computed from the capture and expectation; writers from executed-firmware attribution (tools/linux_uboot_acceptance.py baseline, evidence/hardware/firmware-attribution.json), loader evidence (evidence/firmware/stock-ddr-timing.json) and static disassembly of the Koriki v1.0 U-Boot; field names from the pinned vendor kernel and upstream Linux v6.12. A matching or explained value is not proof of the hardware mechanism unless stated.",
+ "categories": {
+  "classification": [
+   "confirmed-model-defect",
+   "confirmed-hardware-generated-state",
+   "incomplete-reset-state-assumption",
+   "timing-dependent-difference",
+   "diagnostic-induced-difference",
+   "source-supported-interpretation",
+   "unresolved-hardware-semantics"
+  ],
+  "linux_priority": [
+   "blocks-initial-linux-boot",
+   "early-boot-safety",
+   "diagnostic-reliability",
+   "later-linux-drivers",
+   "independent-bootloader",
+   "currently-nonessential"
+  ]
+ },
+ "summary": {
+  "classification": {
+   "unresolved-hardware-semantics": 5,
+   "incomplete-reset-state-assumption": 13,
+   "confirmed-model-defect": 4,
+   "confirmed-hardware-generated-state": 4
+  },
+  "linux_priority": {
+   "currently-nonessential": 11,
+   "later-linux-drivers": 5,
+   "independent-bootloader": 6,
+   "diagnostic-reliability": 4
+  },
+  "blocks_initial_linux_boot": [],
+  "unresolved": [
+   "cmu.sd2clk",
+   "gpio.debug_oen0",
+   "ddr.publ_024",
+   "ddr.dmm_24",
+   "ddr.dmm_88"
+  ]
+ },
+ "model_change_policy": "No reference model was changed in Part 1. Proposed corrections are listed per entry; the strap input and reset seeds change committed evidence identities and need a versioned regeneration (AGENTS.md, evidence integrity).",
+ "discrepancies": [
+  {
+   "id": "cmu.sd2clk",
+   "register": "CMU_SD2CLK",
+   "address": "0xb0160058",
+   "subsystem": "cmu",
+   "physical": "0x0000000b",
+   "expected": "0x00000005",
+   "expected_provenance": "runtime model register word",
+   "differing_mask": "0x0000000e",
+   "differing_bits": [
+    1,
+    2,
+    3
+   ],
+   "set_only_physically": [
+    1,
+    3
+   ],
+   "set_only_in_model": [
+    2
+   ],
+   "sample": {
+    "order": 326,
+    "stage": "stage-a",
+    "t0_ticks": 50213157
+   },
+   "fields": "bits 4:0 PRESD2 divider (n+1), bit 8 SD2_CLK_2X /128, bit 9 parent select (vendor clocktree-atm7059.c divbit_PRESD2_CLK, selbit_PRESD2_CLK; upstream owl-s500.c sd2_clk factor table)",
+   "writers": "U-Boot MMC set-clock at linked 0x5024e30 (read) / 0x5024e40 (write, SD2 path when sl == 2): value = (divider - 1) | parent bits (firmware-backed attribution, 2 writes before checkpoint I)",
+   "explanation": "Both values select the same parent (bit 9 clear) with divider 6 (model) versus 12 (physical): the physical SD2 card clock was half the modelled one at the last set-clock call. The divider is computed from the requested card clock, so the difference most likely follows the card: the physical spare card and the modelled backing card need not negotiate the same speed. Not established which input differed.",
+   "classification": "unresolved-hardware-semantics",
+   "confidence": "low (mechanism known, cause of the different request not established)",
+   "linux_priority": "currently-nonessential",
+   "linux_note": "No MMC driver in the first experiment; a later owl-mmc port programs its own rate.",
+   "bootloader_note": "An independent bootloader must choose its own SD clock; this end state is card-dependent, not a constant.",
+   "model_correction": "none (no causal evidence for a specific change)",
+   "research": "deferred: compare with the card registers when MMC work starts"
+  },
+  {
+   "id": "cmu.devclken0",
+   "register": "CMU_DEVCLKEN0",
+   "address": "0xb01600a0",
+   "subsystem": "cmu",
+   "physical": "0x100413be",
+   "expected": "0x000413aa",
+   "expected_provenance": "runtime model register word",
+   "differing_mask": "0x10000014",
+   "differing_bits": [
+    2,
+    4,
+    28
+   ],
+   "set_only_physically": [
+    2,
+    4,
+    28
+   ],
+   "set_only_in_model": [],
+   "sample": {
+    "order": 342,
+    "stage": "stage-a",
+    "t0_ticks": 50215905
+   },
+   "fields": "bit 2 NOR, bit 4 NANDC, bit 28 SHARESRAM module clock enables (vendor clocktree-atm7059.c enablebit_MODULE_*; upstream owl-s500.c nand_clk gate bit 4)",
+   "writers": "No U-Boot runtime write sets these bits (attribution: reads only after relocation); the model starts from an all-zero seed plus loader/U-Boot writes",
+   "explanation": "Physically the NOR, NAND and shared-SRAM clocks are on. They are not set by any executed loader or U-Boot instruction in the model, so they come from the reset value or the Boot ROM (which probes boot media and is not emulated). Consistent with the NAND-pad pull state (gpio.pad_pullctl2) and NAND DQS pins.",
+   "classification": "incomplete-reset-state-assumption",
+   "confidence": "medium (writer absent in executed firmware; reset vs Boot ROM not separable)",
+   "linux_priority": "later-linux-drivers",
+   "linux_note": "First kernel has no clock controller. A later clk driver with unused-clock gating would switch off SHARESRAM/NAND/NOR; SHARESRAM must be checked before allowing that.",
+   "bootloader_note": "Boot-ROM/reset clock state an independent loader inherits; not to be copied blindly.",
+   "model_correction": "deferred: replace the zero seed only with a measured reset value (needs a ROM-entry observation)",
+   "research": "deferred"
+  },
+  {
+   "id": "cmu.devclken1",
+   "register": "CMU_DEVCLKEN1",
+   "address": "0xb01600a4",
+   "subsystem": "cmu",
+   "physical": "0x1b888409",
+   "expected": "0x1b888009",
+   "expected_provenance": "runtime model register word",
+   "differing_mask": "0x00000400",
+   "differing_bits": [
+    10
+   ],
+   "set_only_physically": [
+    10
+   ],
+   "set_only_in_model": [],
+   "sample": {
+    "order": 343,
+    "stage": "stage-a",
+    "t0_ticks": 50216079
+   },
+   "fields": "bit 10 SPI0 module clock enable (vendor clocktree-atm7059.c enablebit_MODULE_SPI0; upstream spi0_clk gate)",
+   "writers": "No executed loader/U-Boot write sets it (attribution)",
+   "explanation": "SPI0 clock enabled physically but by no modelled instruction: reset value or Boot ROM (SPI NOR boot-media probe is a plausible ROM action).",
+   "classification": "incomplete-reset-state-assumption",
+   "confidence": "medium",
+   "linux_priority": "currently-nonessential",
+   "linux_note": "No SPI driver.",
+   "bootloader_note": "inherited Boot-ROM state",
+   "model_correction": "deferred (as devclken0)",
+   "research": "deferred"
+  },
+  {
+   "id": "cmu.devrst0",
+   "register": "CMU_DEVRST0",
+   "address": "0xb01600a8",
+   "subsystem": "cmu",
+   "physical": "0xffbfffff",
+   "expected": "0x00000795",
+   "expected_provenance": "runtime model register word",
+   "differing_mask": "0xffbff86a",
+   "differing_bits": [
+    1,
+    3,
+    5,
+    6,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    23,
+    24,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31
+   ],
+   "set_only_physically": [
+    1,
+    3,
+    5,
+    6,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    23,
+    24,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31
+   ],
+   "set_only_in_model": [],
+   "sample": {
+    "order": 344,
+    "stage": "stage-a",
+    "t0_ticks": 50216247
+   },
+   "fields": "module reset deasserts, 1 = running (vendor clocktree-atm7059.c resetbit_MODULE_*; upstream owl-s500 reset map). Physical: every defined module out of reset except bit 22 GPU3D; bits 31:28 read as 1",
+   "writers": "Loader/U-Boot set only DMAC, DDR, SD0, DE, LCD, SD2, DSI bits in the model (0x795); attribution shows runtime reads only",
+   "explanation": "The model treats every bit no instruction wrote as 0 (held in reset). Physically almost all modules are already released, so the reset value (or the Boot ROM) leaves them running; only the GPU stays in reset.",
+   "classification": "incomplete-reset-state-assumption",
+   "confidence": "high for the model mechanism; reset vs ROM origin unresolved",
+   "linux_priority": "later-linux-drivers",
+   "linux_note": "No reset controller in the first kernel. Many blocks are out of reset at entry, so DMA quiescence cannot be inferred from reset state; a later reset driver must not assume the 0x795 picture.",
+   "bootloader_note": "Reset release state at handoff.",
+   "model_correction": "deferred (needs a reset-value observation)",
+   "research": "deferred"
+  },
+  {
+   "id": "cmu.devrst1",
+   "register": "CMU_DEVRST1",
+   "address": "0xb01600ac",
+   "subsystem": "cmu",
+   "physical": "0xffefffff",
+   "expected": "0x00008006",
+   "expected_provenance": "runtime model register word",
+   "differing_mask": "0xffef7ff9",
+   "differing_bits": [
+    0,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    16,
+    17,
+    18,
+    19,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31
+   ],
+   "set_only_physically": [
+    0,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    16,
+    17,
+    18,
+    19,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31
+   ],
+   "set_only_in_model": [],
+   "sample": {
+    "order": 345,
+    "stage": "stage-a",
+    "t0_ticks": 50216421
+   },
+   "fields": "bit 20 ETHERNET reset (vendor resetbit_MODULE_ETHERNET). Physical: everything released except Ethernet",
+   "writers": "Model value 0x8006 = UART3, HDMI, TVOUT bits from loader/U-Boot writes",
+   "explanation": "Same mechanism as devrst0: unwritten bits are 0 in the model, 1 on the hardware; Ethernet (absent on this board) remains in reset.",
+   "classification": "incomplete-reset-state-assumption",
+   "confidence": "high (mechanism)",
+   "linux_priority": "currently-nonessential",
+   "linux_note": "No reset controller.",
+   "bootloader_note": "Reset release state at handoff.",
+   "model_correction": "deferred",
+   "research": "deferred"
+  },
+  {
+   "id": "gpio.c_outen",
+   "register": "GPIO_COUTEN",
+   "address": "0xb01b0018",
+   "subsystem": "gpio",
+   "physical": "0x8001c000",
+   "expected": "0x8001c040",
+   "expected_provenance": "runtime model register word",
+   "differing_mask": "0x00000040",
+   "differing_bits": [
+    6
+   ],
+   "set_only_physically": [],
+   "set_only_in_model": [
+    6
+   ],
+   "sample": {
+    "order": 369,
+    "stage": "stage-a",
+    "t0_ticks": 50237757
+   },
+   "fields": "bit 6 = GPIOC6 output enable (vendor regs_map-atm7039.h; gpio 70)",
+   "writers": "U-Boot board-variant probe at linked 0x5025e5c: get_value(70) via gpio ops +8 (0x5021b10); strap low -> prints \"-----a7039\" and calls gpio ops +4 (0x5021ae0) with (70, 0), i.e. direction-output, whose bank-C RMW is at 0x5021874..0x5021888; strap high -> sets GD flag 0x100000 and prints \"-----s500\" (later bootarg allenS500=1)",
+   "explanation": "The PR #10 runtime models the GPIOC6 strap low, so U-Boot takes the a7039 branch and drives C6 as an output. The physical unit took the s500 branch (allenS500=1 in its DTB, also in OBS-001), so C6 stayed an input. Fully explained by the executed instructions and the modelled input level.",
+   "classification": "confirmed-model-defect",
+   "confidence": "high (instruction path traced; consistent with the DTB token and OBS-001)",
+   "linux_priority": "later-linux-drivers",
+   "linux_note": "GPIO untouched in the first kernel. A later pinctrl/GPIO driver must leave GPIOC6 as an input (board strap).",
+   "bootloader_note": "GPIOC6 is a board-variant strap read once by U-Boot; this unit reads high.",
+   "model_correction": "proposed, not applied: a strap-high scenario input. Changing the reference model alters all 51 committed relocation/runtime identities and requires a full campaign; deferred to a versioned evidence change",
+   "research": "done for Part 1"
+  },
+  {
+   "id": "gpio.c_inen",
+   "register": "GPIO_CINEN",
+   "address": "0xb01b001c",
+   "subsystem": "gpio",
+   "physical": "0x00000040",
+   "expected": "0x00000000",
+   "expected_provenance": "runtime model register word",
+   "differing_mask": "0x00000040",
+   "differing_bits": [
+    6
+   ],
+   "set_only_physically": [
+    6
+   ],
+   "set_only_in_model": [],
+   "sample": {
+    "order": 370,
+    "stage": "stage-a",
+    "t0_ticks": 50237955
+   },
+   "fields": "bit 6 = GPIOC6 input enable",
+   "writers": "direction-input RMW at linked 0x5021728..0x502173c (sets INEN bit, clears OUTEN bit) before the strap read; the strap-low branch then clears INEN again (0x5021874..0x502187c)",
+   "explanation": "Same cause as gpio.c_outen: with the strap high, U-Boot never reverts C6 to an output, so INEN bit 6 remains set physically.",
+   "classification": "confirmed-model-defect",
+   "confidence": "high",
+   "linux_priority": "later-linux-drivers",
+   "linux_note": "as gpio.c_outen",
+   "bootloader_note": "as gpio.c_outen",
+   "model_correction": "as gpio.c_outen",
+   "research": "done for Part 1"
+  },
+  {
+   "id": "gpio.mfp_ctl1",
+   "register": "MFP_CTL1",
+   "address": "0xb01b0044",
+   "subsystem": "pinmux",
+   "physical": "0x66413c60",
+   "expected": "0x60413c60",
+   "expected_provenance": "runtime model register word",
+   "differing_mask": "0x06000000",
+   "differing_bits": [
+    25,
+    26
+   ],
+   "set_only_physically": [
+    25,
+    26
+   ],
+   "set_only_in_model": [],
+   "sample": {
+    "order": 379,
+    "stage": "stage-a",
+    "t0_ticks": 50248119
+   },
+   "fields": "bits 28:26 KS_IN3/KS_OUT0/KS_OUT1 mux 0 -> 1 (JTAG / UART5 / JTAG) and bits 25:23 KS_OUT2 mux 0 -> 4 (UART5) per vendor pinctrl_data-atm7059.c mfp1_28_26_* and mfp1_25_23",
+   "writers": "Read at linked 0x5000b28 under the declared reset hypothesis MFP_CTL1; no executed write changes bits 28:23",
+   "explanation": "The keypad-scan pins are multiplexed to JTAG/UART5 physically. No modelled instruction sets that, and the model's reset hypothesis has these fields zero: a reset-value (or Boot-ROM) difference.",
+   "classification": "incomplete-reset-state-assumption",
+   "confidence": "medium (field names from the vendor table; S500 equivalence not assumed)",
+   "linux_priority": "later-linux-drivers",
+   "linux_note": "Pinctrl untouched in the first kernel. Relevant to a later input (keypad) driver and potentially to JTAG access.",
+   "bootloader_note": "Possible JTAG/UART5 exposure on keypad pins at handoff: worth a separate review.",
+   "model_correction": "deferred: the reset hypothesis may be revised only with a ROM-entry or reset-value observation",
+   "research": "deferred"
+  },
+  {
+   "id": "gpio.mfp_ctl3",
+   "register": "MFP_CTL3",
+   "address": "0xb01b004c",
+   "subsystem": "pinmux",
+   "physical": "0x40100008",
+   "expected": "0x00100008",
+   "expected_provenance": "runtime model register word",
+   "differing_mask": "0x40000000",
+   "differing_bits": [
+    30
+   ],
+   "set_only_physically": [
+    30
+   ],
+   "set_only_in_model": [],
+   "sample": {
+    "order": 381,
+    "stage": "stage-a",
+    "t0_ticks": 50248467
+   },
+   "fields": "bit 30 CLKO_25M pad function (0 reserved, 1 CLKO_25M output) per vendor pinctrl_data-atm7059.c mfp3_30",
+   "writers": "no executed write sets bit 30 (reads at 0x500086c, 0x500221c, 0x5021d80, 0x5024bd4)",
+   "explanation": "The 25 MHz clock-output function is selected physically; consistent with gpio.pad_pullctl1 bit 0 (CLKO_25M pull). Reset value or Boot ROM.",
+   "classification": "incomplete-reset-state-assumption",
+   "confidence": "medium",
+   "linux_priority": "currently-nonessential",
+   "linux_note": "Untouched.",
+   "bootloader_note": "inherited pad function",
+   "model_correction": "deferred",
+   "research": "deferred"
+  },
+  {
+   "id": "gpio.pad_pullctl1",
+   "register": "PAD_PULLCTL1",
+   "address": "0xb01b0064",
+   "subsystem": "pinmux",
+   "physical": "0x0203e001",
+   "expected": "0x0203e000",
+   "expected_provenance": "runtime model register word",
+   "differing_mask": "0x00000001",
+   "differing_bits": [
+    0
+   ],
+   "set_only_physically": [
+    0
+   ],
+   "set_only_in_model": [],
+   "sample": {
+    "order": 383,
+    "stage": "stage-a",
+    "t0_ticks": 50248821
+   },
+   "fields": "bit 0 CLKO_25M pull-up (upstream pinctrl-s500.c PAD_PULLCTL_CONF(CLKO_25M, 1, 0, 1))",
+   "writers": "U-Boot RMW at 0x5024b20..0x5024b2c and 0x5024be0..0x5024be8 preserves bit 0",
+   "explanation": "Read-modify-writes preserve bit 0, so it reflects the value before U-Boot: reset/Boot-ROM state, matching gpio.mfp_ctl3.",
+   "classification": "incomplete-reset-state-assumption",
+   "confidence": "medium",
+   "linux_priority": "currently-nonessential",
+   "linux_note": "Untouched.",
+   "bootloader_note": "inherited pad pull",
+   "model_correction": "deferred",
+   "research": "deferred"
+  },
+  {
+   "id": "gpio.pad_pullctl2",
+   "register": "PAD_PULLCTL2",
+   "address": "0xb01b0068",
+   "subsystem": "pinmux",
+   "physical": "0x00000654",
+   "expected": "0x00000604",
+   "expected_provenance": "runtime model register word",
+   "differing_mask": "0x00000050",
+   "differing_bits": [
+    4,
+    6
+   ],
+   "set_only_physically": [
+    4,
+    6
+   ],
+   "set_only_in_model": [],
+   "sample": {
+    "order": 384,
+    "stage": "stage-a",
+    "t0_ticks": 50248995
+   },
+   "fields": "bits 4:3 DNAND_DQS pull = 2, bits 6:5 DNAND_DQSN pull = 2 (upstream pinctrl-s500.c widths); bits 10:9 I2C1 pulls equal in both",
+   "writers": "U-Boot RMW at 0x5021e80..0x5021e98 (I2C pulls) and 0x5024bec..0x5024bf8 preserve bits 6:3",
+   "explanation": "NAND DQS/DQSN pulls configured before U-Boot; with the NAND clock enabled (cmu.devclken0 bit 4) this matches a Boot-ROM NAND probe, though the ROM is not executed here.",
+   "classification": "incomplete-reset-state-assumption",
+   "confidence": "medium",
+   "linux_priority": "currently-nonessential",
+   "linux_note": "Untouched.",
+   "bootloader_note": "Boot-ROM pad state",
+   "model_correction": "deferred",
+   "research": "deferred"
+  },
+  {
+   "id": "gpio.debug_oen0",
+   "register": "DEBUG_OEN0?",
+   "address": "0xb01b0094",
+   "subsystem": "pinmux",
+   "physical": "0x00000000",
+   "expected": "0x20000000",
+   "expected_provenance": "runtime model register word",
+   "differing_mask": "0x20000000",
+   "differing_bits": [
+    29
+   ],
+   "set_only_physically": [],
+   "set_only_in_model": [
+    29
+   ],
+   "sample": {
+    "order": 392,
+    "stage": "stage-a",
+    "t0_ticks": 50250369
+   },
+   "fields": "bit 29 of DEBUG_OEN0 (0xb01b0094; debug-port output enable, name from the vendor register map with uncertainty)",
+   "writers": "Early U-Boot at linked 0x50008c4 stores 0x20000000 and immediately reads it back at 0x50008c8 (value unused); the same routine sets CMU_DIGITALDEBUG = 0x8000002d (physical value equal)",
+   "explanation": "The store is executed (the matching CMU_DIGITALDEBUG value is present physically), yet the register reads 0. Either bit 29 is not readable (write-only / reads as status) or a later unmodelled writer cleared it. Not established.",
+   "classification": "unresolved-hardware-semantics",
+   "confidence": "low",
+   "linux_priority": "currently-nonessential",
+   "linux_note": "Debug-port mux only; untouched.",
+   "bootloader_note": "Readback semantics of the debug mux registers are unknown.",
+   "model_correction": "none",
+   "research": "deferred"
+  },
+  {
+   "id": "ddr.upctl_040",
+   "register": "uPCTL +0x040",
+   "address": "0xb01c0040",
+   "subsystem": "dram",
+   "physical": "0x00100001",
+   "expected": "0x80100001",
+   "expected_provenance": "runtime model register word",
+   "differing_mask": "0x80000000",
+   "differing_bits": [
+    31
+   ],
+   "set_only_physically": [],
+   "set_only_in_model": [
+    31
+   ],
+   "sample": {
+    "order": 397,
+    "stage": "stage-b-after-checkpoint-a-export",
+    "t0_ticks": 1958140761
+   },
+   "fields": "uPCTL MCMD bit 31 start_cmd (DesignWare uPCTL; RK3288 layout used for naming)",
+   "writers": "Loader writes 0x80100001 at 0xb406899c and then polls until bit 31 clears (stock-ddr-timing hardware_reads: \"MCMD start bit cleared (command done)\")",
+   "explanation": "Bit 31 is self-clearing; the executed loader itself waits for that. The U-Boot-era register file kept the written word, so the expectation shows the trigger bit.",
+   "classification": "confirmed-hardware-generated-state",
+   "confidence": "high (the firmware polls for exactly this transition)",
+   "linux_priority": "currently-nonessential",
+   "linux_note": "DDR untouched.",
+   "bootloader_note": "Normal end state after a completed memory command.",
+   "model_correction": "proposed for the expectation export: report written trigger bits as cleared after completion (no reference-evidence change)",
+   "research": "done"
+  },
+  {
+   "id": "ddr.upctl_044",
+   "register": "uPCTL +0x044",
+   "address": "0xb01c0044",
+   "subsystem": "dram",
+   "physical": "0x00000000",
+   "expected": "0x00000001",
+   "expected_provenance": "runtime model register word",
+   "differing_mask": "0x00000001",
+   "differing_bits": [
+    0
+   ],
+   "set_only_physically": [],
+   "set_only_in_model": [
+    0
+   ],
+   "sample": {
+    "order": 398,
+    "stage": "stage-b-after-checkpoint-a-export",
+    "t0_ticks": 1958140959
+   },
+   "fields": "uPCTL POWCTL bit 0 power_up_start",
+   "writers": "Loader writes 1 at 0xb40681bc and waits on POWSTAT",
+   "explanation": "Power-up start is a trigger that the controller clears when the sequence starts/completes (DesignWare uPCTL behaviour); the model register file keeps the written 1.",
+   "classification": "confirmed-hardware-generated-state",
+   "confidence": "medium (public DesignWare semantics; not separately traced)",
+   "linux_priority": "currently-nonessential",
+   "linux_note": "DDR untouched.",
+   "bootloader_note": "trigger register; end state 0 is expected",
+   "model_correction": "as ddr.upctl_040",
+   "research": "done"
+  },
+  {
+   "id": "ddr.publ_004",
+   "register": "PUBL +0x004",
+   "address": "0xb01c8004",
+   "subsystem": "dram",
+   "physical": "0x00000000",
+   "expected": "0x00000081",
+   "expected_provenance": "runtime model register word",
+   "differing_mask": "0x00000081",
+   "differing_bits": [
+    0,
+    7
+   ],
+   "set_only_physically": [],
+   "set_only_in_model": [
+    0,
+    7
+   ],
+   "sample": {
+    "order": 455,
+    "stage": "stage-b-after-checkpoint-a-export",
+    "t0_ticks": 1958152485
+   },
+   "fields": "PUBL PIR: bit 0 INIT, bit 7 QSTRN (data training) trigger bits",
+   "writers": "Loader writes 0x7f at 0xb4068700 and 0x81 at 0xb406879c, then polls PGSR",
+   "explanation": "PIR trigger bits self-clear when the requested initialisation completes; the end state 0 is the completed state.",
+   "classification": "confirmed-hardware-generated-state",
+   "confidence": "medium",
+   "linux_priority": "currently-nonessential",
+   "linux_note": "DDR untouched.",
+   "bootloader_note": "trigger register",
+   "model_correction": "as ddr.upctl_040",
+   "research": "done"
+  },
+  {
+   "id": "ddr.publ_024",
+   "register": "PUBL +0x024",
+   "address": "0xb01c8024",
+   "subsystem": "dram",
+   "physical": "0x08c01812",
+   "expected": "0x0bc03812",
+   "expected_provenance": "runtime model register word",
+   "differing_mask": "0x03002000",
+   "differing_bits": [
+    13,
+    24,
+    25
+   ],
+   "set_only_physically": [],
+   "set_only_in_model": [
+    13,
+    24,
+    25
+   ],
+   "sample": {
+    "order": 463,
+    "stage": "stage-b-after-checkpoint-a-export",
+    "t0_ticks": 1958154111
+   },
+   "fields": "PUBL ACIOCR (AC I/O configuration); differing bits 13, 24, 25 (field names not established for this PHY revision)",
+   "writers": "Loader writes 0x0bc03812 from bootloader.ini at 0xb4068320 (stock-ddr-timing final_pass)",
+   "explanation": "Physical value lacks three bits of the INI-supplied word. Either a later unmodelled write (e.g. power-down control after training) or bits that read differently. Not established.",
+   "classification": "unresolved-hardware-semantics",
+   "confidence": "low",
+   "linux_priority": "independent-bootloader",
+   "linux_note": "DDR untouched.",
+   "bootloader_note": "Needed before any independent DRAM initialisation; do not copy the end state as a configuration.",
+   "model_correction": "none",
+   "research": "deferred to independent-bootloader DRAM work"
+  },
+  {
+   "id": "ddr.publ_240",
+   "register": "PUBL DX2GCR",
+   "address": "0xb01c8240",
+   "subsystem": "dram",
+   "physical": "0x00090e80",
+   "expected": "0x00000000",
+   "expected_provenance": "runtime model register word",
+   "differing_mask": "0x00090e80",
+   "differing_bits": [
+    7,
+    9,
+    10,
+    11,
+    16,
+    19
+   ],
+   "set_only_physically": [
+    7,
+    9,
+    10,
+    11,
+    16,
+    19
+   ],
+   "set_only_in_model": [],
+   "sample": {
+    "order": 491,
+    "stage": "stage-b-after-checkpoint-a-export",
+    "t0_ticks": 1958159781
+   },
+   "fields": "PUBL DX2GCR (byte lane 2 general configuration), bit 0 DXEN",
+   "writers": "Loader RMW \"prev & ~0x1\" at 0xb406862c from an unknown reset seed (model seed 0)",
+   "explanation": "Physical 0x00090e80 equals the lanes-0/1 value 0x00090e81 with DXEN cleared: the reset value is 0x00090e81-like and the loader disables lanes 2/3 for the x16 bus. The model's zero seed lost the other bits.",
+   "classification": "incomplete-reset-state-assumption",
+   "confidence": "high",
+   "linux_priority": "independent-bootloader",
+   "linux_note": "DDR untouched.",
+   "bootloader_note": "Gives a probable PUBL DXnGCR reset value; x16 configuration disables lanes 2/3.",
+   "model_correction": "deferred: a measured reset seed would come from a ROM-entry observation",
+   "research": "deferred"
+  },
+  {
+   "id": "ddr.publ_280",
+   "register": "PUBL DX3GCR",
+   "address": "0xb01c8280",
+   "subsystem": "dram",
+   "physical": "0x00090e80",
+   "expected": "0x00000000",
+   "expected_provenance": "runtime model register word",
+   "differing_mask": "0x00090e80",
+   "differing_bits": [
+    7,
+    9,
+    10,
+    11,
+    16,
+    19
+   ],
+   "set_only_physically": [
+    7,
+    9,
+    10,
+    11,
+    16,
+    19
+   ],
+   "set_only_in_model": [],
+   "sample": {
+    "order": 497,
+    "stage": "stage-b-after-checkpoint-a-export",
+    "t0_ticks": 1958160999
+   },
+   "fields": "PUBL DX3GCR, bit 0 DXEN",
+   "writers": "as ddr.publ_240",
+   "explanation": "as ddr.publ_240 (lane 3)",
+   "classification": "incomplete-reset-state-assumption",
+   "confidence": "high",
+   "linux_priority": "independent-bootloader",
+   "linux_note": "DDR untouched.",
+   "bootloader_note": "as ddr.publ_240",
+   "model_correction": "as ddr.publ_240",
+   "research": "deferred"
+  },
+  {
+   "id": "ddr.dmm_00",
+   "register": "DMM +0x00",
+   "address": "0xb0290000",
+   "subsystem": "dram",
+   "physical": "0x48000804",
+   "expected": "0x48000004",
+   "expected_provenance": "runtime model register word",
+   "differing_mask": "0x00000800",
+   "differing_bits": [
+    11
+   ],
+   "set_only_physically": [
+    11
+   ],
+   "set_only_in_model": [],
+   "sample": {
+    "order": 503,
+    "stage": "stage-b-after-checkpoint-a-export",
+    "t0_ticks": 1958162205
+   },
+   "fields": "DMM +0x00; differing bit 11 (semantics unknown)",
+   "writers": "Loader RMW from an unknown reset seed: |0x40000000 (0xb4068bb4), |0x08000000 (0xb4068c28), &~4 then |4 (0xb40673b0/0xb40673bc)",
+   "explanation": "Every loader access is a read-modify-write, so bit 11 is the pre-loader value or a status bit; the model seed 0 cannot show it.",
+   "classification": "incomplete-reset-state-assumption",
+   "confidence": "medium (could also be hardware status)",
+   "linux_priority": "independent-bootloader",
+   "linux_note": "DDR untouched.",
+   "bootloader_note": "DMM reset value / status bit",
+   "model_correction": "deferred",
+   "research": "deferred"
+  },
+  {
+   "id": "ddr.dmm_24",
+   "register": "DMM +0x24",
+   "address": "0xb0290024",
+   "subsystem": "dram",
+   "physical": "0x00000000",
+   "expected": "0x00000002",
+   "expected_provenance": "runtime model register word",
+   "differing_mask": "0x00000002",
+   "differing_bits": [
+    1
+   ],
+   "set_only_physically": [],
+   "set_only_in_model": [
+    1
+   ],
+   "sample": {
+    "order": 507,
+    "stage": "stage-b-after-checkpoint-a-export",
+    "t0_ticks": 1958163009
+   },
+   "fields": "DMM +0x24; bit 1 (semantics unknown)",
+   "writers": "Loader writes 2 at 0xb4068bc0",
+   "explanation": "Written 2, reads 0: a self-clearing command/handshake bit is plausible but not documented.",
+   "classification": "unresolved-hardware-semantics",
+   "confidence": "low",
+   "linux_priority": "independent-bootloader",
+   "linux_note": "DDR untouched.",
+   "bootloader_note": "readback semantics unknown",
+   "model_correction": "none",
+   "research": "deferred"
+  },
+  {
+   "id": "ddr.dmm_88",
+   "register": "DMM +0x88",
+   "address": "0xb0290088",
+   "subsystem": "dram",
+   "physical": "0x00000000",
+   "expected": "0x00000001",
+   "expected_provenance": "runtime model register word",
+   "differing_mask": "0x00000001",
+   "differing_bits": [
+    0
+   ],
+   "set_only_physically": [],
+   "set_only_in_model": [
+    0
+   ],
+   "sample": {
+    "order": 512,
+    "stage": "stage-b-after-checkpoint-a-export",
+    "t0_ticks": 1958164011
+   },
+   "fields": "DMM +0x88; bit 0 (semantics unknown)",
+   "writers": "Loader writes 1 at 0xb4068b80",
+   "explanation": "Written 1, reads 0: as ddr.dmm_24.",
+   "classification": "unresolved-hardware-semantics",
+   "confidence": "low",
+   "linux_priority": "independent-bootloader",
+   "linux_note": "DDR untouched.",
+   "bootloader_note": "readback semantics unknown",
+   "model_correction": "none",
+   "research": "deferred"
+  },
+  {
+   "id": "de.r0100",
+   "register": "DE +0x0100",
+   "address": "0xb02e0100",
+   "subsystem": "display",
+   "physical": "0x10100000",
+   "expected": "0x30100000",
+   "expected_provenance": "runtime model register word",
+   "differing_mask": "0x20000000",
+   "differing_bits": [
+    29
+   ],
+   "set_only_physically": [],
+   "set_only_in_model": [
+    29
+   ],
+   "sample": {
+    "order": 520,
+    "stage": "stage-b-after-checkpoint-a-export",
+    "t0_ticks": 1958174241
+   },
+   "fields": "DE PATH0_CTL: bit 28 path enable, bit 29 FCR (frame configuration request) per vendor de_atm7059.h DE_PATH_ENABLE_BIT/DE_PATH_FCR_BIT",
+   "writers": "U-Boot writes PATH0_CTL at 0x501c894, 0x501c900 and ORs 0x30000000 at 0x501c90c",
+   "explanation": "FCR latches the new configuration at the next frame and is cleared by the hardware: the vendor driver sets it (de_path_set_go) and polls it (de_path_fcr_get). Physical 0 = configuration applied; the path stays enabled (bit 28 set).",
+   "classification": "confirmed-hardware-generated-state",
+   "confidence": "high (vendor driver polls the bit)",
+   "linux_priority": "diagnostic-reliability",
+   "linux_note": "Confirms the inherited scanout configuration was committed and the path is enabled: simplefb relies on it. Linux must not write PATH0_CTL.",
+   "bootloader_note": "Normal end state after a display commit.",
+   "model_correction": "proposed for the expectation export: treat FCR as self-clearing (no reference-evidence change)",
+   "research": "done"
+  },
+  {
+   "id": "de.r0400",
+   "register": "DE +0x0400",
+   "address": "0xb02e0400",
+   "subsystem": "display",
+   "physical": "0x28080771",
+   "expected": "0x28000001",
+   "expected_provenance": "runtime model register word",
+   "differing_mask": "0x00080770",
+   "differing_bits": [
+    4,
+    5,
+    6,
+    8,
+    9,
+    10,
+    19
+   ],
+   "set_only_physically": [
+    4,
+    5,
+    6,
+    8,
+    9,
+    10,
+    19
+   ],
+   "set_only_in_model": [],
+   "sample": {
+    "order": 523,
+    "stage": "stage-b-after-checkpoint-a-export",
+    "t0_ticks": 1958174847
+   },
+   "fields": "DE VIDEO0_CFG: bits 2:0 format (1 = ARGB/XRGB 32-bit), bits 7:4 contrast, 11:8 saturation, 19:12 lightness, 27:26 critical ctl, bit 29/27 config (vendor de_atm7059.h)",
+   "writers": "U-Boot RMW at 0x501c6d4..0x501c730: clears 27:26 and 2:0, sets 0x28000000 and format 1; bits 19:4 preserved",
+   "explanation": "Physical contrast 7, saturation 7, lightness 0x80 (neutral colour-space values) came from the register's prior (reset) content, which the model's VIDEO0_CFG reset hypothesis set to 0. Format field equal (1).",
+   "classification": "incomplete-reset-state-assumption",
+   "confidence": "high (RMW structure traced; values are the neutral CSC defaults)",
+   "linux_priority": "diagnostic-reliability",
+   "linux_note": "Format 1 = 32-bit ARGB/XRGB confirms the simple-framebuffer format; CSC is neutral, matching the correct colours of OBS-002.",
+   "bootloader_note": "VIDEO0_CFG reset value for an independent splash implementation.",
+   "model_correction": "deferred: revise the VIDEO0_CFG reset hypothesis only through a versioned evidence change",
+   "research": "done"
+  },
+  {
+   "id": "de.r1000",
+   "register": "DE +0x1000",
+   "address": "0xb02e1000",
+   "subsystem": "display",
+   "physical": "0x00000013",
+   "expected": "0x00000003",
+   "expected_provenance": "runtime model register word",
+   "differing_mask": "0x00000010",
+   "differing_bits": [
+    4
+   ],
+   "set_only_physically": [
+    4
+   ],
+   "set_only_in_model": [],
+   "sample": {
+    "order": 540,
+    "stage": "stage-b-after-checkpoint-a-export",
+    "t0_ticks": 1958178249
+   },
+   "fields": "DE OUTPUT_CTL: bits 2:0 path-1 device, bits 6:4 path-2 device (vendor de_atm7059.h)",
+   "writers": "U-Boot RMW at 0x501c3c4..0x501c3e0 changes only bits 2:0 (device 3) on this path (r5 == 0)",
+   "explanation": "Bit 4 (path-2 device = 1) is preserved from the prior content: reset value, not a U-Boot write.",
+   "classification": "incomplete-reset-state-assumption",
+   "confidence": "high",
+   "linux_priority": "currently-nonessential",
+   "linux_note": "Untouched; path 1 drives the LCD in both.",
+   "bootloader_note": "OUTPUT_CTL reset value",
+   "model_correction": "deferred",
+   "research": "done"
+  },
+  {
+   "id": "i2c1.cmd",
+   "register": "I2C1 CMD",
+   "address": "0xb0174018",
+   "subsystem": "i2c",
+   "physical": "0x00000f35",
+   "expected": "0x00008c03",
+   "expected_provenance": "runtime model register word",
+   "differing_mask": "0x00008336",
+   "differing_bits": [
+    1,
+    2,
+    4,
+    5,
+    8,
+    9,
+    15
+   ],
+   "set_only_physically": [
+    2,
+    4,
+    5,
+    8,
+    9
+   ],
+   "set_only_in_model": [
+    1,
+    15
+   ],
+   "sample": {
+    "order": 590,
+    "stage": "stage-b-after-checkpoint-a-export",
+    "t0_ticks": 1958213457
+   },
+   "fields": "I2C CMD: bit 15 SECL/EXEC (self-clearing), 11 MSS, 10 SE, 9 NS, 8 DE, 7:5 SAS, 4 RBE, 3:1 AS, 0 SBE (upstream i2c-owl.c). 0x8f35 = combined register read with repeated start; 0x8c03 = address-only probe",
+   "writers": "U-Boot PMIC driver: register reads write 0x8f35 at 0x5021f80/0x5022018; PMU probe 0x50220c0 writes 0x8c03 (called from the PMU-detection routine 0x50009b4)",
+   "explanation": "Physical 0x0f35 and DATCNT 2 are a completed 2-byte stock register read (EXEC cleared by hardware). The model's I2C device (OwlI2C) also ends with a 2-byte read before checkpoint I (transaction 35, register 0x2e, CMD 0x8f35, DATCNT 2); the expectation instead took 0x8c03/0 from the runtime's generic register file, which the I2C device model does not update. The diag-2 runtime itself had made no I2C access when it sampled these registers (records 587-593 precede its first PMIC transfer).",
+   "classification": "confirmed-model-defect",
+   "confidence": "high (I2C device-model state at checkpoint I read directly: evidence/hardware/firmware-attribution.json)",
+   "linux_priority": "diagnostic-reliability",
+   "linux_note": "I2C1 idle after a completed read: the precondition the PR #11 power-down relied on also holds at Linux entry, as long as Linux has no I2C driver.",
+   "bootloader_note": "Last PMIC transaction of the original boot chain is a read.",
+   "model_correction": "proposed for the expectation export (baremetal/diag/handoff.py): take device-model registers (I2C, GPIO) from their models, not from the generic register file. Not applied in Part 1: it regenerates committed PR #11 expectations",
+   "research": "done"
+  },
+  {
+   "id": "i2c1.datcnt",
+   "register": "I2C1 DATCNT",
+   "address": "0xb0174024",
+   "subsystem": "i2c",
+   "physical": "0x00000002",
+   "expected": "0x00000000",
+   "expected_provenance": "runtime model register word",
+   "differing_mask": "0x00000002",
+   "differing_bits": [
+    1
+   ],
+   "set_only_physically": [
+    1
+   ],
+   "set_only_in_model": [],
+   "sample": {
+    "order": 593,
+    "stage": "stage-b-after-checkpoint-a-export",
+    "t0_ticks": 1958214063
+   },
+   "fields": "I2C DATCNT: data byte count of the last transfer",
+   "writers": "U-Boot writes 2 for each register read (0x5021f2c/0x5021fd0); the PMU probe writes 0 (0x50220b4)",
+   "explanation": "As i2c1.cmd: physical 2 = last transfer was a 2-byte read, which the I2C device model also shows; the expectation used the stale generic register-file word.",
+   "classification": "confirmed-model-defect",
+   "confidence": "high (as i2c1.cmd)",
+   "linux_priority": "diagnostic-reliability",
+   "linux_note": "as i2c1.cmd",
+   "bootloader_note": "as i2c1.cmd",
+   "model_correction": "as i2c1.cmd",
+   "research": "done"
+  }
+ ]
+}

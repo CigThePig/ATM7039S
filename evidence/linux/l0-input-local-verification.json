@@ -1,0 +1,229 @@
+{
+  "scope": "Local LLVM 19 integration verification. This is a different build from the Ubuntu CI download.",
+  "package": "p3-input-ffddff33c332e",
+  "source_reassembly": {
+    "dirty": false,
+    "revision": "73d354748caf41059edb1d2ffd319d8386c65227"
+  },
+  "source_reassembly_note": "Reassembled the published source using the tested locally built kernel. All four boot files matched the verified local development output byte for byte.",
+  "boot_files": {
+    "kernel.dtb": {
+      "sha256": "0ffada422dc79c4201eafe940c3753d918cff566bc00f87e01dbbde27e7c2a86",
+      "size": 2442
+    },
+    "ramdisk.img": {
+      "sha256": "c226682510ecb80267058849cba0ea58bcac7c78d8e0272f5282a3f7745a7418",
+      "size": 9167
+    },
+    "uEnv.txt": {
+      "sha256": "a6ccc69c41275fe0ca9d5daa3ea730460caee67904d79c1b9784a8d5e34665c1",
+      "size": 206
+    },
+    "uImage": {
+      "sha256": "074e3e92a81b3b9f0123c6593717f098ffbca1ac18da1ccecc9ed66beb6e9090",
+      "size": 1141504
+    }
+  },
+  "build_tools": {
+    "clang": "Debian clang version 19.1.7 (3+b1)",
+    "dtc": "Version: DTC 1.7.2",
+    "ld.lld": "Debian LLD 19.1.7 (compatible with GNU linkers)",
+    "make": "GNU Make 4.4.1"
+  },
+  "target_checks": [
+    "exact DT delta",
+    "resolved Kconfig delta",
+    "ARM image inspection",
+    "initramfs",
+    "Part 3 memory layout"
+  ],
+  "gpio_callback_test": "PASS for four pins, ordered 32-bit RMW, sticky readbacks, no-op path, raw DAT and six invalid offsets with synthetic MMIO and software-context shim",
+  "synthetic_init_fixture": "PASS for partial records, frame commit, held snapshot, diagonal, release, repeat, unknown, loss, saturation, device selection, HUP, snapshot errors and resync",
+  "real_evdev_guest": {
+    "result": "PASS",
+    "scope": "Generic ARM Linux and evdev with synthetic GPIO RAM",
+    "package": "p3-input-ffddff33c332e",
+    "revision": "9fb9120a49ef49ae66b31bec92679764e8c99cf6",
+    "packaged_init_sha256": "01e4e9e5ea6dbd3c3f9218608adb44f7db42d269958eacf4a44c3530aa90a798",
+    "guest_kernel_sha256": "b0c66df49c813f4d7163d6418028a41c5dc4d5235122e6025ac5def89aca5dbb",
+    "observed_edges": [
+      [
+        544,
+        1
+      ],
+      [
+        544,
+        0
+      ],
+      [
+        545,
+        1
+      ],
+      [
+        545,
+        0
+      ],
+      [
+        546,
+        1
+      ],
+      [
+        546,
+        0
+      ],
+      [
+        547,
+        1
+      ],
+      [
+        547,
+        0
+      ]
+    ],
+    "final_keys": {
+      "Up": "up",
+      "Down": "up",
+      "Left": "up",
+      "Right": "up"
+    },
+    "repeats": 0,
+    "queue_loss": 0
+  },
+  "original_firmware_replay": {
+    "accepted": true,
+    "scope": "Fresh original firmware replay with scripted POWER, stopping at init_IRQ before GPIO probe",
+    "deepest_boundary": "init-irq",
+    "checkpoint_i_sha256": "8f0259c6f8fe0e15258a4aac5f1f807b0b6376fdc6a75826ba64f614690de716",
+    "scripted_power_press_ms": [
+      [
+        3000,
+        3300
+      ]
+    ],
+    "replay_result_sha256": "d13a523385e6ec705d117d765d1cd5ee1ec622a09be231e64d6be5b2cf0c4274",
+    "composite_checks": [
+      {
+        "check": "reached the embedded zImage after the modelled confirmation",
+        "passed": true,
+        "detail": "continuation-boundary"
+      },
+      {
+        "check": "zImage entered with every register, CPSR, SPSR, banked ABT/UND register, VBAR and SCTLR equal to the U-Boot handoff state (only PC differs)",
+        "passed": true,
+        "detail": {}
+      },
+      {
+        "check": "DTB, initrd and kinfo unchanged by the recovery stage",
+        "passed": true,
+        "detail": {
+          "dtb": [
+            "a56f4598ba56",
+            "a56f4598ba56"
+          ],
+          "initrd": [
+            "8e97ab32a3de",
+            "8e97ab32a3de"
+          ],
+          "kinfo": [
+            "30e14955ebf1",
+            "30e14955ebf1"
+          ]
+        }
+      },
+      {
+        "check": "no recovery-stage store into the DTB, initrd or kinfo",
+        "passed": true,
+        "detail": []
+      },
+      {
+        "check": "no PMIC write on the Linux-launch path",
+        "passed": true,
+        "detail": []
+      },
+      {
+        "check": "every planned Linux boundary reached in order",
+        "passed": true,
+        "detail": [
+          "recovery-entry",
+          "zimage-entry",
+          "decompressor-relocated",
+          "decompression-complete",
+          "kernel-entry",
+          "kernel-virtual",
+          "start-kernel",
+          "setup-arch",
+          "paging-init",
+          "unflatten-device-tree",
+          "mm-core-init",
+          "sched-init",
+          "init-irq"
+        ]
+      },
+      {
+        "check": "decompressor-relocated: at the planned address",
+        "passed": true,
+        "detail": "0x26fe1c"
+      },
+      {
+        "check": "decompression-complete: at the planned address",
+        "passed": true,
+        "detail": "0x270660"
+      },
+      {
+        "check": "kernel-entry: at the planned address",
+        "passed": true,
+        "detail": "0x8000"
+      },
+      {
+        "check": "kernel-virtual: at the planned address",
+        "passed": true,
+        "detail": "0xc01d82d0"
+      },
+      {
+        "check": "decompressed kernel byte-identical to arch/arm/boot/Image",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "check": "kernel entered with r0 = 0, r2 = DTB and MMU/D-cache off",
+        "passed": true,
+        "detail": {
+          "pc": "0x8000",
+          "r0": "0x0",
+          "r1": "0x0",
+          "r2": "0x3800000",
+          "r3": "0xc",
+          "r4": "0x8000",
+          "r7": "0x0",
+          "sp": "0x378818",
+          "lr": "0x26ffb4",
+          "cpsr": "0x800001d3"
+        }
+      },
+      {
+        "check": "framebuffer constant from zimage-entry on (Linux early boot draws nothing)",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "check": "DTB, initrd and kinfo constant through every Linux boundary",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "check": "no store into a protected region after the zImage entry",
+        "passed": true,
+        "detail": []
+      },
+      {
+        "check": "no MMIO, I2C or GPIO access by Linux code",
+        "passed": true,
+        "detail": {
+          "mmio_accesses_since_entry": 0,
+          "i2c_transactions_since_entry": 0,
+          "gpio_log_entries_since_entry": 0
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "release": "koriki-v1.0",
+  "image_sha256": "d5bd300740884d80faee2fd3ae70d91f86e6a316610c56efc0e1f7545539d6ae",
+  "lba": 4097,
+  "size": 512,
+  "sha256": "0b74b6090bb166c54c903ee43bb162059f69ac7c0e657b212803c86834a39ee6",
+  "controls": {
+    "previous_lba": "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560",
+    "next_lba": "2df0137ae173e9e3c21920b50979fcded14e75ecc2af9dbb8e83a41f7c661f37",
+    "reversed_each_32bit_word": "f96da7b40e24cb85e037ad0a83839b02c6fa14d321f8701697189a1902858fa9"
+  }
+}

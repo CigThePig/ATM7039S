@@ -1,0 +1,146 @@
+{
+  "schema": 1,
+  "kind": "offline L0-BENCH verification",
+  "source_revision": "73ce726f3f37ae7d52b36cc834b0bcbcd7d1b5df",
+  "research_revision": "ac13dfafe2018405b3ac3515f432033eeeea917e",
+  "historical_evidence": "evidence/linux/part3-bench.json",
+  "ci_run": 47898237255,
+  "ci_artifact": 16096545425,
+  "package_build": "p3-bench-8e9918a752607",
+  "archive_sha256": "05623f9b215083be696eeceb9093d4a7cb7081899ecebb9f6458a06cdf97bbfc",
+  "boot_files": {
+    "uImage": {
+      "size": 1153960,
+      "sha256": "4cef2af73d4df28a2b99af517a2b7351ed81618dfb113b3cfd0f3d32dd049635"
+    },
+    "ramdisk.img": {
+      "size": 27463,
+      "sha256": "a7a3d381394c7913d52d968f7300741afce1abe9afc7158daada8ec534779d51"
+    },
+    "kernel.dtb": {
+      "size": 4518,
+      "sha256": "be38425e19687296c6b3077a02436df4ff6a70b1af22d7fc666f469e08670e46"
+    },
+    "uEnv.txt": {
+      "size": 206,
+      "sha256": "a6ccc69c41275fe0ca9d5daa3ea730460caee67904d79c1b9784a8d5e34665c1"
+    }
+  },
+  "original_koriki_gpio": {
+    "scope": "original-ARM-poll-executed / candidate-behaviour-model / synthetic pin levels",
+    "module_sha256": "4427aa573dd5771f08f67fe39ab666c9ffc1c84b55e6767453acab3e68f90554",
+    "first_poll": {
+      "mismatches": 0,
+      "states": 1024
+    }
+  },
+  "december_6_digest": {
+    "scope": "Offline fit to the historical photographic digest",
+    "sweep": {
+      "hits": [
+        "id prefix 128 scr-then-zero"
+      ],
+      "tried": 48566
+    },
+    "predictions": {
+      "CMD17 with no preceding short data transfer": "0b74b6090bb166c54c903ee43bb162059f69ac7c0e657b212803c86834a39ee6",
+      "second CMD17 immediately after the Dec 6 sequence (leftover 128 bytes first)": "25f4d70e6ca9735656a9cc788b0eec7eeadd0a1c1f3c14193e5531754ece786d",
+      "unchanged ACMD51 then CMD17 (repeat of Dec 6)": "ea1b18b9ee878c66303adbd15ed4d42ba525b4a23d56dca7f5a68621da06fbdd"
+    }
+  },
+  "arm_rule": {
+    "kind": "ARM init rule under qemu-arm vs PR #13 selecting_events (synthetic pin levels)",
+    "cases": 1032,
+    "frames": 4256,
+    "mismatches": 0,
+    "final_decisions": {
+      "drop-A": 132,
+      "drop-C": 114,
+      "undecided": 786
+    },
+    "sd_menu": {
+      "success_revisit": "pass",
+      "failure_revisit": "pass"
+    }
+  },
+  "generic_arm_guest": {
+    "primary": {
+      "wiring": "primary",
+      "koriki": "undecided",
+      "rows_tested": 22,
+      "controls_tested": 17,
+      "sd": "unavailable (no device in guest)",
+      "first_poll_a_pads": [
+        "up",
+        "up",
+        "up",
+        "up",
+        "up"
+      ]
+    },
+    "alternate": {
+      "wiring": "alternate",
+      "koriki": "drop-A",
+      "rows_tested": 17,
+      "controls_tested": 17,
+      "sd": "unavailable (no device in guest)",
+      "first_poll_a_pads": [
+        "HELD",
+        "HELD",
+        "HELD",
+        "HELD",
+        "HELD"
+      ]
+    },
+    "both_trigger_groups": {
+      "koriki": "drop-A",
+      "first_sample": true
+    }
+  },
+  "linked_sd": {
+    "scope": "synthetic-MMIO-linked-ARM",
+    "models": [
+      "nominal",
+      "held-unit"
+    ],
+    "zimage_sha256": "775ae8bf6048ec84e699aebe1ad956f927e860fe08c9fc206e95b6d6e2e9325b",
+    "vmlinux_sha256": "568a1e80a7377d65cb8780d733d8bdf94c32e0a3f662b31f17189a6537b7f601",
+    "scenarios": [
+      "nominal N D S",
+      "held-unit N D S (PR #13 predictions)",
+      "out-of-order and duplicate requests",
+      "invalid requests",
+      "no card",
+      "SCR DMA timeout disables",
+      "sector IRQ timeout disables",
+      "second read CRC disables",
+      "stale sector disables",
+      "power-off: reject on request",
+      "lba-1",
+      "lba+1",
+      "word-swap",
+      "unmatched"
+    ]
+  },
+  "firmware_replay": {
+    "scope": "Fresh original firmware replay with scripted POWER, stopping at init_IRQ before GPIO probe",
+    "checkpoint_i_sha256": "8f0259c6f8fe0e15258a4aac5f1f807b0b6376fdc6a75826ba64f614690de716",
+    "deepest_boundary": "init-irq",
+    "composite_checks": 16,
+    "comparison": "The four CI boot files match the replayed local build byte for byte. The only changed ZIP member is profiles.json, which records the host tool versions and paths."
+  },
+  "operator": {
+    "profile": "L0-BENCH",
+    "exact_package": true,
+    "original_files_verified": true,
+    "raw_checked": true,
+    "raw_skip_refused": true,
+    "corrupt_sector_refused": true,
+    "prepare_four_files": true,
+    "restore_four_files": true,
+    "altered_archive_refused": true,
+    "owner_cancellation_refused": true,
+    "scope": "Owner CLI with simulated disk discovery and read-only raw-card input"
+  },
+  "physical_execution": "not run"
+}

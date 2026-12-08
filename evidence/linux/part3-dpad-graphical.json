@@ -1,0 +1,758 @@
+{
+  "artifact_download": "https://github.com/CigThePig/ATM7039S/actions/runs/47573738045/artifacts/15955556869",
+  "artifact_zip_sha256": "e7efc6f54f86d39eb1049b1c3955c4f63683588b782ed7613c9c34e5e5e77a21",
+  "build": "p3-input-gfx-3205875a908bb",
+  "source_revision": "d681266e7282d1d649729bfcc1e0256cf8672188",
+  "kernel": {
+    "build_identity": "li-ecf3b20565447",
+    "config_sha256": "24277836a6b78b9f95c01637fffbf5ceecd9191f1bc7e1ad7652d6dcd16cae0f",
+    "patch_sha256": "1e780c12e7f8b6d7c80f87eb46b322c89d6f3be6b7fd31a54a7fcb3573ac737b",
+    "source": "adc218676eef25575469234709c2d87185ca223a",
+    "zimage_sha256": "983aa52f939fceb5d502c764f2780f393cdbfb93adb39a4fb3f0ea85a1c6b9ae"
+  },
+  "recovery": "r3-96e78a2cbcf8a",
+  "boot_files": {
+    "kernel.dtb": {
+      "sha256": "0ffada422dc79c4201eafe940c3753d918cff566bc00f87e01dbbde27e7c2a86",
+      "size": 2442
+    },
+    "ramdisk.img": {
+      "sha256": "42a518f0a8f31a12c7c4369f751ace86306217e5a7c68eb26e3760a897aa22eb",
+      "size": 14583
+    },
+    "uEnv.txt": {
+      "sha256": "a6ccc69c41275fe0ca9d5daa3ea730460caee67904d79c1b9784a8d5e34665c1",
+      "size": 206
+    },
+    "uImage": {
+      "sha256": "bcba9a2c039fab9d9d5f588dc1003b91fbfb462d6c0f3361e6565ac21e06278b",
+      "size": 1146504
+    }
+  },
+  "serial_log_sha256": "c33ebc78caa7c34b4f60df19bb74961b56571e741d1d891306327631f6aeb7cd",
+  "swap_serial_log_sha256": "4654e9416ae75bde98e40331235f1b3f5bc9120320dc7a2bc5bc028b2afec1bc",
+  "target_checks": {
+    "memory_plan": "PASS",
+    "dt_check": "PASS",
+    "resolved_config": "PASS",
+    "initramfs_check": "PASS",
+    "legacy_images_and_embedded_kernel": "PASS",
+    "input_source_hashes": "PASS"
+  },
+  "baseline_comparison": {
+    "package": "p3-input-4f79bcfe75763",
+    "identical_boot_files": [
+      "kernel.dtb",
+      "uEnv.txt"
+    ],
+    "uImage_payload": "byte-identical",
+    "kernel": "identical",
+    "recovery": "identical"
+  },
+  "ci_guest": {
+    "result": "PASS",
+    "scope": "Generic ARM Linux and evdev with synthetic GPIO RAM; real VT, simplefb/fbdev and framebuffer pixels in QEMU RAM",
+    "package": "p3-input-gfx-3205875a908bb",
+    "revision": "d681266e7282d1d649729bfcc1e0256cf8672188",
+    "packaged_init_sha256": "ef599511c433d61177468a1a77bc1847e09cdb75593d49c2c8e66cfee96c08c9",
+    "guest_kernel_sha256": "ce598f88c35f151fda382e1f9df4c9572e0ee74698c85caf3d0680916fc368b0",
+    "observed_edges": [
+      [
+        544,
+        1
+      ],
+      [
+        544,
+        0
+      ],
+      [
+        545,
+        1
+      ],
+      [
+        545,
+        0
+      ],
+      [
+        546,
+        1
+      ],
+      [
+        546,
+        0
+      ],
+      [
+        547,
+        1
+      ],
+      [
+        547,
+        0
+      ],
+      [
+        544,
+        1
+      ],
+      [
+        547,
+        1
+      ],
+      [
+        544,
+        0
+      ],
+      [
+        547,
+        0
+      ]
+    ],
+    "final_keys": {
+      "Up": "up",
+      "Down": "up",
+      "Left": "up",
+      "Right": "up"
+    },
+    "repeats": 0,
+    "queue_loss": 0,
+    "display": {
+      "initial_tiles": {
+        "Up": {
+          "label": "Up",
+          "state": "RELEASED",
+          "presses": "0",
+          "releases": "0",
+          "lit": false
+        },
+        "Down": {
+          "label": "Down",
+          "state": "RELEASED",
+          "presses": "0",
+          "releases": "0",
+          "lit": false
+        },
+        "Left": {
+          "label": "Left",
+          "state": "RELEASED",
+          "presses": "0",
+          "releases": "0",
+          "lit": false
+        },
+        "Right": {
+          "label": "Right",
+          "state": "RELEASED",
+          "presses": "0",
+          "releases": "0",
+          "lit": false
+        }
+      },
+      "checkpoints": [
+        {
+          "step": "up tap",
+          "gpio": 22,
+          "event": [
+            544,
+            1
+          ],
+          "framebuffer_tiles": {
+            "Up": {
+              "label": "Up",
+              "state": "HELD",
+              "presses": "1",
+              "releases": "0",
+              "lit": true
+            },
+            "Down": {
+              "label": "Down",
+              "state": "RELEASED",
+              "presses": "0",
+              "releases": "0",
+              "lit": false
+            },
+            "Left": {
+              "label": "Left",
+              "state": "RELEASED",
+              "presses": "0",
+              "releases": "0",
+              "lit": false
+            },
+            "Right": {
+              "label": "Right",
+              "state": "RELEASED",
+              "presses": "0",
+              "releases": "0",
+              "lit": false
+            }
+          }
+        },
+        {
+          "step": "up tap release",
+          "gpio": 22,
+          "event": [
+            544,
+            0
+          ],
+          "framebuffer_tiles": {
+            "Up": {
+              "label": "Up",
+              "state": "RELEASED",
+              "presses": "1",
+              "releases": "1",
+              "lit": false
+            },
+            "Down": {
+              "label": "Down",
+              "state": "RELEASED",
+              "presses": "0",
+              "releases": "0",
+              "lit": false
+            },
+            "Left": {
+              "label": "Left",
+              "state": "RELEASED",
+              "presses": "0",
+              "releases": "0",
+              "lit": false
+            },
+            "Right": {
+              "label": "Right",
+              "state": "RELEASED",
+              "presses": "0",
+              "releases": "0",
+              "lit": false
+            }
+          }
+        },
+        {
+          "step": "down tap",
+          "gpio": 25,
+          "event": [
+            545,
+            1
+          ],
+          "framebuffer_tiles": {
+            "Up": {
+              "label": "Up",
+              "state": "RELEASED",
+              "presses": "1",
+              "releases": "1",
+              "lit": false
+            },
+            "Down": {
+              "label": "Down",
+              "state": "HELD",
+              "presses": "1",
+              "releases": "0",
+              "lit": true
+            },
+            "Left": {
+              "label": "Left",
+              "state": "RELEASED",
+              "presses": "0",
+              "releases": "0",
+              "lit": false
+            },
+            "Right": {
+              "label": "Right",
+              "state": "RELEASED",
+              "presses": "0",
+              "releases": "0",
+              "lit": false
+            }
+          }
+        },
+        {
+          "step": "down tap release",
+          "gpio": 25,
+          "event": [
+            545,
+            0
+          ],
+          "framebuffer_tiles": {
+            "Up": {
+              "label": "Up",
+              "state": "RELEASED",
+              "presses": "1",
+              "releases": "1",
+              "lit": false
+            },
+            "Down": {
+              "label": "Down",
+              "state": "RELEASED",
+              "presses": "1",
+              "releases": "1",
+              "lit": false
+            },
+            "Left": {
+              "label": "Left",
+              "state": "RELEASED",
+              "presses": "0",
+              "releases": "0",
+              "lit": false
+            },
+            "Right": {
+              "label": "Right",
+              "state": "RELEASED",
+              "presses": "0",
+              "releases": "0",
+              "lit": false
+            }
+          }
+        },
+        {
+          "step": "left tap",
+          "gpio": 24,
+          "event": [
+            546,
+            1
+          ],
+          "framebuffer_tiles": {
+            "Up": {
+              "label": "Up",
+              "state": "RELEASED",
+              "presses": "1",
+              "releases": "1",
+              "lit": false
+            },
+            "Down": {
+              "label": "Down",
+              "state": "RELEASED",
+              "presses": "1",
+              "releases": "1",
+              "lit": false
+            },
+            "Left": {
+              "label": "Left",
+              "state": "HELD",
+              "presses": "1",
+              "releases": "0",
+              "lit": true
+            },
+            "Right": {
+              "label": "Right",
+              "state": "RELEASED",
+              "presses": "0",
+              "releases": "0",
+              "lit": false
+            }
+          }
+        },
+        {
+          "step": "left tap release",
+          "gpio": 24,
+          "event": [
+            546,
+            0
+          ],
+          "framebuffer_tiles": {
+            "Up": {
+              "label": "Up",
+              "state": "RELEASED",
+              "presses": "1",
+              "releases": "1",
+              "lit": false
+            },
+            "Down": {
+              "label": "Down",
+              "state": "RELEASED",
+              "presses": "1",
+              "releases": "1",
+              "lit": false
+            },
+            "Left": {
+              "label": "Left",
+              "state": "RELEASED",
+              "presses": "1",
+              "releases": "1",
+              "lit": false
+            },
+            "Right": {
+              "label": "Right",
+              "state": "RELEASED",
+              "presses": "0",
+              "releases": "0",
+              "lit": false
+            }
+          }
+        },
+        {
+          "step": "right tap",
+          "gpio": 23,
+          "event": [
+            547,
+            1
+          ],
+          "framebuffer_tiles": {
+            "Up": {
+              "label": "Up",
+              "state": "RELEASED",
+              "presses": "1",
+              "releases": "1",
+              "lit": false
+            },
+            "Down": {
+              "label": "Down",
+              "state": "RELEASED",
+              "presses": "1",
+              "releases": "1",
+              "lit": false
+            },
+            "Left": {
+              "label": "Left",
+              "state": "RELEASED",
+              "presses": "1",
+              "releases": "1",
+              "lit": false
+            },
+            "Right": {
+              "label": "Right",
+              "state": "HELD",
+              "presses": "1",
+              "releases": "0",
+              "lit": true
+            }
+          }
+        },
+        {
+          "step": "right tap release",
+          "gpio": 23,
+          "event": [
+            547,
+            0
+          ],
+          "framebuffer_tiles": {
+            "Up": {
+              "label": "Up",
+              "state": "RELEASED",
+              "presses": "1",
+              "releases": "1",
+              "lit": false
+            },
+            "Down": {
+              "label": "Down",
+              "state": "RELEASED",
+              "presses": "1",
+              "releases": "1",
+              "lit": false
+            },
+            "Left": {
+              "label": "Left",
+              "state": "RELEASED",
+              "presses": "1",
+              "releases": "1",
+              "lit": false
+            },
+            "Right": {
+              "label": "Right",
+              "state": "RELEASED",
+              "presses": "1",
+              "releases": "1",
+              "lit": false
+            }
+          }
+        },
+        {
+          "step": "up hold begins",
+          "gpio": 22,
+          "event": [
+            544,
+            1
+          ],
+          "framebuffer_tiles": {
+            "Up": {
+              "label": "Up",
+              "state": "HELD",
+              "presses": "2",
+              "releases": "1",
+              "lit": true
+            },
+            "Down": {
+              "label": "Down",
+              "state": "RELEASED",
+              "presses": "1",
+              "releases": "1",
+              "lit": false
+            },
+            "Left": {
+              "label": "Left",
+              "state": "RELEASED",
+              "presses": "1",
+              "releases": "1",
+              "lit": false
+            },
+            "Right": {
+              "label": "Right",
+              "state": "RELEASED",
+              "presses": "1",
+              "releases": "1",
+              "lit": false
+            }
+          }
+        },
+        {
+          "step": "up still held after 600 ms",
+          "framebuffer_tiles": {
+            "Up": {
+              "label": "Up",
+              "state": "HELD",
+              "presses": "2",
+              "releases": "1",
+              "lit": true
+            },
+            "Down": {
+              "label": "Down",
+              "state": "RELEASED",
+              "presses": "1",
+              "releases": "1",
+              "lit": false
+            },
+            "Left": {
+              "label": "Left",
+              "state": "RELEASED",
+              "presses": "1",
+              "releases": "1",
+              "lit": false
+            },
+            "Right": {
+              "label": "Right",
+              "state": "RELEASED",
+              "presses": "1",
+              "releases": "1",
+              "lit": false
+            }
+          }
+        },
+        {
+          "step": "up hold and right overlap",
+          "gpio": 23,
+          "event": [
+            547,
+            1
+          ],
+          "framebuffer_tiles": {
+            "Up": {
+              "label": "Up",
+              "state": "HELD",
+              "presses": "2",
+              "releases": "1",
+              "lit": true
+            },
+            "Down": {
+              "label": "Down",
+              "state": "RELEASED",
+              "presses": "1",
+              "releases": "1",
+              "lit": false
+            },
+            "Left": {
+              "label": "Left",
+              "state": "RELEASED",
+              "presses": "1",
+              "releases": "1",
+              "lit": false
+            },
+            "Right": {
+              "label": "Right",
+              "state": "HELD",
+              "presses": "2",
+              "releases": "1",
+              "lit": true
+            }
+          }
+        },
+        {
+          "step": "up releases while right stays held",
+          "gpio": 22,
+          "event": [
+            544,
+            0
+          ],
+          "framebuffer_tiles": {
+            "Up": {
+              "label": "Up",
+              "state": "RELEASED",
+              "presses": "2",
+              "releases": "2",
+              "lit": false
+            },
+            "Down": {
+              "label": "Down",
+              "state": "RELEASED",
+              "presses": "1",
+              "releases": "1",
+              "lit": false
+            },
+            "Left": {
+              "label": "Left",
+              "state": "RELEASED",
+              "presses": "1",
+              "releases": "1",
+              "lit": false
+            },
+            "Right": {
+              "label": "Right",
+              "state": "HELD",
+              "presses": "2",
+              "releases": "1",
+              "lit": true
+            }
+          }
+        },
+        {
+          "step": "all released",
+          "gpio": 23,
+          "event": [
+            547,
+            0
+          ],
+          "framebuffer_tiles": {
+            "Up": {
+              "label": "Up",
+              "state": "RELEASED",
+              "presses": "2",
+              "releases": "2",
+              "lit": false
+            },
+            "Down": {
+              "label": "Down",
+              "state": "RELEASED",
+              "presses": "1",
+              "releases": "1",
+              "lit": false
+            },
+            "Left": {
+              "label": "Left",
+              "state": "RELEASED",
+              "presses": "1",
+              "releases": "1",
+              "lit": false
+            },
+            "Right": {
+              "label": "Right",
+              "state": "RELEASED",
+              "presses": "2",
+              "releases": "2",
+              "lit": false
+            }
+          }
+        }
+      ],
+      "final_tiles": {
+        "Up": {
+          "label": "Up",
+          "state": "RELEASED",
+          "presses": "2",
+          "releases": "2",
+          "lit": false
+        },
+        "Down": {
+          "label": "Down",
+          "state": "RELEASED",
+          "presses": "1",
+          "releases": "1",
+          "lit": false
+        },
+        "Left": {
+          "label": "Left",
+          "state": "RELEASED",
+          "presses": "1",
+          "releases": "1",
+          "lit": false
+        },
+        "Right": {
+          "label": "Right",
+          "state": "RELEASED",
+          "presses": "2",
+          "releases": "2",
+          "lit": false
+        }
+      },
+      "completion": "Window complete"
+    }
+  },
+  "ci_swapped_mapping": {
+    "result": "EXPECTED_MISMATCH",
+    "step": "swap control first C22 press",
+    "gpio": 22,
+    "expected_event": [
+      544,
+      1
+    ],
+    "observed_event": [
+      547,
+      1
+    ],
+    "expected_tiles": {
+      "Up": {
+        "label": "Up",
+        "state": "HELD",
+        "presses": "1",
+        "releases": "0",
+        "lit": true
+      },
+      "Down": {
+        "label": "Down",
+        "state": "RELEASED",
+        "presses": "0",
+        "releases": "0",
+        "lit": false
+      },
+      "Left": {
+        "label": "Left",
+        "state": "RELEASED",
+        "presses": "0",
+        "releases": "0",
+        "lit": false
+      },
+      "Right": {
+        "label": "Right",
+        "state": "RELEASED",
+        "presses": "0",
+        "releases": "0",
+        "lit": false
+      }
+    },
+    "framebuffer_tiles": {
+      "Up": {
+        "label": "Up",
+        "state": "RELEASED",
+        "presses": "0",
+        "releases": "0",
+        "lit": false
+      },
+      "Down": {
+        "label": "Down",
+        "state": "RELEASED",
+        "presses": "0",
+        "releases": "0",
+        "lit": false
+      },
+      "Left": {
+        "label": "Left",
+        "state": "RELEASED",
+        "presses": "0",
+        "releases": "0",
+        "lit": false
+      },
+      "Right": {
+        "label": "Right",
+        "state": "HELD",
+        "presses": "1",
+        "releases": "0",
+        "lit": true
+      }
+    }
+  },
+  "exact_archive_simulation": {
+    "prepare": "prepared: profile L0-INPUT-GFX",
+    "restore": "restored",
+    "collect": "PASS",
+    "physical_device_access": false
+  },
+  "downloaded_init_guest_rerun": {
+    "result": "PASS",
+    "guest_kernel_sha256": "0e58c3e0eb359354c3232b4780a096e64e3f176b12d62d382b774c444921e55d",
+    "scope": "Same downloaded ARM initramfs with separately built generic ARM guest kernel",
+    "observations_match_ci": true,
+    "swap_control_matches_ci": true
+  }
+}

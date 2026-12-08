@@ -1,0 +1,41 @@
+{
+ "schema_version": 1,
+ "id": "atm7039s-part3-lock",
+ "status": "PR #12 part 3: every input of the experimental profile images beyond the Part 2 reference. Read by tools/part3_build.py. The Part 2 lock (linux/build-lock.json) and its build are unchanged and reused.",
+ "reference": {
+  "build_identity": "l2-2fcc3f8ea0bac",
+  "manifest": "evidence/linux/part2-build-manifest.json",
+  "rule": "profiles B, L0, L0-DEV and the controls embed the Part 2 zImage byte for byte; tools/part3_build.py refuses a reference build that differs from the committed manifest (tools/linux_build.py check-reference)"
+ },
+ "kernel_l1": {
+  "purpose": "profiles L1 and L2: the Part 2 kernel plus the boot-checkpoint instrumentation (CONFIG_ATM7039S_BOOT_CHECKPOINTS)",
+  "patches": [
+   {"file": "linux/patches/0001-atm7039s-boot-checkpoints.patch", "sha256": "e4867d3ac1640a77c7080a541d973ff1c1e087529b0773eb9a44f77274be32e3"}
+  ],
+  "config_addition": "linux/part3/l1-kernel.config",
+  "localversion": "-atm7039s-l1",
+  "source_copy": "git clone --shared of the verified Part 2 source into <cache>/linux-src-l1-<identity>, then git apply of the listed patches (the Part 2 checkout stays clean)"
+ },
+ "init": {
+  "source": "linux/initramfs/part3/init.c",
+  "inventory": "linux/initramfs/part3/linux-measurements.json",
+  "reused_diag2_objects": ["baremetal/diag/pmic.c", "baremetal/diag/lib.c", "baremetal/diag/export.c (L2)", "baremetal/diag/third_party/qrcodegen/qrcodegen.c (L2)"],
+  "profiles": {"l0": "L0-only diagnostic candidate", "0": "L1", "1": "L0-DEV (nolibc only, no diag-2 objects)", "2": "L2"},
+  "l0_diagnostics": ["term_trace.h", "l0_diagnostics.h"],
+  "object_cflags": ["--target=armv7a-linux-gnueabihf", "-mcpu=cortex-a9", "-marm", "-mfloat-abi=hard", "-Os", "-ffreestanding", "-fno-builtin", "-nostdlibinc", "-fno-stack-protector", "-fno-asynchronous-unwind-tables", "-fno-ident", "-Wall", "-Wextra", "-Wno-unused-parameter", "-Wno-sign-compare"]
+ },
+ "dts": {
+  "L0": "linux/part3/dts/atm7039s-rg35xx-l0.dts",
+  "L1": "linux/part3/dts/atm7039s-rg35xx-l1.dts",
+  "L2": "linux/part3/dts/atm7039s-rg35xx-l2.dts"
+ },
+ "recovery": {
+  "builder": "baremetal/recovery/build.py",
+  "confirmation_timeout_ms": 15000,
+  "payload_alignment": 4096
+ },
+ "authorization": {
+  "status": "NOT APPROVED FOR PHYSICAL EXECUTION",
+  "rule": "Part 4 approval names one profile and one exact uImage SHA-256 in baremetal/recovery/approvals.json; a generic marker never authorises a profile and a rebuilt image with a different hash is not approved"
+ }
+}

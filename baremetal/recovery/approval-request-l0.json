@@ -1,0 +1,38 @@
+{
+ "schema_version": 1,
+ "status": "inactive",
+ "profile": "L0",
+ "experiment": "PR12-P4-B-L0-first-physical-Linux",
+ "source_revision": "6de7576e3c8b5ccffa17294cb0b3e995878f93a2",
+ "package_build": "p3-66fd95f3f73d0",
+ "recovery_build": "r3-96e78a2cbcf8a",
+ "kernel_build": "l2-2fcc3f8ea0bac",
+ "userspace_build": "i3-afdaf22d24dc8",
+ "artifact_url": "https://github.com/CigThePig/ATM7039S/actions/runs/46942735534/artifacts/15643293796",
+ "artifact_zip_sha256": "93b49c92a38003cbeea11610098090763c1f12100f06a28d834b2182b2785277",
+ "procedure": "baremetal/recovery/L0-PHYSICAL-TEST-GUIDE.md",
+ "limitations": [
+  "Battery power only on the original ATM7039S RG35XX and verified spare Koriki card.",
+  "Run the L0 no-input control first. Proceed only if the expected recovery, payload check and shutdown are observed.",
+  "Recovery after Linux execution is physically untested. The demonstrated POWER reset was from INERT HALT.",
+  "The OBS-005 intermittent shutdown cause remains unresolved. Stop on failure and follow the guide."
+ ],
+ "boot_files": {
+  "uImage": {
+   "size": 1126216,
+   "sha256": "4ab50f6e50b59c27a9bd533746833f6ec6356f3852ab092128f82bf18521f785"
+  },
+  "ramdisk.img": {
+   "size": 30623,
+   "sha256": "32d105b7ba67e411d5a38fe19984acba8bac4a0f491606060de8e07a678c9a78"
+  },
+  "kernel.dtb": {
+   "size": 1717,
+   "sha256": "790d968c1ce3d844cf581e4f0a7c4dc34c8d6aafa4a0252f5f65e64655ae2e0b"
+  },
+  "uEnv.txt": {
+   "size": 206,
+   "sha256": "a6ccc69c41275fe0ca9d5daa3ea730460caee67904d79c1b9784a8d5e34665c1"
+  }
+ }
+}

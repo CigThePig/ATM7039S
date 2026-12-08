@@ -1,0 +1,24 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * PR #12 part 3, profile L2: profile L1 plus the same-boot diagnostic record (A7DR, baremetal/recovery/record.h):
+ * a 64 KiB no-map reservation immediately after the active framebuffer, inside the unused tail of the vendor
+ * framebuffer carve-out [0x0fc00000, 0x10000000) (no U-Boot, decompressor, page-table or kernel-image use: Part 2
+ * memory analysis and tools/part3_build.py). no-map keeps it out of the linear map and the page allocator, so no
+ * cacheable alias exists; the kernel maps it ioremap_wc and /init with an O_SYNC /dev/mem mapping (write-combine,
+ * pfn_valid() is true for no-map memory), i.e. the same memory type. STRICT_DEVMEM permits the mapping because
+ * no-map memory is not "System RAM" (arch/arm/kernel/setup.c request_standard_resources).
+ */
+/include/ "atm7039s-rg35xx-l1.dts"
+
+/ {
+	reserved-memory {
+		diag_record: diag-record@fd2c000 {
+			reg = <0x0fd2c000 0x00010000>;
+			no-map;
+		};
+	};
+
+	atm7039s-checkpoints {
+		memory-region = <&diag_record>;
+	};
+};

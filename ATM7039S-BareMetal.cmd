@@ -1,6 +1,6 @@
 @echo off
 rem ATM7039S bare-metal tests: prepare, check or restore the SPARE Koriki card, and package the results.
-rem Double-click and choose from the menu, or run: ATM7039S-BareMetal.cmd prepare, restore, check or collect
+rem Double-click and choose from the menu, or run: ATM7039S-BareMetal.cmd prepare, restore, check, collect, suite or plans
 setlocal
 cd /d "%~dp0"
 set PYTHONUTF8=1
@@ -30,7 +30,12 @@ if "%CMD%"=="" (
   pause
   exit /b 2
 )
-if /i "%CMD%"=="collect" (
+set "DECODER=0"
+if /i "%CMD%"=="collect" set "DECODER=1"
+rem The development profiles collect logs and media only.
+if /i "%CMD%"=="collect" if /i "%~2"=="--profile" if /i "%~3"=="L0-DEV" set "DECODER=0"
+if /i "%CMD%"=="collect" if /i "%~2"=="--profile" if /i "%~3"=="L0-INPUT" set "DECODER=0"
+if "%DECODER%"=="1" (
   rem The decoder needs OpenCV and zxing-cpp: install them once into a private folder (no administrator rights).
   if not exist ".venv-baremetal\Scripts\python.exe" (
     echo Creating the private decoder environment...
