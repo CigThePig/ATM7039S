@@ -24,6 +24,7 @@ import json
 from pathlib import Path
 import random
 import struct
+import sys
 
 from elftools.elf.elffile import ELFFile
 from unicorn import UC_ARCH_ARM, UC_HOOK_CODE, UC_MODE_ARM, Uc
@@ -358,6 +359,9 @@ def _mask_rows(poll, mask):
 
 def read_module(image):
     from dissect.extfs import ExtFS
+    tools = str(Path(__file__).resolve().parents[2] / "tools")
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
     from image_inventory import Window
     with image.open("rb") as source:
         ext = ExtFS(Window(source, 24276992, 2411724800))
