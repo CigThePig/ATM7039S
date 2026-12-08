@@ -117,3 +117,30 @@ Techniques tried and their value here: executing the original driver gave the de
 **TF1.** Match U-Boot's order between short and block reads: after `ACMD51`, issue the same non-data commands and width change before `CMD17`, or drop `ACMD51` from the read path. Print `STATE` before and after each transfer. Compare the printed digest with the pre-registered values above; a match to the third value would localize the held unit to the controller. A digest alone is enough for these three outcomes. If the result matches none of them, the next diagnostic should emit the 512 returned bytes (QR or hex) and use U-Boot-identical DMA programming: leave `0x28`, `INT_CTL` and strides inherited, or record them before writing. Treat 1-bit versus 4-bit as an explicit variable. Use a self-describing sector, where each word encodes its offset, so shifts, lanes, repeats and truncation are readable directly. Add the reviewed CPU FIFO read of the same LBA as a second transport. Agreement or disagreement between the two transports localizes the fault to the DMA side or the card/controller side.
 
 **Remaining physical uncertainties.** Actual gamepad wiring and idle levels on this unit. The `0x28` and stride inherited values and semantics. Whether 1-bit 512-byte DMA behaves like U-Boot's 4-bit path. The CPU FIFO handshake. Which operation clears the 128-byte unit (draining reads, a non-data command or `SD_EN`), and whether U-Boot's `CMD6` status bytes are themselves stale.
+
+## December 7 L0-BENCH: prospective predictions versus physical results
+
+Recorded from the PR #13 description so that it remains in the repository after merge. Physical record, exact artifact, photographs and host reconciliation: [OBS-012](../../baremetal/physical/2026-12-07-linux-L0-bench/README.md). The trial used `p3-bench-8e9918a752607` (source `73ce726f3f37ae7d52b36cc834b0bcbcd7d1b5df`), reviewed against research revision `ac13dfafe2018405b3ac3515f432033eeeea917e`. The [pinned offline evidence](https://github.com/CigThePig/ATM7039S/blob/d0acecfee13637c1a3f1b2f9b70aa6fa57628a0a/evidence/linux/part3-bench-review.json) preserves the pre-test expectations; the results below do not revise them.
+
+**Controller: prospective prediction confirmed on the owner unit** (**physical**). The A pads A14/A15/A16/A20/A19 read held at the first sample and registered 0/0. Their C alternatives C21/C20/C7/C8/C9 read released and registered 1/1 for Start, Select, Menu, Vol+ and Vol−. The other twelve controls registered 1/1. Raw diagnostic 17/22, input loss 0. The Koriki rule chose `drop-A`; logical diagnostic 17/17, Held 0, Input loss 0. This validates the alternate responsive-pad prediction and the Koriki selection behaviour on this handheld. It does not establish why the A pads read asserted, the idle levels under stock firmware, or behaviour on other revisions. Carry the rule forward with the original-ARM oracle and negative controls.
+
+**TF1: prospective predictions partially supported; the exact residue model was not reproduced.**
+
+| Variant | Preregistered class / digest prefix | Observed class / digest prefix |
+| --- | --- | --- |
+| N: CMD17 without SCR | correct / `0b74b609` | correct / `0b74b609` |
+| D: SCR then CMD17 | dec6 / `ea1b18b9` | unmatched / `62e39b35` |
+| S first CMD17 after SCR | dec6 / `ea1b18b9` | unmatched / `62e39b35` |
+| S second CMD17 | held128 / `25f4d70e` | unmatched / `aebe2b77` |
+
+Both SCR reads returned `0285808300000000`. SD_STATE: N CMD17 `00040ca8 → 00040c88`; D/S SCR `00040ca8 → 00041c88`; every post-SCR CMD17 `00041c88 → 00041c88`. Full digests are in OBS-012; they are visual transcriptions, not machine exports. `result=ok` means a completed transfer, not payload integrity.
+
+A correct read without SCR and an identical first post-SCR digest in D and S support a sequence-dependent fault. The `0x1000` difference (MEMRDY in prior register research) appears after SCR and persists at the observed boundaries. This is correlation, not proof of FIFO occupancy, a retained byte count, or causation. The December 6 128-byte model remains a **fitted** exact match to that older digest, not a validated mechanism, and does not fit December 7. No raw returned payload is available.
+
+**Next offline work (proposed, not executed):**
+
+- Re-run the pinned sector/SCR oracle and the parameterized search with both new digests, including prior transfer history (N ran before D and S), byte framing, offsets, stale data and DMA/FIFO state. Keep pre-test predictions apart from any new fitted result.
+- Compare the bench register, initialization and reset sequence with the historical TF1 package and the executed original U-Boot: what clears MEMRDY, and the effect of the intervening CMD6/ACMD6/CMD16 and bus-width transitions. Keep the CPU FIFO handshake and DMA register semantics open.
+- If the digest search does not discriminate, add bounded raw-payload capture (or an identifiable sector pattern) and state snapshots. The next read-only candidate should read several known LBAs and consecutive full sectors without preceding short transfers, and verify data independently before exposing block storage. Do not enable writes on this evidence.
+
+**Methodology outcome.** One session produced the controller mapping and selection evidence plus three storage variants, with no card rewrite between diagnostics. The original-ARM controller comparison predicted the observed mapping and selection. The SD hypothesis predicted N and the qualitative post-SCR failure but missed the exact D/S digests. Both the success and the miss are recorded; synthetic nominal and held-unit checks were not hardware proof.

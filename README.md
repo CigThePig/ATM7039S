@@ -13,14 +13,14 @@ A source-controlled research foundation for the Actions ATM7039S, using the **or
 **PR #11 part 2 (diag-2, physical capture and shutdown successful):** a second-generation bare-metal hardware-interrogation runtime that captures 662 allowlisted measurements (CPU handoff state, final DTB, clocks, DRAM controller/PHY, GIC, display, storage/DMA, PMIC), exports them as verified QR frames and ends with the stock PMIC power-down sequence. The long-press restart is explained by the ATC2603C hardware long-press **reset** (default 8 s), confirmed as enabled with an 8 s threshold by the physical SYS_CTL2 reading. [Physical closeout and evidence](baremetal/physical/2026-12-01/diag2-results.md): 667 successful records, full optical export, automatic power-off and normal Koriki boot after restoration on one unit. 26 unexpected comparison differences are recorded for follow-up. [Report](reports/bare-metal-diagnostic-runtime.md) · [power research](reports/power-management-shutdown.md) · [operator guide](baremetal/diag/README.md).
 
 
-**PR #13 (runtime research):** use ordinary Windows ADB for reviewed Koriki observations and the existing V3 and optical evidence tools for analysis. Start with the [research procedure](adb_research/README.md), [measurement safety register](adb_research/safety-register.md) and [first Codex session](adb_research/physical-validation.md).
-
 - [Technical reference manual](docs/technical-reference.md): 30 scoped sections, known resources and explicit unknowns.
 - [Research summary](reports/research-summary.md): answers to the project's ten technical questions and work not completed.
 - [Source catalogue](evidence/catalogue.md) and [findings ledger](evidence/findings.md): exact revisions, paths, line ranges, hashes, confidence and limitations.
 - [Coverage matrix](reports/coverage-matrix.md), [knowledge gaps](reports/knowledge-gaps.md) and [next investigations](reports/next-investigations.md).
 
 Physical testing: [baseline firmware choice](reports/test-firmware-selection.md) (Koriki v1.0 on a spare card), [spare-card risk assessment](reports/spare-card-risk.md), [serial console evidence](docs/serial-console.md), [GPU dossier review](reports/gpu-dossier-review.md), [pre-registered predictions](evidence/predictions.json) and the [read-only capture procedure](device/README.md). See OBS-001 and PR #11's physical reports for completed sessions.
+
+**PR #13 (runtime research):** use ordinary Windows ADB for reviewed Koriki observations and the existing V3 and optical evidence tools for analysis, and the [computational research workflow](adb_research/computational/README.md) for predictions checked before each handheld trial. Start with the [research procedure](adb_research/README.md), [measurement safety register](adb_research/safety-register.md) and [first Codex session](adb_research/physical-validation.md).
 
 **New: [Anbernic stock firmware reverse engineering](reports/anbernic-stock-reverse-engineering.md)**: four hash-pinned stock releases, the raw-loader container and DRAM bring-up (`0xb01c0000`/`0xb01c8000`), Koriki/stock/GarlicOS lineage, the board-variant strap, and stock GPU/USB behaviour.
 
