@@ -1,0 +1,20 @@
+Simulated move: references to paths under each directory from OTHER tracked files (string occurrences of the repo-relative prefix or a relative link resolving into it)
+directory                files  referencing files  occurrences  kinds(py/md/json/yml/other)
+reports/                    71                 77          438  {'md': 379, 'json': 35, 'py': 21, 'c': 3}
+docs/                       14                 40          198  {'md': 164, 'json': 21, 'py': 10, 'yml': 1, 'c': 1}
+evidence/firmware/          43                 98         1098  {'json': 587, 'md': 292, 'csv': 125, 'py': 93, 's': 1}
+evidence/linux/             22                 30          189  {'json': 108, 'md': 73, 'py': 6, 'dtsi': 2}
+research/adb/               53                  9           19  {'md': 18, 'json': 1}
+baremetal/physical/         25                 42          799  {'json': 672, 'md': 124, 'py': 3}
+specifications/             13                 44          118  {'md': 84, 'py': 17, 'json': 9, 'c': 2, 'ld': 1}
+tools/                     103                153          827  {'md': 522, 'json': 208, 'py': 50, 'yml': 33, 'dts': 5}
+registers/                   6                 25           58  {'py': 28, 'md': 25, 'json': 5}
+
+Digest-pinned evidence files: 9
+  references to reports/               inside pinned evidence: 1
+  references to docs/                  inside pinned evidence: 0
+  references to evidence/firmware/     inside pinned evidence: 4
+  references to baremetal/physical/    inside pinned evidence: 0
+  references to tools/                 inside pinned evidence: 15
+  references to specifications/        inside pinned evidence: 0
+  references to registers/             inside pinned evidence: 0

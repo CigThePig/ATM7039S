@@ -1,0 +1,556 @@
+{
+ "revision": "2bf7d079c763da2cb44d0fd1b0f126b3cebc24c6",
+ "files": 643,
+ "total_bytes": 34857555,
+ "est_tokens_total": 8714388,
+ "est_tokens_markdown": 619027,
+ "by_class": {
+  "evidence-firmware-derived": {
+   "files": 43,
+   "bytes": 21726702,
+   "est_tokens": 5431675
+  },
+  "implementation-source": {
+   "files": 140,
+   "bytes": 2488757,
+   "est_tokens": 622189
+  },
+  "tooling-python": {
+   "files": 97,
+   "bytes": 2078032,
+   "est_tokens": 519508
+  },
+  "register-canonical": {
+   "files": 3,
+   "bytes": 1529282,
+   "est_tokens": 382320
+  },
+  "report-historical": {
+   "files": 71,
+   "bytes": 1071922,
+   "est_tokens": 267980
+  },
+  "tests": {
+   "files": 69,
+   "bytes": 1030837,
+   "est_tokens": 257709
+  },
+  "register-generated": {
+   "files": 3,
+   "bytes": 1027098,
+   "est_tokens": 256774
+  },
+  "evidence-hardware-derived": {
+   "files": 4,
+   "bytes": 661563,
+   "est_tokens": 165390
+  },
+  "ledger-findings": {
+   "files": 3,
+   "bytes": 483737,
+   "est_tokens": 120934
+  },
+  "specification": {
+   "files": 13,
+   "bytes": 458812,
+   "est_tokens": 114703
+  },
+  "evidence-linux": {
+   "files": 25,
+   "bytes": 412944,
+   "est_tokens": 103236
+  },
+  "evidence-other": {
+   "files": 15,
+   "bytes": 336498,
+   "est_tokens": 84124
+  },
+  "research-narrative": {
+   "files": 14,
+   "bytes": 285133,
+   "est_tokens": 71283
+  },
+  "physical-record": {
+   "files": 33,
+   "bytes": 264001,
+   "est_tokens": 66000
+  },
+  "computational-research": {
+   "files": 31,
+   "bytes": 255505,
+   "est_tokens": 63876
+  },
+  "docs-reference": {
+   "files": 14,
+   "bytes": 251066,
+   "est_tokens": 62766
+  },
+  "physical-test-guide": {
+   "files": 22,
+   "bytes": 107713,
+   "est_tokens": 26928
+  },
+  "ledger-observations": {
+   "files": 6,
+   "bytes": 98967,
+   "est_tokens": 24741
+  },
+  "ledger-catalogue": {
+   "files": 4,
+   "bytes": 96644,
+   "est_tokens": 24161
+  },
+  "readme": {
+   "files": 3,
+   "bytes": 48443,
+   "est_tokens": 12110
+  },
+  "ci": {
+   "files": 1,
+   "bytes": 31444,
+   "est_tokens": 7861
+  },
+  "ledger-predictions": {
+   "files": 1,
+   "bytes": 29964,
+   "est_tokens": 7491
+  },
+  "build-infra": {
+   "files": 15,
+   "bytes": 28290,
+   "est_tokens": 7072
+  },
+  "other": {
+   "files": 6,
+   "bytes": 26623,
+   "est_tokens": 6655
+  },
+  "schemas": {
+   "files": 5,
+   "bytes": 14012,
+   "est_tokens": 3503
+  },
+  "agent-instructions": {
+   "files": 2,
+   "bytes": 13566,
+   "est_tokens": 3391
+  }
+ },
+ "largest": [
+  {
+   "path": "evidence/firmware/uboot-relocation.json",
+   "cls": "evidence-firmware-derived",
+   "bytes": 6269622,
+   "est_tokens": 1567405
+  },
+  {
+   "path": "evidence/firmware/uboot-startup.json",
+   "cls": "evidence-firmware-derived",
+   "bytes": 2905045,
+   "est_tokens": 726261
+  },
+  {
+   "path": "evidence/firmware/sd2-dram-comparison.json",
+   "cls": "evidence-firmware-derived",
+   "bytes": 2436371,
+   "est_tokens": 609092
+  },
+  {
+   "path": "evidence/firmware/boot-initialization-trace.json",
+   "cls": "evidence-firmware-derived",
+   "bytes": 1993392,
+   "est_tokens": 498348
+  },
+  {
+   "path": "evidence/firmware/uboot-memory-layout.json",
+   "cls": "evidence-firmware-derived",
+   "bytes": 1795433,
+   "est_tokens": 448858
+  },
+  {
+   "path": "registers/canonical/hardware.json",
+   "cls": "register-canonical",
+   "bytes": 1401108,
+   "est_tokens": 350277
+  },
+  {
+   "path": "evidence/firmware/uboot-allocator.json",
+   "cls": "evidence-firmware-derived",
+   "bytes": 1086975,
+   "est_tokens": 271743
+  },
+  {
+   "path": "evidence/firmware/uboot-lmb.json",
+   "cls": "evidence-firmware-derived",
+   "bytes": 878473,
+   "est_tokens": 219618
+  },
+  {
+   "path": "evidence/firmware/unified-boot-chain.json",
+   "cls": "evidence-firmware-derived",
+   "bytes": 776094,
+   "est_tokens": 194023
+  },
+  {
+   "path": "registers/generated/registers.csv",
+   "cls": "register-generated",
+   "bytes": 608004,
+   "est_tokens": 152001
+  },
+  {
+   "path": "evidence/firmware/uboot-static-analysis.json",
+   "cls": "evidence-firmware-derived",
+   "bytes": 606973,
+   "est_tokens": 151743
+  },
+  {
+   "path": "evidence/hardware/physical-handoff-snapshot.json",
+   "cls": "evidence-hardware-derived",
+   "bytes": 583847,
+   "est_tokens": 145961
+  },
+  {
+   "path": "baremetal/recovery/measurements.json",
+   "cls": "implementation-source",
+   "bytes": 447585,
+   "est_tokens": 111896
+  },
+  {
+   "path": "baremetal/diag/measurements.json",
+   "cls": "implementation-source",
+   "bytes": 416778,
+   "est_tokens": 104194
+  },
+  {
+   "path": "evidence/firmware/sd2-predram.json",
+   "cls": "evidence-firmware-derived",
+   "bytes": 401241,
+   "est_tokens": 100310
+  }
+ ],
+ "ledger": {
+  "findings": 147,
+  "observations_in_ledger": [
+   "OBS-001",
+   "OBS-002",
+   "OBS-003"
+  ],
+  "observations_mentioned": [
+   "OBS-001",
+   "OBS-002",
+   "OBS-003",
+   "OBS-004",
+   "OBS-005",
+   "OBS-006",
+   "OBS-007",
+   "OBS-008",
+   "OBS-009",
+   "OBS-010",
+   "OBS-011",
+   "OBS-012"
+  ],
+  "observations_missing_from_ledger": [
+   "OBS-004",
+   "OBS-005",
+   "OBS-006",
+   "OBS-007",
+   "OBS-008",
+   "OBS-009",
+   "OBS-010",
+   "OBS-011",
+   "OBS-012"
+  ],
+  "finding_like_ids_not_in_ledger": [
+   "CPU-900",
+   "CPU-999"
+  ],
+  "findings_cited_only_by_ledger": 33
+ },
+ "id_reference_fanout": {
+  "pr": {
+   "distinct_ids": 11,
+   "files_with_refs": 227
+  },
+  "observation": {
+   "distinct_ids": 12,
+   "files_with_refs": 135
+  },
+  "finding": {
+   "distinct_ids": 131,
+   "files_with_refs": 66
+  },
+  "contradiction": {
+   "distinct_ids": 26,
+   "files_with_refs": 43
+  },
+  "safety": {
+   "distinct_ids": 51,
+   "files_with_refs": 11
+  },
+  "prediction": {
+   "distinct_ids": 4,
+   "files_with_refs": 3
+  }
+ },
+ "obs_fanout": {
+  "OBS-001": [
+   "device/README.md",
+   "device/V3-STEP-BY-STEP.md",
+   "docs/afi-handoff.md",
+   "docs/boot-chain.md",
+   "docs/bootloader-initialization-contract.md",
+   "docs/optimization-opportunities.md",
+   "docs/serial-console.md",
+   "evidence/catalogue.md",
+   "evidence/contradictions.json",
+   "evidence/findings.json",
+   "evidence/findings.md",
+   "evidence/firmware/bootloader-initialization-contract.json",
+   "evidence/firmware/koriki-v1.0-first-boot.json",
+   "evidence/firmware/sd2-dram-comparison.json",
+   "evidence/hardware/physical-discrepancy-analysis.json",
+   "evidence/hardware/physical-memory-region-comparison.json",
+   "evidence/linux/subsystem-compatibility.json",
+   "evidence/observations.json",
+   "evidence/observations/README.md",
+   "evidence/sources.json",
+   "evidence/validation-status.json",
+   "linux/config/kconfig-policy.json",
+   "linux/part3/dts/atm7039s-rg35xx-l0.dts",
+   "reports/adfu-loopback-reconstruction.md",
+   "reports/bare-metal-first-payload.md",
+   "reports/boot-initialization-dependencies.md",
+   "reports/bootloader-contract-verification.md",
+   "reports/foundational-research-closeout.md",
+   "reports/hardware-validation-plan.md",
+   "reports/l0-shutdown-diagnostic-verification.md",
+   "reports/modern-linux-bringup-readiness.md",
+   "reports/next-hardware-research.md",
+   "reports/sd2-boot-path-reconciliation.md",
+   "reports/sd2-boot-research-handoff.md",
+   "reports/sd2-dram-reconstruction.md",
+   "reports/stock-boot-chain-reconstruction.md",
+   "reports/uboot-pre-relocation-reconstruction.md",
+   "reports/uboot-relocation-reconstruction.md",
+   "reports/uboot-research-handoff.md",
+   "reports/unified-boot-chain-reconstruction.md",
+   "reports/v3-additional-analysis.md",
+   "reports/v3-first-hardware-capture.md",
+   "reports/v3-session-retrospective.md",
+   "research/adb/README.md",
+   "research/adb/RESEARCH-SUMMARY.md",
+   "research/adb/computational/retrospective.md",
+   "research/adb/coverage.md",
+   "research/adb/evidence/2026-12-04/AB04-expanded.json",
+   "research/adb/koriki-75-characterization.md",
+   "research/adb/measurement-qualification-findings.md",
+   "research/adb/measurement-qualification-plan.md",
+   "research/adb/measurement-register.md",
+   "research/adb/measurement-safety-research.md",
+   "research/adb/measurements.md",
+   "research/adb/physical-validation-record.md",
+   "research/adb/physical-validation.md",
+   "research/adb/safety-register.md",
+   "research/adb/shutdown-report.md",
+   "research/adb/tf1-sd2-read-only.md",
+   "specifications/bootloader-initialization.json",
+   "tests/test_adb_research.py",
+   "tests/test_boot_chain.py",
+   "tests/test_runtime_capture.py",
+   "tests/test_uboot_handoff.py",
+   "tools/README.md",
+   "tools/bootloader_contract.py",
+   "tools/physical_reconciliation.py",
+   "tools/sd2_dram_analysis.py",
+   "tools/unified_boot_chain.py",
+   "tools/v3_rootfs_review.py",
+   "tools/v3lab/rootfs.py"
+  ],
+  "OBS-002": [
+   "evidence/hardware/physical-discrepancy-analysis.json",
+   "evidence/linux/subsystem-compatibility.json",
+   "evidence/observations.json",
+   "evidence/observations/README.md",
+   "reports/hardware-validation-plan.md",
+   "research/adb/measurement-safety-research.md",
+   "specifications/linux-memory-layout.json",
+   "tests/test_runtime_capture.py",
+   "tools/physical_reconciliation.py"
+  ],
+  "OBS-003": [
+   "baremetal/diag/expected-capture-tested.json",
+   "baremetal/diag/manifest.json",
+   "baremetal/physical/2026-12-02-recovery-A/observations.json",
+   "baremetal/physical/2026-12-02-recovery-RQ/observations.json",
+   "baremetal/physical/2026-12-02-recovery-RQ2/README.md",
+   "baremetal/physical/2026-12-03-linux-L0/README.md",
+   "baremetal/recovery/emulate.py",
+   "baremetal/recovery/inventory.py",
+   "baremetal/recovery/main.c",
+   "evidence/hardware/physical-discrepancy-analysis.json",
+   "evidence/hardware/physical-handoff-snapshot.json",
+   "evidence/hardware/physical-memory-region-comparison.json",
+   "evidence/linux/arm-entry-compliance.json",
+   "evidence/linux/part3-firmware-validation.json",
+   "evidence/linux/part4-recovery-confirmation-investigation.json",
+   "evidence/linux/part4-shutdown-firmware-validation.json",
+   "evidence/linux/part4-shutdown-investigation.json",
+   "evidence/linux/subsystem-compatibility.json",
+   "evidence/observations.json",
+   "evidence/observations/README.md",
+   "linux/README.md",
+   "linux/dts/atm7039s-rg35xx.dts",
+   "linux/part3/bench/tf1-bench.c",
+   "linux/part3/dts/atm7039s-rg35xx-l0.dts",
+   "linux/part3/input/verification.md",
+   "linux/part3/tf1/README.md",
+   "linux/part3/tf1/tf1-test.c",
+   "reports/hardware-validation-plan.md",
+   "reports/intermittent-pmic-shutdown-investigation.md",
+   "reports/l0-sys-ctl3-investigation.md",
+   "reports/linux-implementation-foundation.md",
+   "reports/linux-kernel-construction.md",
+   "reports/physical-recovery-confirmation-investigation.md",
+   "reports/recovery-and-instrumented-linux.md",
+   "research/adb/computational/dpad.md",
+   "research/adb/computational/evidence/firmware-final.json",
+   "research/adb/computational/evidence/tf1-datapath.json",
+   "research/adb/computational/gamepad.md",
+   "research/adb/computational/retrospective.md",
+   "research/adb/computational/sd2-cpu-fifo.md",
+   "research/adb/computational/tf1_datapath.py",
+   "research/adb/coverage.md",
+   "research/adb/koriki-75-characterization.md",
+   "research/adb/measurement-qualification-plan.md",
+   "research/adb/measurement-safety-research.md",
+   "research/adb/shutdown-report.md",
+   "research/adb/tf1-sd2-read-only.md",
+   "specifications/linux-boot-checkpoints.json",
+   "specifications/linux-bringup-contract.json",
+   "specifications/linux-hardware-access-policy.json",
+   "specifications/linux-memory-layout.json",
+   "specifications/part3-reconciliation.json",
+   "tests/test_part3_linux.py",
+   "tools/linux_dt_check.py",
+   "tools/part3_reconcile.py",
+   "tools/part3_validate.py",
+   "tools/physical_evidence.py",
+   "tools/physical_reconciliation.py"
+  ],
+  "OBS-004": [
+   "baremetal/physical/2026-12-02-recovery-A/README.md",
+   "baremetal/physical/2026-12-02-recovery-A/observations.json",
+   "baremetal/physical/2026-12-02-recovery-RQ/observations.json",
+   "baremetal/physical/2026-12-02-recovery-RQ2/README.md",
+   "baremetal/recovery/README.md",
+   "evidence/linux/part4-shutdown-investigation.json",
+   "evidence/observations/README.md",
+   "reports/intermittent-pmic-shutdown-investigation.md",
+   "reports/l0-sys-ctl3-investigation.md",
+   "research/adb/measurement-safety-research.md"
+  ],
+  "OBS-005": [
+   "baremetal/physical/2026-12-02-recovery-RQ/README.md",
+   "baremetal/physical/2026-12-02-recovery-RQ/observations.json",
+   "baremetal/physical/2026-12-02-recovery-RQ2/README.md",
+   "baremetal/physical/2026-12-03-linux-L0/README.md",
+   "baremetal/physical/2026-12-05-linux-L0-part7-and-dev/README.md",
+   "baremetal/recovery/L0-DEV-PHYSICAL-TEST-GUIDE.md",
+   "baremetal/recovery/PHYSICAL-TEST-GUIDE-rcv-diag-1.md",
+   "baremetal/recovery/README.md",
+   "baremetal/recovery/approval-request-l0.json",
+   "baremetal/recovery/approval-request-rq.json",
+   "baremetal/recovery/package.py",
+   "evidence/linux/part4-shutdown-investigation.json",
+   "evidence/observations/README.md",
+   "reports/intermittent-pmic-shutdown-investigation.md",
+   "reports/l0-first-boot-readiness.md",
+   "reports/l0-shutdown-diagnostic-verification.md",
+   "reports/l0-sys-ctl3-investigation.md",
+   "research/adb/coverage.md",
+   "research/adb/measurement-safety-research.md",
+   "research/adb/shutdown-report.md",
+   "specifications/linux-boot-checkpoints.json",
+   "specifications/linux-bringup-readiness.json",
+   "specifications/part3-profiles.json"
+  ],
+  "OBS-006": [
+   "baremetal/physical/2026-12-02-recovery-RQ2/README.md",
+   "baremetal/physical/2026-12-03-linux-L0/README.md",
+   "baremetal/physical/2026-12-05-linux-L0-part7-and-dev/README.md",
+   "baremetal/recovery/L0-DEV-PHYSICAL-TEST-GUIDE.md",
+   "baremetal/recovery/README.md",
+   "evidence/observations/README.md",
+   "reports/l0-first-boot-readiness.md",
+   "reports/l0-sys-ctl3-investigation.md",
+   "reports/recovery-and-instrumented-linux.md",
+   "research/adb/measurement-safety-research.md",
+   "research/adb/shutdown-report.md",
+   "specifications/linux-boot-checkpoints.json",
+   "specifications/linux-bringup-readiness.json",
+   "specifications/part3-profiles.json"
+  ],
+  "OBS-007": [
+   "baremetal/physical/2026-12-03-linux-L0/README.md",
+   "baremetal/physical/2026-12-03-linux-L0/soft-evidence-boot-transcription.md",
+   "baremetal/physical/2026-12-05-linux-L0-part7-and-dev/README.md",
+   "baremetal/recovery/L0-DEV-PHYSICAL-TEST-GUIDE.md",
+   "baremetal/recovery/L0-PART7-PHYSICAL-TEST-GUIDE.md",
+   "baremetal/recovery/L0-PHYSICAL-TEST-GUIDE.md",
+   "baremetal/recovery/README.md",
+   "evidence/observations/README.md",
+   "linux/README.md",
+   "reports/bare-metal-test-suite.md",
+   "reports/l0-first-boot-readiness.md",
+   "reports/l0-hardware-readiness.md",
+   "reports/l0-shutdown-diagnostic-verification.md",
+   "reports/l0-shutdown-diagnostics.md",
+   "reports/l0-sys-ctl3-investigation.md",
+   "reports/modern-linux-bringup-readiness.md",
+   "research/adb/coverage.md",
+   "research/adb/koriki-75-characterization.md",
+   "research/adb/measurement-qualification-plan.md",
+   "research/adb/measurement-safety-research.md",
+   "research/adb/shutdown-report.md",
+   "specifications/linux-boot-checkpoints.json",
+   "specifications/linux-bringup-contract.json",
+   "specifications/linux-bringup-readiness.json",
+   "specifications/linux-hardware-access-policy.json",
+   "specifications/part3-profiles.json"
+  ],
+  "OBS-008": [
+   "baremetal/physical/2026-12-05-linux-L0-part7-and-dev/README.md",
+   "evidence/observations/README.md",
+   "linux/README.md"
+  ],
+  "OBS-009": [
+   "baremetal/physical/2026-12-05-linux-L0-part7-and-dev/README.md",
+   "baremetal/recovery/README.md",
+   "evidence/observations/README.md"
+  ],
+  "OBS-010": [
+   "baremetal/physical/2026-12-06-linux-L0-gamepad-and-tf1/README.md",
+   "evidence/observations/README.md",
+   "linux/README.md",
+   "linux/part3/input/README.md",
+   "research/adb/computational/gamepad.md"
+  ],
+  "OBS-011": [
+   "baremetal/physical/2026-12-06-linux-L0-gamepad-and-tf1/README.md",
+   "evidence/observations/README.md",
+   "linux/part3/tf1/README.md"
+  ],
+  "OBS-012": [
+   "baremetal/physical/2026-12-06-linux-L0-gamepad-and-tf1/README.md",
+   "baremetal/physical/2026-12-07-linux-L0-bench/README.md",
+   "evidence/observations/README.md",
+   "linux/README.md",
+   "linux/part3/input/README.md",
+   "linux/part3/tf1/README.md",
+   "research/adb/computational/gamepad.md",
+   "research/adb/computational/retrospective.md"
+  ]
+ },
+ "markdown_links": 1399,
+ "broken_links": []
+}

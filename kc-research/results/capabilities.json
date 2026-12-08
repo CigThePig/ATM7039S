@@ -1,0 +1,139 @@
+{
+ "T1_exact_register_lookup": {
+  "results": {
+   "0xb0238008": {
+    "found": [
+     "SD2_STATE"
+    ],
+    "expected": "SD2_STATE",
+    "ok": true
+   },
+   "0xb0260128": {
+    "found": [
+     "DMA0_ACP_ATTRIBUTE"
+    ],
+    "expected": "DMA0_ACP_ATTRIBUTE",
+    "ok": true
+   },
+   "0xb01600a0": {
+    "found": [
+     "CMU_DEVCLKEN0"
+    ],
+    "expected": "CMU_DEVCLKEN0",
+    "ok": true
+   },
+   "0xb0238028": {
+    "found": [
+     "SD2_DAT"
+    ],
+    "expected": null,
+    "ok": true
+   },
+   "SD2_STATE": {
+    "found": [
+     "SD2_STATE"
+    ],
+    "expected": "SD2_STATE",
+    "ok": true
+   },
+   "CMU_SD2CLK": {
+    "found": [
+     "CMU_SD2CLK"
+    ],
+    "expected": "CMU_SD2CLK",
+    "ok": true
+   }
+  },
+  "passed": 6,
+  "total": 6,
+  "note": "0xb0238028 (SD_DAT) is absent from the canonical model: the lookup reports what the model holds, not more."
+ },
+ "T2_identifier_resolution": {
+  "observations_mentioned": 12,
+  "in_machine_ledger": 3,
+  "resolvable_via_kq": 12,
+  "findings_resolvable": 147,
+  "findings": 147,
+  "contradictions_resolvable": 26,
+  "contradictions": 26,
+  "safety_ids": 51,
+  "safety_resolvable": 51
+ },
+ "T3_revision_awareness": {
+  "fresh": "CURRENT (built 2026-12-08T19:42:40+00:00)",
+  "after_uncommitted_edit": "STALE: working tree changed since build (uncommitted edits)",
+  "after_new_commit": "STALE: built at 874810111841, HEAD is 5b5de26cfe61 (1 commits newer)",
+  "behind_upstream_warning": "origin/main has 1 commits you do not have. Rebase or merge before implementing.",
+  "build_seconds": 4.28,
+  "index_bytes": 26928990,
+  "ok": true
+ },
+ "T4_lint_recall": {
+  "known": 13,
+  "detected": 10,
+  "detail": {
+   "obs-ledger-gap": true,
+   "pretest-gamepad": true,
+   "pretest-tf1": true,
+   "pretest-bench": true,
+   "stale-check-results": true,
+   "stale-validation-status": true,
+   "gamepad-unmeasured-sentence": true,
+   "findings-ledger-frozen": true,
+   "contradiction-free-text-status": true,
+   "register-model-unlinked": true,
+   "C-CPU-stale-open": false,
+   "adb-research-hidden-downstream": false,
+   "offset-0x28-ambiguity": false
+  },
+  "lint_items": 19,
+  "items_not_matching_known": [
+   "possibly-superseded-statement: research/adb/computational/retrospective.md#case-a-openoyster-gamepad@L16",
+   "open-contradiction-with-hardware-finding: evidence/contradictions.json#C-PREDRAM-PATH",
+   "unclaimed-paths: specifications/research-validation-dependencies.json"
+  ],
+  "seconds": 4.11
+ },
+ "T5_large_json": [
+  {
+   "file": "evidence/firmware/uboot-allocator.json",
+   "at": "layout",
+   "full_file_tokens": 349356,
+   "outline_tokens": 171,
+   "extract_tokens": 71
+  },
+  {
+   "file": "evidence/firmware/uboot-relocation.json",
+   "at": "limits",
+   "full_file_tokens": 2141572,
+   "outline_tokens": 290,
+   "extract_tokens": 246
+  },
+  {
+   "file": "evidence/firmware/uboot-relocation.json",
+   "at": "checkpoints",
+   "full_file_tokens": 2141572,
+   "outline_tokens": 290,
+   "extract_tokens": 136
+  },
+  {
+   "file": "evidence/firmware/uboot-memory-layout.json",
+   "at": "display_static",
+   "full_file_tokens": 557866,
+   "outline_tokens": 116,
+   "extract_tokens": 305
+  }
+ ],
+ "T6_handoff": {
+  "tokens": 780,
+  "text": "# Handoff \u2014 ccr-bd9be457-1gq5wg @ 874810111841 (2026-12-08)\n\n- Base `origin/main`; 120 committed changes, 6 uncommitted. Index: MISSING: run `kq build`.\n- origin/main: ahead 3, behind 0 (last fetch 2026-12-08T19:22)\n- origin/ccr-bd9be457-1gq5wg: ahead 3, behind 0 (last fetch 2026-12-08T19:22)\n- Components touched: adb-research, bare-metal-payload, ci, documentation, linux-bringup, other-static-tools, part3-recovery, research-ledgers, test-code, validation-tooling; unclaimed: kc-research/audit/audit.json, kc-research/audit/audit.py, kc-research/audit/reorg-cost.txt, kc-research/benchmark/cases.json, kc-research/docs/, kc-research/prototypes/, kc-research/results/\n- Validation plan: `python tools/validate_research.py affected --base origin/main --dry-run`\n\n## Latest physical observations\n- OBS-010 2026-12-06 The OpenOyster controller test registered 12/17 controls. The UI worked.\n- OBS-011 2026-12-06 TF1 passed discovery, IRQ and DMA completion, then failed the CMD17 sector digest.\n- OBS-012 2026-12-07 L0-BENCH verified 17/17 controls. TF1 read the correct sector without SCR and returned corrupted data after SCR.\n\n## Knowledge-consistency items (kq lint)\n- [warn] observation-ledger-coverage: 9 of 12 indexed observations have no machine-readable record: OBS-004, OBS-005, OBS-006, OBS-007, OBS-008, OBS-009, OBS-010, OBS-011, OBS-012\n- [warn] pretest-without-outcome-pointer: status field \"physical_execution\":\"not run\" \u2014 later physical record(s) sharing an artifact id: baremetal/physical/2026-12-07-linux-L0-bench/README.md\n- [warn] pretest-without-outcome-pointer: status field \"physical_status\":\"Pending owner test on the original RG35XX\" \u2014 later physical record(s) sharing an artifact id: baremetal/physical/2026-12-06-linux-L0-gamepad-and-tf1/README.md\n- [warn] pretest-without-outcome-pointer: status field \"physical_validation\":\"Pending owner trial. The firmware replay stops  \u2014 later physical record(s) sharing an artifact id: baremetal/physical/2026-12-06-linux-L0-gamepad-and-tf1/README.md\n- [warn] stale-status-snapshot: dated 2026-11-22; latest physical observation is 2026-12-07 (OBS-012)\n- [warn] stale-status-snapshot: dated 2026-11-27; latest physical observation is 2026-12-07 (OBS-012)\n- [info] findings-ledger-freshness: last changed 2026-11-30; 11 later observations (OBS-002..OBS-012) are cited by no finding\n- [review] possibly-superseded-statement: \"Which group this handheld actually uses remains unmeasured.\" \u2014 the same document cites OBS-010, OBS-012\n- ... 11 more (`kq lint`)\n\n## Session notes (fill in)\n- Question worked on:\n- Result and evidence class (physical / executed / synthetic / fitted / predicted):\n- Open items and next step:\n"
+ },
+ "T7_scaling": {
+  "units": 6866,
+  "build_s": 0.14,
+  "query_ms": 10.2,
+  "units_x10": 68660,
+  "build_s_x10": 1.84,
+  "query_ms_x10": 25.8
+ }
+}
