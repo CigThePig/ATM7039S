@@ -230,6 +230,21 @@ class ResultFormatTests(unittest.TestCase):
             self.assertEqual(len(results), 2)
             self.assertEqual({p.read_bytes() for p in out.glob('*/results.bin')}, {complete, other_boot})
 
+    def test_diag2_decoder_writes_a_selected_suite_capture(self):
+        """The standalone diag-2 decoder hands a verified A7S1 capture to the suite writer, not the Part 3 parser."""
+        dc = load('decode_capture_suite_t', ROOT / 'baremetal' / 'diag' / 'decode_capture.py')
+        raw = self.result(1, 2, 0)
+        entry = dict(capture_id='00000001', checkpoint='final')
+        report = dict(attempts=[], verified_captures=1, _verified=[(raw, entry)])
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / 'out'
+            with mock.patch.object(dc, 'decode', return_value=((raw, entry), report)), \
+                    mock.patch('builtins.print'):
+                dc.main(['unused.png', '--out', str(out)])
+            self.assertEqual((out / 'results.bin').read_bytes(), raw)
+            written = json.loads((out / 'decode-report.json').read_text())
+            self.assertEqual((written['result'], written['payload']), ('VERIFIED', 'suite-results'))
+
 
 @unittest.skipUnless(HAVE_TOOLCHAIN and HAVE_EMU, 'needs clang/lld and capstone/pyelftools')
 class BuildTests(unittest.TestCase):

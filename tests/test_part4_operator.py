@@ -110,12 +110,12 @@ class RecoveryQualificationOperator(unittest.TestCase):
         return {p.name: p.read_bytes() for p in self.boot.iterdir() if p.is_file()}
 
     def code(self):
-        return 'APPROVE ' + sha(self.img)[:8]
+        return 'y'
 
     # ---------------------------------------------------------------------------------------- approval
-    def test_approval_requires_the_typed_code_and_records_one_exact_entry(self):
+    def test_approval_requires_owner_confirmation_and_records_one_exact_entry(self):
         with self.assertRaises(card.Stop):
-            card.approve_recovery(self.args(), ask=lambda p: 'yes')
+            card.approve_recovery(self.args(), ask=lambda p: 'n')
         with self.assertRaises(card.Stop):
             card.approve_recovery(self.args(), ask=lambda p: '')
         self.assertEqual(self.approvals(), [])

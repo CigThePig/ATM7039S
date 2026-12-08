@@ -163,13 +163,15 @@ class Part3OperatorTool(unittest.TestCase):
                    source_revision='a' * 40, experiment='test', procedure='guide.md', limitations=[],
                    boot_files=boot_files)
         reqfile.write_text(json.dumps(req))
-        expected = 'APPROVE L0 ' + boot_files['ramdisk.img']['sha256'][:8]
+        expected = 'y'
         before = self.card_files()
         with mock.patch.object(card, 'L0_REQUEST', reqfile), mock.patch.object(card, 'PART3_APPROVALS', approvals):
             with self.assertRaises(card.Stop):
                 card.approve_l0(self.args('L1'), ask=lambda _: self.fail('unexpected confirmation'))
             with self.assertRaises(card.Stop):
                 card.approve_l0(self.args(), ask=lambda _: '')
+            with self.assertRaises(card.Stop):
+                card.approve_l0(self.args(), ask=lambda _: 'n')
             for field in ('package_build', 'recovery_build', 'source_revision'):
                 reqfile.write_text(json.dumps(dict(req, **{field: 'different'})))
                 with self.assertRaises(card.Stop):

@@ -601,6 +601,11 @@ def recovery_request():
     return req
 
 
+def owner_confirms(ask, question):
+    """Ordinary yes/no owner confirmation, asked only after the exact artifact has been verified automatically."""
+    return ask(question).strip().lower() in ('y', 'yes')
+
+
 def approve_recovery(args, ask=input, today=None):
     """Owner approval of the exact corrective recovery image. Writes one entry to approvals.json, nothing else."""
     total = 4
@@ -624,9 +629,7 @@ def approve_recovery(args, ask=input, today=None):
           f'    recovery build {req["recovery_build"]}  ({req["diagnostic_format"]})\n    uImage SHA-256 {digest}\n'
           f'  for: {req["experiment"]}, following {req["procedure"]}.\n'
           '  This does not approve any Linux profile (L0, L1, L2) or any other image.')
-    code = 'APPROVE ' + digest[:8]
-    answer = ask(f'  Type  {code}  to approve, or press Enter to cancel: ').strip()
-    if answer != code:
+    if not owner_confirms(ask, '  Approve this exact recovery-only image? [y/N] '):
         raise Stop('Not approved. Nothing was changed.')
     _step(4, total, 'recording the approval in baremetal/recovery/approvals.json ...')
     doc = json.loads(PART3_APPROVALS.read_text(encoding='utf-8'))
@@ -730,10 +733,8 @@ def approve_l0(args, ask=input, today=None):
         print(f'Artifact ZIP SHA-256: {req["artifact_zip_sha256"]}')
     for limitation in req['limitations']:
         print(f'  {limitation}')
-    code = 'APPROVE L0 ' + boot_files['ramdisk.img']['sha256'][:8]
-    answer = (ask('Approve this bounded Part 7 experiment? [y/N] ').strip().lower() if part7 else
-              ask(f'Type {code} to approve, or press Enter to cancel: ').strip())
-    if answer != ('y' if part7 else code):
+    question = 'Approve this bounded Part 7 experiment? [y/N] ' if part7 else 'Approve this exact L0 artifact? [y/N] '
+    if not owner_confirms(ask, question):
         raise Stop('Not approved. Nothing was changed.')
     _step(4, 4, 'recording local L0 approval ...')
     doc = json.loads(PART3_APPROVALS.read_text(encoding='utf-8'))

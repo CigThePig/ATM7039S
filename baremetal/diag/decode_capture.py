@@ -231,7 +231,21 @@ def require_empty_output(out):
 
 
 def payload_kind(raw):
-    return {b'A7CP': 'diag2-capture', b'A7DR': 'record', b'A7DX': 'linux-export'}.get(raw[:4], 'unknown')
+    return {b'A7CP': 'diag2-capture', b'A7DR': 'record', b'A7DX': 'linux-export',
+            b'A7S1': 'suite-results'}.get(raw[:4], 'unknown')
+
+
+def write_suite(raw, out):
+    """A7S1 test-suite results, written by the suite's own decoder (baremetal/suite/decode.py)."""
+    sys.path.insert(0, str(HERE.parent))
+    try:
+        from card import suite_import
+        suite_decode, = suite_import('decode')
+    finally:
+        sys.path.pop(0)
+    parsed = suite_decode.write_outputs(raw, out)
+    return dict(results_sha256=parsed['sha256'], build_id=parsed['build_id'], profile=parsed['profile'],
+                sections=len(parsed['sections']), flags=parsed['flags'])
 
 
 def write_part3(raw, out):
@@ -332,6 +346,10 @@ def main(argv=None):
                           capture_id=parsed['capture_id'], build_id=parsed['build_id'], profile=parsed['profile'],
                           records=len(parsed['records']), blobs=len(parsed['blobs']), flags=parsed['flags'],
                           inventory_matches=parsed['inventory_matches'], checkpoint=entry['checkpoint'])
+        elif kind == 'suite-results':
+            summary = write_suite(raw, a.out)
+            report.update(result='VERIFIED', payload=kind, capture_sha256=hashlib.sha256(raw).hexdigest(),
+                          capture_id=entry['capture_id'], checkpoint=entry['checkpoint'], **summary)
         else:
             summary = write_part3(raw, a.out)
             report.update(result='VERIFIED', payload=kind, capture_sha256=hashlib.sha256(raw).hexdigest(),
@@ -344,7 +362,7 @@ def main(argv=None):
                 continue
             sub = a.out / f'{other["checkpoint"]}-{other["capture_id"]}'
             try:
-                write_part3(other_raw, sub)
+                (write_suite if payload_kind(other_raw) == 'suite-results' else write_part3)(other_raw, sub)
                 other['output'] = sub.name
             except Exception as e:  # noqa: BLE001 - reported, never fatal for the main result
                 other['output_error'] = str(e)
