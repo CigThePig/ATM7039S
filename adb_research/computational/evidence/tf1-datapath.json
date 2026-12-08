@@ -1,0 +1,1139 @@
+{
+  "dec6_photograph": {
+    "explanation": {
+      "bytes": "SCR (8) + 120 zero bytes + LBA 4097 bytes 0..383",
+      "corroboration": {
+        "final_state_memrdy": true,
+        "obs003_state_memrdy_after_uboot": false
+      },
+      "reading": "a 128-byte unit left by the 8-byte ACMD51 transfer is delivered first; the last 128 bytes of the sector stay in the controller",
+      "reproduces_digest": true,
+      "stage": "post-observation (parameter found by search; family 'leading residue from SCR' was pre-test)"
+    },
+    "predictions_for_next_trial": {
+      "CMD17 with no preceding short data transfer": "0b74b6090bb166c54c903ee43bb162059f69ac7c0e657b212803c86834a39ee6",
+      "second CMD17 immediately after the Dec 6 sequence (leftover 128 bytes first)": "25f4d70e6ca9735656a9cc788b0eec7eeadd0a1c1f3c14193e5531754ece786d",
+      "unchanged ACMD51 then CMD17 (repeat of Dec 6)": "ea1b18b9ee878c66303adbd15ed4d42ba525b4a23d56dca7f5a68621da06fbdd"
+    },
+    "scr_in_release_image": false,
+    "sweep": {
+      "hits": [
+        "id prefix 128 scr-then-zero"
+      ],
+      "tried": 48566
+    },
+    "transcription": {
+      "digest": "ea1b18b9ee878c66303adbd15ed4d42ba525b4a23d56dca7f5a68621da06fbdd",
+      "final_ctl": "e4ff004f",
+      "final_dma_start": "00000000",
+      "final_state": "00041c88",
+      "ocr": "c0ff8000",
+      "photo_sha256": {
+        "pr12_record": "f601644bae30faea3c9dd44cb1849ef8a8fa615ae6808a85c257e3ae4fbc6543",
+        "received_upload": "c3f8179332a61f1b27a2b3664b496c82b9bb096be1f1ed69ad70eb4d2bf3c8b4"
+      },
+      "rca": "0001",
+      "scr": "0285808300000000"
+    }
+  },
+  "hypotheses": [
+    {
+      "basis": "design intent",
+      "consistent_with_scr": [],
+      "digest_by_scr": {
+        "0225800000000000": "0b74b6090bb166c54c903ee43bb162059f69ac7c0e657b212803c86834a39ee6",
+        "0235800000000000": "0b74b6090bb166c54c903ee43bb162059f69ac7c0e657b212803c86834a39ee6",
+        "0235800300000000": "0b74b6090bb166c54c903ee43bb162059f69ac7c0e657b212803c86834a39ee6",
+        "0235804300000000": "0b74b6090bb166c54c903ee43bb162059f69ac7c0e657b212803c86834a39ee6",
+        "02b5800000000000": "0b74b6090bb166c54c903ee43bb162059f69ac7c0e657b212803c86834a39ee6"
+      },
+      "hypothesis": "correct-transfer",
+      "predicted": {
+        "cmd17_dma_complete": true,
+        "cmd51_dma_complete": true,
+        "digest_match": true,
+        "poison_checks": true,
+        "scr_structure": true
+      },
+      "prior_note": "refuted by digest",
+      "stage": "pre-test"
+    },
+    {
+      "basis": "PR #12 fixture control",
+      "consistent_with_scr": [
+        "0235800000000000",
+        "0235800300000000",
+        "02b5800000000000",
+        "0235804300000000",
+        "0225800000000000"
+      ],
+      "digest_by_scr": {
+        "0225800000000000": "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560",
+        "0235800000000000": "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560",
+        "0235800300000000": "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560",
+        "0235804300000000": "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560",
+        "02b5800000000000": "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560"
+      },
+      "hypothesis": "adjacent-lba-previous",
+      "predicted": {
+        "cmd17_dma_complete": true,
+        "cmd51_dma_complete": true,
+        "digest_match": false,
+        "poison_checks": true,
+        "scr_structure": true
+      },
+      "prior_note": "",
+      "stage": "pre-test"
+    },
+    {
+      "basis": "PR #12 fixture control",
+      "consistent_with_scr": [
+        "0235800000000000",
+        "0235800300000000",
+        "02b5800000000000",
+        "0235804300000000",
+        "0225800000000000"
+      ],
+      "digest_by_scr": {
+        "0225800000000000": "2df0137ae173e9e3c21920b50979fcded14e75ecc2af9dbb8e83a41f7c661f37",
+        "0235800000000000": "2df0137ae173e9e3c21920b50979fcded14e75ecc2af9dbb8e83a41f7c661f37",
+        "0235800300000000": "2df0137ae173e9e3c21920b50979fcded14e75ecc2af9dbb8e83a41f7c661f37",
+        "0235804300000000": "2df0137ae173e9e3c21920b50979fcded14e75ecc2af9dbb8e83a41f7c661f37",
+        "02b5800000000000": "2df0137ae173e9e3c21920b50979fcded14e75ecc2af9dbb8e83a41f7c661f37"
+      },
+      "hypothesis": "adjacent-lba-next",
+      "predicted": {
+        "cmd17_dma_complete": true,
+        "cmd51_dma_complete": true,
+        "digest_match": false,
+        "poison_checks": true,
+        "scr_structure": true
+      },
+      "prior_note": "",
+      "stage": "pre-test"
+    },
+    {
+      "basis": "SDSC addressing",
+      "consistent_with_scr": [
+        "0235800000000000",
+        "0235800300000000",
+        "02b5800000000000",
+        "0235804300000000",
+        "0225800000000000"
+      ],
+      "digest_by_scr": {
+        "0225800000000000": "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560",
+        "0235800000000000": "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560",
+        "0235800300000000": "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560",
+        "0235804300000000": "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560",
+        "02b5800000000000": "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560"
+      },
+      "hypothesis": "byte-addressed-4097",
+      "predicted": {
+        "cmd17_dma_complete": true,
+        "cmd51_dma_complete": true,
+        "digest_match": false,
+        "poison_checks": true,
+        "scr_structure": true
+      },
+      "prior_note": "refuted by CCS=1 check before CMD17",
+      "stage": "pre-test"
+    },
+    {
+      "basis": "PR #12 fixture control; FIFO lane order",
+      "consistent_with_scr": [],
+      "digest_by_scr": {
+        "0225800000000000": "f96da7b40e24cb85e037ad0a83839b02c6fa14d321f8701697189a1902858fa9",
+        "0235800000000000": "f96da7b40e24cb85e037ad0a83839b02c6fa14d321f8701697189a1902858fa9",
+        "0235800300000000": "f96da7b40e24cb85e037ad0a83839b02c6fa14d321f8701697189a1902858fa9",
+        "0235804300000000": "f96da7b40e24cb85e037ad0a83839b02c6fa14d321f8701697189a1902858fa9",
+        "02b5800000000000": "f96da7b40e24cb85e037ad0a83839b02c6fa14d321f8701697189a1902858fa9"
+      },
+      "hypothesis": "bswap-each-word",
+      "predicted": {
+        "cmd17_dma_complete": null,
+        "cmd51_dma_complete": true,
+        "digest_match": null,
+        "poison_checks": null,
+        "scr_structure": false
+      },
+      "prior_note": "refuted: SCR structure fails for plausible SCRs",
+      "stage": "pre-test"
+    },
+    {
+      "basis": "16-bit lane order",
+      "consistent_with_scr": [],
+      "digest_by_scr": {
+        "0225800000000000": "bb26f92a5dbd81b0122c5bc34fc78671b32ee52a75f578a1153474638c00c887",
+        "0235800000000000": "bb26f92a5dbd81b0122c5bc34fc78671b32ee52a75f578a1153474638c00c887",
+        "0235800300000000": "bb26f92a5dbd81b0122c5bc34fc78671b32ee52a75f578a1153474638c00c887",
+        "0235804300000000": "bb26f92a5dbd81b0122c5bc34fc78671b32ee52a75f578a1153474638c00c887",
+        "02b5800000000000": "bb26f92a5dbd81b0122c5bc34fc78671b32ee52a75f578a1153474638c00c887"
+      },
+      "hypothesis": "swap-halfwords",
+      "predicted": {
+        "cmd17_dma_complete": null,
+        "cmd51_dma_complete": true,
+        "digest_match": null,
+        "poison_checks": null,
+        "scr_structure": false
+      },
+      "prior_note": "",
+      "stage": "pre-test"
+    },
+    {
+      "basis": "stride/addressing mode misread (DAM=2)",
+      "consistent_with_scr": [
+        "0235800000000000",
+        "0235800300000000",
+        "02b5800000000000",
+        "0235804300000000",
+        "0225800000000000"
+      ],
+      "digest_by_scr": {
+        "0225800000000000": "f59e577cd5dd6de972875f7d23c3876b40543d1e02b4a90bc094745f08cc3e92",
+        "0235800000000000": "f59e577cd5dd6de972875f7d23c3876b40543d1e02b4a90bc094745f08cc3e92",
+        "0235800300000000": "f59e577cd5dd6de972875f7d23c3876b40543d1e02b4a90bc094745f08cc3e92",
+        "0235804300000000": "f59e577cd5dd6de972875f7d23c3876b40543d1e02b4a90bc094745f08cc3e92",
+        "02b5800000000000": "f59e577cd5dd6de972875f7d23c3876b40543d1e02b4a90bc094745f08cc3e92"
+      },
+      "hypothesis": "dst-constant-address",
+      "predicted": {
+        "cmd17_dma_complete": true,
+        "cmd51_dma_complete": true,
+        "digest_match": false,
+        "poison_checks": true,
+        "scr_structure": true
+      },
+      "prior_note": "refuted by reasoning: U-Boot uses the same MODE/stride for 1- and 256-block reads",
+      "stage": "pre-test"
+    },
+    {
+      "basis": "1-byte frames from a 32-bit FIFO",
+      "consistent_with_scr": [],
+      "digest_by_scr": {
+        "0225800000000000": "9da7336f7e9cc03480da219a4c9f9dcf6684194976bd4650376b75eda32f1ee3",
+        "0235800000000000": "9da7336f7e9cc03480da219a4c9f9dcf6684194976bd4650376b75eda32f1ee3",
+        "0235800300000000": "9da7336f7e9cc03480da219a4c9f9dcf6684194976bd4650376b75eda32f1ee3",
+        "0235804300000000": "9da7336f7e9cc03480da219a4c9f9dcf6684194976bd4650376b75eda32f1ee3",
+        "02b5800000000000": "9da7336f7e9cc03480da219a4c9f9dcf6684194976bd4650376b75eda32f1ee3"
+      },
+      "hypothesis": "byte-frames-pop-words",
+      "predicted": {
+        "cmd17_dma_complete": null,
+        "cmd51_dma_complete": false,
+        "digest_match": null,
+        "poison_checks": null,
+        "scr_structure": null
+      },
+      "prior_note": "refuted: DMA would starve; both completions were observed",
+      "stage": "pre-test"
+    },
+    {
+      "basis": "FIFO advancement",
+      "consistent_with_scr": [
+        "0235800000000000",
+        "0235800300000000",
+        "02b5800000000000",
+        "0235804300000000",
+        "0225800000000000"
+      ],
+      "digest_by_scr": {
+        "0225800000000000": "9cc95079daff428b78ded4739199ab129b3501628563b900fd7c7f02a2b5f687",
+        "0235800000000000": "9cc95079daff428b78ded4739199ab129b3501628563b900fd7c7f02a2b5f687",
+        "0235800300000000": "9cc95079daff428b78ded4739199ab129b3501628563b900fd7c7f02a2b5f687",
+        "0235804300000000": "9cc95079daff428b78ded4739199ab129b3501628563b900fd7c7f02a2b5f687",
+        "02b5800000000000": "9cc95079daff428b78ded4739199ab129b3501628563b900fd7c7f02a2b5f687"
+      },
+      "hypothesis": "fifo-word-not-advancing",
+      "predicted": {
+        "cmd17_dma_complete": true,
+        "cmd51_dma_complete": true,
+        "digest_match": false,
+        "poison_checks": true,
+        "scr_structure": true
+      },
+      "prior_note": "",
+      "stage": "pre-test"
+    },
+    {
+      "basis": "early completion",
+      "consistent_with_scr": [
+        "0235800000000000",
+        "0235800300000000",
+        "02b5800000000000",
+        "0235804300000000",
+        "0225800000000000"
+      ],
+      "digest_by_scr": {
+        "0225800000000000": "6b80226bedf60ee7e2d0844bb7e6c46a34665a07b55ac7856c28000754df894f",
+        "0235800000000000": "6b80226bedf60ee7e2d0844bb7e6c46a34665a07b55ac7856c28000754df894f",
+        "0235800300000000": "6b80226bedf60ee7e2d0844bb7e6c46a34665a07b55ac7856c28000754df894f",
+        "0235804300000000": "6b80226bedf60ee7e2d0844bb7e6c46a34665a07b55ac7856c28000754df894f",
+        "02b5800000000000": "6b80226bedf60ee7e2d0844bb7e6c46a34665a07b55ac7856c28000754df894f"
+      },
+      "hypothesis": "partial-transfer-8",
+      "predicted": {
+        "cmd17_dma_complete": true,
+        "cmd51_dma_complete": true,
+        "digest_match": false,
+        "poison_checks": true,
+        "scr_structure": true
+      },
+      "prior_note": "",
+      "stage": "pre-test"
+    },
+    {
+      "basis": "early completion / bank size",
+      "consistent_with_scr": [
+        "0235800000000000",
+        "0235800300000000",
+        "02b5800000000000",
+        "0235804300000000",
+        "0225800000000000"
+      ],
+      "digest_by_scr": {
+        "0225800000000000": "66e31a0f1fa1cc35de6059b4bb2edd380e64c3c473a2930f2bd8081e9685772a",
+        "0235800000000000": "66e31a0f1fa1cc35de6059b4bb2edd380e64c3c473a2930f2bd8081e9685772a",
+        "0235800300000000": "66e31a0f1fa1cc35de6059b4bb2edd380e64c3c473a2930f2bd8081e9685772a",
+        "0235804300000000": "66e31a0f1fa1cc35de6059b4bb2edd380e64c3c473a2930f2bd8081e9685772a",
+        "02b5800000000000": "66e31a0f1fa1cc35de6059b4bb2edd380e64c3c473a2930f2bd8081e9685772a"
+      },
+      "hypothesis": "partial-transfer-256",
+      "predicted": {
+        "cmd17_dma_complete": true,
+        "cmd51_dma_complete": true,
+        "digest_match": false,
+        "poison_checks": true,
+        "scr_structure": true
+      },
+      "prior_note": "",
+      "stage": "pre-test"
+    },
+    {
+      "basis": "FIFO residue across transfers without reset",
+      "consistent_with_scr": [
+        "0235800000000000",
+        "0235800300000000",
+        "02b5800000000000",
+        "0235804300000000",
+        "0225800000000000"
+      ],
+      "digest_by_scr": {
+        "0225800000000000": "0e280e460722d524975a82f1b0fd1d1dedc18ac87df3f63f00d7acf43c635dd3",
+        "0235800000000000": "4f9ec9fe61c4cff944317eb0febb4abd9e94a0547d666da984439137a19360a2",
+        "0235800300000000": "3cb3d628b406b88b236cef54c0320de542edc4008c0ac50948eef8b4a2a87176",
+        "0235804300000000": "af24d37634cc301085fcffa4389d724963a14f54762447c244ede1d368356b87",
+        "02b5800000000000": "e443a40ef2266478081a03b89f1620a421aa2c404578d207252670cd181b9e75"
+      },
+      "hypothesis": "leading-residue-8-from-scr",
+      "predicted": {
+        "cmd17_dma_complete": true,
+        "cmd51_dma_complete": true,
+        "digest_match": false,
+        "poison_checks": true,
+        "scr_structure": true
+      },
+      "prior_note": "",
+      "stage": "pre-test"
+    },
+    {
+      "basis": "one stale FIFO word",
+      "consistent_with_scr": [
+        "0235800000000000",
+        "0235800300000000",
+        "02b5800000000000",
+        "0235804300000000",
+        "0225800000000000"
+      ],
+      "digest_by_scr": {
+        "0225800000000000": "adbb5eb4239bf73e12971f8afdb9c5bfbb7b2316fc86401f5e0a23b5924d8e4d",
+        "0235800000000000": "adbb5eb4239bf73e12971f8afdb9c5bfbb7b2316fc86401f5e0a23b5924d8e4d",
+        "0235800300000000": "adbb5eb4239bf73e12971f8afdb9c5bfbb7b2316fc86401f5e0a23b5924d8e4d",
+        "0235804300000000": "adbb5eb4239bf73e12971f8afdb9c5bfbb7b2316fc86401f5e0a23b5924d8e4d",
+        "02b5800000000000": "adbb5eb4239bf73e12971f8afdb9c5bfbb7b2316fc86401f5e0a23b5924d8e4d"
+      },
+      "hypothesis": "leading-residue-4-zero",
+      "predicted": {
+        "cmd17_dma_complete": true,
+        "cmd51_dma_complete": true,
+        "digest_match": false,
+        "poison_checks": true,
+        "scr_structure": true
+      },
+      "prior_note": "",
+      "stage": "pre-test"
+    },
+    {
+      "basis": "FIFO priming",
+      "consistent_with_scr": [
+        "0235800000000000",
+        "0235800300000000",
+        "02b5800000000000",
+        "0235804300000000",
+        "0225800000000000"
+      ],
+      "digest_by_scr": {
+        "0225800000000000": "fbc6a8d3f90140a1c2e81a88422d2b4f27667160e5d3213d33177f3e18dce0b2",
+        "0235800000000000": "fbc6a8d3f90140a1c2e81a88422d2b4f27667160e5d3213d33177f3e18dce0b2",
+        "0235800300000000": "fbc6a8d3f90140a1c2e81a88422d2b4f27667160e5d3213d33177f3e18dce0b2",
+        "0235804300000000": "fbc6a8d3f90140a1c2e81a88422d2b4f27667160e5d3213d33177f3e18dce0b2",
+        "02b5800000000000": "fbc6a8d3f90140a1c2e81a88422d2b4f27667160e5d3213d33177f3e18dce0b2"
+      },
+      "hypothesis": "first-word-lost",
+      "predicted": {
+        "cmd17_dma_complete": true,
+        "cmd51_dma_complete": true,
+        "digest_match": false,
+        "poison_checks": true,
+        "scr_structure": true
+      },
+      "prior_note": "",
+      "stage": "pre-test"
+    },
+    {
+      "basis": "FIFO priming",
+      "consistent_with_scr": [
+        "0235800000000000",
+        "0235800300000000",
+        "02b5800000000000",
+        "0235804300000000",
+        "0225800000000000"
+      ],
+      "digest_by_scr": {
+        "0225800000000000": "93b2725f3adf9699cf4405ccb38d85c91130f357dc9bb6dce110c3b60848f4a6",
+        "0235800000000000": "93b2725f3adf9699cf4405ccb38d85c91130f357dc9bb6dce110c3b60848f4a6",
+        "0235800300000000": "93b2725f3adf9699cf4405ccb38d85c91130f357dc9bb6dce110c3b60848f4a6",
+        "0235804300000000": "93b2725f3adf9699cf4405ccb38d85c91130f357dc9bb6dce110c3b60848f4a6",
+        "02b5800000000000": "93b2725f3adf9699cf4405ccb38d85c91130f357dc9bb6dce110c3b60848f4a6"
+      },
+      "hypothesis": "first-8-lost",
+      "predicted": {
+        "cmd17_dma_complete": true,
+        "cmd51_dma_complete": true,
+        "digest_match": false,
+        "poison_checks": true,
+        "scr_structure": true
+      },
+      "prior_note": "",
+      "stage": "pre-test"
+    },
+    {
+      "basis": "DMA write not visible to CPU (ACP/coherency)",
+      "consistent_with_scr": [
+        "0235800000000000",
+        "0235800300000000",
+        "02b5800000000000",
+        "0235804300000000",
+        "0225800000000000"
+      ],
+      "digest_by_scr": {
+        "0225800000000000": "d015c3b1ac88f0293f3d7d4ac7802dee15a68ca8d44d655496b6729e6efd1340",
+        "0235800000000000": "d015c3b1ac88f0293f3d7d4ac7802dee15a68ca8d44d655496b6729e6efd1340",
+        "0235800300000000": "d015c3b1ac88f0293f3d7d4ac7802dee15a68ca8d44d655496b6729e6efd1340",
+        "0235804300000000": "d015c3b1ac88f0293f3d7d4ac7802dee15a68ca8d44d655496b6729e6efd1340",
+        "02b5800000000000": "d015c3b1ac88f0293f3d7d4ac7802dee15a68ca8d44d655496b6729e6efd1340"
+      },
+      "hypothesis": "stale-lines-every-other-32",
+      "predicted": {
+        "cmd17_dma_complete": true,
+        "cmd51_dma_complete": true,
+        "digest_match": false,
+        "poison_checks": true,
+        "scr_structure": true
+      },
+      "prior_note": "weak: OBS-003 PL310 ctrl=0, SCU ctrl=0; buffer is non-cacheable",
+      "stage": "pre-test"
+    },
+    {
+      "basis": "controller/card bus width mismatch",
+      "consistent_with_scr": [],
+      "digest_by_scr": {
+        "0225800000000000": "10e6a34729347d8496bb5ce961814be03ff4bebb0a59695eddc81a41f79ed316",
+        "0235800000000000": "10e6a34729347d8496bb5ce961814be03ff4bebb0a59695eddc81a41f79ed316",
+        "0235800300000000": "10e6a34729347d8496bb5ce961814be03ff4bebb0a59695eddc81a41f79ed316",
+        "0235804300000000": "10e6a34729347d8496bb5ce961814be03ff4bebb0a59695eddc81a41f79ed316",
+        "02b5800000000000": "10e6a34729347d8496bb5ce961814be03ff4bebb0a59695eddc81a41f79ed316"
+      },
+      "hypothesis": "bit-width-garble",
+      "predicted": {
+        "cmd17_dma_complete": null,
+        "cmd51_dma_complete": true,
+        "digest_match": null,
+        "poison_checks": null,
+        "scr_structure": false
+      },
+      "prior_note": "refuted if RC16ER is valid: no CRC error was reported",
+      "stage": "pre-test"
+    }
+  ],
+  "kind": "source-derived candidate trace / original-firmware replay writes / synthetic byte transforms; dec6_photograph holds physical values transcribed from the owner's photograph",
+  "oracle_adversarial": {
+    "all zero payloads": {
+      "observation": {
+        "cmd17_dma_complete": null,
+        "cmd51_dma_complete": true,
+        "digest_match": null,
+        "poison_checks": null,
+        "scr_structure": false
+      },
+      "passes_all_pre_digest_checks": false
+    },
+    "only byte 0 written (SCR 0x00, sector 0x00)": {
+      "observation": {
+        "cmd17_dma_complete": true,
+        "cmd51_dma_complete": true,
+        "digest_match": false,
+        "poison_checks": true,
+        "scr_structure": true
+      },
+      "passes_all_pre_digest_checks": true
+    },
+    "only byte 0 written (SCR 0x02, sector 0xff)": {
+      "observation": {
+        "cmd17_dma_complete": true,
+        "cmd51_dma_complete": true,
+        "digest_match": false,
+        "poison_checks": true,
+        "scr_structure": true
+      },
+      "passes_all_pre_digest_checks": true
+    }
+  },
+  "register_differential": {
+    "obs003_channel0": {
+      "frame_cnt": "0x200",
+      "frame_len": "0x1",
+      "int_ctl": "0x0",
+      "mode": "0x80804",
+      "not_captured": [
+        "0x1c",
+        "0x20",
+        "0x28"
+      ]
+    },
+    "original_scope": "selected SD2/DMA setup values snapshotted at the original firmware's first data, CMD17 and CMD18 transfer starts (evidence/sd2-fifo-replay.json). SD_STATE, DMA INT_CTL, both strides and DMA offset 0x28 are outside that snapshot, and intermediate values are not kept, so absence here is not evidence that the original firmware never writes a register; that needs a complete write capture",
+    "registers": [
+      {
+        "candidate": "0x20",
+        "finding": "written by candidate; absent from the original firmware's recorded setup at its first data, CMD17 and CMD18 transfer starts",
+        "fixture_asserts": false,
+        "note": "STATE W1C TEI (tf1_command)",
+        "original_cmd17": null,
+        "original_writes": [],
+        "register": "0xb0238008"
+      },
+      {
+        "candidate": "0x1001",
+        "fixture_asserts": true,
+        "note": "ARG",
+        "original_cmd17": "0x0",
+        "original_writes": [
+          "0x0",
+          "0x28"
+        ],
+        "register": "0xb0238010"
+      },
+      {
+        "candidate": "0x11",
+        "fixture_asserts": false,
+        "note": "CMD",
+        "original_cmd17": "0x11",
+        "original_writes": [
+          "0x11",
+          "0x12",
+          "0x33"
+        ],
+        "register": "0xb023800c"
+      },
+      {
+        "candidate": "0x4c0",
+        "fixture_asserts": true,
+        "note": "EN: pull-up, enable, BSEL, 1-bit",
+        "original_cmd17": "0x4c1",
+        "original_writes": [
+          "0x4c0",
+          "0x4c1"
+        ],
+        "register": "0xb0238000"
+      },
+      {
+        "candidate": "0x1",
+        "fixture_asserts": true,
+        "note": "BLK_NUM",
+        "original_cmd17": "0x1",
+        "original_writes": [
+          "0x1",
+          "0x100"
+        ],
+        "register": "0xb0238030"
+      },
+      {
+        "candidate": "0x200",
+        "fixture_asserts": true,
+        "note": "BLK_SIZE",
+        "original_cmd17": "0x200",
+        "original_writes": [
+          "0x200",
+          "0x8"
+        ],
+        "register": "0xb023802c"
+      },
+      {
+        "candidate": "0x200",
+        "fixture_asserts": true,
+        "note": "BUF_SIZE",
+        "original_cmd17": "0x200",
+        "original_writes": [
+          "0x200",
+          "0x8"
+        ],
+        "register": "0xb0238034"
+      },
+      {
+        "candidate": "0x0",
+        "finding": "written by candidate; absent from the original firmware's recorded setup at its first data, CMD17 and CMD18 transfer starts",
+        "fixture_asserts": false,
+        "note": "INT_CTL",
+        "original_cmd17": null,
+        "original_writes": [],
+        "register": "0xb0260140"
+      },
+      {
+        "candidate": "0x0",
+        "finding": "written by candidate; absent from the original firmware's recorded setup at its first data, CMD17 and CMD18 transfer starts",
+        "fixture_asserts": false,
+        "identity_conflict": {
+          "upstream owl-dma.c adc218676eef (S500 uses S900 layout)": "PAUSE",
+          "vendor s500_kernel 7822529 drivers/dma/owl_hdmac_regs.h": "ACP_ATTR",
+          "vendor u-boot_s500 0a557e3 arch-owl/owl_dma.h": "ACP_ATTRIBUTE"
+        },
+        "note": "written as PAUSE",
+        "original_cmd17": null,
+        "original_writes": [],
+        "register": "0xb0260128"
+      },
+      {
+        "candidate": "0x0",
+        "finding": "written by candidate; absent from the original firmware's recorded setup at its first data, CMD17 and CMD18 transfer starts",
+        "fixture_asserts": true,
+        "note": "SRC_STRIDE",
+        "original_cmd17": null,
+        "original_writes": [],
+        "register": "0xb026011c"
+      },
+      {
+        "candidate": "0x0",
+        "finding": "written by candidate; absent from the original firmware's recorded setup at its first data, CMD17 and CMD18 transfer starts",
+        "fixture_asserts": true,
+        "note": "DST_STRIDE",
+        "original_cmd17": null,
+        "original_writes": [],
+        "register": "0xb0260120"
+      },
+      {
+        "candidate": "0x80804",
+        "fixture_asserts": true,
+        "note": "MODE",
+        "original_cmd17": "0x80804",
+        "original_writes": [
+          "0x80804"
+        ],
+        "register": "0xb0260100"
+      },
+      {
+        "candidate": "0xb0238028",
+        "fixture_asserts": true,
+        "note": "SRC = SD2_DAT",
+        "original_cmd17": "0xb0238028",
+        "original_writes": [
+          "0xb0238028"
+        ],
+        "register": "0xb0260104"
+      },
+      {
+        "candidate": null,
+        "fixture_asserts": true,
+        "note": "DST = coherent buffer",
+        "original_cmd17": "0xdebe280",
+        "original_writes": [
+          "0xde7ea80",
+          "0xdebe280",
+          "0xdebe5c0"
+        ],
+        "register": "0xb0260108"
+      },
+      {
+        "candidate": "0x1",
+        "fixture_asserts": true,
+        "note": "FRAME_LEN",
+        "original_cmd17": "0x1",
+        "original_writes": [
+          "0x1",
+          "0x100"
+        ],
+        "register": "0xb026010c"
+      },
+      {
+        "candidate": "0x200",
+        "fixture_asserts": true,
+        "note": "FRAME_CNT",
+        "original_cmd17": "0x200",
+        "original_writes": [
+          "0x200",
+          "0x8"
+        ],
+        "register": "0xb0260110"
+      },
+      {
+        "candidate": "0x1",
+        "fixture_asserts": true,
+        "note": "START",
+        "original_cmd17": "0x1",
+        "original_writes": [
+          "0x1"
+        ],
+        "register": "0xb0260124"
+      },
+      {
+        "candidate": "0x40",
+        "finding": "written by candidate; absent from the original firmware's recorded setup at its first data, CMD17 and CMD18 transfer starts",
+        "fixture_asserts": false,
+        "note": "STATE TEIE (interrupt completion)",
+        "original_cmd17": null,
+        "original_writes": [],
+        "register": "0xb0238008"
+      },
+      {
+        "candidate": "0xe4ff00c4",
+        "fixture_asserts": "fields 0x8f",
+        "note": "CTL: TOUTEN, TOUTCNT 0x64, delays 0xff, TS, LBE, TM4",
+        "original_cmd17": "0xe48800c4",
+        "original_writes": [
+          "0xe48800c4",
+          "0xe4ff00c4"
+        ],
+        "register": "0xb0238004"
+      }
+    ],
+    "transfer_configurations": {
+      "candidate": [
+        {
+          "bytes": 8,
+          "opcode": 51,
+          "width": "1-bit"
+        },
+        {
+          "bytes": 512,
+          "opcode": 17,
+          "width": "1-bit"
+        }
+      ],
+      "candidate_only": [
+        {
+          "bytes": 512,
+          "opcode": 17,
+          "width": "1-bit"
+        }
+      ],
+      "original": [
+        {
+          "bytes": 8,
+          "opcode": 51,
+          "width": "1-bit"
+        },
+        {
+          "bytes": 512,
+          "opcode": 17,
+          "width": "4-bit"
+        },
+        {
+          "bytes": 131072,
+          "opcode": 18,
+          "width": "4-bit"
+        }
+      ]
+    }
+  },
+  "scr_values": [
+    "0235800000000000",
+    "0235800300000000",
+    "02b5800000000000",
+    "0235804300000000",
+    "0225800000000000"
+  ],
+  "summary": {
+    "after_observation": {
+      "consistent": [
+        {
+          "hypothesis": "adjacent-lba-previous",
+          "stage": "pre-test"
+        },
+        {
+          "hypothesis": "adjacent-lba-next",
+          "stage": "pre-test"
+        },
+        {
+          "hypothesis": "byte-addressed-4097",
+          "stage": "pre-test"
+        },
+        {
+          "hypothesis": "dst-constant-address",
+          "stage": "pre-test"
+        },
+        {
+          "hypothesis": "fifo-word-not-advancing",
+          "stage": "pre-test"
+        },
+        {
+          "hypothesis": "partial-transfer-8",
+          "stage": "pre-test"
+        },
+        {
+          "hypothesis": "partial-transfer-256",
+          "stage": "pre-test"
+        },
+        {
+          "hypothesis": "leading-residue-8-from-scr",
+          "stage": "pre-test"
+        },
+        {
+          "hypothesis": "leading-residue-4-zero",
+          "stage": "pre-test"
+        },
+        {
+          "hypothesis": "first-word-lost",
+          "stage": "pre-test"
+        },
+        {
+          "hypothesis": "first-8-lost",
+          "stage": "pre-test"
+        },
+        {
+          "hypothesis": "stale-lines-every-other-32",
+          "stage": "pre-test"
+        }
+      ],
+      "refuted": [
+        {
+          "hypothesis": "correct-transfer",
+          "stage": "pre-test"
+        },
+        {
+          "hypothesis": "bswap-each-word",
+          "stage": "pre-test"
+        },
+        {
+          "hypothesis": "swap-halfwords",
+          "stage": "pre-test"
+        },
+        {
+          "hypothesis": "byte-frames-pop-words",
+          "stage": "pre-test"
+        },
+        {
+          "hypothesis": "bit-width-garble",
+          "stage": "pre-test"
+        }
+      ]
+    },
+    "case": "tf1-cmd17-payload",
+    "discriminators": [
+      {
+        "classes": 10,
+        "cost": "existing-evidence",
+        "expected_remaining": 1.0,
+        "observation": "transcribe photographed TF1 SHA256 and SCR lines",
+        "partition": [
+          [
+            "adjacent-lba-next"
+          ],
+          [
+            "adjacent-lba-previous"
+          ],
+          [
+            "fifo-word-not-advancing"
+          ],
+          [
+            "first-8-lost"
+          ],
+          [
+            "first-word-lost"
+          ],
+          [
+            "leading-residue-4-zero"
+          ],
+          [
+            "leading-residue-8-from-scr"
+          ],
+          [
+            "partial-transfer-256"
+          ],
+          [
+            "partial-transfer-8"
+          ],
+          [
+            "stale-lines-every-other-32"
+          ]
+        ]
+      },
+      {
+        "classes": 1,
+        "cost": "new-physical-trial",
+        "expected_remaining": 10.0,
+        "observation": "rerun the same package",
+        "partition": [
+          [
+            "adjacent-lba-previous",
+            "adjacent-lba-next",
+            "fifo-word-not-advancing",
+            "partial-transfer-8",
+            "partial-transfer-256",
+            "leading-residue-8-from-scr",
+            "leading-residue-4-zero",
+            "first-word-lost",
+            "first-8-lost",
+            "stale-lines-every-other-32"
+          ]
+        ]
+      }
+    ],
+    "fitted_explanations": [],
+    "hypotheses": {
+      "post-observation": [],
+      "pre-test": [
+        "adjacent-lba-next",
+        "adjacent-lba-previous",
+        "bit-width-garble",
+        "bswap-each-word",
+        "byte-addressed-4097",
+        "byte-frames-pop-words",
+        "correct-transfer",
+        "dst-constant-address",
+        "fifo-word-not-advancing",
+        "first-8-lost",
+        "first-word-lost",
+        "leading-residue-4-zero",
+        "leading-residue-8-from-scr",
+        "partial-transfer-256",
+        "partial-transfer-8",
+        "stale-lines-every-other-32",
+        "swap-halfwords"
+      ]
+    },
+    "observation": {
+      "cmd17_dma_complete": true,
+      "cmd51_dma_complete": true,
+      "digest_match": false,
+      "poison_checks": true,
+      "scr_structure": true
+    },
+    "open": [
+      "adjacent-lba-previous",
+      "adjacent-lba-next",
+      "fifo-word-not-advancing",
+      "partial-transfer-8",
+      "partial-transfer-256",
+      "leading-residue-8-from-scr",
+      "leading-residue-4-zero",
+      "first-word-lost",
+      "first-8-lost",
+      "stale-lines-every-other-32"
+    ],
+    "pre_test_risks": [
+      {
+        "candidate": false,
+        "differential": false,
+        "fixture_detects": false,
+        "hypothesis": "adjacent-lba-previous",
+        "original": null
+      },
+      {
+        "candidate": false,
+        "differential": false,
+        "fixture_detects": false,
+        "hypothesis": "adjacent-lba-next",
+        "original": null
+      },
+      {
+        "candidate": false,
+        "differential": false,
+        "fixture_detects": false,
+        "hypothesis": "byte-addressed-4097",
+        "original": null
+      },
+      {
+        "candidate": false,
+        "differential": false,
+        "fixture_detects": false,
+        "hypothesis": "bswap-each-word",
+        "original": null
+      },
+      {
+        "candidate": false,
+        "differential": false,
+        "fixture_detects": false,
+        "hypothesis": "swap-halfwords",
+        "original": null
+      },
+      {
+        "candidate": false,
+        "differential": false,
+        "fixture_detects": false,
+        "hypothesis": "dst-constant-address",
+        "original": null
+      },
+      {
+        "candidate": false,
+        "differential": false,
+        "fixture_detects": false,
+        "hypothesis": "byte-frames-pop-words",
+        "original": null
+      },
+      {
+        "candidate": false,
+        "differential": false,
+        "fixture_detects": false,
+        "hypothesis": "fifo-word-not-advancing",
+        "original": null
+      },
+      {
+        "candidate": false,
+        "differential": false,
+        "fixture_detects": false,
+        "hypothesis": "partial-transfer-8",
+        "original": null
+      },
+      {
+        "candidate": false,
+        "differential": false,
+        "fixture_detects": false,
+        "hypothesis": "partial-transfer-256",
+        "original": null
+      },
+      {
+        "candidate": false,
+        "differential": false,
+        "fixture_detects": false,
+        "hypothesis": "leading-residue-8-from-scr",
+        "original": null
+      },
+      {
+        "candidate": false,
+        "differential": false,
+        "fixture_detects": false,
+        "hypothesis": "leading-residue-4-zero",
+        "original": null
+      },
+      {
+        "candidate": false,
+        "differential": false,
+        "fixture_detects": false,
+        "hypothesis": "first-word-lost",
+        "original": null
+      },
+      {
+        "candidate": false,
+        "differential": false,
+        "fixture_detects": false,
+        "hypothesis": "first-8-lost",
+        "original": null
+      },
+      {
+        "candidate": false,
+        "differential": false,
+        "fixture_detects": false,
+        "hypothesis": "stale-lines-every-other-32",
+        "original": null
+      },
+      {
+        "candidate": false,
+        "differential": false,
+        "fixture_detects": false,
+        "hypothesis": "bit-width-garble",
+        "original": null
+      }
+    ],
+    "predicted_before_test": [
+      "adjacent-lba-next",
+      "adjacent-lba-previous",
+      "byte-addressed-4097",
+      "dst-constant-address",
+      "fifo-word-not-advancing",
+      "first-8-lost",
+      "first-word-lost",
+      "leading-residue-4-zero",
+      "leading-residue-8-from-scr",
+      "partial-transfer-256",
+      "partial-transfer-8",
+      "stale-lines-every-other-32"
+    ],
+    "refuted_by_independent_reasoning": {
+      "byte-addressed-4097": "refuted by CCS=1 check before CMD17",
+      "dst-constant-address": "refuted by reasoning: U-Boot uses the same MODE/stride for 1- and 256-block reads"
+    }
+  },
+  "tested_build": "6f5f2ff1fed627e7650e48d8fdfae382af0678e2",
+  "uboot_transfer_sequence": {
+    "commands_between_scr_and_first_block_read": [
+      "CMD6 tm4 data 1x64 arg=0xfffff1 ctl=0xe4ff00c4",
+      "CMD6 tm4 data 1x64 arg=0x80fffff1 ctl=0xe4ff00c4",
+      "CMD55 tm1",
+      "CMD6 tm1",
+      "CMD16 tm1"
+    ],
+    "kind": "executed original U-Boot writes; SD2 card and DMA completions modeled",
+    "sequence": [
+      "DEVRST0=0x5",
+      "DEVRST0=0x585",
+      "DEVRST0=0x585",
+      "DEVRST0=0x595",
+      "DEVRST0=0x595",
+      "DEVRST0=0x795",
+      "SD_EN=0x480",
+      "CMDNone tm8",
+      "SD_EN=0x480",
+      "SD_EN=0x480",
+      "CMD0 tm0",
+      "CMD8 tm1",
+      "CMD55 tm1",
+      "CMD41 tm1",
+      "CMD2 tm2",
+      "CMD3 tm1",
+      "CMD9 tm2",
+      "CMD13 tm1",
+      "CMD7 tm1",
+      "CMD55 tm1",
+      "SD_EN=0x4c0",
+      "CMD51 tm4 data 1x8 arg=0x0 ctl=0xe4ff00c4",
+      "SD_EN=0x4c0",
+      "CMD6 tm4 data 1x64 arg=0xfffff1 ctl=0xe4ff00c4",
+      "SD_EN=0x4c0",
+      "CMD6 tm4 data 1x64 arg=0x80fffff1 ctl=0xe4ff00c4",
+      "CMD55 tm1",
+      "CMD6 tm1",
+      "SD_EN=0x4c1",
+      "SD_EN=0x4c1",
+      "CMD16 tm1",
+      "SD_EN=0x4c1",
+      "CMD17 tm4 data 1x512 arg=0x0 ctl=0xe48800c4",
+      "CMD16 tm1",
+      "SD_EN=0x4c1",
+      "CMD17 tm4 data 1x512 arg=0x0 ctl=0xe48800c4",
+      "CMD16 tm1",
+      "SD_EN=0x4c1",
+      "CMD18 tm4 data 256x512 arg=0x28 ctl=0xe48800c4",
+      "CMD12 tm3",
+      "CMD16 tm1",
+      "SD_EN=0x4c1",
+      "CMD18 tm4 data 256x512 arg=0x128 ctl=0xe48800c4",
+      "CMD12 tm3",
+      "DEVRST0=0x785",
+      "DEVRST0=0x795",
+      "CMD16 tm1",
+      "SD_EN=0x4c1",
+      "CMD17 tm4 data 1x512 arg=0x0 ctl=0xe48800c4"
+    ],
+    "tf1_candidate_between_scr_and_cmd17": []
+  }
+}

@@ -1,0 +1,51 @@
+{
+  "original_id": "input-30af55a622",
+  "final_id": "input-768d6f8363",
+  "files": {
+    "kernel.dtb": {
+      "before": {
+        "sha256": "0ffada422dc79c4201eafe940c3753d918cff566bc00f87e01dbbde27e7c2a86",
+        "size": 2442
+      },
+      "after": {
+        "sha256": "0ffada422dc79c4201eafe940c3753d918cff566bc00f87e01dbbde27e7c2a86",
+        "size": 2442
+      },
+      "identical": true
+    },
+    "ramdisk.img": {
+      "before": {
+        "sha256": "38120dd3cd232390d14c322f8a802263639af9b712a219a9ef743249e04f35c8",
+        "size": 9167
+      },
+      "after": {
+        "sha256": "a9d26340318b270c5b64c050279028d1fa05f58b364d8042e3e5c09e87990ab3",
+        "size": 9143
+      },
+      "identical": false
+    },
+    "uEnv.txt": {
+      "before": {
+        "sha256": "a6ccc69c41275fe0ca9d5daa3ea730460caee67904d79c1b9784a8d5e34665c1",
+        "size": 206
+      },
+      "after": {
+        "sha256": "a6ccc69c41275fe0ca9d5daa3ea730460caee67904d79c1b9784a8d5e34665c1",
+        "size": 206
+      },
+      "identical": true
+    },
+    "uImage": {
+      "before": {
+        "sha256": "5a541cc52c3b6f73841251af9d8dfea4247db14bb549bba1e5706c31ab7e9cef",
+        "size": 1141496
+      },
+      "after": {
+        "sha256": "22c8a5ebf7dea935424827e998b8ce665f9918f6e628df0691b93604dc1b6962",
+        "size": 1141496
+      },
+      "identical": false
+    }
+  },
+  "integer_config_and_dt_checks_equal": true
+}

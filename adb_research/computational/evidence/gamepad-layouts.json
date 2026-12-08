@@ -1,0 +1,694 @@
+{
+  "exhaustive_first_poll_decision": {
+    "mismatches": 0,
+    "states": 1024
+  },
+  "kind": "original-ARM-poll-executed / candidate-behaviour-model / synthetic pin levels",
+  "koriki_selection_rule": "Each poll before the decision: if A16, A20 and A19 (Menu, Vol+, Vol-) all read 0, suppress rows 8,9,14,15,16 (A group); else if C7, C8 and C9 all read 0, suppress rows 17-21 (alternate group); else decide nothing and keep both groups live. On decision, emit release events for codes 315,314,316,317,318 and latch 'switched'.",
+  "model_mutation": {
+    "killed_by_scenarios": {
+      "C-group-first": true,
+      "any-of-three": true,
+      "never-decide": true,
+      "trigger-on-high": true
+    },
+    "reimplementation_agrees_everywhere": true
+  },
+  "module_sha256": "4427aa573dd5771f08f67fe39ab666c9ffc1c84b55e6767453acab3e68f90554",
+  "post_test_discriminators": [
+    {
+      "classes": 3,
+      "cost": "read-only-session",
+      "expected_remaining": 1.0,
+      "observation": "idle GPIO A/C DAT words under Koriki (two 32-bit reads, SR-030 review)",
+      "partition": [
+        [
+          "alternate-wired/unwired-low"
+        ],
+        [
+          "alternate-wired/unwired-low/menu-volume-held-at-power-on"
+        ],
+        [
+          "primary-wired/unwired-high/A-pads-stuck-low-L0-only"
+        ]
+      ]
+    },
+    {
+      "classes": 2,
+      "cost": "read-only-session",
+      "expected_remaining": 1.667,
+      "observation": "GPIO C DAT bit 21 while Start is held under Koriki (SR-030 review)",
+      "partition": [
+        [
+          "alternate-wired/unwired-low",
+          "alternate-wired/unwired-low/menu-volume-held-at-power-on"
+        ],
+        [
+          "primary-wired/unwired-high/A-pads-stuck-low-L0-only"
+        ]
+      ]
+    },
+    {
+      "classes": 1,
+      "cost": "new-physical-trial",
+      "expected_remaining": 3.0,
+      "observation": "candidate trial outcome",
+      "partition": [
+        [
+          "alternate-wired/unwired-low",
+          "alternate-wired/unwired-low/menu-volume-held-at-power-on",
+          "primary-wired/unwired-high/A-pads-stuck-low-L0-only"
+        ]
+      ]
+    }
+  ],
+  "pre_test_discriminators": [
+    {
+      "classes": 6,
+      "cost": "read-only-session",
+      "expected_remaining": 1.5,
+      "observation": "idle GPIO A/C DAT words under Koriki (two 32-bit reads, SR-030 review)",
+      "partition": [
+        [
+          "alternate-wired/unwired-low",
+          "primary-wired/unwired-high/A-pads-stuck-low-everywhere"
+        ],
+        [
+          "alternate-wired/unwired-low/menu-volume-held-at-power-on"
+        ],
+        [
+          "alternate-wired/unwired-noisy"
+        ],
+        [
+          "primary-wired/unwired-high",
+          "alternate-wired/unwired-high"
+        ],
+        [
+          "primary-wired/unwired-low"
+        ],
+        [
+          "primary-wired/unwired-noisy"
+        ]
+      ]
+    },
+    {
+      "classes": 2,
+      "cost": "read-only-session",
+      "expected_remaining": 4.0,
+      "observation": "GPIO C DAT bit 21 while Start is held under Koriki (SR-030 review)",
+      "partition": [
+        [
+          "alternate-wired/unwired-high",
+          "alternate-wired/unwired-low",
+          "alternate-wired/unwired-noisy",
+          "alternate-wired/unwired-low/menu-volume-held-at-power-on"
+        ],
+        [
+          "primary-wired/unwired-high",
+          "primary-wired/unwired-low",
+          "primary-wired/unwired-noisy",
+          "primary-wired/unwired-high/A-pads-stuck-low-everywhere"
+        ]
+      ]
+    },
+    {
+      "classes": 5,
+      "cost": "new-physical-trial",
+      "expected_remaining": 2.0,
+      "observation": "candidate trial outcome",
+      "partition": [
+        [
+          "alternate-wired/unwired-high"
+        ],
+        [
+          "alternate-wired/unwired-low",
+          "alternate-wired/unwired-low/menu-volume-held-at-power-on"
+        ],
+        [
+          "alternate-wired/unwired-noisy"
+        ],
+        [
+          "primary-wired/unwired-high",
+          "primary-wired/unwired-low",
+          "primary-wired/unwired-noisy"
+        ],
+        [
+          "primary-wired/unwired-high/A-pads-stuck-low-everywhere"
+        ]
+      ]
+    }
+  ],
+  "scenarios": [
+    {
+      "candidate": {
+        "counts": {
+          "responsive": 17
+        },
+        "failed": []
+      },
+      "gpio_samples": 3256,
+      "hypothesis": "primary-wired/unwired-high",
+      "koriki_bad_button_mask": "0x0",
+      "koriki_suppressed_rows": [],
+      "koriki_switched": 0,
+      "mutant_agrees_with_arm": {
+        "C-group-first": true,
+        "any-of-three": false,
+        "never-decide": true,
+        "trigger-on-high": false
+      },
+      "next_candidate_selecting": {
+        "counts": {
+          "responsive": 17
+        },
+        "failed": []
+      },
+      "original_koriki": {
+        "counts": {
+          "responsive": 17
+        },
+        "failed": []
+      },
+      "reimplementation_agrees_with_arm": true,
+      "stage": "pre-test"
+    },
+    {
+      "candidate": {
+        "counts": {
+          "responsive": 17
+        },
+        "failed": []
+      },
+      "gpio_samples": 3256,
+      "hypothesis": "primary-wired/unwired-low",
+      "koriki_bad_button_mask": "0x3e0000",
+      "koriki_suppressed_rows": [
+        17,
+        18,
+        19,
+        20,
+        21
+      ],
+      "koriki_switched": 1,
+      "mutant_agrees_with_arm": {
+        "C-group-first": true,
+        "any-of-three": true,
+        "never-decide": false,
+        "trigger-on-high": false
+      },
+      "next_candidate_selecting": {
+        "counts": {
+          "responsive": 17
+        },
+        "failed": []
+      },
+      "original_koriki": {
+        "counts": {
+          "responsive": 17
+        },
+        "failed": []
+      },
+      "reimplementation_agrees_with_arm": true,
+      "stage": "pre-test"
+    },
+    {
+      "candidate": {
+        "counts": {
+          "responsive": 17
+        },
+        "failed": []
+      },
+      "gpio_samples": 3256,
+      "hypothesis": "primary-wired/unwired-noisy",
+      "koriki_bad_button_mask": "0x3e0000",
+      "koriki_suppressed_rows": [
+        17,
+        18,
+        19,
+        20,
+        21
+      ],
+      "koriki_switched": 1,
+      "mutant_agrees_with_arm": {
+        "C-group-first": true,
+        "any-of-three": true,
+        "never-decide": false,
+        "trigger-on-high": false
+      },
+      "next_candidate_selecting": {
+        "counts": {
+          "responsive": 17
+        },
+        "failed": []
+      },
+      "original_koriki": {
+        "counts": {
+          "responsive": 17
+        },
+        "failed": []
+      },
+      "reimplementation_agrees_with_arm": true,
+      "stage": "pre-test"
+    },
+    {
+      "candidate": {
+        "counts": {
+          "never-asserted": 5,
+          "responsive": 12
+        },
+        "failed": [
+          "menu",
+          "select",
+          "start",
+          "volume-down",
+          "volume-up"
+        ]
+      },
+      "gpio_samples": 3256,
+      "hypothesis": "alternate-wired/unwired-high",
+      "koriki_bad_button_mask": "0x0",
+      "koriki_suppressed_rows": [],
+      "koriki_switched": 0,
+      "mutant_agrees_with_arm": {
+        "C-group-first": true,
+        "any-of-three": false,
+        "never-decide": true,
+        "trigger-on-high": true
+      },
+      "next_candidate_selecting": {
+        "counts": {
+          "responsive": 17
+        },
+        "failed": []
+      },
+      "original_koriki": {
+        "counts": {
+          "responsive": 17
+        },
+        "failed": []
+      },
+      "reimplementation_agrees_with_arm": true,
+      "stage": "pre-test"
+    },
+    {
+      "candidate": {
+        "counts": {
+          "responsive": 12,
+          "stuck-asserted": 5
+        },
+        "failed": [
+          "menu",
+          "select",
+          "start",
+          "volume-down",
+          "volume-up"
+        ]
+      },
+      "gpio_samples": 3256,
+      "hypothesis": "alternate-wired/unwired-low",
+      "koriki_bad_button_mask": "0x1c300",
+      "koriki_suppressed_rows": [
+        8,
+        9,
+        14,
+        15,
+        16
+      ],
+      "koriki_switched": 1,
+      "mutant_agrees_with_arm": {
+        "C-group-first": true,
+        "any-of-three": true,
+        "never-decide": false,
+        "trigger-on-high": false
+      },
+      "next_candidate_selecting": {
+        "counts": {
+          "responsive": 17
+        },
+        "failed": []
+      },
+      "original_koriki": {
+        "counts": {
+          "responsive": 17
+        },
+        "failed": []
+      },
+      "reimplementation_agrees_with_arm": true,
+      "stage": "pre-test"
+    },
+    {
+      "candidate": {
+        "counts": {
+          "never-asserted": 3,
+          "responsive": 14
+        },
+        "failed": [
+          "menu",
+          "select",
+          "start"
+        ]
+      },
+      "gpio_samples": 3256,
+      "hypothesis": "alternate-wired/unwired-noisy",
+      "koriki_bad_button_mask": "0x1c300",
+      "koriki_suppressed_rows": [
+        8,
+        9,
+        14,
+        15,
+        16
+      ],
+      "koriki_switched": 1,
+      "mutant_agrees_with_arm": {
+        "C-group-first": true,
+        "any-of-three": true,
+        "never-decide": false,
+        "trigger-on-high": false
+      },
+      "next_candidate_selecting": {
+        "counts": {
+          "responsive": 17
+        },
+        "failed": []
+      },
+      "original_koriki": {
+        "counts": {
+          "responsive": 17
+        },
+        "failed": []
+      },
+      "reimplementation_agrees_with_arm": true,
+      "stage": "pre-test"
+    },
+    {
+      "candidate": {
+        "counts": {
+          "responsive": 12,
+          "stuck-asserted": 5
+        },
+        "failed": [
+          "menu",
+          "select",
+          "start",
+          "volume-down",
+          "volume-up"
+        ]
+      },
+      "gpio_samples": 3256,
+      "hypothesis": "primary-wired/unwired-high/A-pads-stuck-low-everywhere",
+      "koriki_bad_button_mask": "0x1c300",
+      "koriki_suppressed_rows": [
+        8,
+        9,
+        14,
+        15,
+        16
+      ],
+      "koriki_switched": 1,
+      "mutant_agrees_with_arm": {
+        "C-group-first": true,
+        "any-of-three": true,
+        "never-decide": false,
+        "trigger-on-high": false
+      },
+      "next_candidate_selecting": {
+        "counts": {
+          "never-asserted": 5,
+          "responsive": 12
+        },
+        "failed": [
+          "menu",
+          "select",
+          "start",
+          "volume-down",
+          "volume-up"
+        ]
+      },
+      "original_koriki": {
+        "counts": {
+          "never-asserted": 5,
+          "responsive": 12
+        },
+        "failed": [
+          "menu",
+          "select",
+          "start",
+          "volume-down",
+          "volume-up"
+        ]
+      },
+      "reimplementation_agrees_with_arm": true,
+      "stage": "pre-test"
+    },
+    {
+      "candidate": {
+        "counts": {
+          "responsive": 12,
+          "stuck-asserted": 5
+        },
+        "failed": [
+          "menu",
+          "select",
+          "start",
+          "volume-down",
+          "volume-up"
+        ]
+      },
+      "gpio_samples": 3256,
+      "hypothesis": "alternate-wired/unwired-low/menu-volume-held-at-power-on",
+      "koriki_bad_button_mask": "0x1c300",
+      "koriki_suppressed_rows": [
+        8,
+        9,
+        14,
+        15,
+        16
+      ],
+      "koriki_switched": 1,
+      "mutant_agrees_with_arm": {
+        "C-group-first": false,
+        "any-of-three": true,
+        "never-decide": false,
+        "trigger-on-high": false
+      },
+      "next_candidate_selecting": {
+        "counts": {
+          "responsive": 17
+        },
+        "failed": []
+      },
+      "original_koriki": {
+        "counts": {
+          "responsive": 17
+        },
+        "failed": []
+      },
+      "reimplementation_agrees_with_arm": true,
+      "stage": "pre-test"
+    },
+    {
+      "candidate": {
+        "counts": {
+          "responsive": 12,
+          "stuck-asserted": 5
+        },
+        "failed": [
+          "menu",
+          "select",
+          "start",
+          "volume-down",
+          "volume-up"
+        ]
+      },
+      "gpio_samples": 3256,
+      "hypothesis": "primary-wired/unwired-high/A-pads-stuck-low-L0-only",
+      "koriki_bad_button_mask": "0x0",
+      "koriki_suppressed_rows": [],
+      "koriki_switched": 0,
+      "mutant_agrees_with_arm": {
+        "C-group-first": true,
+        "any-of-three": false,
+        "never-decide": true,
+        "trigger-on-high": false
+      },
+      "next_candidate_selecting": {
+        "counts": {
+          "never-asserted": 5,
+          "responsive": 12
+        },
+        "failed": [
+          "menu",
+          "select",
+          "start",
+          "volume-down",
+          "volume-up"
+        ]
+      },
+      "original_koriki": {
+        "counts": {
+          "responsive": 17
+        },
+        "failed": []
+      },
+      "reimplementation_agrees_with_arm": true,
+      "stage": "post-observation"
+    }
+  ],
+  "summary": {
+    "after_observation": {
+      "consistent": [
+        {
+          "hypothesis": "alternate-wired/unwired-low",
+          "stage": "pre-test"
+        },
+        {
+          "hypothesis": "alternate-wired/unwired-low/menu-volume-held-at-power-on",
+          "stage": "pre-test"
+        },
+        {
+          "hypothesis": "primary-wired/unwired-high/A-pads-stuck-low-L0-only",
+          "stage": "post-observation"
+        }
+      ],
+      "refuted": [
+        {
+          "hypothesis": "primary-wired/unwired-high",
+          "stage": "pre-test"
+        },
+        {
+          "hypothesis": "primary-wired/unwired-low",
+          "stage": "pre-test"
+        },
+        {
+          "hypothesis": "primary-wired/unwired-noisy",
+          "stage": "pre-test"
+        },
+        {
+          "hypothesis": "alternate-wired/unwired-high",
+          "stage": "pre-test"
+        },
+        {
+          "hypothesis": "alternate-wired/unwired-noisy",
+          "stage": "pre-test"
+        },
+        {
+          "hypothesis": "primary-wired/unwired-high/A-pads-stuck-low-everywhere",
+          "stage": "pre-test"
+        }
+      ]
+    },
+    "case": "gamepad-layout",
+    "fitted_explanations": [
+      "primary-wired/unwired-high/A-pads-stuck-low-L0-only"
+    ],
+    "hypotheses": {
+      "post-observation": [
+        "primary-wired/unwired-high/A-pads-stuck-low-L0-only"
+      ],
+      "pre-test": [
+        "alternate-wired/unwired-high",
+        "alternate-wired/unwired-low",
+        "alternate-wired/unwired-low/menu-volume-held-at-power-on",
+        "alternate-wired/unwired-noisy",
+        "primary-wired/unwired-high",
+        "primary-wired/unwired-high/A-pads-stuck-low-everywhere",
+        "primary-wired/unwired-low",
+        "primary-wired/unwired-noisy"
+      ]
+    },
+    "observation": {
+      "koriki_all_17_work": true,
+      "responsive": 12,
+      "stuck_asserted": [
+        "menu",
+        "select",
+        "start",
+        "volume-down",
+        "volume-up"
+      ]
+    },
+    "pre_test_risks": [
+      {
+        "candidate": false,
+        "differential": true,
+        "fixture_detects": false,
+        "hypothesis": "alternate-wired/unwired-high",
+        "original": true
+      },
+      {
+        "candidate": false,
+        "differential": true,
+        "fixture_detects": false,
+        "hypothesis": "alternate-wired/unwired-low",
+        "original": true
+      },
+      {
+        "candidate": false,
+        "differential": true,
+        "fixture_detects": false,
+        "hypothesis": "alternate-wired/unwired-noisy",
+        "original": true
+      },
+      {
+        "candidate": false,
+        "differential": false,
+        "fixture_detects": false,
+        "hypothesis": "primary-wired/unwired-high/A-pads-stuck-low-everywhere",
+        "original": false
+      },
+      {
+        "candidate": false,
+        "differential": true,
+        "fixture_detects": false,
+        "hypothesis": "alternate-wired/unwired-low/menu-volume-held-at-power-on",
+        "original": true
+      }
+    ],
+    "predicted_before_test": [
+      "alternate-wired/unwired-low",
+      "alternate-wired/unwired-low/menu-volume-held-at-power-on"
+    ],
+    "without_koriki_assumption": {
+      "consistent": [
+        {
+          "hypothesis": "alternate-wired/unwired-low",
+          "stage": "pre-test"
+        },
+        {
+          "hypothesis": "primary-wired/unwired-high/A-pads-stuck-low-everywhere",
+          "stage": "pre-test"
+        },
+        {
+          "hypothesis": "alternate-wired/unwired-low/menu-volume-held-at-power-on",
+          "stage": "pre-test"
+        },
+        {
+          "hypothesis": "primary-wired/unwired-high/A-pads-stuck-low-L0-only",
+          "stage": "post-observation"
+        }
+      ],
+      "refuted": [
+        {
+          "hypothesis": "primary-wired/unwired-high",
+          "stage": "pre-test"
+        },
+        {
+          "hypothesis": "primary-wired/unwired-low",
+          "stage": "pre-test"
+        },
+        {
+          "hypothesis": "primary-wired/unwired-noisy",
+          "stage": "pre-test"
+        },
+        {
+          "hypothesis": "alternate-wired/unwired-high",
+          "stage": "pre-test"
+        },
+        {
+          "hypothesis": "alternate-wired/unwired-noisy",
+          "stage": "pre-test"
+        }
+      ]
+    }
+  }
+}

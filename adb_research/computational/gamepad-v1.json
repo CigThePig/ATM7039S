@@ -1,0 +1,370 @@
+{
+  "schema_version": 1,
+  "module_sha256": "4427aa573dd5771f08f67fe39ab666c9ffc1c84b55e6767453acab3e68f90554",
+  "disk_sha256": "d5bd300740884d80faee2fd3ae70d91f86e6a316610c56efc0e1f7545539d6ae",
+  "rows": [
+    {
+      "bank": "C",
+      "bit": 22,
+      "code": 544,
+      "flag": 1,
+      "gpio": 86,
+      "row": 0,
+      "control": "up",
+      "source_bytes": "560000002002000001000000"
+    },
+    {
+      "bank": "C",
+      "bit": 25,
+      "code": 545,
+      "flag": 1,
+      "gpio": 89,
+      "row": 1,
+      "control": "down",
+      "source_bytes": "590000002102000001000000"
+    },
+    {
+      "bank": "C",
+      "bit": 24,
+      "code": 546,
+      "flag": 1,
+      "gpio": 88,
+      "row": 2,
+      "control": "left",
+      "source_bytes": "580000002202000001000000"
+    },
+    {
+      "bank": "C",
+      "bit": 23,
+      "code": 547,
+      "flag": 1,
+      "gpio": 87,
+      "row": 3,
+      "control": "right",
+      "source_bytes": "570000002302000001000000"
+    },
+    {
+      "bank": "C",
+      "bit": 27,
+      "code": 304,
+      "flag": 1,
+      "gpio": 91,
+      "row": 4,
+      "control": "a",
+      "source_bytes": "5b0000003001000001000000"
+    },
+    {
+      "bank": "C",
+      "bit": 28,
+      "code": 305,
+      "flag": 1,
+      "gpio": 92,
+      "row": 5,
+      "control": "b",
+      "source_bytes": "5c0000003101000001000000"
+    },
+    {
+      "bank": "C",
+      "bit": 26,
+      "code": 307,
+      "flag": 1,
+      "gpio": 90,
+      "row": 6,
+      "control": "x",
+      "source_bytes": "5a0000003301000001000000"
+    },
+    {
+      "bank": "C",
+      "bit": 29,
+      "code": 308,
+      "flag": 1,
+      "gpio": 93,
+      "row": 7,
+      "control": "y",
+      "source_bytes": "5d0000003401000001000000"
+    },
+    {
+      "bank": "A",
+      "bit": 14,
+      "code": 315,
+      "flag": 1,
+      "gpio": 14,
+      "row": 8,
+      "control": "start",
+      "source_bytes": "0e0000003b01000001000000"
+    },
+    {
+      "bank": "A",
+      "bit": 15,
+      "code": 314,
+      "flag": 1,
+      "gpio": 15,
+      "row": 9,
+      "control": "select",
+      "source_bytes": "0f0000003a01000001000000"
+    },
+    {
+      "bank": "D",
+      "bit": 18,
+      "code": 310,
+      "flag": 1,
+      "gpio": 114,
+      "row": 10,
+      "control": "l1",
+      "source_bytes": "720000003601000001000000"
+    },
+    {
+      "bank": "D",
+      "bit": 20,
+      "code": 311,
+      "flag": 1,
+      "gpio": 116,
+      "row": 11,
+      "control": "r1",
+      "source_bytes": "740000003701000001000000"
+    },
+    {
+      "bank": "D",
+      "bit": 21,
+      "code": 312,
+      "flag": 1,
+      "gpio": 117,
+      "row": 12,
+      "control": "l2",
+      "source_bytes": "750000003801000001000000"
+    },
+    {
+      "bank": "D",
+      "bit": 19,
+      "code": 313,
+      "flag": 1,
+      "gpio": 115,
+      "row": 13,
+      "control": "r2",
+      "source_bytes": "730000003901000001000000"
+    },
+    {
+      "bank": "A",
+      "bit": 16,
+      "code": 316,
+      "flag": 1,
+      "gpio": 16,
+      "row": 14,
+      "control": "menu",
+      "source_bytes": "100000003c01000001000000"
+    },
+    {
+      "bank": "A",
+      "bit": 20,
+      "code": 317,
+      "flag": 1,
+      "gpio": 20,
+      "row": 15,
+      "control": "volume-up",
+      "source_bytes": "140000003d01000001000000"
+    },
+    {
+      "bank": "A",
+      "bit": 19,
+      "code": 318,
+      "flag": 1,
+      "gpio": 19,
+      "row": 16,
+      "control": "volume-down",
+      "source_bytes": "130000003e01000001000000"
+    },
+    {
+      "bank": "C",
+      "bit": 21,
+      "code": 315,
+      "flag": 1,
+      "gpio": 85,
+      "row": 17,
+      "control": "start",
+      "source_bytes": "550000003b01000001000000"
+    },
+    {
+      "bank": "C",
+      "bit": 20,
+      "code": 314,
+      "flag": 1,
+      "gpio": 84,
+      "row": 18,
+      "control": "select",
+      "source_bytes": "540000003a01000001000000"
+    },
+    {
+      "bank": "C",
+      "bit": 7,
+      "code": 316,
+      "flag": 1,
+      "gpio": 71,
+      "row": 19,
+      "control": "menu",
+      "source_bytes": "470000003c01000001000000"
+    },
+    {
+      "bank": "C",
+      "bit": 8,
+      "code": 317,
+      "flag": 1,
+      "gpio": 72,
+      "row": 20,
+      "control": "volume-up",
+      "source_bytes": "480000003d01000001000000"
+    },
+    {
+      "bank": "C",
+      "bit": 9,
+      "code": 318,
+      "flag": 1,
+      "gpio": 73,
+      "row": 21,
+      "control": "volume-down",
+      "source_bytes": "490000003e01000001000000"
+    }
+  ],
+  "primary": [
+    {
+      "control": "up",
+      "label": "Up",
+      "row": 0,
+      "linux_code": 544
+    },
+    {
+      "control": "down",
+      "label": "Down",
+      "row": 1,
+      "linux_code": 545
+    },
+    {
+      "control": "left",
+      "label": "Left",
+      "row": 2,
+      "linux_code": 546
+    },
+    {
+      "control": "right",
+      "label": "Right",
+      "row": 3,
+      "linux_code": 547
+    },
+    {
+      "control": "a",
+      "label": "A",
+      "row": 4,
+      "linux_code": 305
+    },
+    {
+      "control": "b",
+      "label": "B",
+      "row": 5,
+      "linux_code": 304
+    },
+    {
+      "control": "x",
+      "label": "X",
+      "row": 6,
+      "linux_code": 307
+    },
+    {
+      "control": "y",
+      "label": "Y",
+      "row": 7,
+      "linux_code": 308
+    },
+    {
+      "control": "start",
+      "label": "Start",
+      "row": 8,
+      "linux_code": 315
+    },
+    {
+      "control": "select",
+      "label": "Select",
+      "row": 9,
+      "linux_code": 314
+    },
+    {
+      "control": "l1",
+      "label": "L1",
+      "row": 10,
+      "linux_code": 310
+    },
+    {
+      "control": "r1",
+      "label": "R1",
+      "row": 11,
+      "linux_code": 311
+    },
+    {
+      "control": "l2",
+      "label": "L2",
+      "row": 12,
+      "linux_code": 312
+    },
+    {
+      "control": "r2",
+      "label": "R2",
+      "row": 13,
+      "linux_code": 313
+    },
+    {
+      "control": "menu",
+      "label": "Menu",
+      "row": 14,
+      "linux_code": 316
+    },
+    {
+      "control": "volume-up",
+      "label": "Volume +",
+      "row": 15,
+      "linux_code": 115
+    },
+    {
+      "control": "volume-down",
+      "label": "Volume -",
+      "row": 16,
+      "linux_code": 114
+    }
+  ],
+  "joystick_volume": {
+    "binary_sha256": "e815b695e8243c0f94d69858d22b3dc322ab02b30293e44a8aca64019cf3d858",
+    "indices": [
+      11,
+      12
+    ],
+    "legacy_codes": [
+      317,
+      318
+    ],
+    "direction": [
+      "increase",
+      "decrease"
+    ]
+  },
+  "comparator": {
+    "module_sha256": "b498012d24e0011d13f7f90a2ad22588678d3cbd711db7546f8f944cb479fe8f",
+    "git_commit": "961d8abcea18017e6c6275c914f81f3b3d72c760",
+    "data_offset": 0,
+    "key_codes": [
+      17,
+      31,
+      16,
+      32,
+      30,
+      48,
+      45,
+      21,
+      50,
+      49,
+      35,
+      38,
+      36,
+      37,
+      22,
+      19,
+      20
+    ]
+  }
+}
