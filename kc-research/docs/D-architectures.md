@@ -88,7 +88,7 @@ In the agent evaluation (condition K), tool calls fell from 6.5 to 3.8 per quest
 
 **What it is:** A2 plus BAAI/bge-small-en-v1.5 embeddings (384-d, local ONNX through fastembed), fused by reciprocal rank fusion (k=60). It also includes deterministic directory roll-up units, a cheap non-LLM analogue of RAPTOR-style summaries. A dense-only ablation (XD) isolates the embedding component.
 
-**Measured:** see F.2. The embedding pass over the corpus dominates build cost; the cache is keyed by unit content.
+**Measured:** cost only. The embedding pass alone was measured at **183 s for the first 256 of 6,911 units** (about 0.7 s per unit), which projects to roughly 80 minutes for one full build on this container. An earlier attempt ran for 40 minutes, hit its time limit and was lost because it had no checkpoint. The FTS5 index builds in about 3 s. The retrieval benchmark was stopped and A3 is deemed not viable (F.2).
 
 **Expected trade-off (from the literature):** dense retrieval helps paraphrase and vocabulary mismatch, but it adds a model dependency, a large derived artifact, a non-trivial rebuild cost, and less explainable rankings (BEIR; see C).
 
@@ -127,16 +127,16 @@ Legend: ++ strong, + adequate, 0 neutral, − weak. Measured quantities are cite
 
 | Criterion | A0 current | A1 sections+IDs | A2 FTS5+links+lint | A3 hybrid dense | Physical reorg |
 |---|---|---|---|---|---|
-| Retrieval quality (deterministic) | − (0.48/0.29) | + (0.68/0.85) | ++ (0.75/0.90) | see F.2 | not measurable |
+| Retrieval quality (deterministic) | − (0.48/0.29) | + (0.68/0.85) | ++ (0.75/0.90) | not completed | not measurable |
 | Real-agent answer quality | ++ (ceiling) | n/m | ++ (ceiling, no change) | n/m | n/m |
 | Agent effort (tool calls, time) | baseline | n/m | + (−41% calls, −17% time) | n/m | 0 |
 | Stale-evidence handling | − | − | ++ (banners, forward links, lint) | ++ (inherits A2) | 0 |
 | Evidence-class preservation | + (in files) | + | ++ (class on every unit) | ++ | − (path churn) |
 | Large-file handling | − | + | ++ (`kq json`) | ++ | 0 |
-| Reproducibility | ++ | ++ | ++ (deterministic, stamped) | + (model and version dependency) | ++ |
+| Reproducibility | ++ | ++ | ++ (deterministic, stamped) | − (model and version dependency) | ++ |
 | Maintenance burden | ++ | + | + (about 1.1k lines, tests) | − (model, cache) | −− (thousands of references) |
 | Migration risk | ++ | ++ | ++ (additive, deletable) | + | −− |
 | Provider neutrality | ++ | ++ | ++ (CLI) | + (local ONNX) | ++ |
-| Index / build cost | none | ~2.5 s in-memory | ~3 s, 27 MB | see F.2 | n/a |
+| Index / build cost | none | ~2.5 s in-memory | ~3 s, 27 MB | −− (~80 min CPU projected, plus a model download) | n/a |
 
 n/m = not measured.

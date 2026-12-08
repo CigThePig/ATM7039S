@@ -52,9 +52,17 @@ What this shows:
 * **The A0 → A2 gain held on held-out data.** It did not shrink: held-out questions were easier for every system.
 * Trap exposure (stale units shown *without* a STATUS banner) was 0 on held-out for all systems, and 1 on dev for A1 and A2.
 
-## F.2 Dense / hybrid retrieval (A3) and dense-only (XD)
+## F.2 Dense / hybrid retrieval (A3) and dense-only (XD): not completed, deemed not viable
 
-*See the "A3 result" subsection at the end of this document, filled in from `results/dense-*.json`.*
+The A3 system (A2 plus bge-small-en-v1.5 embeddings fused by RRF) and the dense-only ablation are implemented in `prototypes/kq/systems.py`, but the benchmark was **not completed**. The embedding pass alone was measured at **183 s for the first 256 of 6,911 units** (about 0.7 s per unit), which projects to roughly 80 minutes for one full build on this container. An earlier attempt ran for 40 minutes, hit its time limit and was lost because it had no checkpoint. The FTS5 index builds in about 3 s.
+
+The benchmark was stopped deliberately, for three reasons:
+
+* **There is no quality gap left to close.** Agents reached 26/27 facts in both conditions (F.4).
+* **Only one case motivates it.** D07, the vocabulary-dominance failure, is the single dev case where lexical retrieval clearly fails.
+* **The build cost conflicts with the requirement for cheap, reproducible indexes.** An index that takes about 80 minutes to build on a CPU container, needs a model download (about 130 MB) and depends on the model's version does not fit that requirement.
+
+**Status:** not adopted. No retrieval-quality claim, positive or negative, is made for dense retrieval. The conditions for revisiting it are in H, step 10.
 
 ## F.3 Deterministic capability tests (`results/capabilities.json`)
 

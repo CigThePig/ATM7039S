@@ -33,7 +33,7 @@ Do **not** reorganise directories, grow AGENTS.md, or add generated summaries.
 | Ledger coverage is the largest integrity gap | 12 OBS documented, 3 machine-readable; root cause is the schema coupled to V3 ADB | Strong (audit) |
 | Mechanical checks catch the staleness | `kq lint` found 10/13 known issues, including every stale trap in the benchmark | Strong (deterministic); 3 misses |
 | Physical reorganisation is not needed and is risky | Every measured gain came from the logical layer. There are 1,098 inbound references to `evidence/firmware/` alone and 20 references inside digest-pinned evidence. | Strong |
-| Dense embeddings | See F.2 | See F.2 |
+| Dense embeddings are not worth adopting here | Agents are already at the ceiling. Only one failing case (D07) motivates them. A full embedding build is projected at about 80 min on CPU (measured 0.7 s per unit), against about 3 s for FTS5. The benchmark was stopped before completion. | Cost measured; retrieval gain not measured |
 
 ## What did not work (negative findings)
 

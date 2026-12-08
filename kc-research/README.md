@@ -55,7 +55,7 @@ python3 kc-research/prototypes/capabilities.py --repo . --out /tmp/capabilities.
 python3 kc-research/audit/audit.py            # regenerates audit.json
 ```
 
-Each result file records the revision and the SHA-256 of `cases.json`. Deterministic results reproduce exactly at the same revision; only latency varies. The dense A3 system additionally needs `pip install fastembed numpy` and a model download; see E.3.
+Each result file records the revision and the SHA-256 of `cases.json`. Deterministic results reproduce exactly at the same revision; only latency varies. The dense A3 system needs `pip install fastembed numpy` and a model download. Its benchmark was not completed and it was deemed not viable because of build cost (F.2).
 
 The agent evaluation cannot be replayed bit-for-bit. Its protocol, prompts, raw answers, tool traces, blinding key and grader output are all in `results/agent-eval/`, so it can be re-run and re-graded.
 

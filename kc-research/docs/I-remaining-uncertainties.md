@@ -17,7 +17,7 @@
 10. **Observation backfill requires owner judgement.** Each non-V3 record has to state what was directly observed and what was inferred. A wrong backfill would create exactly the integrity problem the fix is meant to prevent.
 11. **`kq` heuristics are tuned to this repository's conventions.** These include artifact ID patterns, path-to-class mapping and status regexes. New conventions will need small updates, which is why `capabilities.py` should run in CI.
 12. **Lint misses 3 of 13 known issues:** the stale C-CPU status phrase, the hidden `adb-research` downstream edge, and the two different "offset 0x28" registers. It also produces at least one false positive (a retrospective quotation). Semantic issues like the 0x28 naming clash probably need a declared alias or disambiguation record, not a heuristic.
-13. **Dense retrieval.** See F.2 for what was and was not established. Vocabulary-mismatch failures (D07) are real, and whether embeddings fix them on new held-out data is not established.
+13. **Dense retrieval.** Its retrieval quality was not measured; the benchmark was stopped on cost (F.2). It was rejected on cost and the lack of a quality gap, not on measured quality. Vocabulary-mismatch failures (D07) are real, and whether embeddings fix them on new held-out data is not established.
 14. **Scaling.** Synthetic tenfold scaling (68k units) builds in 1.8 s with about 26 ms queries. Real growth may change the unit mix, for example more large JSON. That was not tested.
 
 ## I.3 About the repository (found during the audit, not resolved here)

@@ -47,7 +47,7 @@ These are changes to schemas and validators. They need owner review, and none of
 | `kq lint` | Knowledge-consistency checks. | **[S]** 10/13 known issues, about 0.3 s. It misses 3 (F.3). Integrate it into `tools/research.py validate` as warnings first. |
 | `kq status`, `kq handoff` | Freshness, and a short (about 800-token) generated session handoff. | **[S]** T3 and T6. Usefulness to the next session is **[J]**. |
 
-**Not recommended now:** dense embeddings (A3), LLM summaries, a knowledge graph, a hosted service, MCP. A3 is **[P]** pending F.2, and the rest are **[J]**. MCP is an optional thin adapter later, if a harness benefits from typed tools.
+**Not recommended now:** dense embeddings (A3), LLM summaries, a knowledge graph, a hosted service, MCP. A3 was deemed not viable on measured build cost, with no quality gap to close (F.2). The rest are **[J]**. MCP is an optional thin adapter later, if a harness benefits from typed tools.
 
 ### G.2.3 Integration with the PR #13 computational framework
 

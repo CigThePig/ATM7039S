@@ -56,7 +56,7 @@ How the commands behave:
 # deterministic retrieval benchmark (lexical systems; seconds)
 python3 kc-research/prototypes/bench.py --split dev     --systems A0,A1,A2 --out kc-research/results/dev-final-lex.json
 python3 kc-research/prototypes/bench.py --split heldout --systems A0,A1,A2 --out kc-research/results/heldout-lex.json
-# with the dense hybrid (needs fastembed+numpy; first embedding of ~6.8k units is slow on CPU; then cached)
+# dense hybrid (needs fastembed+numpy). NOT completed in this research: projected ~80 min embedding on CPU (see F.2)
 python3 kc-research/prototypes/bench.py --split all --systems A2,A3,XD --cache <dir> --out kc-research/results/all-dense.json
 # capability tests T1-T7
 python3 kc-research/prototypes/capabilities.py --repo . --out kc-research/results/capabilities.json

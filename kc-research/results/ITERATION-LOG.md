@@ -21,3 +21,8 @@ iter4 result: no gain (A2 0.68/0.72/0.86), latency 25 ms -> 700 ms. Diagnosis: t
 
 ## Post-evaluation change (after held-out and agent runs; does not affect any reported number)
 - `kq json --at` now addresses list elements by identifying field (`id`, `obs_id`, `name`), e.g. `kq json evidence/observations.json --at OBS-001`, and reports missing keys instead of a traceback. Motivated by agent K-H10's failed lookup (F.4). Retrieval systems unchanged.
+
+## Dense retrieval (A3/XD): stopped
+- The first full run (iter1 code) embedded for about 40 min without finishing. It hit its time limit and was lost, because it had no checkpoint.
+- A checkpointed re-run measured 183 s for 256 of 6,911 units (about 0.7 s per unit), which projects to about 80 min per build.
+- The benchmark was stopped by decision. With no quality gap (F.4) and only one lexical failure case (D07), the build cost conflicts with the reproducible, cheap-index requirement. A3 is not adopted; see F.2.
