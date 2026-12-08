@@ -2,7 +2,7 @@
 
 ## Artifact status
 
-**Ready for one owner-confirmed D-pad and recovery trial.** [Exact CI download](https://github.com/CigThePig/ATM7039S/actions/runs/47559437962/artifacts/15949437408) · [Current Windows checkout](https://github.com/CigThePig/ATM7039S/archive/refs/heads/modern-linux-bringup.zip) · [Verified request and four SHA-256 hashes](approval-request-l0-input.json)
+**Ready for one owner-confirmed D-pad and recovery trial.** [Exact CI download](https://github.com/CigThePig/ATM7039S/actions/runs/47559437962/artifacts/15949437408) · [Matching Windows checkout](https://github.com/CigThePig/ATM7039S/archive/1b0f8fa0b2d2dfa4056a076a2083a1d8764cd474.zip) · [Verified request and four SHA-256 hashes](approval-request-l0-input.json)
 
 | Item | Reviewed value |
 | --- | --- |

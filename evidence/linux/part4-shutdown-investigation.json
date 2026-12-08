@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "id": "part4-intermittent-pmic-shutdown-investigation",
- "report": "reports/pr12-intermittent-pmic-shutdown-investigation.md",
+ "report": "reports/intermittent-pmic-shutdown-investigation.md",
  "status": "root cause UNRESOLVED; diagnostic revision rcv-diag-2 (power-down decisions unchanged); automatic shutdown reliability NOT physically established",
  "classes": [
   "physically-demonstrated",

@@ -37,7 +37,7 @@ The kernel config is the L0-GAMEPAD delta plus `ATM7039S_TF1_BENCH` and `CRYPTO_
 
 ## Verified package
 
-The reviewed package is `p3-bench-8e9918a752607` from source `73ce726f3f37ae7d52b36cc834b0bcbcd7d1b5df`. Extract the GitHub artifact and keep its inner `ATM7039S-L0-BENCH.zip` intact. The operator tool verifies the inner ZIP against the inactive request, including SHA-256 `05623f9b215083be696eeceb9093d4a7cb7081899ecebb9f6458a06cdf97bbfc`. All four CI boot files match the local build used for the original Koriki U-Boot replay. That replay reached Linux `init_IRQ` and passed 16 composite checks. The first physical session awaits owner confirmation. [Exact CI artifact](https://github.com/CigThePig/ATM7039S/actions/runs/47898237255/artifacts/16096545425) · [Request and hashes](../../../baremetal/recovery/approval-request-l0-bench.json) · [Offline evidence](../../../evidence/linux/part3-bench-review.json)
+The reviewed package is `p3-bench-8e9918a752607` from source `73ce726f3f37ae7d52b36cc834b0bcbcd7d1b5df`. Extract the GitHub artifact and keep its inner `ATM7039S-L0-BENCH.zip` intact. The operator tool verifies the inner ZIP against the inactive request, including SHA-256 `05623f9b215083be696eeceb9093d4a7cb7081899ecebb9f6458a06cdf97bbfc`. All four CI boot files match the local build used for the original Koriki U-Boot replay. That replay reached Linux `init_IRQ` and passed 16 composite checks. The [completed physical session](../../../baremetal/physical/2026-12-07-linux-L0-bench/README.md) recorded 17/17 controller inputs, a correct TF1 read without SCR, corrupted reads after SCR and successful restoration. [Exact CI artifact](https://github.com/CigThePig/ATM7039S/actions/runs/47898237255/artifacts/16096545425) · [Request and hashes](../../../baremetal/recovery/approval-request-l0-bench.json) · [Offline evidence](../../../evidence/linux/part3-bench-review.json)
 
 ## Superseded package
 
@@ -46,17 +46,18 @@ The earlier package `p3-bench-2019ba2390374` from source `e9c5321f6a2fa3d2afd3c1
 ## Reproduction
 
 ```sh
+git worktree add --detach build/bench-oracles ac13dfafe2018405b3ac3515f432033eeeea917e
 python tools/linux_build.py fetch
-python linux/part3/bench/build_bench.py --oracle PR13/adb_research/computational/gamepad-v1.json \
-  --predictions PR13/adb_research/computational/evidence/tf1-datapath.json --out build/l0-bench
+python linux/part3/bench/build_bench.py --oracle build/bench-oracles/adb_research/computational/gamepad-v1.json \
+  --predictions build/bench-oracles/adb_research/computational/evidence/tf1-datapath.json --out build/l0-bench
 python linux/part3/bench/verify_bench.py build/l0-bench/kernel-bench/vmlinux /path/to/koriki-v1.0.img \
-  --predictions PR13/adb_research/computational/evidence/tf1-datapath.json
+  --predictions build/bench-oracles/adb_research/computational/evidence/tf1-datapath.json
 python linux/part3/bench/tests/bench_guest.py --zip build/l0-bench/ATM7039S-L0-BENCH.zip \
-  --oracle PR13/adb_research/computational/gamepad-v1.json \
+  --oracle build/bench-oracles/adb_research/computational/gamepad-v1.json \
   --kernel build/l0-bench/kernel-guest/arch/arm/boot/zImage --out build/l0-bench/guest
 ```
 
-`PR13` is a checkout of the `adb-research-toolkit` branch. CI uses commit `ac13dfa` (job `l0-bench`).
+The worktree uses the same pinned oracle revision and paths as the `l0-bench` CI job.
 
 ## Limits
 

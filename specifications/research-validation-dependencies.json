@@ -621,7 +621,7 @@
       "description": "Direct ADB research procedures and their shared offline V3 analysis. The retired launcher path accounts for removal from the Part 1 revision.",
       "paths": [
         "ATM7039S-Research.cmd",
-        "adb_research/**"
+        "research/adb/**"
       ],
       "impact": "presentation",
       "downstream": [],

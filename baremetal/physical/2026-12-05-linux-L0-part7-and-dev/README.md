@@ -4,7 +4,7 @@ Physical observations on the owner's original ATM7039S RG35XX, using the existin
 
 ## OBS-008: Part 7 instrumented Linux shutdown
 
-Package `p3-1cddbf2db531e`, init `i3-bc85e77c5668b`, kernel `l2-2fcc3f8ea0bac`, recovery `r3-96e78a2cbcf8a` / `rcv-diag-2`, diagnostic format `l0-cp11-1`. [Exact archive](https://github.com/CigThePig/ATM7039S/actions/runs/47074635275/artifacts/15704734591); source checkout `56d6c6181edf4df19aad58ef64faa849b1e37329`; [review](../../../reports/pr12-part7-verification.md).
+Package `p3-1cddbf2db531e`, init `i3-bc85e77c5668b`, kernel `l2-2fcc3f8ea0bac`, recovery `r3-96e78a2cbcf8a` / `rcv-diag-2`, diagnostic format `l0-cp11-1`. [Exact archive](https://github.com/CigThePig/ATM7039S/actions/runs/47074635275/artifacts/15704734591); source checkout `56d6c6181edf4df19aad58ef64faa849b1e37329`; [review](../../../reports/l0-shutdown-diagnostic-verification.md).
 
 - Installed from clean Koriki; owner confirmation recorded at 02:29:42. Battery was initially depleted (owner suspected Koriki standby) and charged before testing. Exact state of charge and electrical conditions were not measured.
 - No-input recovery control shut down properly (owner report).
@@ -85,7 +85,7 @@ Original archives, local paths, firmware backups and photos (including reflectio
 
 ## Shutdown comparison and engineering disposition
 
-[Historical failing L0 to Part 7 source comparison](https://github.com/CigThePig/ATM7039S/compare/6de7576e3c8b5ccffa17294cb0b3e995878f93a2...5501593fc5f3cd8e7e2793e2ccf7fe4d7ee7c417), [observer code](https://github.com/CigThePig/ATM7039S/blob/5501593fc5f3cd8e7e2793e2ccf7fe4d7ee7c417/linux/initramfs/part3/term_trace.h), [Part 6 hypothesis matrix](../../../reports/pr12-part6-sys-ctl3-investigation.md).
+[Historical failing L0 to Part 7 source comparison](https://github.com/CigThePig/ATM7039S/compare/6de7576e3c8b5ccffa17294cb0b3e995878f93a2...5501593fc5f3cd8e7e2793e2ccf7fe4d7ee7c417), [observer code](https://github.com/CigThePig/ATM7039S/blob/5501593fc5f3cd8e7e2793e2ccf7fe4d7ee7c417/linux/initramfs/part3/term_trace.h), [Part 6 hypothesis matrix](../../../reports/l0-sys-ctl3-investigation.md).
 
 OBS-007 reported SYS_CTL3 4080 -> 4080 (expected 0080); bare-metal OBS-005 reported 42A0 -> 42A0 (expected 02A0). Both stopped before EN_S1. Part 7 preserves the shared pmic.c transport, identity and release gates, SYS_CTL0/SYS_CTL3/SYS_CTL1 order, masks and verification, completion criteria, and no-retry behavior. The kernel, DTB, uImage and boot arguments are unchanged; the ramdisk changed. The observer reads FIFOSTAT and STAT immediately before command issue, reads CMD and STAT after the deciding poll (before consuming RXDAT on reads), timestamps transfers, records bytes and poll counts, and classifies operations. Extra status snapshots are suppressed for the final SYS_CTL1 write command. The raw MMIO access barriers remain; extra reads and timestamps can alter timing and ordering. Other logging and console changes also alter execution. The final power-removing write has no measured read-back.
 

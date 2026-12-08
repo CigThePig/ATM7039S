@@ -1,6 +1,6 @@
 """PR #12 part 4: physical confirmation failure of experiment A (recovery build r3-072b7b9f1b82a) - correction
 and diagnostics (rcv-diag-1). Isolated emulation with a scripted operator and DECLARED PMIC models; nothing here
-is a physical observation (reports/pr12-physical-recovery-confirmation-investigation.md).
+is a physical observation (reports/physical-recovery-confirmation-investigation.md).
 
 Models: `pending_model=None` is the Part 3 model (SYS_CTL2 bit 15 only). 'atc2603c' adds the write-1-to-clear
 pending bits documented by the vendor and mainline drivers (bit 2 key-down pending latched at the press, bit 14 at

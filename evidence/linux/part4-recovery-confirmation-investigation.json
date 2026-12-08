@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "id": "atm7039s-pr12-part4-recovery-confirmation-investigation",
- "report": "reports/pr12-physical-recovery-confirmation-investigation.md",
+ "report": "reports/physical-recovery-confirmation-investigation.md",
  "physical_record": "baremetal/physical/2026-12-02-recovery-A/observations.json",
  "tested_image": {
   "revision": "b52ba6e7784d90e561acd9d8c4ce96f3aa44c762",

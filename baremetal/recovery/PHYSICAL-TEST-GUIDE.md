@@ -1,6 +1,6 @@
 # Recovery qualification RQ2 — automatic-shutdown check (rcv-diag-2) — step-by-step guide
 
-**For the project owner only.** This image is **not approved** until you approve it yourself (step P4). Background: [investigation report](../../reports/pr12-intermittent-pmic-shutdown-investigation.md). The previous guide (image `r3-4fab1e8c876d1`) is kept as [PHYSICAL-TEST-GUIDE-rcv-diag-1.md](PHYSICAL-TEST-GUIDE-rcv-diag-1.md) for the record only.
+**For the project owner only.** This image is **not approved** until you approve it yourself (step P4). Background: [investigation report](../../reports/intermittent-pmic-shutdown-investigation.md). The previous guide (image `r3-4fab1e8c876d1`) is kept as [PHYSICAL-TEST-GUIDE-rcv-diag-1.md](PHYSICAL-TEST-GUIDE-rcv-diag-1.md) for the record only.
 
 ## What this test is for
 

@@ -2,7 +2,7 @@
 
 Starting revision `c20de2c57e19c7a8d95f3d74687f620c77629a2a` (PR #10 head after Part 3B; unchanged when Part 4 began). PR #9 merge baseline `9b5c34b3e2526c7729d6a2ee9cabced5e400f3a3`. Software emulation of original firmware instructions, static binary analysis, public source and synthetic fixtures only. No hardware interaction.
 
-[Memory layout reference](../docs/boot-memory-layout.md) · [Allocator evidence](../evidence/firmware/uboot-allocator.json) · [Layout evidence](../evidence/firmware/uboot-memory-layout.json) · [LMB evidence](../evidence/firmware/uboot-lmb.json) · [Source pins](../specifications/uboot-memory-source-references.json) · [Handoff](pr10-research-progress.md)
+[Memory layout reference](../docs/boot-memory-layout.md) · [Allocator evidence](../evidence/firmware/uboot-allocator.json) · [Layout evidence](../evidence/firmware/uboot-memory-layout.json) · [LMB evidence](../evidence/firmware/uboot-lmb.json) · [Source pins](../specifications/uboot-memory-source-references.json) · [Handoff](uboot-research-handoff.md)
 
 ## 1. Summary
 
@@ -261,7 +261,7 @@ The three documents are assembled by `uboot_memory.py evidence CAMPAIGN` from on
 * 2 LMB suites;
 * 2 main-loop continuations.
 
-The `part4-memory-campaign` obligation (`ATM_MEMORY_FULL=1`) re-executes all of them and requires byte-identical reassembly. Results of each validation run are recorded in the [handoff](pr10-research-progress.md#part-4-validation).
+The `part4-memory-campaign` obligation (`ATM_MEMORY_FULL=1`) re-executes all of them and requires byte-identical reassembly. Results of each validation run are recorded in the [handoff](uboot-research-handoff.md#part-4-validation).
 
 ## 10. Review corrections (after `3945601`)
 
@@ -307,4 +307,4 @@ An independent review of `8386dc1` raised six findings. Each was checked against
 | A5 | Truncated observations fed the verifier | **Confirmed (latent).** `by_slot` (64 spans), `read_intervals` (32), the freed-range lookup (last 256) and the guard's violation list (8) were cut silently. In the committed evidence no consumed field was actually truncated | Consumed coverage is complete. Human-readable excerpts are bounded and declared in `arena_writes.bounds`, `written_omitted`, `sites_omitted`, `violation_count` and `call_rows_omitted`. A bounded detail list is itself an `unexpected` entry in the access check | `test_verification_input_is_never_truncated` (more spans than every former bound), `test_old_freed_ranges_are_still_recognised` (300 freed ranges) | None (the H→I rows are unchanged apart from the added bound fields) |
 | A6 | Exception-stack metadata said the banked SPs are 0 at I | **Confirmed.** The static purpose text was a constant, while `banked_at_end` records IRQ SP `0x0debff4c` and FIQ SP `0x0debef4c` | The purpose is generated from each run's `banked_at_end`, with the real reservation size `0x1410` | The layout evidence test rejects the old text | Documentation only |
 
-The Part 4 evidence was regenerated from one fresh format-3 campaign. The results are in the [closeout report](pr10-closeout.md).
+The Part 4 evidence was regenerated from one fresh format-3 campaign. The results are in the [closeout report](foundational-research-closeout.md).

@@ -143,7 +143,7 @@ python tools/sd2_dram_analysis.py evidence --firmware-dir FW OUT.json
 ATM_FIRMWARE_DIR=FW python -m unittest tests.test_sd2_dram_analysis -v
 ```
 
-`FW` holds the five expanded images named in the acquisition manifest. `ATM7039S_STOCK_LOADERS` is the historical directory of `loader-<release>.bin` extracts, each 448 sectors at disk offset `0x200200`. `ATM_SOURCES_DIR` holds the pinned source trees for the historical ADFU audit. See [the persistent research handoff](pr9-research-progress.md) for validation and follow-up context.
+`FW` holds the five expanded images named in the acquisition manifest. `ATM7039S_STOCK_LOADERS` is the historical directory of `loader-<release>.bin` extracts, each 448 sectors at disk offset `0x200200`. `ATM_SOURCES_DIR` holds the pinned source trees for the historical ADFU audit. See [the persistent research handoff](sd2-boot-research-handoff.md) for validation and follow-up context.
 
 ## Unified follow-up
 

@@ -1,6 +1,6 @@
 # Part 7 · One L0 shutdown diagnostic run
 
-**Ready for a single owner-confirmed diagnostic trial.** Can the added controller and transfer observations narrow the cause of the SYS_CTL3 failure? A useful trace can guide a small correction. [Verification and limitations](../../reports/pr12-part7-verification.md).
+**Ready for a single owner-confirmed diagnostic trial.** Can the added controller and transfer observations narrow the cause of the SYS_CTL3 failure? A useful trace can guide a small correction. [Verification and limitations](../../reports/l0-shutdown-diagnostic-verification.md).
 
 | Item | Reviewed value |
 | --- | --- |
@@ -11,7 +11,7 @@
 
 ## Prepare the spare card in Windows
 
-Use the [original Part 7 download](https://github.com/CigThePig/ATM7039S/actions/runs/47074635275/artifacts/15704734591) and the launcher from the [current PR branch](https://github.com/CigThePig/ATM7039S/archive/refs/heads/modern-linux-bringup.zip). Extract the repository ZIP. Save the intact CI ZIP as `ATM7039S-L0-Part7.zip` in Downloads. The [trusted request](approval-request-l0-part7.json) pins that archive and each boot file.
+Use the [original Part 7 download](https://github.com/CigThePig/ATM7039S/actions/runs/47074635275/artifacts/15704734591) and the launcher from the [matching Windows checkout](https://github.com/CigThePig/ATM7039S/archive/7711e83a8a84aa01f7ef981e9f98d51403427cf6.zip). Extract the repository ZIP. Save the intact CI ZIP as `ATM7039S-L0-Part7.zip` in Downloads. The [trusted request](approval-request-l0-part7.json) pins that archive and each boot file.
 
 Use the original ATM7039S RG35XX and its verified spare Koriki v1.0 card. Cancel Windows format prompts. Keep any previous `baremetal\card-data` backup and copy it into the new checkout if needed. If the spare still contains an experiment, run `ATM7039S-BareMetal.cmd restore` and verify its four files and raw-region checks before continuing. Disconnect the handheld's USB cable for the entire trial.
 

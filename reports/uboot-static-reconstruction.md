@@ -56,4 +56,4 @@ python tools/render_catalogue.py
 python tools/render_html.py
 ```
 
-The evidence covers linked ranges, load and disk coordinates, selected code/literal anchors, init orders, local call graphs, field accesses, relocation bounds, LMB and dependency landmarks. Exact global text/rodata/data/linker-list boundaries, function-pointer resolutions inside several peripheral routines, live runtime metadata and physical placement are open. [Runtime reference](../docs/uboot-runtime-reference.md) · [Execution handoff](pr10-research-progress.md)
+The evidence covers linked ranges, load and disk coordinates, selected code/literal anchors, init orders, local call graphs, field accesses, relocation bounds, LMB and dependency landmarks. Exact global text/rodata/data/linker-list boundaries, function-pointer resolutions inside several peripheral routines, live runtime metadata and physical placement are open. [Runtime reference](../docs/uboot-runtime-reference.md) · [Execution handoff](uboot-research-handoff.md)

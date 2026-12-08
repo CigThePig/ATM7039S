@@ -6,7 +6,7 @@ The original ATM7039S RG35XX physically booted Linux 6.12 in [OBS-007](../bareme
 
 | Profile | Use now | Remaining evidence |
 | --- | --- | --- |
-| L0 | Completed Part 7 diagnostic trial: two owner-observed successful automatic shutdowns. [Owner guide](../baremetal/recovery/L0-PART7-PHYSICAL-TEST-GUIDE.md) · [verification](../reports/pr12-part7-verification.md) | The original failure mechanism and automatic shutdown reliability remain open; no failure trace was produced. |
+| L0 | Completed Part 7 diagnostic trial: two owner-observed successful automatic shutdowns. [Owner guide](../baremetal/recovery/L0-PART7-PHYSICAL-TEST-GUIDE.md) · [verification](../reports/l0-shutdown-diagnostic-verification.md) | The original failure mechanism and automatic shutdown reliability remain open; no failure trace was produced. |
 | L0-DEV | Minimal CPU0 Linux for functional experiments; initial completion/exit trial completed. [Owner guide](../baremetal/recovery/L0-DEV-PHYSICAL-TEST-GUIDE.md) | Completion photographed; successful exit owner-reported, restoration verified. Preserve as the no-PMIC fallback. |
 | L1 | Available when a concrete regression stops before the framebuffer console. CP4–CP7 markers separate early kernel, GIC setup and timer delivery. | Existing isolated, firmware-backed and generic evidence is retained. Review the exact L1 variant against the failure and recovery needed. A no-termination instrumented derivative could be reviewed if useful. |
 | L2 | Optional diagnostic infrastructure. Reuse record and optical export code for specific questions. | Bulk physical capture is deferred. Firmware-backed L2 hits an unmodeled S0 read. Isolated and generic controls cover their declared models. |
@@ -27,7 +27,7 @@ Generic vexpress-a9 emulation reached the idle completion screen with three adva
 
 ## L0-INPUT opt-in D-pad trial
 
-The [L0-INPUT profile](part3/input/README.md) uses the inherited framebuffer console for a bounded four-direction diagnostic and the L0-DEV POWER exit convention. Start with the [owner trial and artifact status](../baremetal/recovery/L0-INPUT-PHYSICAL-TEST-GUIDE.md). The [PR #13 D-pad demonstration](../adb_research/computational/dpad.md) records where the mapping came from and why the initial userspace wait failed.
+The [L0-INPUT profile](part3/input/README.md) uses the inherited framebuffer console for a bounded four-direction diagnostic and the L0-DEV POWER exit convention. Start with the [owner trial and artifact status](../baremetal/recovery/L0-INPUT-PHYSICAL-TEST-GUIDE.md). The [PR #13 D-pad demonstration](../research/adb/computational/dpad.md) records where the mapping came from and why the initial userspace wait failed.
 
 ## L0-BENCH: several questions per boot
 
@@ -64,7 +64,7 @@ An unresolved problem blocks operations that depend on it, claims that require i
 
 PR #13 pinned Koriki Linux 3.10.37 #75 and historical ATC2603C binding at I²C1 `0xb0174000`, adapter 1, address `0x65`. Its normal IRQ/regmap path and late direct PMIC path are distinct from the L0 polled initramfs transport. The mapped GIC/timer behavior established by OBS-007 covers the observed timer IRQ path. A driver name or clocksource selection alone establishes registration/selection. PR #13 reconciled the 87,096 KiB legacy boot-accounting delta, with 24,596 KiB outside final legacy MemTotal and exact per-page attribution still open. Keep the modern reservations in their own phase. [Pinned characterization](https://github.com/CigThePig/ATM7039S/blob/c715ac6e915025cd25fc33982a104ca6c5bf4719/adb_research/koriki-75-characterization.md) · [Pinned ADB findings](https://github.com/CigThePig/ATM7039S/blob/c715ac6e915025cd25fc33982a104ca6c5bf4719/adb_research/measurement-qualification-findings.md).
 
-A legacy driver can run live getters from power-supply `uevent`, wait on charger state, consult a CPU frequency provider, update runtime PM accounting during a duration read or consume FIFO contents. A bounded nonclearing log snapshot is a distinct operation from consuming or following a ring. Attribute the exact implementation before admitting each measurement. Default to reviewed boot logs and fixed metadata for registration, then test actual peripheral function through a separately reviewed path. Legacy callback results do not establish modern driver behavior. [Pinned safety register](https://github.com/CigThePig/ATM7039S/blob/c715ac6e915025cd25fc33982a104ca6c5bf4719/adb_research/safety-register.md) · [Part 7 exact access inventory](../reports/pr12-part7-verification.md#exact-l0-userspace-operations).
+A legacy driver can run live getters from power-supply `uevent`, wait on charger state, consult a CPU frequency provider, update runtime PM accounting during a duration read or consume FIFO contents. A bounded nonclearing log snapshot is a distinct operation from consuming or following a ring. Attribute the exact implementation before admitting each measurement. Default to reviewed boot logs and fixed metadata for registration, then test actual peripheral function through a separately reviewed path. Legacy callback results do not establish modern driver behavior. [Pinned safety register](https://github.com/CigThePig/ATM7039S/blob/c715ac6e915025cd25fc33982a104ca6c5bf4719/adb_research/safety-register.md) · [Part 7 exact access inventory](../reports/l0-shutdown-diagnostic-verification.md#exact-l0-userspace-operations).
 
 ## Roadmap toward OpenOyster
 
@@ -76,10 +76,9 @@ A legacy driver can run live getters from power-supply `uevent`, wait on charger
 
 Maintain the verified spare-card path, original backups and exact artifact identities. Unreviewed access to clocks, regulators, DRAM timing and persistent firmware stays outside these experiments. A dark display alone does not establish an off state; never remove the card while powered or uncertain.
 
-## Part 2 reference
+## Original kernel build reference
 
-
-**Status: Part 2 builds a real, reproducible image set from these inputs ([report](../reports/pr12-linux-kernel-construction.md)). It is NOT APPROVED FOR PHYSICAL EXECUTION (PB-1) and has not run on hardware (Part 4).** Target: the original Anbernic RG35XX (Actions ATM7039S), not the H700 models. Rationale and evidence: [reports/pr12-linux-implementation-foundation.md](../reports/pr12-linux-implementation-foundation.md).
+Part 2 produced the reproducible [reference image set](../reports/linux-kernel-construction.md). This section documents that offline package. Later L0 boots used a recovery stage and are recorded in the [physical observation index](../evidence/observations/README.md). Target: the original Anbernic RG35XX (Actions ATM7039S), not the H700 models. Rationale and evidence: [reports/linux-implementation-foundation.md](../reports/linux-implementation-foundation.md).
 
 ## What is here
 

@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: (GPL-2.0+ OR MIT)
-"""Cross-check the bench's ARM Koriki rule against PR #13's selecting_events model.
+"""Cross-check the bench's ARM Koriki rule against the pinned selecting_events model.
 
 Builds tests/koriki_fixture.c (which includes the bench init.c unchanged) for ARM,
-runs it under qemu-arm and feeds it the same pin levels as PR #13's model:
+runs it under qemu-arm and feeds it the same pin levels as the pinned model:
 
   * all 1024 levels of the ten shared pads for one poll, then a release poll
-  * PR #13's wiring scenarios (primary/alternate wiring, unwired pads high, low
+  * the recorded wiring scenarios (primary/alternate wiring, unwired pads high, low
     or noisy, A pads stuck low, Menu/volume held at power-on)
 
 Every frame's 17 effective control states must equal the model's key state.
@@ -26,7 +26,7 @@ CHOICES = ("undecided", "drop-A", "drop-C")
 
 
 def expected_states(model, level, ticks):
-    """Per tick, the 17 primary controls' key state after PR #13's selecting_events."""
+    """Per tick, the 17 primary controls' key state after selecting_events."""
     rows = model.SPEC["rows"]
     codes = [rows[i]["code"] for i in range(17)]
     by_tick = {}
@@ -63,7 +63,7 @@ def cases(model):
 
 
 def run(args):
-    sys.path.insert(0, str(args.pr13))
+    sys.path.insert(0, str(args.oracle_dir))
     import gamepad_layouts as model
     fixture = args.build / "koriki-fixture"
     build_init(fixture, args.build / "linux-src", args.build / "kernel-bench", "fixture",
@@ -103,7 +103,8 @@ def run(args):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--build", type=Path, required=True, help="build_bench.py output directory")
-    parser.add_argument("--pr13", type=Path, required=True, help="PR #13 adb_research/computational")
+    parser.add_argument("--oracle-dir", "--pr13", type=Path, required=True,
+                        help="directory containing the pinned gamepad_layouts.py")
     parser.add_argument("--qemu", default="qemu-arm")
     parser.add_argument("--out", type=Path)
     run(parser.parse_args())
