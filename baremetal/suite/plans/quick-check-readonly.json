@@ -1,0 +1,10 @@
+{
+ "name": "quick-check-readonly",
+ "description": "Read-only handoff and clock checks, with no PMIC access. Leaves the handheld on.",
+ "end": "halt",
+ "entries": [
+  {"test": "handoff"},
+  {"test": "timer-rate", "params": {"seconds": 20}},
+  {"test": "capture", "params": {"sections": ["cmu", "timers", "gpio", "pinmux"]}}
+ ]
+}

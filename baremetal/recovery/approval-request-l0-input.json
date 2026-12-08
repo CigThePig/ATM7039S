@@ -1,0 +1,38 @@
+{
+ "status": "inactive",
+ "profile": "L0-INPUT",
+ "candidate": "dpad-input",
+ "experiment": "PR12-L0-INPUT-dpad-and-recovery",
+ "source_revision": "73d354748caf41059edb1d2ffd319d8386c65227",
+ "package_build": "p3-input-4f79bcfe75763",
+ "recovery_build": "r3-96e78a2cbcf8a",
+ "kernel_build": "li-ecf3b20565447",
+ "userspace_build": "ii-8e9a39ea1ef56",
+ "artifact_zip_sha256": "0ce8de2038ec4760861498b085488a672db745ff1d9385f30c29f6ba952f113d",
+ "boot_files": {
+  "kernel.dtb": {
+   "sha256": "0ffada422dc79c4201eafe940c3753d918cff566bc00f87e01dbbde27e7c2a86",
+   "size": 2442
+  },
+  "ramdisk.img": {
+   "sha256": "f5c247b6b4e7f0e8461ce82a95f71c02fdfed881b19873d7bd59418e6445233f",
+   "size": 9191
+  },
+  "uEnv.txt": {
+   "sha256": "a6ccc69c41275fe0ca9d5daa3ea730460caee67904d79c1b9784a8d5e34665c1",
+   "size": 206
+  },
+  "uImage": {
+   "sha256": "6d163278304edbbaf1154d60d692c88edaf19f50e762c9750f958afd529473f3",
+   "size": 1146504
+  }
+ },
+ "procedure": "baremetal/recovery/L0-INPUT-PHYSICAL-TEST-GUIDE.md",
+ "limitations": [
+  "One D-pad and POWER exit trial on the original RG35XX and verified spare Koriki v1.0 card.",
+  "The Linux input path is limited to C22\u2013C25 and excludes Linux-side PMIC shutdown.",
+  "The owner confirms the installation and session after the verified archive, card and backups are shown."
+ ],
+ "workflow_run": 47559437962,
+ "artifact_id": 15949437408
+}

@@ -1,0 +1,42 @@
+{
+ "schema_version": 1,
+ "status": "inactive",
+ "profile": "L0-DEV",
+ "candidate": "development-exit",
+ "experiment": "PR12-P8-L0-DEV-completion-and-recovery",
+ "source_revision": "671e183d02c2d8c919a423b5029155b4692fc99d",
+ "pr_head_revision": "671e183d02c2d8c919a423b5029155b4692fc99d",
+ "package_build": "p3-6593357587330",
+ "recovery_build": "r3-96e78a2cbcf8a",
+ "recovery_diagnostics": "rcv-diag-2",
+ "kernel_build": "l2-2fcc3f8ea0bac",
+ "userspace_build": "i3-fba726f4cdabe",
+ "artifact_url": "https://github.com/CigThePig/ATM7039S/actions/runs/47464073501/artifacts/15910114065",
+ "artifact_zip_sha256": "b713904819d248cdc83437e92484a49d14e3e6cf90787f3544395455a4c24df3",
+ "procedure": "baremetal/recovery/L0-DEV-PHYSICAL-TEST-GUIDE.md",
+ "limitations": [
+  "Use the verified spare Koriki card on battery power, with USB disconnected.",
+  "One no-input recovery control, then one intentional Linux run if the control passes.",
+  "Linux-side PMIC termination is disabled. The completion screen remains powered.",
+  "Hold POWER for the single documented manual RESET, release at restart and observe recovery shutdown.",
+  "Recovery from this completion state remains physically untested. Stop on loss of recovery or uncertain power."
+ ],
+ "boot_files": {
+  "kernel.dtb": {
+   "sha256": "790d968c1ce3d844cf581e4f0a7c4dc34c8d6aafa4a0252f5f65e64655ae2e0b",
+   "size": 1717
+  },
+  "ramdisk.img": {
+   "sha256": "c89fbadf65c89b597929d545ee8c4dd4c7c00f87c597961d577256adfc1a287f",
+   "size": 12779
+  },
+  "uEnv.txt": {
+   "sha256": "a6ccc69c41275fe0ca9d5daa3ea730460caee67904d79c1b9784a8d5e34665c1",
+   "size": 206
+  },
+  "uImage": {
+   "sha256": "4ab50f6e50b59c27a9bd533746833f6ec6356f3852ab092128f82bf18521f785",
+   "size": 1126216
+  }
+ }
+}

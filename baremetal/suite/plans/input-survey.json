@@ -1,0 +1,9 @@
+{
+ "name": "input-survey",
+ "description": "Button-to-GPIO survey (interactive: hold each button the screen names), then power-off.",
+ "end": "poweroff",
+ "entries": [
+  {"test": "handoff"},
+  {"test": "input-survey", "params": {"hold_ms": 3000}}
+ ]
+}

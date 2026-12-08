@@ -1,0 +1,20 @@
+{
+ "note": "SHA-256 of the diag-2 sources the recovery stage compiles unchanged (baremetal/diag). A difference stops baremetal/recovery/build.py: the reviewed transport, timer check and drawing code cannot change silently.",
+ "sources": {
+  "console.c": "ae9c8a624658a179c761fccb911a5ff5cdbeda48f18d448b90998e34ade6b763",
+  "export.c": "6e04bc40d2cb4a23c2191a0f529f1b9026e5b9194406799345dc3af590dfef81",
+  "export.h": "ca074bd4d772f83c5c35e01f652d5a114d2ea4a8f7ae45683712d5a8ce4e81b4",
+  "fdt.c": "c886071e153049f832c8bf3dc944ccd1880f84aaa2e21468c774abd59b980067",
+  "fdt.h": "f15a076142c6ebde9965836275c474a7e4e665f17ba5e0c9d5c3195a412fbff2",
+  "include/assert.h": "9910b8c27f97c0889480b87e779ac15e2ec6ba36fbe057909075103ab6daa8ea",
+  "include/stdlib.h": "bf49166bb10ae8995c35a4a2c73563f5ea6f5239e9597802944452c42df90fa3",
+  "include/string.h": "1d02f427abde99ac57b1fe16f81580a46652d6ba1edd9928fe4a7471efd32afe",
+  "lib.c": "e2420580f0c2b656e1168b160cffe8cc0e57a184cf5daca4ecf9341de8453457",
+  "pmic.c": "d403fe6fb5a169a4372799b0c17547d563dacbce6743c259688e0ab7fc185a91",
+  "rt.h": "f8195471e7d7551eae333165c547be1345f9df35ba5a5044d0b2824905fcd1c8",
+  "third_party/font8x8/font8x8_basic.h": "49d8df366296b203ca3211bc0672cf2a762135bf12710735b6292756b19dffd5",
+  "third_party/qrcodegen/qrcodegen.c": "300eff07ee25baaa7578f20284411638154716379437391e7e689c0e6ce81403",
+  "third_party/qrcodegen/qrcodegen.h": "e82df4bff37d18b5863b9e7486fe6bda1b6cda8c3b9ecebfec473907265cb589",
+  "timer.c": "856fc705be0a3df86190d8e44d0694dc76bef5bd7d8b821def6e0c973c4141f5"
+ }
+}

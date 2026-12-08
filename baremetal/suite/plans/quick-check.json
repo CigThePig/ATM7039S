@@ -1,0 +1,10 @@
+{
+ "name": "quick-check",
+ "description": "Fast baseline: handoff state, timer rates, clock/GPIO/timer registers. About 2 minutes plus export.",
+ "end": "poweroff",
+ "entries": [
+  {"test": "handoff"},
+  {"test": "timer-rate", "params": {"seconds": 20}},
+  {"test": "capture", "params": {"sections": ["cmu", "timers", "gpio", "pinmux"]}}
+ ]
+}

@@ -1,0 +1,50 @@
+{
+  "result": "PASS",
+  "scope": "Generic ARM Linux and evdev with synthetic GPIO RAM",
+  "package": "p3-input-4f79bcfe75763",
+  "revision": "73d354748caf41059edb1d2ffd319d8386c65227",
+  "packaged_init_sha256": "cb1b8533f466970c23e7a488ea7ed1b832c3929067dae8251e5360940fb5fd5f",
+  "guest_kernel_sha256": "ce598f88c35f151fda382e1f9df4c9572e0ee74698c85caf3d0680916fc368b0",
+  "observed_edges": [
+    [
+      544,
+      1
+    ],
+    [
+      544,
+      0
+    ],
+    [
+      545,
+      1
+    ],
+    [
+      545,
+      0
+    ],
+    [
+      546,
+      1
+    ],
+    [
+      546,
+      0
+    ],
+    [
+      547,
+      1
+    ],
+    [
+      547,
+      0
+    ]
+  ],
+  "final_keys": {
+    "Up": "up",
+    "Down": "up",
+    "Left": "up",
+    "Right": "up"
+  },
+  "repeats": 0,
+  "queue_loss": 0
+}

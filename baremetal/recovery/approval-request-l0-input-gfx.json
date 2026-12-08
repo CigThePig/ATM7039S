@@ -1,0 +1,38 @@
+{
+ "status": "inactive",
+ "profile": "L0-INPUT-GFX",
+ "candidate": "dpad-graphics",
+ "experiment": "PR12-L0-INPUT-GFX-dpad-and-recovery",
+ "source_revision": "d681266e7282d1d649729bfcc1e0256cf8672188",
+ "package_build": "p3-input-gfx-3205875a908bb",
+ "recovery_build": "r3-96e78a2cbcf8a",
+ "kernel_build": "li-ecf3b20565447",
+ "userspace_build": "ig-a72eca22eacd6",
+ "artifact_zip_sha256": "e7efc6f54f86d39eb1049b1c3955c4f63683588b782ed7613c9c34e5e5e77a21",
+ "boot_files": {
+  "kernel.dtb": {
+   "sha256": "0ffada422dc79c4201eafe940c3753d918cff566bc00f87e01dbbde27e7c2a86",
+   "size": 2442
+  },
+  "ramdisk.img": {
+   "sha256": "42a518f0a8f31a12c7c4369f751ace86306217e5a7c68eb26e3760a897aa22eb",
+   "size": 14583
+  },
+  "uEnv.txt": {
+   "sha256": "a6ccc69c41275fe0ca9d5daa3ea730460caee67904d79c1b9784a8d5e34665c1",
+   "size": 206
+  },
+  "uImage": {
+   "sha256": "bcba9a2c039fab9d9d5f588dc1003b91fbfb462d6c0f3361e6565ac21e06278b",
+   "size": 1146504
+  }
+ },
+ "procedure": "baremetal/recovery/L0-INPUT-GFX-PHYSICAL-TEST-GUIDE.md",
+ "limitations": [
+  "One graphical D-pad and POWER exit trial on the original RG35XX and verified spare Koriki v1.0 card.",
+  "The Linux input path uses C22 through C25. The framebuffer is inherited. Linux-side PMIC shutdown is disabled.",
+  "The owner confirms the installation and session after the verified archive, card and backups are shown."
+ ],
+ "workflow_run": 47573738045,
+ "artifact_id": 15955556869
+}

@@ -1,0 +1,100 @@
+{
+  "arm_userspace_event_loss_fixture": "PASS, stale frames discarded and EVIOCGKEY snapshot restored held state without claiming missing edges",
+  "boot_compatibility": {
+    "accepted": true,
+    "boundary": "init-irq",
+    "checkpoint_i_sha256": "8f0259c6f8fe0e15258a4aac5f1f807b0b6376fdc6a75826ba64f614690de716",
+    "checks_passed": 16,
+    "recovery_executable_matches_physically_tested_graphical_dpad": true,
+    "scope": "Fresh original firmware replay with scripted POWER, stopping at init_IRQ before GPIO probe"
+  },
+  "boot_files": {
+    "kernel.dtb": {
+      "sha256": "dc2a2d9330d7e85ba3934d82bd9e4d2710e7ae921e04d1ea645386d5f46ae925",
+      "size": 3698
+    },
+    "ramdisk.img": {
+      "sha256": "23a04f8748487df4e2fece32cf19ebd02c010be4fe5ac22d10647837a1a04606",
+      "size": 15343
+    },
+    "uEnv.txt": {
+      "sha256": "a6ccc69c41275fe0ca9d5daa3ea730460caee67904d79c1b9784a8d5e34665c1",
+      "size": 206
+    },
+    "uImage": {
+      "sha256": "681fa01362f2f2636868ce7d12a897f76c43f69d0099fdd31ee9eeda247e3d75",
+      "size": 1146592
+    }
+  },
+  "ci": {
+    "artifact": 16006075459,
+    "local_boot_files_and_layout_byte_identical": true,
+    "outer_zip_sha256": "d69bf9ad068832d84b2d4d0f26a36f4f5969744e40c4353ad46fabe8721de073",
+    "owner_zip_sha256": "977d3b0492a71a3686a760527fc4a7055d1e8cdd1c54886461c6f6dd614646fa",
+    "run": 47691985469
+  },
+  "guest": {
+    "boot_files": {
+      "kernel.dtb": {
+        "sha256": "dc2a2d9330d7e85ba3934d82bd9e4d2710e7ae921e04d1ea645386d5f46ae925",
+        "size": 3698
+      },
+      "ramdisk.img": {
+        "sha256": "23a04f8748487df4e2fece32cf19ebd02c010be4fe5ac22d10647837a1a04606",
+        "size": 15343
+      },
+      "uEnv.txt": {
+        "sha256": "a6ccc69c41275fe0ca9d5daa3ea730460caee67904d79c1b9784a8d5e34665c1",
+        "size": 206
+      },
+      "uImage": {
+        "sha256": "681fa01362f2f2636868ce7d12a897f76c43f69d0099fdd31ee9eeda247e3d75",
+        "size": 1146592
+      }
+    },
+    "independent_local_guest_kernel_sha256": "21bc85e44a7b079080ceaf509e26f85db3b2884af23eb7a2fd045244f5a64017",
+    "kernel_sha256": "21bc85e44a7b079080ceaf509e26f85db3b2884af23eb7a2fd045244f5a64017",
+    "package": "p3-gamepad-167b8321cd0ed",
+    "scope": "Generic ARM Linux, packaged init and GPIO DT with synthetic register/framebuffer RAM",
+    "source": "35e846b27c23679db09538ee70b59d38f8cc3ef9",
+    "trials": {
+      "invalid": "Excluded C7 prevents gpio-keys binding",
+      "inverted": "Idle Menu reported held, physical low released it",
+      "positive": {
+        "controls": 17,
+        "direction_masks": true,
+        "idle_seconds": 62,
+        "long_chord_exited": true,
+        "menu_a_b": true,
+        "overlaps": 4,
+        "short_chord_stayed": true
+      },
+      "swapped": "L1 GPIO lit only R1"
+    },
+    "zip_sha256": "977d3b0492a71a3686a760527fc4a7055d1e8cdd1c54886461c6f6dd614646fa"
+  },
+  "package": "p3-gamepad-167b8321cd0ed",
+  "packaging_and_operator": {
+    "archived_kernel": "Matches linked zImage",
+    "archives_and_header_crcs": "PASS",
+    "artifact_zip_sha256": "977d3b0492a71a3686a760527fc4a7055d1e8cdd1c54886461c6f6dd614646fa",
+    "boot_file_hashes": "PASS",
+    "memory_layout": "PASS",
+    "package": "p3-gamepad-167b8321cd0ed",
+    "recovery": "Matches tested L0 stage outside its candidate descriptor",
+    "simulated_windows": {
+      "changed_zip_refused": true,
+      "corrupted_raw_refused": true,
+      "four_files_installed": true,
+      "four_files_restored": true,
+      "normalized_inventory": true,
+      "skip_raw_refused": true,
+      "wrong_drive_refused": true
+    },
+    "source_hashes": "PASS"
+  },
+  "physical_status": "Pending owner test on the original RG35XX",
+  "profile": "L0-GAMEPAD",
+  "research_revision": "b1c7b3ca6b2421dad3b4333f1069b4c6b9c68f05",
+  "source_revision": "35e846b27c23679db09538ee70b59d38f8cc3ef9"
+}

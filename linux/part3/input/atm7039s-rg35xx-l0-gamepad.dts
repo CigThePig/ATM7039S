@@ -1,0 +1,140 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/include/ "../dts/atm7039s-rg35xx-l0.dts"
+
+/ {
+	model = "Anbernic RG35XX (original, Actions ATM7039S) - OpenOyster";
+
+	gamepad_gpio: gpio@b01b0000 {
+		compatible = "anbernic,rg35xx-atm7039s-gamepad-gpio";
+		reg = <0xb01b0000 0x30>, <0xb01600a0 0x04>;
+		reg-names = "gpio", "clock-gate";
+		gpio-controller;
+		#gpio-cells = <2>;
+	};
+
+	gpio-keys {
+		compatible = "gpio-keys-polled";
+		label = "RG35XX Gamepad";
+		poll-interval = <20>;
+
+		/* First cell is the SoC GPIO number. All are active low. */
+		button-up {
+			label = "Up";
+			gpios = <&gamepad_gpio 86 1>;
+			linux,code = <0x220>;
+			debounce-interval = <5>;
+		};
+
+		button-down {
+			label = "Down";
+			gpios = <&gamepad_gpio 89 1>;
+			linux,code = <0x221>;
+			debounce-interval = <5>;
+		};
+
+		button-left {
+			label = "Left";
+			gpios = <&gamepad_gpio 88 1>;
+			linux,code = <0x222>;
+			debounce-interval = <5>;
+		};
+
+		button-right {
+			label = "Right";
+			gpios = <&gamepad_gpio 87 1>;
+			linux,code = <0x223>;
+			debounce-interval = <5>;
+		};
+
+		button-a {
+			label = "A";
+			gpios = <&gamepad_gpio 91 1>;
+			linux,code = <0x131>;
+			debounce-interval = <5>;
+		};
+
+		button-b {
+			label = "B";
+			gpios = <&gamepad_gpio 92 1>;
+			linux,code = <0x130>;
+			debounce-interval = <5>;
+		};
+
+		button-x {
+			label = "X";
+			gpios = <&gamepad_gpio 90 1>;
+			linux,code = <0x133>;
+			debounce-interval = <5>;
+		};
+
+		button-y {
+			label = "Y";
+			gpios = <&gamepad_gpio 93 1>;
+			linux,code = <0x134>;
+			debounce-interval = <5>;
+		};
+
+		button-start {
+			label = "Start";
+			gpios = <&gamepad_gpio 14 1>;
+			linux,code = <0x13b>;
+			debounce-interval = <5>;
+		};
+
+		button-select {
+			label = "Select";
+			gpios = <&gamepad_gpio 15 1>;
+			linux,code = <0x13a>;
+			debounce-interval = <5>;
+		};
+
+		button-l1 {
+			label = "L1";
+			gpios = <&gamepad_gpio 114 1>;
+			linux,code = <0x136>;
+			debounce-interval = <5>;
+		};
+
+		button-r1 {
+			label = "R1";
+			gpios = <&gamepad_gpio 116 1>;
+			linux,code = <0x137>;
+			debounce-interval = <5>;
+		};
+
+		button-l2 {
+			label = "L2";
+			gpios = <&gamepad_gpio 117 1>;
+			linux,code = <0x138>;
+			debounce-interval = <5>;
+		};
+
+		button-r2 {
+			label = "R2";
+			gpios = <&gamepad_gpio 115 1>;
+			linux,code = <0x139>;
+			debounce-interval = <5>;
+		};
+
+		button-menu {
+			label = "Menu";
+			gpios = <&gamepad_gpio 16 1>;
+			linux,code = <0x13c>;
+			debounce-interval = <5>;
+		};
+
+		button-volume-up {
+			label = "Volume +";
+			gpios = <&gamepad_gpio 20 1>;
+			linux,code = <0x73>;
+			debounce-interval = <5>;
+		};
+
+		button-volume-down {
+			label = "Volume -";
+			gpios = <&gamepad_gpio 19 1>;
+			linux,code = <0x72>;
+			debounce-interval = <5>;
+		};
+	};
+};

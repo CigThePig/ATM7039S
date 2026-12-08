@@ -1,0 +1,51 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+
+/* Inherits the CPU0-only DT and the original memory and boot contract. */
+/include/ "../dts/atm7039s-rg35xx-l0.dts"
+
+/ {
+	model = "Anbernic RG35XX (original, Actions ATM7039S) - L0-INPUT";
+
+	dpad_gpio: gpio@b01b0018 {
+		compatible = "anbernic,rg35xx-atm7039s-dpad-gpio";
+		reg = <0xb01b0018 0x0c>, <0xb01600a0 0x04>;
+		reg-names = "gpio", "clock-gate";
+		gpio-controller;
+		#gpio-cells = <2>;
+	};
+
+	gpio-keys {
+		compatible = "gpio-keys-polled";
+		label = "RG35XX D-pad";
+		poll-interval = <20>;
+
+		/* Cells are bank-C bit, GPIO_ACTIVE_LOW (1). */
+		button-up {
+			label = "Up";
+			gpios = <&dpad_gpio 22 1>;
+			linux,code = <0x220>; /* BTN_DPAD_UP */
+			debounce-interval = <5>;
+		};
+
+		button-down {
+			label = "Down";
+			gpios = <&dpad_gpio 25 1>;
+			linux,code = <0x221>; /* BTN_DPAD_DOWN */
+			debounce-interval = <5>;
+		};
+
+		button-left {
+			label = "Left";
+			gpios = <&dpad_gpio 24 1>;
+			linux,code = <0x222>; /* BTN_DPAD_LEFT */
+			debounce-interval = <5>;
+		};
+
+		button-right {
+			label = "Right";
+			gpios = <&dpad_gpio 23 1>;
+			linux,code = <0x223>; /* BTN_DPAD_RIGHT */
+			debounce-interval = <5>;
+		};
+	};
+};

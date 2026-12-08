@@ -1,0 +1,37 @@
+{
+  "status": "inactive",
+  "profile": "L0-GAMEPAD",
+  "candidate": "controller-ui",
+  "experiment": "PR12-OpenOyster-full-controller",
+  "procedure": "baremetal/recovery/L0-GAMEPAD-PHYSICAL-TEST-GUIDE.md",
+  "source_revision": "35e846b27c23679db09538ee70b59d38f8cc3ef9",
+  "package_build": "p3-gamepad-167b8321cd0ed",
+  "recovery_build": "r3-96e78a2cbcf8a",
+  "kernel_build": "li-62aab72100b74",
+  "userspace_build": "og-fc5b6de0692d5",
+  "artifact_zip_sha256": "977d3b0492a71a3686a760527fc4a7055d1e8cdd1c54886461c6f6dd614646fa",
+  "boot_files": {
+    "uImage": {
+      "size": 1146592,
+      "sha256": "681fa01362f2f2636868ce7d12a897f76c43f69d0099fdd31ee9eeda247e3d75"
+    },
+    "ramdisk.img": {
+      "size": 15343,
+      "sha256": "23a04f8748487df4e2fece32cf19ebd02c010be4fe5ac22d10647837a1a04606"
+    },
+    "kernel.dtb": {
+      "size": 3698,
+      "sha256": "dc2a2d9330d7e85ba3934d82bd9e4d2710e7ae921e04d1ea645386d5f46ae925"
+    },
+    "uEnv.txt": {
+      "size": 206,
+      "sha256": "a6ccc69c41275fe0ca9d5daa3ea730460caee67904d79c1b9784a8d5e34665c1"
+    }
+  },
+  "workflow_run": 47691985469,
+  "artifact_id": 16006075459,
+  "limitations": [
+    "Use the verified spare Koriki v1.0 card in TF1.",
+    "This trial checks the primary controller wiring and uses the established POWER recovery."
+  ]
+}

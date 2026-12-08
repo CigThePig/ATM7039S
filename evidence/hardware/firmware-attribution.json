@@ -1,0 +1,1360 @@
+{
+ "schema_version": 1,
+ "id": "atm7039s-firmware-attribution",
+ "classification": "EMULATED original firmware (Koriki v1.0 SD2, 256 MiB) under the PR #10 models - not a hardware observation. Firmware bytes are not included; only digests, register words and decoded results.",
+ "firmware": {
+  "image": "koriki-v1.0.img",
+  "sha256": "d5bd300740884d80faee2fd3ae70d91f86e6a316610c56efc0e1f7545539d6ae",
+  "acquisition": "python tools/acquire_firmware.py --expand --filename koriki-v1.0.img.gz koriki-v1.0-release DIR"
+ },
+ "payload": {
+  "uimage": "diag-2 full, rebuilt from dd14f9981f470609bd30af4eef562f5abfc003f3 with clang 18.1.3",
+  "sha256": "6c0ffd94d184a08ae4f371bbdff78cf281ea43634fa070bdab00a8f76af2865f",
+  "note": "used only as a valid legacy kernel uImage; execution stops at its entry"
+ },
+ "baseline": {
+  "command": "python tools/linux_uboot_acceptance.py --firmware-dir DIR baseline --image diag2-full.uimg",
+  "classification": "emulated original-firmware execution under the PR #10 models (not a hardware observation)",
+  "release": "koriki-v1.0",
+  "scenario": "sd2-reference",
+  "start_checkpoint": {
+   "fresh_replay": true,
+   "name": "command-loop-entry",
+   "sha256": "8f0259c6f8fe0e15258a4aac5f1f807b0b6376fdc6a75826ba64f614690de716"
+  },
+  "substitution": {
+   "files": [
+    {
+     "chain_clusters": 1353,
+     "file": "UIMAGE",
+     "original_size": 5541472,
+     "replaced_size": 68536,
+     "sha256": "6c0ffd94d184a08ae4f371bbdff78cf281ea43634fa070bdab00a8f76af2865f"
+    }
+   ],
+   "overlay_identity": {
+    "base": "replay-verified koriki-v1.0 image",
+    "overlay_sectors": 135,
+    "overlay_sha256": "d4c35a24cd9cd5fb33846ef8deb38f45ddce5c18225874b0ed7b2892a1323600"
+   },
+   "patched_sector_reads": 139
+  },
+  "terminal": {
+   "blocks": 1732875,
+   "linked_pc": 32768,
+   "outcome": "continuation-boundary",
+   "pc": 32768
+  },
+  "reached_entry": true,
+  "cpu": {
+   "cpsr": 1610613203,
+   "pc": 32768,
+   "r0": 0,
+   "r1": 0,
+   "r2": 58720256,
+   "sctlr": 12912762
+  },
+  "image_in_memory_matches": true,
+  "guard": {
+   "state": "removed",
+   "violations": 0
+  },
+  "final_dtb": {
+   "sha256": "978a127dead4b161a2f87a534904bd9b0872071d03314533edcfeb7ac7c93628",
+   "size": 28800
+  },
+  "elapsed_seconds": 98.8,
+  "image_sha256": "6c0ffd94d184a08ae4f371bbdff78cf281ea43634fa070bdab00a8f76af2865f",
+  "result": "PASS",
+  "mode": "baseline",
+  "reproduces_committed_expected_dtb": true,
+  "attribution": {
+   "accesses_I_to_entry": {},
+   "accesses_up_to_I": {
+    "cmu.devclken0": [
+     {
+      "count": 1,
+      "linked_pc": "0x5002fb0",
+      "op": "read",
+      "rule": "firmware-written register file",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x5004068",
+      "op": "read",
+      "rule": "firmware-written register file",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x5004098",
+      "op": "read",
+      "rule": "firmware-written register file",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x501c274",
+      "op": "read",
+      "rule": "firmware-written register file",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x501d1b8",
+      "op": "read",
+      "rule": "firmware-written register file",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x501d7f8",
+      "op": "read",
+      "rule": "firmware-written register file",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x5021970",
+      "op": "read",
+      "rule": "firmware-written register file",
+      "width": 4
+     },
+     {
+      "count": 5,
+      "linked_pc": "0x5024a14",
+      "op": "read",
+      "rule": "firmware-written register file",
+      "width": 4
+     },
+     {
+      "count": 5,
+      "linked_pc": "0x5024a20",
+      "op": "read",
+      "rule": "firmware-written register file",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x5002fbc",
+      "op": "write",
+      "rule": "register file",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x5004070",
+      "op": "write",
+      "rule": "register file",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x50040a0",
+      "op": "write",
+      "rule": "register file",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x501c27c",
+      "op": "write",
+      "rule": "register file",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x501d1c0",
+      "op": "write",
+      "rule": "register file",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x501d800",
+      "op": "write",
+      "rule": "register file",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x5021978",
+      "op": "write",
+      "rule": "register file",
+      "width": 4
+     },
+     {
+      "count": 5,
+      "linked_pc": "0x5024a1c",
+      "op": "write",
+      "rule": "register file",
+      "width": 4
+     }
+    ],
+    "cmu.devclken1": [
+     {
+      "count": 2,
+      "linked_pc": "0x5000abc",
+      "op": "read",
+      "rule": "firmware-written register file",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x5002a2c",
+      "op": "read",
+      "rule": "firmware-written register file",
+      "width": 4
+     },
+     {
+      "count": 2,
+      "linked_pc": "0x5002fb0",
+      "op": "read",
+      "rule": "firmware-written register file",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x5004074",
+      "op": "read",
+      "rule": "firmware-written register file",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x50040a4",
+      "op": "read",
+      "rule": "firmware-written register file",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x501d1c4",
+      "op": "read",
+      "rule": "firmware-written register file",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x5021e04",
+      "op": "read",
+      "rule": "firmware-written register file",
+      "width": 4
+     },
+     {
+      "count": 2,
+      "linked_pc": "0x5000acc",
+      "op": "write",
+      "rule": "register file",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x5002a38",
+      "op": "write",
+      "rule": "register file",
+      "width": 4
+     },
+     {
+      "count": 2,
+      "linked_pc": "0x5002fbc",
+      "op": "write",
+      "rule": "register file",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x500407c",
+      "op": "write",
+      "rule": "register file",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x50040b0",
+      "op": "write",
+      "rule": "register file",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x501d1cc",
+      "op": "write",
+      "rule": "register file",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x5021e0c",
+      "op": "write",
+      "rule": "register file",
+      "width": 4
+     }
+    ],
+    "cmu.devrst0": [
+     {
+      "count": 1,
+      "linked_pc": "0x5004018",
+      "op": "read",
+      "rule": "firmware-written register file",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x5004080",
+      "op": "read",
+      "rule": "firmware-written register file",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x501c19c",
+      "op": "read",
+      "rule": "firmware-written register file",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x501c1b0",
+      "op": "read",
+      "rule": "firmware-written register file",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x501d15c",
+      "op": "read",
+      "rule": "firmware-written register file",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x501d1d0",
+      "op": "read",
+      "rule": "firmware-written register file",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x501d7d8",
+      "op": "read",
+      "rule": "firmware-written register file",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x501d7ec",
+      "op": "read",
+      "rule": "firmware-written register file",
+      "width": 4
+     },
+     {
+      "count": 3,
+      "linked_pc": "0x5024a70",
+      "op": "read",
+      "rule": "firmware-written register file",
+      "width": 4
+     },
+     {
+      "count": 3,
+      "linked_pc": "0x5024a88",
+      "op": "read",
+      "rule": "firmware-written register file",
+      "width": 4
+     },
+     {
+      "count": 3,
+      "linked_pc": "0x5024ab0",
+      "op": "read",
+      "rule": "firmware-written register file",
+      "width": 4
+     },
+     {
+      "count": 3,
+      "linked_pc": "0x5024abc",
+      "op": "read",
+      "rule": "firmware-written register file",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x5004020",
+      "op": "write",
+      "rule": "register file",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x5004088",
+      "op": "write",
+      "rule": "register file",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x501c1a8",
+      "op": "write",
+      "rule": "register file",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x501c1b8",
+      "op": "write",
+      "rule": "register file",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x501d164",
+      "op": "write",
+      "rule": "register file",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x501d1d8",
+      "op": "write",
+      "rule": "register file",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x501d7e4",
+      "op": "write",
+      "rule": "register file",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x501d7f4",
+      "op": "write",
+      "rule": "register file",
+      "width": 4
+     },
+     {
+      "count": 3,
+      "linked_pc": "0x5024a80",
+      "op": "write",
+      "rule": "register file",
+      "width": 4
+     },
+     {
+      "count": 3,
+      "linked_pc": "0x5024ab8",
+      "op": "write",
+      "rule": "register file",
+      "width": 4
+     }
+    ],
+    "cmu.devrst1": [
+     {
+      "count": 1,
+      "linked_pc": "0x5002eec",
+      "op": "read",
+      "rule": "firmware-written register file",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x5002f48",
+      "op": "read",
+      "rule": "firmware-written register file",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x5004024",
+      "op": "read",
+      "rule": "firmware-written register file",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x500408c",
+      "op": "read",
+      "rule": "firmware-written register file",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x501d168",
+      "op": "read",
+      "rule": "firmware-written register file",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x501d1dc",
+      "op": "read",
+      "rule": "firmware-written register file",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x5002f0c",
+      "op": "write",
+      "rule": "register file",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x5002f54",
+      "op": "write",
+      "rule": "register file",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x500402c",
+      "op": "write",
+      "rule": "register file",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x5004094",
+      "op": "write",
+      "rule": "register file",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x501d170",
+      "op": "write",
+      "rule": "register file",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x501d1e8",
+      "op": "write",
+      "rule": "register file",
+      "width": 4
+     }
+    ],
+    "cmu.sd2clk": [
+     {
+      "count": 2,
+      "linked_pc": "0x5024e30",
+      "op": "read",
+      "rule": "firmware-written register file",
+      "width": 4
+     },
+     {
+      "count": 2,
+      "linked_pc": "0x5024e40",
+      "op": "write",
+      "rule": "register file",
+      "width": 4
+     }
+    ],
+    "de.r0100": [
+     {
+      "count": 1,
+      "linked_pc": "0x501c2c0",
+      "op": "read",
+      "rule": "firmware-written register file",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x501c868",
+      "op": "read",
+      "rule": "declared reset hypothesis PATH0_CTL",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x501c8ec",
+      "op": "read",
+      "rule": "firmware-written register file",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x501c904",
+      "op": "read",
+      "rule": "firmware-written register file",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x501c894",
+      "op": "write",
+      "rule": "register file",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x501c900",
+      "op": "write",
+      "rule": "register file",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x501c90c",
+      "op": "write",
+      "rule": "register file",
+      "width": 4
+     }
+    ],
+    "de.r0400": [
+     {
+      "count": 1,
+      "linked_pc": "0x501c6d4",
+      "op": "read",
+      "rule": "declared reset hypothesis VIDEO0_CFG",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x501c730",
+      "op": "write",
+      "rule": "register file",
+      "width": 4
+     }
+    ],
+    "de.r1000": [
+     {
+      "count": 1,
+      "linked_pc": "0x501c3c4",
+      "op": "read",
+      "rule": "declared reset hypothesis OUTPUT_CTL",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x501c3e0",
+      "op": "write",
+      "rule": "register file",
+      "width": 4
+     }
+    ],
+    "gpio.c_inen": [
+     {
+      "count": 1,
+      "linked_pc": "0x5021734",
+      "op": "read",
+      "rule": "inherited GPIO/pin-mux model",
+      "width": 4
+     },
+     {
+      "count": 5,
+      "linked_pc": "0x5021874",
+      "op": "read",
+      "rule": "inherited GPIO/pin-mux model",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x502173c",
+      "op": "write",
+      "rule": "register file",
+      "width": 4
+     },
+     {
+      "count": 5,
+      "linked_pc": "0x502187c",
+      "op": "write",
+      "rule": "register file",
+      "width": 4
+     }
+    ],
+    "gpio.c_outen": [
+     {
+      "count": 1,
+      "linked_pc": "0x5021728",
+      "op": "read",
+      "rule": "inherited GPIO/pin-mux model",
+      "width": 4
+     },
+     {
+      "count": 5,
+      "linked_pc": "0x5021880",
+      "op": "read",
+      "rule": "inherited GPIO/pin-mux model",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x5021730",
+      "op": "write",
+      "rule": "register file",
+      "width": 4
+     },
+     {
+      "count": 5,
+      "linked_pc": "0x5021888",
+      "op": "write",
+      "rule": "register file",
+      "width": 4
+     }
+    ],
+    "gpio.debug_oen0": [
+     {
+      "count": 1,
+      "linked_pc": "0x50008c8",
+      "op": "read",
+      "rule": "inherited GPIO/pin-mux model",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x50008c4",
+      "op": "write",
+      "rule": "register file",
+      "width": 4
+     }
+    ],
+    "gpio.mfp_ctl1": [
+     {
+      "count": 1,
+      "linked_pc": "0x5000b28",
+      "op": "read",
+      "rule": "declared reset hypothesis MFP_CTL1",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x5000b28",
+      "op": "read",
+      "rule": "inherited GPIO/pin-mux model",
+      "width": 4
+     },
+     {
+      "count": 6,
+      "linked_pc": "0x500221c",
+      "op": "read",
+      "rule": "inherited GPIO/pin-mux model",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x5003fec",
+      "op": "read",
+      "rule": "inherited GPIO/pin-mux model",
+      "width": 4
+     },
+     {
+      "count": 2,
+      "linked_pc": "0x5000b34",
+      "op": "write",
+      "rule": "register file",
+      "width": 4
+     },
+     {
+      "count": 6,
+      "linked_pc": "0x500223c",
+      "op": "write",
+      "rule": "register file",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x5004000",
+      "op": "write",
+      "rule": "register file",
+      "width": 4
+     }
+    ],
+    "gpio.mfp_ctl3": [
+     {
+      "count": 1,
+      "linked_pc": "0x500086c",
+      "op": "read",
+      "rule": "inherited GPIO/pin-mux model",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x500221c",
+      "op": "read",
+      "rule": "inherited GPIO/pin-mux model",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x5021d80",
+      "op": "read",
+      "rule": "inherited GPIO/pin-mux model",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x5024bd4",
+      "op": "read",
+      "rule": "inherited GPIO/pin-mux model",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x5000874",
+      "op": "write",
+      "rule": "register file",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x500223c",
+      "op": "write",
+      "rule": "register file",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x5021d88",
+      "op": "write",
+      "rule": "register file",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x5024bdc",
+      "op": "write",
+      "rule": "register file",
+      "width": 4
+     }
+    ],
+    "gpio.pad_pullctl1": [
+     {
+      "count": 2,
+      "linked_pc": "0x5024b20",
+      "op": "read",
+      "rule": "inherited GPIO/pin-mux model",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x5024be0",
+      "op": "read",
+      "rule": "inherited GPIO/pin-mux model",
+      "width": 4
+     },
+     {
+      "count": 2,
+      "linked_pc": "0x5024b2c",
+      "op": "write",
+      "rule": "register file",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x5024be8",
+      "op": "write",
+      "rule": "register file",
+      "width": 4
+     }
+    ],
+    "gpio.pad_pullctl2": [
+     {
+      "count": 1,
+      "linked_pc": "0x5021e80",
+      "op": "read",
+      "rule": "inherited GPIO/pin-mux model",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x5024bec",
+      "op": "read",
+      "rule": "inherited GPIO/pin-mux model",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x5021e98",
+      "op": "write",
+      "rule": "register file",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x5024bf8",
+      "op": "write",
+      "rule": "register file",
+      "width": 4
+     }
+    ],
+    "i2c1.cmd": [
+     {
+      "count": 17,
+      "linked_pc": "0x5021f84",
+      "op": "read",
+      "rule": "OwlI2C model",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x50220c4",
+      "op": "read",
+      "rule": "OwlI2C model",
+      "width": 4
+     },
+     {
+      "count": 17,
+      "linked_pc": "0x5021f80",
+      "op": "write",
+      "rule": "OwlI2C model",
+      "width": 4
+     },
+     {
+      "count": 18,
+      "linked_pc": "0x5022018",
+      "op": "write",
+      "rule": "OwlI2C model",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x50220c0",
+      "op": "write",
+      "rule": "OwlI2C model",
+      "width": 4
+     }
+    ],
+    "i2c1.datcnt": [
+     {
+      "count": 17,
+      "linked_pc": "0x5021f2c",
+      "op": "write",
+      "rule": "OwlI2C model",
+      "width": 4
+     },
+     {
+      "count": 18,
+      "linked_pc": "0x5021fd0",
+      "op": "write",
+      "rule": "OwlI2C model",
+      "width": 4
+     },
+     {
+      "count": 1,
+      "linked_pc": "0x50220b4",
+      "op": "write",
+      "rule": "OwlI2C model",
+      "width": 4
+     }
+    ]
+   },
+   "gpio_c_log_I_to_entry": [],
+   "i2c1_transactions_I_to_entry": [],
+   "i2c1_transactions_up_to_I": 36,
+   "model_value_at_I": {
+    "cmu.devclken0": "0x000413aa",
+    "cmu.devclken1": "0x1b888009",
+    "cmu.devrst0": "0x00000795",
+    "cmu.devrst1": "0x00008006",
+    "cmu.sd2clk": "0x00000005",
+    "ddr.dmm_00": "0x48000004",
+    "ddr.dmm_24": "0x00000002",
+    "ddr.dmm_88": "0x00000001",
+    "ddr.publ_004": "0x00000081",
+    "ddr.publ_024": "0x0bc03812",
+    "ddr.publ_240": "0x00000000",
+    "ddr.publ_280": "0x00000000",
+    "ddr.upctl_040": "0x80100001",
+    "ddr.upctl_044": "0x00000001",
+    "de.r0100": "0x30100000",
+    "de.r0400": "0x28000001",
+    "de.r1000": "0x00000003",
+    "gpio.c_inen": "0x00000000",
+    "gpio.c_outen": "0x8001c040",
+    "gpio.debug_oen0": "0x20000000",
+    "gpio.mfp_ctl1": "0x60413c60",
+    "gpio.mfp_ctl3": "0x00100008",
+    "gpio.pad_pullctl1": "0x0203e000",
+    "gpio.pad_pullctl2": "0x00000604",
+    "i2c1.cmd": "0x00008c03",
+    "i2c1.datcnt": "0x00000000"
+   },
+   "model_value_at_entry": {
+    "cmu.devclken0": "0x000413aa",
+    "cmu.devclken1": "0x1b888009",
+    "cmu.devrst0": "0x00000795",
+    "cmu.devrst1": "0x00008006",
+    "cmu.sd2clk": "0x00000005",
+    "ddr.dmm_00": "0x48000004",
+    "ddr.dmm_24": "0x00000002",
+    "ddr.dmm_88": "0x00000001",
+    "ddr.publ_004": "0x00000081",
+    "ddr.publ_024": "0x0bc03812",
+    "ddr.publ_240": "0x00000000",
+    "ddr.publ_280": "0x00000000",
+    "ddr.upctl_040": "0x80100001",
+    "ddr.upctl_044": "0x00000001",
+    "de.r0100": "0x30100000",
+    "de.r0400": "0x28000001",
+    "de.r1000": "0x00000003",
+    "gpio.c_inen": "0x00000000",
+    "gpio.c_outen": "0x8001c040",
+    "gpio.debug_oen0": "0x20000000",
+    "gpio.mfp_ctl1": "0x60413c60",
+    "gpio.mfp_ctl3": "0x00100008",
+    "gpio.pad_pullctl1": "0x0203e000",
+    "gpio.pad_pullctl2": "0x00000604",
+    "i2c1.cmd": "0x00008c03",
+    "i2c1.datcnt": "0x00000000"
+   },
+   "note": "Model register words and per-linked-PC access counts for the 26 PR #11 unexpected registers. Counters cover the U-Boot runtime phase only (from relocation); loader and pre-relocation accesses are not in mmio_rows."
+  }
+ },
+ "i2c_and_gpio_model_state_at_I": {
+  "command": "replay to checkpoint I; read rt.i2c.regs, h.gpio.regs and the generic register file h.regs (read-only inspection)",
+  "i2c_device_model": {
+   "0x4": "0x10",
+   "0x0": "0x80",
+   "0x24": "0x2",
+   "0x10": "0xcb",
+   "0x18": "0x8f35"
+  },
+  "generic_register_file_i2c": {
+   "0xb0174000": "0x80",
+   "0xb0174004": "0x10",
+   "0xb0174010": "0xca",
+   "0xb0174018": "0x8c03",
+   "0xb0174024": "0x0"
+  },
+  "gpio_device_model": {
+   "0xb01b0018": "0x8001c040",
+   "0xb01b001c": "0x0",
+   "0xb01b0020": "0x14000",
+   "0xb01b0060": "0x0",
+   "0xb01b0064": "0x203e000",
+   "0xb01b0068": "0x604"
+  },
+  "generic_register_file_gpio": {
+   "0xb01b0018": "0x8001c040",
+   "0xb01b001c": "0x0",
+   "0xb01b0020": "0x14000",
+   "0xb01b0064": "0x203e000",
+   "0xb01b0068": "0x604",
+   "0xb01b0094": "0x20000000",
+   "0xb01b0044": "0x60413c60",
+   "0xb01b004c": "0x100008"
+  },
+  "first_i2c_transactions": [
+   {
+    "c": "0x8f35",
+    "k": "read",
+    "r": [
+     255
+    ]
+   },
+   {
+    "c": "0x8c03",
+    "k": "probe",
+    "r": []
+   },
+   {
+    "c": "0x8f35",
+    "k": "read",
+    "r": [
+     50
+    ]
+   },
+   {
+    "c": "0x8f35",
+    "k": "read",
+    "r": [
+     220
+    ]
+   },
+   {
+    "c": "0x8f35",
+    "k": "read",
+    "r": [
+     81
+    ]
+   },
+   {
+    "c": "0x8d05",
+    "k": "write",
+    "r": [
+     81
+    ]
+   }
+  ],
+  "conclusion": "The I2C device model ends with CMD 0x8f35 / DATCNT 2 (a 2-byte register read), as the hardware shows (0x0f35 after EXEC self-clears, DATCNT 2). The generic register file still holds 0x8c03 / 0 from the PMU probe (transaction 1). baremetal/diag/handoff.py builds the expectation from the generic register file, hence the i2c1.cmd/datcnt expectation is a harness defect. GPIO device-model and register-file words agree."
+ },
+ "candidate": {
+  "command": "python tools/linux_uboot_acceptance.py --firmware-dir DIR candidate --image diag2-full.uimg --dtb atm7039s-rg35xx.dtb --uenv linux/boot/uEnv.txt",
+  "classification": "emulated original-firmware execution under the PR #10 models (not a hardware observation)",
+  "release": "koriki-v1.0",
+  "scenario": "sd2-reference",
+  "start_checkpoint": {
+   "fresh_replay": true,
+   "name": "command-loop-entry",
+   "sha256": "8f0259c6f8fe0e15258a4aac5f1f807b0b6376fdc6a75826ba64f614690de716"
+  },
+  "substitution": {
+   "files": [
+    {
+     "chain_clusters": 1353,
+     "dir_lba": 28689,
+     "file": "UIMAGE",
+     "original_size": 5541472,
+     "replaced_size": 68536,
+     "sha256": "6c0ffd94d184a08ae4f371bbdff78cf281ea43634fa070bdab00a8f76af2865f"
+    },
+    {
+     "chain_clusters": 7,
+     "dir_lba": 28689,
+     "file": "KERNEL  DTB",
+     "original_size": 28111,
+     "replaced_size": 1929,
+     "sha256": "e23fdaa6b9ec43581b9c1af574f1d3f7994b3332b2ed65c1f7355f321a550391"
+    },
+    {
+     "chain_clusters": 1,
+     "dir_lba": 28688,
+     "file": "UENV    TXT",
+     "original_size": 121,
+     "replaced_size": 206,
+     "sha256": "a6ccc69c41275fe0ca9d5daa3ea730460caee67904d79c1b9784a8d5e34665c1"
+    }
+   ],
+   "overlay_identity": {
+    "base": "replay-verified koriki-v1.0 image",
+    "overlay_sectors": 141,
+    "overlay_sha256": "83fd787441656af1af6d377c8676569ab18a122faad536a7cdf0838aa5cd2720"
+   },
+   "patched_sector_reads": 149
+  },
+  "terminal": {
+   "blocks": 1543144,
+   "linked_pc": 32768,
+   "outcome": "continuation-boundary",
+   "pc": 32768
+  },
+  "reached_entry": true,
+  "cpu": {
+   "cpsr": 1610613203,
+   "pc": 32768,
+   "r0": 0,
+   "r1": 0,
+   "r2": 58720256,
+   "sctlr": 12912762
+  },
+  "image_in_memory_matches": true,
+  "guard": {
+   "state": "removed",
+   "violations": 0
+  },
+  "final_dtb": {
+   "sha256": "601a5abd0f619605d391ae33537910ccf18439fa4c8e22fc9ac01b73c74910f2",
+   "size": 4224
+  },
+  "elapsed_seconds": 101.9,
+  "image_sha256": "6c0ffd94d184a08ae4f371bbdff78cf281ea43634fa070bdab00a8f76af2865f",
+  "result": "ACCEPTED",
+  "mode": "candidate",
+  "candidate_dtb_sha256": "e23fdaa6b9ec43581b9c1af574f1d3f7994b3332b2ed65c1f7355f321a550391",
+  "checks": [
+   {
+    "check": "reached legacy Linux entry 0x8000 with no guard violation",
+    "observed": "continuation-boundary",
+    "passed": true
+   },
+   {
+    "check": "R2 is the DTB load address",
+    "observed": "0x3800000",
+    "passed": true
+   },
+   {
+    "check": "/memory reg equals the 256 MiB bank",
+    "observed": "0000000010000000",
+    "passed": true
+   },
+   {
+    "check": "/chosen/bootargs contains every required kernel argument",
+    "observed": "console=ttyS3 console=tty0 clk_ignore_unused rdinit=/init loglevel=8 panic=0 androidboot.dvfslevel=0x705x androidboot.bootdev=sd boot_dev=sd2",
+    "passed": true
+   },
+   {
+    "check": "/chosen/bootargs ends with the console the kernel must use (last console= wins)",
+    "observed": "console=ttyS3 console=tty0 clk_ignore_unused rdinit=/init loglevel=8 panic=0 androidboot.dvfslevel=0x705x androidboot.bootdev=sd boot_dev=sd2",
+    "passed": true
+   },
+   {
+    "check": "initrd bounds published",
+    "observed": [
+     "02000000",
+     "023a43b1"
+    ],
+    "passed": true
+   },
+   {
+    "check": "initrd start equals the ramdisk payload address",
+    "observed": "02000000",
+    "passed": true
+   },
+   {
+    "check": "simple-framebuffer node preserved byte for byte",
+    "observed": [
+     "/chosen/framebuffer@fc00000"
+    ],
+    "passed": true
+   },
+   {
+    "check": "/reserved-memory children preserved",
+    "observed": [
+     "/reserved-memory/framebuffer@fc00000",
+     "/reserved-memory/kinfo@fb00000"
+    ],
+    "passed": true
+   },
+   {
+    "check": "candidate /memreserve/ entries preserved",
+    "observed": [
+     [
+      "0x3800000",
+      "0x1000"
+     ],
+     [
+      "0x2000000",
+      "0x3a43b1"
+     ]
+    ],
+    "passed": true
+   },
+   {
+    "check": "U-Boot changed only the declared properties",
+    "observed": [],
+    "passed": true
+   },
+   {
+    "check": "final blob passes structural validation",
+    "observed": [],
+    "passed": true
+   }
+  ],
+  "final_dtb_semantic_changes": [
+   {
+    "after": "console=ttyS3 console=tty0 clk_ignore_unused rdinit=/init loglevel=8 panic=0 androidboot.dvfslevel=0x705x androidboot.bootdev=sd boot_dev=sd2",
+    "before": "console=tty0 clk_ignore_unused rdinit=/init",
+    "change": "property-changed",
+    "path": "/chosen:bootargs"
+   },
+   {
+    "after": [
+     "0x23a43b1"
+    ],
+    "before": null,
+    "change": "property-added",
+    "path": "/chosen:linux,initrd-end"
+   },
+   {
+    "after": [
+     "0x2000000"
+    ],
+    "before": null,
+    "change": "property-added",
+    "path": "/chosen:linux,initrd-start"
+   },
+   {
+    "after": [
+     [
+      "0x3800000",
+      "0x1000"
+     ],
+     [
+      "0x2000000",
+      "0x3a43b1"
+     ]
+    ],
+    "before": [],
+    "change": "reservations-changed",
+    "path": "/memreserve/"
+   }
+  ],
+  "uboot_cmdline": [
+   "cmdline: console=ttyS3 console=tty0 clk_ignore_unused rdinit=/init loglevel=8 panic=0 androidboot.dvfslevel=0x705x androidboot.bootdev=sd boot_dev=sd2"
+  ],
+  "i2c1_last_transactions_before_I": [
+   {
+    "command": "0x8f35",
+    "datcnt": 2,
+    "index": 28,
+    "kind": "read",
+    "register": [
+     64
+    ],
+    "result": "ack"
+   },
+   {
+    "command": "0x8f35",
+    "datcnt": 2,
+    "index": 29,
+    "kind": "read",
+    "register": [
+     1
+    ],
+    "result": "ack"
+   },
+   {
+    "command": "0x8f35",
+    "datcnt": 2,
+    "index": 30,
+    "kind": "read",
+    "register": [
+     58
+    ],
+    "result": "ack"
+   },
+   {
+    "command": "0x8d05",
+    "datcnt": 2,
+    "index": 31,
+    "kind": "write",
+    "register": [
+     58
+    ],
+    "result": "ack"
+   },
+   {
+    "command": "0x8f35",
+    "datcnt": 2,
+    "index": 32,
+    "kind": "read",
+    "register": [
+     58
+    ],
+    "result": "ack"
+   },
+   {
+    "command": "0x8f35",
+    "datcnt": 2,
+    "index": 33,
+    "kind": "read",
+    "register": [
+     58
+    ],
+    "result": "ack"
+   },
+   {
+    "command": "0x8d05",
+    "datcnt": 2,
+    "index": 34,
+    "kind": "write",
+    "register": [
+     58
+    ],
+    "result": "ack"
+   },
+   {
+    "command": "0x8f35",
+    "datcnt": 2,
+    "index": 35,
+    "kind": "read",
+    "register": [
+     46
+    ],
+    "result": "ack"
+   }
+  ],
+  "note": "Acceptance of the DTB by emulated original U-Boot. The ramdisk was the original Koriki ramdisk.img (initrd 0x2000000-0x23a43b1); not a Linux boot."
+ }
+}

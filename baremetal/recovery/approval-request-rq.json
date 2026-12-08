@@ -1,0 +1,27 @@
+{
+ "schema_version": 1,
+ "active": false,
+ "note": "INACTIVE approval REQUEST for one exact recovery-only image. It approves nothing by itself. The owner activates it locally with ATM7039S-BareMetal.cmd approve-recovery, which re-checks the downloaded image against this SHA-256 and its descriptor (profile R, no payload) and then adds one entry to approvals.json. It can never approve L0, L1 or L2: the tool accepts only profile R without a payload.",
+ "profile": "R",
+ "package": "recovery-qualification",
+ "package_build": "rq-4ec4cb1f55fbc",
+ "recovery_build": "r3-96e78a2cbcf8a",
+ "diagnostic_format": "rcv-diag-2",
+ "files": [
+  "uImage"
+ ],
+ "uImage": "867f2fcba4961e647690cd8f7e0b634e99b4b09325c4ec7649659d5b8b1df27e",
+ "uImage_size": 59752,
+ "stage_sha256": "69be8b7b0e6362079d4c1b086c2c9453739cd97025656691f089a2abba8c6e4f",
+ "experiment": "Part 4 corrective phase 2, experiment RQ2 (phase A: automatic shutdown x3; B-D after review)",
+ "procedure": "baremetal/recovery/PHYSICAL-TEST-GUIDE.md",
+ "supersedes_for_testing": {
+  "recovery_build": "r3-4fab1e8c876d1",
+  "uImage": "49f113eb15018fb1c965122c51e6677ad493d544f5e4b2e562e05df11c7afeda",
+  "note": "historical physically tested image (OBS-005); its approval is not carried over and prepare-recovery refuses it once this request is current"
+ },
+ "earlier_tested": {
+  "recovery_build": "r3-072b7b9f1b82a",
+  "uImage": "2d211b0a745fb239ff772ba701a50b198abec318db953fcc9d3fc3babf623c46"
+ }
+}

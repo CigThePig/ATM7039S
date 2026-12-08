@@ -1,0 +1,36 @@
+{
+ "status": "inactive",
+ "profile": "L0-UI",
+ "candidate": "interactive-ui",
+ "experiment": "PR12-L0-UI-first-interactive-menu",
+ "source_revision": "ea1518c83f9f07adfa3abf59c83e303c7ba7555e",
+ "package_build": "p3-ui-2532601dd982a",
+ "recovery_build": "r3-96e78a2cbcf8a",
+ "kernel_build": "li-ecf3b20565447",
+ "userspace_build": "ui-68bb707151e28",
+ "artifact_zip_sha256": "f2a9260fb7d2f934e70bd7fcde3e5a96760dcedef98972667af61e3305c2d064",
+ "boot_files": {
+  "kernel.dtb": {
+   "sha256": "0ffada422dc79c4201eafe940c3753d918cff566bc00f87e01dbbde27e7c2a86",
+   "size": 2442
+  },
+  "ramdisk.img": {
+   "sha256": "780997882d442dc2d26e8f0792a469a9ba1c915867fbf662c7ebaa77b59f0b47",
+   "size": 11467
+  },
+  "uEnv.txt": {
+   "sha256": "a6ccc69c41275fe0ca9d5daa3ea730460caee67904d79c1b9784a8d5e34665c1",
+   "size": 206
+  },
+  "uImage": {
+   "sha256": "bcba9a2c039fab9d9d5f588dc1003b91fbfb462d6c0f3361e6565ac21e06278b",
+   "size": 1146504
+  }
+ },
+ "procedure": "baremetal/recovery/L0-UI-PHYSICAL-TEST-GUIDE.md",
+ "limitations": [
+  "One interactive menu trial on the original RG35XX with the verified spare Koriki v1.0 card.",
+  "uImage, kernel.dtb and uEnv.txt match the prior graphical D-pad hardware test. Only RAM userspace changed.",
+  "Linux PMIC shutdown stays disabled. The owner confirms the exact spare card before installation."
+ ]
+}

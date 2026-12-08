@@ -1,0 +1,21 @@
+{
+ "schema_version": 1,
+ "id": "atm7039s-initramfs-contents",
+ "status": "PR #12 part 2: complete definition of the experimental initramfs. NOT approved for physical execution.",
+ "notes": {
+  "dev/console": "the kernel opens /dev/console before running /init (init/main.c console_on_rootfs); devtmpfs is not auto-mounted on an initramfs, so the node must exist in the archive",
+  "dev/null": "conventional; nothing in /init depends on it",
+  "mount points": "/dev (devtmpfs), /proc, /sys, /run and /tmp (tmpfs) are created empty and mounted by /init",
+  "init": "linux/initramfs/init.c compiled statically against the pinned kernel's tools/include/nolibc by tools/linux_build.py; the only program in the image"
+ },
+ "entries": [
+  {"path": "/dev", "type": "dir", "mode": "0755"},
+  {"path": "/dev/console", "type": "char", "mode": "0600", "major": 5, "minor": 1},
+  {"path": "/dev/null", "type": "char", "mode": "0666", "major": 1, "minor": 3},
+  {"path": "/init", "type": "file", "mode": "0755", "elf": true, "must_contain": ["ATM7039S-USERSPACE-OK", "NOT approved for physical execution"]},
+  {"path": "/proc", "type": "dir", "mode": "0555"},
+  {"path": "/run", "type": "dir", "mode": "0755"},
+  {"path": "/sys", "type": "dir", "mode": "0555"},
+  {"path": "/tmp", "type": "dir", "mode": "1777"}
+ ]
+}

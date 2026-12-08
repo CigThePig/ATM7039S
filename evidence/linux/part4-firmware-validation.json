@@ -1,0 +1,469 @@
+{
+ "schema_version": 1,
+ "id": "atm7039s-pr12-part4-firmware-validation",
+ "classification": "emulated original Koriki v1.0 firmware (PR #10 models, fresh verified replay to checkpoint I), then genuine execution of the compiled recovery stage and Linux by the Unicorn ARM core; declared operator/PMIC injections; caches/TLB not modelled; NOT a hardware observation and NOT a Linux boot",
+ "command": "python tools/part3_validate.py --firmware-dir <FIRMWARE-DIR> --profiles build/part3",
+ "build_identity": "p3-7190b7ffa9180",
+ "recovery_build": "r3-4fab1e8c876d1",
+ "note": "Part 3 profiles rebuilt locally with the rcv-diag-1 stage (shared recovery code changed); Part 2 reference identical to the committed manifest. Historical tested-build result: evidence/linux/part3-firmware-validation.json (p3-2a1a244fb5f8d).",
+ "profiles": {
+  "R": {
+   "uImage": "53179b95006f7105ffb027553826dd4961c047705daad9df9056c9019ca8b1c3",
+   "recovery_build": "r3-4fab1e8c876d1"
+  },
+  "L0": {
+   "uImage": "9d11e5fdb05d7e50bb18faf9a573728dfd9802f414776183b6c900c1b9c77716",
+   "recovery_build": "r3-4fab1e8c876d1"
+  },
+  "L1": {
+   "uImage": "85eb7acb3c95893e94baf60c22c8caa39617ee3a49e1c0fe70e303862c02a41d",
+   "recovery_build": "r3-4fab1e8c876d1"
+  },
+  "L2": {
+   "uImage": "38ba997ed7a9fc3cc57e9f98f48d5ab8cc0c67eef68c69280e85f948a06b40c9",
+   "recovery_build": "r3-4fab1e8c876d1"
+  },
+  "L0-equivalence": {
+   "uImage": "9403c269b5047c8fb9a906e0ad1bd549f05ea22aaf7c240ed1d5833c4c10d7a5",
+   "recovery_build": "r3-4fab1e8c876d1"
+  },
+  "L0-corrupt-kernel": {
+   "uImage": "f0ebc595bdc5233e2b8eed6e4a49e2166725109685522d83a134dcc877b5bb85",
+   "recovery_build": "r3-4fab1e8c876d1"
+  }
+ },
+ "all_passed": true,
+ "cases": {
+  "direct-part2": {
+   "expect": "init-irq",
+   "passed": true,
+   "deepest": "init-irq",
+   "terminal": "continuation-boundary",
+   "checks": [
+    {
+     "check": "original U-Boot accepted the image set (Part 2 acceptance checks)",
+     "passed": true
+    },
+    {
+     "check": "every planned boundary reached in order",
+     "passed": true
+    },
+    {
+     "check": "decompressor relocated itself to the address predicted by the memory model",
+     "passed": true
+    },
+    {
+     "check": "decompressed kernel is byte-identical to arch/arm/boot/Image",
+     "passed": true
+    },
+    {
+     "check": "decompressed kernel entered at 0x8000 with r0 = 0 and r2 = DTB (0x3800000)",
+     "passed": true
+    },
+    {
+     "check": "MMU and caches off at kernel entry (SCTLR.M = SCTLR.C = 0)",
+     "passed": true
+    },
+    {
+     "check": "kernel reached its first virtual-address instruction with the MMU on (SCTLR.M = 1)",
+     "passed": true
+    },
+    {
+     "check": "DTB, initrd, framebuffer and kinfo bytes unchanged at every boundary",
+     "passed": true
+    },
+    {
+     "check": "no store into a protected region after the Linux entry",
+     "passed": true
+    },
+    {
+     "check": "no MMIO, I2C or GPIO access by Linux code up to the deepest boundary",
+     "passed": true
+    }
+   ]
+  },
+  "R-confirmed-inert": {
+   "expect": "recovery-halted",
+   "passed": true,
+   "deepest": "recovery-entry",
+   "terminal": "recovery-halted",
+   "checks": [
+    {
+     "check": "original U-Boot accepted the image set (Part 2 acceptance checks)",
+     "passed": true
+    },
+    {
+     "check": "recovery stage halted, Linux never entered",
+     "passed": true
+    },
+    {
+     "check": "no PMIC write",
+     "passed": true
+    },
+    {
+     "check": "no recovery-stage store into the DTB, initrd or kinfo",
+     "passed": true
+    }
+   ]
+  },
+  "R-timeout-pr10-pmic": {
+   "expect": "recovery-halted",
+   "passed": true,
+   "deepest": "recovery-entry",
+   "terminal": "recovery-halted",
+   "checks": [
+    {
+     "check": "original U-Boot accepted the image set (Part 2 acceptance checks)",
+     "passed": true
+    },
+    {
+     "check": "recovery stage halted, Linux never entered",
+     "passed": true
+    },
+    {
+     "check": "no PMIC write",
+     "passed": true
+    },
+    {
+     "check": "no recovery-stage store into the DTB, initrd or kinfo",
+     "passed": true
+    }
+   ]
+  },
+  "R-timeout-obs003-pmic": {
+   "expect": "recovery-halted-after-3-writes",
+   "passed": true,
+   "deepest": "recovery-entry",
+   "terminal": "recovery-halted",
+   "checks": [
+    {
+     "check": "original U-Boot accepted the image set (Part 2 acceptance checks)",
+     "passed": true
+    },
+    {
+     "check": "recovery stage halted, Linux never entered",
+     "passed": true
+    },
+    {
+     "check": "PMIC writes: the termination rows in order (a step whose register already holds its target is skipped), ending with the EN_S1 clear",
+     "passed": true
+    },
+    {
+     "check": "no recovery-stage store into the DTB, initrd or kinfo",
+     "passed": true
+    }
+   ]
+  },
+  "L0-confirmed": {
+   "expect": "init-irq",
+   "passed": true,
+   "deepest": "init-irq",
+   "terminal": "continuation-boundary",
+   "checks": [
+    {
+     "check": "original U-Boot accepted the image set (Part 2 acceptance checks)",
+     "passed": true
+    },
+    {
+     "check": "reached the embedded zImage after the modelled confirmation",
+     "passed": true
+    },
+    {
+     "check": "zImage entered with every register, CPSR, SPSR, banked ABT/UND register, VBAR and SCTLR equal to the U-Boot handoff state (only PC differs)",
+     "passed": true
+    },
+    {
+     "check": "DTB, initrd and kinfo unchanged by the recovery stage",
+     "passed": true
+    },
+    {
+     "check": "no recovery-stage store into the DTB, initrd or kinfo",
+     "passed": true
+    },
+    {
+     "check": "no PMIC write on the Linux-launch path",
+     "passed": true
+    },
+    {
+     "check": "every planned Linux boundary reached in order",
+     "passed": true
+    },
+    {
+     "check": "decompressor-relocated: at the planned address",
+     "passed": true
+    },
+    {
+     "check": "decompression-complete: at the planned address",
+     "passed": true
+    },
+    {
+     "check": "kernel-entry: at the planned address",
+     "passed": true
+    },
+    {
+     "check": "kernel-virtual: at the planned address",
+     "passed": true
+    },
+    {
+     "check": "decompressed kernel byte-identical to arch/arm/boot/Image",
+     "passed": true
+    },
+    {
+     "check": "kernel entered with r0 = 0, r2 = DTB and MMU/D-cache off",
+     "passed": true
+    },
+    {
+     "check": "framebuffer constant from zimage-entry on (Linux early boot draws nothing)",
+     "passed": true
+    },
+    {
+     "check": "DTB, initrd and kinfo constant through every Linux boundary",
+     "passed": true
+    },
+    {
+     "check": "no store into a protected region after the zImage entry",
+     "passed": true
+    },
+    {
+     "check": "no MMIO, I2C or GPIO access by Linux code",
+     "passed": true
+    }
+   ]
+  },
+  "L1-confirmed": {
+   "expect": "init-irq",
+   "passed": true,
+   "deepest": "init-irq",
+   "terminal": "continuation-boundary",
+   "checks": [
+    {
+     "check": "original U-Boot accepted the image set (Part 2 acceptance checks)",
+     "passed": true
+    },
+    {
+     "check": "reached the embedded zImage after the modelled confirmation",
+     "passed": true
+    },
+    {
+     "check": "zImage entered with every register, CPSR, SPSR, banked ABT/UND register, VBAR and SCTLR equal to the U-Boot handoff state (only PC differs)",
+     "passed": true
+    },
+    {
+     "check": "DTB, initrd and kinfo unchanged by the recovery stage",
+     "passed": true
+    },
+    {
+     "check": "no recovery-stage store into the DTB, initrd or kinfo",
+     "passed": true
+    },
+    {
+     "check": "no PMIC write on the Linux-launch path",
+     "passed": true
+    },
+    {
+     "check": "every planned Linux boundary reached in order",
+     "passed": true
+    },
+    {
+     "check": "decompressor-relocated: at the planned address",
+     "passed": true
+    },
+    {
+     "check": "decompression-complete: at the planned address",
+     "passed": true
+    },
+    {
+     "check": "kernel-entry: at the planned address",
+     "passed": true
+    },
+    {
+     "check": "kernel-virtual: at the planned address",
+     "passed": true
+    },
+    {
+     "check": "decompressed kernel byte-identical to arch/arm/boot/Image",
+     "passed": true
+    },
+    {
+     "check": "kernel entered with r0 = 0, r2 = DTB and MMU/D-cache off",
+     "passed": true
+    },
+    {
+     "check": "Linux stores into protected regions only on the declared marker surface (framebuffer rows 0-19)",
+     "passed": true
+    },
+    {
+     "check": "CP4 and CP5 tiles drawn by the instrumented kernel before init_IRQ, and the checkpoint word of the latest (rightmost) marker CP5 complete",
+     "passed": true
+    },
+    {
+     "check": "no CP6/CP7 marker before init_IRQ (markers never claim a later step)",
+     "passed": true
+    },
+    {
+     "check": "no MMIO, I2C or GPIO access by Linux code",
+     "passed": true
+    }
+   ]
+  },
+  "L2-confirmed": {
+   "expect": "model-boundary-in-s0",
+   "passed": true,
+   "deepest": "recovery-entry",
+   "terminal": "unmodeled-mmio-read",
+   "checks": [
+    {
+     "check": "original U-Boot accepted the image set (Part 2 acceptance checks)",
+     "passed": true
+    },
+    {
+     "check": "the guard stopped at a register the PR #10 models do not hold (no value invented)",
+     "passed": true
+    },
+    {
+     "check": "that register is an S0 row of the reviewed recovery inventory",
+     "passed": true
+    },
+    {
+     "check": "no PMIC write and no store into the DTB, initrd or kinfo before the boundary",
+     "passed": true
+    }
+   ]
+  },
+  "L0-equivalence-control": {
+   "expect": "init-irq",
+   "passed": true,
+   "deepest": "init-irq",
+   "terminal": "continuation-boundary",
+   "checks": [
+    {
+     "check": "original U-Boot accepted the image set (Part 2 acceptance checks)",
+     "passed": true
+    },
+    {
+     "check": "reached the embedded zImage after the modelled confirmation",
+     "passed": true
+    },
+    {
+     "check": "zImage entered with every register, CPSR, SPSR, banked ABT/UND register, VBAR and SCTLR equal to the U-Boot handoff state (only PC differs)",
+     "passed": true
+    },
+    {
+     "check": "DTB, initrd and kinfo unchanged by the recovery stage",
+     "passed": true
+    },
+    {
+     "check": "no recovery-stage store into the DTB, initrd or kinfo",
+     "passed": true
+    },
+    {
+     "check": "no PMIC write on the Linux-launch path",
+     "passed": true
+    },
+    {
+     "check": "every planned Linux boundary reached in order",
+     "passed": true
+    },
+    {
+     "check": "decompressor-relocated: at the planned address",
+     "passed": true
+    },
+    {
+     "check": "decompression-complete: at the planned address",
+     "passed": true
+    },
+    {
+     "check": "kernel-entry: at the planned address",
+     "passed": true
+    },
+    {
+     "check": "kernel-virtual: at the planned address",
+     "passed": true
+    },
+    {
+     "check": "decompressed kernel byte-identical to arch/arm/boot/Image",
+     "passed": true
+    },
+    {
+     "check": "kernel entered with r0 = 0, r2 = DTB and MMU/D-cache off",
+     "passed": true
+    },
+    {
+     "check": "framebuffer constant from zimage-entry on (Linux early boot draws nothing)",
+     "passed": true
+    },
+    {
+     "check": "DTB, initrd and kinfo constant through every Linux boundary",
+     "passed": true
+    },
+    {
+     "check": "no store into a protected region after the zImage entry",
+     "passed": true
+    },
+    {
+     "check": "no MMIO, I2C or GPIO access by Linux code",
+     "passed": true
+    },
+    {
+     "check": "every Linux boundary at the same address as the direct boot",
+     "passed": true
+    },
+    {
+     "check": "same r0-r2/CPSR, SCTLR/TTBR0 and DTB/initrd/kinfo hashes as the direct boot at every shared boundary (same DTB and initramfs)",
+     "passed": true
+    },
+    {
+     "check": "identical decoded kernel log up to init_IRQ",
+     "passed": true
+    }
+   ]
+  },
+  "L0-corrupted-embedded-kernel": {
+   "expect": "recovery-halted",
+   "passed": true,
+   "deepest": "recovery-entry",
+   "terminal": "recovery-halted",
+   "checks": [
+    {
+     "check": "original U-Boot accepted the image set (Part 2 acceptance checks)",
+     "passed": true
+    },
+    {
+     "check": "recovery stage halted, Linux never entered",
+     "passed": true
+    },
+    {
+     "check": "no PMIC write",
+     "passed": true
+    },
+    {
+     "check": "no recovery-stage store into the DTB, initrd or kinfo",
+     "passed": true
+    }
+   ]
+  }
+ },
+ "approval_target_image": {
+  "uImage": "49f113eb15018fb1c965122c51e6677ad493d544f5e4b2e562e05df11c7afeda",
+  "note": "the recovery qualification package uImage (same stage bytes, different header name) run in place of R",
+  "cases": {
+   "direct-part2": {
+    "passed": true,
+    "terminal": "continuation-boundary"
+   },
+   "R-confirmed-inert": {
+    "passed": true,
+    "terminal": "recovery-halted"
+   },
+   "R-timeout-pr10-pmic": {
+    "passed": true,
+    "terminal": "recovery-halted"
+   },
+   "R-timeout-obs003-pmic": {
+    "passed": true,
+    "terminal": "recovery-halted"
+   }
+  },
+  "all_passed": true
+ }
+}

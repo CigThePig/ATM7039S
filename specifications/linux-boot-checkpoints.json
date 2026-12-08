@@ -1,0 +1,73 @@
+{
+ "schema_version": 1,
+ "id": "atm7039s-linux-boot-checkpoints",
+ "status": "PR #12 part 1 design. Part 3 implements R0-R3 (baremetal/recovery), CP4-CP8 in the L1/L2 kernel (linux/patches/0001; CP4/CP5 recorded late at the first point a mapping exists, CP8 as a record slot only), CP9-CP11 in linux/initramfs/part3/init.c, the A7DR record slots and the userspace termination; CP0-CP3 remain uninstrumented (covered by firmware-backed execution). Marker words are complete only for the rightmost tile (neighbouring 32-px words overlap). Part 2 implements CP9 only (linux/initramfs/init.c: kernel-log record, banner, tile and word through /dev/fb0), exercised in generic ARM emulation; CP0-CP8 markers and CP10/CP11 are Part 3. The historical Part 3 validation was offline. OBS-007 later observed L0 through CP9, heartbeats and the CP11 failure. See specifications/linux-bringup-readiness.json for current physical scope.",
+ "output_channel": "The inherited framebuffer [0x0fc00000, 0x0fd2c000), 640x480 a8r8g8b8, stride 2560. No UART, USB or storage output is assumed.",
+ "marker_design": {
+  "form": "A 16x16-pixel coloured tile per checkpoint in the top row (x = 16 * n, y = 0..15), pixel value 0xff000000 | rgb, plus a 32-bit checkpoint word written as 32 one-pixel columns below it (white = 1). Tiles are cumulative: the furthest checkpoint reached is the rightmost tile.",
+  "why": "Survives a hang (the scanout keeps showing the last write), needs no font, and is legible from a phone video. fbcon will clear the screen when it takes over; the userspace diagnostic redraws the record from a RAM copy if one is kept.",
+  "physical_addressing": "Before the MMU is on: physical stores to 0x0fc00000 + 2560*y + 4*x. With the MMU on: through the kernel's mapping only (fixmap/ioremap_wc), never through a stale physical address.",
+  "cache_rule": "Before caches are on, plain stores reach DRAM. After the decompressor enables caches, a marker must be followed by a clean of its lines (or written through an uncached mapping) and a DSB, otherwise it can stay in L1 when the system hangs."
+ },
+ "checkpoints": [
+  {"id": "CP0", "name": "experimental image entry", "location": "first instructions of the zImage (compressed/head.S start) or a Part 3 pre-decompressor stub", "observable": "direct (marker)", "mapping": "MMU off, caches off: physical store",
+   "proves": "U-Boot loaded and jumped to our image", "does_not_prove": "that the decompressor or kernel will run", "dependencies": ["uImage accepted by U-Boot"], "failure_interpretation": "Koriki splash stays: image rejected or not loaded (U-Boot prints only to UART3)"},
+  {"id": "CP1", "name": "decompressor entry / relocation done", "location": "compressed/head.S restart: after the self-relocation", "observable": "direct", "mapping": "MMU on (decompressor identity map), D-cache on: store + clean + DSB, or mark before cache_on",
+   "proves": "the relocation target was valid RAM", "does_not_prove": "that inflation succeeds", "dependencies": ["CP0"], "failure_interpretation": "CP0 without CP1: relocation overlap or memory fault (check linux_memory_layout.py)"},
+  {"id": "CP2", "name": "decompression complete", "location": "after decompress_kernel() returns, before cache_clean_flush", "observable": "direct", "mapping": "as CP1",
+   "proves": "the compressed payload inflated without error", "does_not_prove": "that the decompressed kernel is correct or will start", "dependencies": ["CP1"], "failure_interpretation": "CP1 without CP2: corrupt payload or workspace overlap; the decompressor's own error path loops"},
+  {"id": "CP3", "name": "decompressed kernel entry", "location": "arch/arm/kernel/head.S stext before __vet_atags/__lookup_processor_type", "observable": "direct", "mapping": "MMU off, caches off (decompressor turned them off): physical store",
+   "proves": "control reached the kernel with r2 intact", "does_not_prove": "processor match or a valid DTB", "dependencies": ["CP2"], "failure_interpretation": "CP2 without CP3: cache cleaning or jump problem"},
+  {"id": "CP4", "name": "early MMU on", "location": "head.S __mmap_switched (virtual addresses live)", "observable": "direct only with a pre-arranged mapping of the framebuffer (Part 3 design: early fixmap/section mapping of 0x0fc00000), else inferred", "mapping": "MMU on, caches on",
+   "proves": "processor type matched (MIDR), page tables valid", "does_not_prove": "that the DTB parsed", "dependencies": ["CP3"], "failure_interpretation": "CP3 without CP4: __lookup_processor_type failure (unsupported CPU config) or __vet_atags rejected r2"},
+  {"id": "CP5", "name": "early architecture setup", "location": "setup_arch after setup_machine_fdt and arm_memblock_init", "observable": "inferred from CP8 unless an early marker mapping exists", "mapping": "kernel mapping",
+   "proves": "DT matched a machine, memory and reservations registered", "does_not_prove": "interrupts or timers", "dependencies": ["CP4"], "failure_interpretation": "invalid DT or memory layout: the kernel stops in setup_machine_fdt with no console"},
+  {"id": "CP6", "name": "interrupt controller initialised", "location": "init_IRQ return", "observable": "inferred (fbcon is not up yet); the boot log shows it once CP8 is reached", "mapping": "kernel mapping",
+   "proves": "GIC registers accessible", "does_not_prove": "interrupt delivery", "dependencies": ["CP5"], "failure_interpretation": "hang before CP8 with CP4 marker present"},
+  {"id": "CP7", "name": "timer initialised and ticking", "location": "time_init + first timer1 interrupt (jiffies advancing)", "observable": "inferred from CP8 progressing past calibrate_delay; direct in the boot log", "mapping": "kernel mapping",
+   "proves": "Owl T1 interrupts are delivered through the GIC", "does_not_prove": "the absolute timer frequency", "dependencies": ["CP6"], "failure_interpretation": "boot log stops at 'Calibrating delay loop' or printk timestamps frozen: clock event not delivered"},
+  {"id": "CP8", "name": "framebuffer console active", "location": "fbcon takes over /dev/tty0", "observable": "direct (kernel log on screen)", "mapping": "simplefb ioremap_wc",
+   "proves": "simplefb probed, fbcon draws, console=tty0 works", "does_not_prove": "userspace", "dependencies": ["CP7 for normal operation; fbcon can register before timers only partially"], "failure_interpretation": "markers present but no text: simplefb/fbcon problem (memory-region, format)"},
+  {"id": "CP9", "name": "initramfs userspace", "location": "/init first instruction (prints a banner)", "observable": "direct", "mapping": "userspace via /dev/tty0",
+   "proves": "initramfs unpacked, ELF loading, syscalls", "does_not_prove": "drivers beyond the console", "dependencies": ["CP8"], "failure_interpretation": "'Kernel panic - not syncing: No working init found' on screen (panic=0 keeps it visible)"},
+  {"id": "CP10", "name": "userspace diagnostic complete", "location": "/init diagnostic: kernel version, /proc/cpuinfo, interrupts, clocksource, timer interval estimate, then optical export", "observable": "direct (text pages + QR frames)", "mapping": "userspace",
+   "proves": "the experiment's measurements were captured", "does_not_prove": "long-term stability", "dependencies": ["CP9"], "failure_interpretation": "partial pages identify the failing step"},
+  {"id": "CP11", "name": "termination", "location": "after CP10", "observable": "operator-observed screen-dark / device off", "mapping": "userspace (/dev/mem) or kernel",
+   "proves": "the reviewed power-down executed", "does_not_prove": "electrical power-off (not instrumented)", "dependencies": ["CP10", "review of the power-down path (below)"], "failure_interpretation": "SHUTDOWN FAILED screen; recovery per termination.recovery"}
+ ],
+ "rule": "A marker is written only after the step it names has demonstrably completed (e.g. CP7 after a timer interrupt was counted, not after time_init returned).",
+ "diagnostic_continuity": {
+  "reuse_unchanged": ["baremetal/diag/decode_capture.py and capture_format.py host decoding (frame protocol v1)", "QR/optical export protocol and the Windows collect tooling (ATM7039S-BareMetal.cmd option 4)", "build identity scheme (source digest) and manifest pinning", "prepare/restore/collect operator flow and card integrity checks"],
+  "reuse_with_adaptation": [
+   {"component": "framebuffer drawing and text (console.c, lib.c font)", "change": "compile for Linux userspace against an mmap of /dev/fb0 (or the reserved range through /dev/mem); no MMU assumptions"},
+   {"component": "QR encoder and export.c", "change": "userspace build; timing via clock_nanosleep instead of the T0 busy loop"},
+   {"component": "measurement inventory (measurements.json)", "change": "a Linux-time inventory: /proc and sysfs facts plus a reviewed /dev/mem read allowlist; same C1-C6 classes"},
+   {"component": "PMIC power-down (pmic.c)", "change": "userspace port over /dev/mem with the same three gated writes; requires review (policy review_required)"}],
+  "not_reused": ["start.S entry stub and exception vectors (Linux owns the CPU)", "timer.c T0 busy-wait (Linux owns T0 as its clocksource)"],
+  "no_dependency_on": ["Linux storage", "USB", "UART"]
+ },
+ "timer_wrap": {
+  "issue": "PR #11 diag-2 measures elapsed time with 32-bit T0 differences; at the assumed 24 MHz the counter wraps every 2^32 / 24e6 = 178.96 s (reports/bare-metal-diagnostic-runtime.md).",
+  "decision": "The bare-metal timer code is NOT reused inside Linux: T0 becomes Linux's clocksource and userspace uses CLOCK_MONOTONIC. The historical diag-2 build is unchanged and keeps its documented limitation.",
+  "reference_algorithm": "tools/timer_wrap.py: monotonic 64-bit extension of a free-running N-bit counter, valid when consecutive samples are less than one wrap period apart; interval timing separate from total elapsed time; detection of stopped or non-advancing counters; nominal versus measured frequency kept separate. For any future bare-metal or decompressor-stage reuse.",
+  "sampling_requirement": "at most one sample per 2^32 ticks (178 s at 24 MHz) to extend; Part 3 samples at least every 10 s",
+  "tests": "tests/test_linux_bringup.py TimerWrapTests (multiple wraps, exact-period ambiguity, stopped counter, backwards counter)"
+ },
+ "termination": {
+  "normal": "L0/L1 perform termination after their heartbeats. L2 performs it after CP10. L0-DEV completes and sleeps without Linux termination. In the diagnostic profiles, after PMIC identity and POWER release checks, userspace performs the PR #11 PMIC power-down (SYS_CTL0 wake sources, SYS_CTL3 EN_S2/EN_S3 clear, SYS_CTL1 EN_S1 clear; same gates: I2C1 clock on, controller enabled, PMIC identity 0x00ca, ONOFF_LONG_WK_EN already set) through /dev/mem on I2C1.",
+  "why_this_path": "It is the only power-down physically demonstrated on this unit (OBS-003). The first kernel builds no I2C, PMIC, clock or reset driver, so the controller state PR #11 relied on (I2C1 enabled by U-Boot, idle after a completed read, clock gate on, no other bus master) is preserved by construction.",
+  "changed_environment_review": [
+   "MMU: registers reached through a device mapping (/dev/mem O_SYNC); 32-bit aligned accesses only",
+   "scheduling: the controller transaction is command-based (CMD/FIFO/CECB poll); preemption between steps only lengthens the transfer; the 500 ms per-transfer bound must use CLOCK_MONOTONIC",
+   "interrupts: the I2C1 interrupt is not requested by Linux; CTL is written with interrupts disabled (0x80) exactly as in PR #11",
+   "exclusivity: no kernel driver owns I2C1 (CONFIG_I2C off); the diagnostic is the only process",
+   "kernel panic before CP10: no power-down (no kernel PMIC path); the screen keeps the panic text (panic=0)"],
+  "upstream_alternative": "atc260x-poweroff (same three writes) needs i2c-owl + atc260x MFD + clock and regulator infrastructure: later, not the first experiment",
+  "recovery": {
+   "after_termination_failure": "Follow baremetal/recovery/L0-PART7-PHYSICAL-TEST-GUIDE.md for the retained Part 7 trial. Keep USB disconnected and make one bounded POWER hold to attempt hardware recovery.",
+   "early_hang_before_CP10": "A stalled L0 boot may leave R3, a black screen or kernel text. The hardware POWER hold restarts into the recovery stage if the original boot chain can still read and execute the composite. Release POWER and allow default shutdown.",
+   "status": "PB-1 is satisfied by OBS-006 for the deliberately halted CPU path. OBS-007 demonstrated this route from one Linux CP11 failure. The cause of the OBS-005 intermittent recovery shutdown and exit from normal L0-DEV completion remain unverified."
+  },
+  "reboot_loop_avoidance": ["panic=0 (no reboot on panic)", "no watchdog driver", "no reset driver", "kernel never calls the U-Boot reset_cpu path"]
+ }
+}
