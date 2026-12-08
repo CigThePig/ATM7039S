@@ -51,7 +51,7 @@ kc-research/
 python3 kc-research/prototypes/kq/cli.py build && python3 kc-research/prototypes/kq/cli.py status
 python3 kc-research/prototypes/bench.py --split heldout --systems A0,A1,A2 --out /tmp/heldout.json
 python3 kc-research/prototypes/bench.py --split dev     --systems A0,A1,A2 --out /tmp/dev.json
-python3 kc-research/prototypes/capabilities.py
+python3 kc-research/prototypes/capabilities.py --repo . --out /tmp/capabilities.json
 python3 kc-research/audit/audit.py            # regenerates audit.json
 ```
 

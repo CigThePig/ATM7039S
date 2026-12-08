@@ -26,7 +26,7 @@
     "found": [
      "SD2_DAT"
     ],
-    "expected": null,
+    "expected": "SD2_DAT",
     "ok": true
    },
    "SD2_STATE": {
@@ -46,7 +46,7 @@
   },
   "passed": 6,
   "total": 6,
-  "note": "0xb0238028 (SD_DAT) is absent from the canonical model: the lookup reports what the model holds, not more."
+  "note": "Lookups return the canonical model entry (source-derived, inferred); they do not add research knowledge about the register."
  },
  "T2_identifier_resolution": {
   "observations_mentioned": 12,
@@ -60,11 +60,11 @@
   "safety_resolvable": 51
  },
  "T3_revision_awareness": {
-  "fresh": "CURRENT (built 2026-12-08T19:42:40+00:00)",
+  "fresh": "CURRENT (built 2026-12-08T20:15:58+00:00)",
   "after_uncommitted_edit": "STALE: working tree changed since build (uncommitted edits)",
-  "after_new_commit": "STALE: built at 874810111841, HEAD is 5b5de26cfe61 (1 commits newer)",
+  "after_new_commit": "STALE: built at 4bbeabb00138, HEAD is ae074bee3631 (1 commits newer)",
   "behind_upstream_warning": "origin/main has 1 commits you do not have. Rebase or merge before implementing.",
-  "build_seconds": 4.28,
+  "build_seconds": 4.34,
   "index_bytes": 26928990,
   "ok": true
  },
@@ -92,7 +92,7 @@
    "open-contradiction-with-hardware-finding: evidence/contradictions.json#C-PREDRAM-PATH",
    "unclaimed-paths: specifications/research-validation-dependencies.json"
   ],
-  "seconds": 4.11
+  "seconds": 4.1
  },
  "T5_large_json": [
   {
@@ -125,15 +125,15 @@
   }
  ],
  "T6_handoff": {
-  "tokens": 780,
-  "text": "# Handoff \u2014 ccr-bd9be457-1gq5wg @ 874810111841 (2026-12-08)\n\n- Base `origin/main`; 120 committed changes, 6 uncommitted. Index: MISSING: run `kq build`.\n- origin/main: ahead 3, behind 0 (last fetch 2026-12-08T19:22)\n- origin/ccr-bd9be457-1gq5wg: ahead 3, behind 0 (last fetch 2026-12-08T19:22)\n- Components touched: adb-research, bare-metal-payload, ci, documentation, linux-bringup, other-static-tools, part3-recovery, research-ledgers, test-code, validation-tooling; unclaimed: kc-research/audit/audit.json, kc-research/audit/audit.py, kc-research/audit/reorg-cost.txt, kc-research/benchmark/cases.json, kc-research/docs/, kc-research/prototypes/, kc-research/results/\n- Validation plan: `python tools/validate_research.py affected --base origin/main --dry-run`\n\n## Latest physical observations\n- OBS-010 2026-12-06 The OpenOyster controller test registered 12/17 controls. The UI worked.\n- OBS-011 2026-12-06 TF1 passed discovery, IRQ and DMA completion, then failed the CMD17 sector digest.\n- OBS-012 2026-12-07 L0-BENCH verified 17/17 controls. TF1 read the correct sector without SCR and returned corrupted data after SCR.\n\n## Knowledge-consistency items (kq lint)\n- [warn] observation-ledger-coverage: 9 of 12 indexed observations have no machine-readable record: OBS-004, OBS-005, OBS-006, OBS-007, OBS-008, OBS-009, OBS-010, OBS-011, OBS-012\n- [warn] pretest-without-outcome-pointer: status field \"physical_execution\":\"not run\" \u2014 later physical record(s) sharing an artifact id: baremetal/physical/2026-12-07-linux-L0-bench/README.md\n- [warn] pretest-without-outcome-pointer: status field \"physical_status\":\"Pending owner test on the original RG35XX\" \u2014 later physical record(s) sharing an artifact id: baremetal/physical/2026-12-06-linux-L0-gamepad-and-tf1/README.md\n- [warn] pretest-without-outcome-pointer: status field \"physical_validation\":\"Pending owner trial. The firmware replay stops  \u2014 later physical record(s) sharing an artifact id: baremetal/physical/2026-12-06-linux-L0-gamepad-and-tf1/README.md\n- [warn] stale-status-snapshot: dated 2026-11-22; latest physical observation is 2026-12-07 (OBS-012)\n- [warn] stale-status-snapshot: dated 2026-11-27; latest physical observation is 2026-12-07 (OBS-012)\n- [info] findings-ledger-freshness: last changed 2026-11-30; 11 later observations (OBS-002..OBS-012) are cited by no finding\n- [review] possibly-superseded-statement: \"Which group this handheld actually uses remains unmeasured.\" \u2014 the same document cites OBS-010, OBS-012\n- ... 11 more (`kq lint`)\n\n## Session notes (fill in)\n- Question worked on:\n- Result and evidence class (physical / executed / synthetic / fitted / predicted):\n- Open items and next step:\n"
+  "tokens": 827,
+  "text": "# Handoff \u2014 ccr-bd9be457-1gq5wg @ 4bbeabb00138 (2026-12-08)\n\n- Base `origin/main`; 181 committed changes, 4 uncommitted. Index: STALE: built at 285d25fd1f86, HEAD is 4bbeabb00138 (2 commits newer).\n- origin/main: ahead 6, behind 0 (last fetch 2026-12-08T19:22)\n- origin/ccr-bd9be457-1gq5wg: ahead 0, behind 0 (last fetch 2026-12-08T19:22)\n- Components touched: adb-research, bare-metal-payload, ci, documentation, linux-bringup, other-static-tools, part3-recovery, research-ledgers, test-code, validation-tooling; unclaimed: kc-research/audit/audit.json, kc-research/audit/audit.py, kc-research/audit/reorg-cost.txt, kc-research/benchmark/cases.json, kc-research/prototypes/bench.py, kc-research/prototypes/capabilities.py, kc-research/prototypes/kq.sh, kc-research/prototypes/kq/__init__.py\n- Validation plan: `python tools/validate_research.py affected --base origin/main --dry-run`\n\n## Latest physical observations\n- OBS-010 2026-12-06 The OpenOyster controller test registered 12/17 controls. The UI worked.\n- OBS-011 2026-12-06 TF1 passed discovery, IRQ and DMA completion, then failed the CMD17 sector digest.\n- OBS-012 2026-12-07 L0-BENCH verified 17/17 controls. TF1 read the correct sector without SCR and returned corrupted data after SCR.\n\n## Knowledge-consistency items (kq lint)\n- [warn] observation-ledger-coverage: 9 of 12 indexed observations have no machine-readable record: OBS-004, OBS-005, OBS-006, OBS-007, OBS-008, OBS-009, OBS-010, OBS-011, OBS-012\n- [warn] pretest-without-outcome-pointer: status field \"physical_execution\":\"not run\" \u2014 later physical record(s) sharing an artifact id: baremetal/physical/2026-12-07-linux-L0-bench/README.md\n- [warn] pretest-without-outcome-pointer: status field \"physical_status\":\"Pending owner test on the original RG35XX\" \u2014 later physical record(s) sharing an artifact id: baremetal/physical/2026-12-06-linux-L0-gamepad-and-tf1/README.md\n- [warn] pretest-without-outcome-pointer: status field \"physical_validation\":\"Pending owner trial. The firmware replay stops  \u2014 later physical record(s) sharing an artifact id: baremetal/physical/2026-12-06-linux-L0-gamepad-and-tf1/README.md\n- [warn] stale-status-snapshot: dated 2026-11-22; latest physical observation is 2026-12-07 (OBS-012)\n- [warn] stale-status-snapshot: dated 2026-11-27; latest physical observation is 2026-12-07 (OBS-012)\n- [info] findings-ledger-freshness: last changed 2026-11-30; 11 later observations (OBS-002..OBS-012) are cited by no finding\n- [review] possibly-superseded-statement: \"Which group this handheld actually uses remains unmeasured.\" \u2014 the same document cites OBS-010, OBS-012\n- ... 11 more (`kq lint`)\n\n## Session notes (fill in)\n- Question worked on:\n- Result and evidence class (physical / executed / synthetic / fitted / predicted):\n- Open items and next step:\n"
  },
  "T7_scaling": {
   "units": 6866,
-  "build_s": 0.14,
-  "query_ms": 10.2,
+  "build_s": 0.15,
+  "query_ms": 11.3,
   "units_x10": 68660,
-  "build_s_x10": 1.84,
-  "query_ms_x10": 25.8
+  "build_s_x10": 1.81,
+  "query_ms_x10": 26.3
  }
 }

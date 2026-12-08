@@ -9,6 +9,8 @@ The starting revision is PR #14 head `2bf7d07`. The benchmark was frozen in `281
 
 ## F.1 Deterministic retrieval: main results
 
+The lexical runs in F.1 (`dev-final-lex.json`, `heldout-lex.json`) ran under the system Python without `tiktoken`, so token budgets and unit sizes there use the documented estimate of about 4 characters per token (6,818 units). Runs with `tiktoken` (the capability tests and the dense comparison in F.2) split the corpus into 6,866 units. Every comparison between systems is made within a single run, never across the two.
+
 Fact coverage is the mean fraction of required facts present in the context pack. Evidence recall is the fraction of expected evidence files present.
 
 **Held-out (H01–H10, scored once, frozen code; `results/heldout-lex.json`)**
@@ -63,7 +65,7 @@ What this shows:
 | T3 revision awareness | Fresh index → CURRENT. Uncommitted edit → STALE. New commit → STALE (names the commit distance). Behind upstream → warning. Build 4.3 s, index 26.9 MB. |
 | T4 lint recall | **10/13** known issues detected. Missed: the stale C-CPU status phrase, the hidden `adb-research` downstream edge, and the "offset 0x28" naming ambiguity. One false positive: a quotation in a retrospective. Two real issues not on the known list: C-PREDRAM-PATH open with a hardware finding, and unclaimed paths. |
 | T5 large JSON | `uboot-allocator.json` 349k tokens → 71-token extract. `uboot-relocation.json` 2.14M → 136–246. `uboot-memory-layout.json` 558k → 305. |
-| T6 handoff | 780 tokens: branch, base, ahead/behind, components touched, unclaimed paths, lint deltas. |
+| T6 handoff | 827 tokens: branch, base, ahead/behind, components touched, unclaimed paths, lint deltas. |
 | T7 scaling | 6.9k units: build 0.14 s (FTS only), query 10 ms. Synthetic ×10 (68.7k units): build 1.8 s, query 26 ms. |
 
 ## F.4 Controlled agent evaluation (real sessions; `results/agent-eval/`)

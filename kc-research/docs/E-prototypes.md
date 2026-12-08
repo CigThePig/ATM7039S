@@ -59,7 +59,7 @@ python3 kc-research/prototypes/bench.py --split heldout --systems A0,A1,A2 --out
 # with the dense hybrid (needs fastembed+numpy; first embedding of ~6.8k units is slow on CPU; then cached)
 python3 kc-research/prototypes/bench.py --split all --systems A2,A3,XD --cache <dir> --out kc-research/results/all-dense.json
 # capability tests T1-T7
-python3 kc-research/prototypes/capabilities.py > kc-research/results/capabilities.json
+python3 kc-research/prototypes/capabilities.py --repo . --out kc-research/results/capabilities.json
 ```
 
 The benchmark records the starting revision and the SHA-256 of `cases.json` in every result file. Any number can therefore be tied to the exact content and gold version it was measured against. Retrieval is deterministic for a given revision; latency is the only thing that varies between runs.
