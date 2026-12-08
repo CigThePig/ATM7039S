@@ -1,0 +1,20 @@
+[    0.000000] Linux version 6.12.0-atm7039s-input-offline (atm7039s@reproducible) (Debian clang version 19.1.7 (3+b1), Debian LLD 19.1.7) #2 Sun Nov 17 22:15:08 UTC 2024
+[    0.000000] random: crng init done
+[    0.000000] Ignoring RAM at 0x70000000-0xc0000000
+[    0.000000] Consider using a HIGHMEM enabled kernel.
+[    0.000000] Kernel command line: console=ttyAMA0 loglevel=6 panic=-1
+[    0.170422] Kernel memory protection not selected by kernel config.
+
+ATM7039S-USERSPACE-OK (CP9) L0-INPUT build input-30af55a622
+OFFLINE CANDIDATE - NOT approved for physical execution
+RG35XX D-pad registered. Press and release each direction.
+new = untested. Latest event is code/value.
+[K60s  Up:new  Down:new  Left:new  Right:new
+L0-INPUT INCOMPLETE (input I/O error)
+Button     Press  Release  Repeat  Last known state
+Up        0      0       0      untested
+Down        0      0       0      untested
+Left        0      0       0      untested
+Right        0      0       0      untested
+Queue loss notices 0
+Linux PMIC shutdown disabled. Waiting in low-activity state.

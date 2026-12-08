@@ -1,0 +1,19 @@
+Lean (version 4.19.0, x86_64-unknown-linux-gnu, commit 6caaee842e94, Release)
+'Dpad.enableInput_contract' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Dpad.disableOutput_contract' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Dpad.weakenedContractAllowsNoOp' depends on axioms: [propext, Quot.sound]
+No-op mutant rejected at the target-bit obligation.
+NoOp.lean:14:47: error: unsolved goals
+case right.pred.false.true
+word mask : BitVec 32
+i : Nat
+hi : i < 32
+hw : word[i] = false
+hm : mask[i] = true
+⊢ False
+NoOp.lean:32:63: error: tactic 'decide' proved that the proposition
+  enableInput 1073741888 4194304 = 1077936192
+is false
+'Dpad.enableInput_contract' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
+'Dpad.disableOutput_contract' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Dpad.weakenedContractAllowsNoOp' depends on axioms: [propext, Quot.sound]

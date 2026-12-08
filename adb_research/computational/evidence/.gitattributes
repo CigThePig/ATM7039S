@@ -1,0 +1,2 @@
+*.log -text whitespace=cr-at-eol
+arm-syscall-linkage.txt -text whitespace=-blank-at-eol

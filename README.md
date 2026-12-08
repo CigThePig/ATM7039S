@@ -24,6 +24,8 @@ A source-controlled research foundation for the Actions ATM7039S, using the **or
 
 Physical testing: [baseline firmware choice](reports/test-firmware-selection.md) (Koriki v1.0 on a spare card), [spare-card risk assessment](reports/spare-card-risk.md), [serial console evidence](docs/serial-console.md), [GPU dossier review](reports/gpu-dossier-review.md), [pre-registered predictions](evidence/predictions.json) and the [read-only capture procedure](device/README.md). See OBS-001 and PR #11's physical reports for completed sessions.
 
+**PR #13 (runtime research):** use ordinary Windows ADB for reviewed Koriki observations and the existing V3 and optical evidence tools for analysis, and the [computational research workflow](adb_research/computational/README.md) for predictions checked before each handheld trial. Start with the [research procedure](adb_research/README.md), [measurement safety register](adb_research/safety-register.md) and [first Codex session](adb_research/physical-validation.md).
+
 **New: [Anbernic stock firmware reverse engineering](reports/anbernic-stock-reverse-engineering.md)**: four hash-pinned stock releases, the raw-loader container and DRAM bring-up (`0xb01c0000`/`0xb01c8000`), Koriki/stock/GarlicOS lineage, the board-variant strap, and stock GPU/USB behaviour.
 
 **New: [Stock DRAM timing reconstruction](reports/ddr-timing-reconstruction.md)**: every DDR3 register value the stock loader computes, reproduced by Unicorn emulation, z3 symbolic evaluation and a readable model, each traced to firmware call sites and `bootloader.ini` inputs; cold boot detects ranks and capacity from a second ini record.

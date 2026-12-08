@@ -1,0 +1,980 @@
+{
+  "acceptance_checks": [
+    {
+      "check": "reached legacy Linux entry 0x8000 with no guard violation",
+      "passed": true,
+      "observed": "continuation-boundary"
+    },
+    {
+      "check": "R2 is the DTB load address",
+      "passed": true,
+      "observed": "0x3800000"
+    },
+    {
+      "check": "/memory reg equals the 256 MiB bank",
+      "passed": true,
+      "observed": "0000000010000000"
+    },
+    {
+      "check": "/chosen/bootargs contains every required kernel argument",
+      "passed": true,
+      "observed": "console=ttyS3 console=tty0 clk_ignore_unused rdinit=/init loglevel=8 panic=0 androidboot.dvfslevel=0x705x androidboot.bootdev=sd boot_dev=sd2"
+    },
+    {
+      "check": "/chosen/bootargs ends with the console the kernel must use (last console= wins)",
+      "passed": true,
+      "observed": "console=ttyS3 console=tty0 clk_ignore_unused rdinit=/init loglevel=8 panic=0 androidboot.dvfslevel=0x705x androidboot.bootdev=sd boot_dev=sd2"
+    },
+    {
+      "check": "initrd bounds published",
+      "passed": true,
+      "observed": [
+        "02000000",
+        "02002377"
+      ]
+    },
+    {
+      "check": "initrd start equals the ramdisk payload address",
+      "passed": true,
+      "observed": "02000000"
+    },
+    {
+      "check": "simple-framebuffer node preserved byte for byte",
+      "passed": true,
+      "observed": [
+        "/chosen/framebuffer@fc00000"
+      ]
+    },
+    {
+      "check": "/reserved-memory children preserved",
+      "passed": true,
+      "observed": [
+        "/reserved-memory/framebuffer@fc00000",
+        "/reserved-memory/kinfo@fb00000"
+      ]
+    },
+    {
+      "check": "candidate /memreserve/ entries preserved",
+      "passed": true,
+      "observed": [
+        [
+          "0x3800000",
+          "0x1000"
+        ],
+        [
+          "0x2000000",
+          "0x2377"
+        ]
+      ]
+    },
+    {
+      "check": "U-Boot changed only the declared properties",
+      "passed": true,
+      "observed": []
+    },
+    {
+      "check": "final blob passes structural validation",
+      "passed": true,
+      "observed": []
+    },
+    {
+      "check": "U-Boot verified the kernel and RAM-disk image checksums (\"Verifying Checksum ... OK\" twice)",
+      "passed": true,
+      "observed": 2
+    },
+    {
+      "check": "no U-Boot image or ramdisk error message",
+      "passed": true,
+      "observed": []
+    },
+    {
+      "check": "\"Starting kernel ...\" printed by U-Boot",
+      "passed": true,
+      "observed": null
+    },
+    {
+      "check": "kernel uImage bytes intact in memory at 0x7fc0",
+      "passed": true,
+      "observed": null
+    },
+    {
+      "check": "RAM-disk uImage bytes intact in memory at 0x1ffffc0",
+      "passed": true,
+      "observed": null
+    },
+    {
+      "check": "entry PC = 0x8000 (uImage entry point)",
+      "passed": true,
+      "observed": "0x8000"
+    },
+    {
+      "check": "entry r0 = 0",
+      "passed": true,
+      "observed": "0x0"
+    },
+    {
+      "check": "entry CPSR: SVC mode, ARM state, IRQ and FIQ masked",
+      "passed": true,
+      "observed": "0x600001d3"
+    },
+    {
+      "check": "entry SCTLR: MMU and D-cache off",
+      "passed": true,
+      "observed": "0xc5087a"
+    },
+    {
+      "check": "initrd end = 0x02000000 + ramdisk payload size",
+      "passed": true,
+      "observed": "02002377"
+    },
+    {
+      "check": "/memreserve/ covers the initrd payload",
+      "passed": true,
+      "observed": [
+        [
+          "0x3800000",
+          "0x1000"
+        ],
+        [
+          "0x2000000",
+          "0x2377"
+        ]
+      ]
+    },
+    {
+      "check": "final command line = \"console=ttyS3 \" + uEnv bootargs + vendor tokens only",
+      "passed": true,
+      "observed": "console=ttyS3 console=tty0 clk_ignore_unused rdinit=/init loglevel=8 panic=0 androidboot.dvfslevel=0x705x androidboot.bootdev=sd boot_dev=sd2"
+    },
+    {
+      "check": "U-Boot DTB growth within the 0x3000 window of the memory model",
+      "passed": true,
+      "observed": "2442 -> 4224 bytes (+0x6f6)"
+    }
+  ],
+  "accepted": true,
+  "linux_execution": {
+    "classification": "emulated original firmware, then genuine execution of the compiled recovery stage and Linux by the Unicorn ARM core under the PR #10 models; declared operator/PMIC injections; caches and TLB not modelled; not a hardware observation and not a Linux boot",
+    "plan": {
+      "relocation": {
+        "dest": "0x26fe00",
+        "offset": "0x26fd40",
+        "copy_start": "0xc0",
+        "copy_length": "0x107a00",
+        "reloc_code_size": "0x900",
+        "source": "tools/linux_memory_layout.py relocation_from (compressed/head.S arithmetic) applied to the decompressor ELF symbols, before execution"
+      },
+      "boundaries": {
+        "linux-entry": "0x8000",
+        "decompressor-relocated": "0x26fe1c",
+        "decompression-complete": "0x270660",
+        "kernel-entry": "0x8000",
+        "kernel-virtual": "0xc01d82d0",
+        "start-kernel": "0xc01d85ec",
+        "setup-arch": "0xc01dbaa8",
+        "paging-init": "0xc01dd818",
+        "unflatten-device-tree": "0xc01ef2a4",
+        "mm-core-init": "0xc01e5068",
+        "sched-init": "0xc01e1d74",
+        "init-irq": "0xc01db538"
+      },
+      "failure_stop": "0x270670",
+      "executable": [
+        [
+          "0x8000",
+          "0x26f560"
+        ],
+        [
+          "0x26fe00",
+          "0x377800"
+        ],
+        [
+          "0xc0008000",
+          "0xc026f560"
+        ]
+      ],
+      "protected": {
+        "initrd": [
+          "0x2000000",
+          "0x2002377"
+        ],
+        "framebuffer": [
+          "0xfc00000",
+          "0xfd2c000"
+        ],
+        "kinfo": [
+          "0xfb00000",
+          "0xfc00000"
+        ]
+      },
+      "composite": {
+        "payload_address": "0x17000",
+        "halt_stop": "0x85b8",
+        "injections": [
+          {
+            "what": "PMIC SYS_CTL2 configuration bits",
+            "value": "0x2680",
+            "basis": "physical OBS-003 capture (the PR #10 model has no value: firmware never reads it)"
+          },
+          {
+            "what": "PMIC SYS_CTL2 bit 15 (power key)",
+            "value": "pressed during [(3000, 3300)] ms",
+            "basis": "declared modelled operator timeline (T0 time since recovery entry)"
+          },
+          {
+            "what": "I2C1 STAT (0xb0174008) reads by the recovery stage",
+            "value": "0x94",
+            "basis": "physical OBS-003 value; the PR #10 I2C model holds no STAT (the firmware never reads it). Read only by the rcv-diag-2 termination observation, which displays it and makes no decision on it"
+          }
+        ]
+      }
+    },
+    "boundaries": [
+      {
+        "boundary": "recovery-entry",
+        "expected_pc": "0x8000",
+        "reached_pc": "0x8000",
+        "at_expected_address": true,
+        "registers": {
+          "pc": "0x8000",
+          "r0": "0x0",
+          "r1": "0x0",
+          "r2": "0x3800000",
+          "r3": "0x98a",
+          "r4": "0x0",
+          "r7": "0x0",
+          "sp": "0xdebe470",
+          "lr": "0xff08858",
+          "cpsr": "0x600001d3"
+        },
+        "cp15": {
+          "sctlr": "0xc5087a",
+          "ttbr0": "0xfff0000",
+          "dacr": "0xffffffff",
+          "midr": "0x412fc0f1"
+        },
+        "blocks_since_uboot_release": 830285,
+        "region_sha256": {
+          "initrd": "9fc2917822782e7f0d891bf6eddfa7c9dbddadd45530d16a364b2aedab4d7a70",
+          "framebuffer": "461c717c4ce6df8bfda4721ebcc45644e15a549a4a4af3983b0f9264a97ceff0",
+          "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58",
+          "dtb": "21663438ae832e2ff7237372b27514218c4a8558d6ba33e0de6db8aa9356513f"
+        },
+        "mmio_accesses_since_entry": 0,
+        "i2c_transactions_since_entry": 0,
+        "gpio_log_entries_since_entry": 0,
+        "all_registers": {
+          "r0": "0x0",
+          "r1": "0x0",
+          "r2": "0x3800000",
+          "r3": "0x98a",
+          "r4": "0x0",
+          "r5": "0xffa5d00",
+          "r6": "0x8000",
+          "r7": "0x0",
+          "r8": "0x0",
+          "r9": "0xdec4f08",
+          "r10": "0xe8c8b5c",
+          "r11": "0xff088e0",
+          "r12": "0xc",
+          "sp": "0xdebe470",
+          "lr": "0xff08858",
+          "cpsr": "0x600001d3",
+          "spsr": "0x0",
+          "abt_sp": "0x0",
+          "abt_lr": "0x0",
+          "abt_spsr": "0x0",
+          "und_sp": "0x0",
+          "und_lr": "0x0",
+          "und_spsr": "0x0",
+          "vbar": "0xff05000",
+          "sctlr": "0xc5087a"
+        }
+      },
+      {
+        "boundary": "zimage-entry",
+        "expected_pc": "0x17000",
+        "reached_pc": "0x17000",
+        "at_expected_address": true,
+        "registers": {
+          "pc": "0x17000",
+          "r0": "0x0",
+          "r1": "0x0",
+          "r2": "0x3800000",
+          "r3": "0x98a",
+          "r4": "0x0",
+          "r7": "0x0",
+          "sp": "0xdebe470",
+          "lr": "0xff08858",
+          "cpsr": "0x600001d3"
+        },
+        "cp15": {
+          "sctlr": "0xc5087a",
+          "ttbr0": "0xfff0000",
+          "dacr": "0xffffffff",
+          "midr": "0x412fc0f1"
+        },
+        "blocks_since_uboot_release": 5109004,
+        "region_sha256": {
+          "initrd": "9fc2917822782e7f0d891bf6eddfa7c9dbddadd45530d16a364b2aedab4d7a70",
+          "framebuffer": "b5c921d0954c88269b79623b3d7b4b47b33d0fef1ebf045b75f00ab62adf7245",
+          "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58",
+          "dtb": "21663438ae832e2ff7237372b27514218c4a8558d6ba33e0de6db8aa9356513f"
+        },
+        "mmio_accesses_since_entry": 34542,
+        "i2c_transactions_since_entry": 170,
+        "gpio_log_entries_since_entry": 0,
+        "all_registers": {
+          "r0": "0x0",
+          "r1": "0x0",
+          "r2": "0x3800000",
+          "r3": "0x98a",
+          "r4": "0x0",
+          "r5": "0xffa5d00",
+          "r6": "0x8000",
+          "r7": "0x0",
+          "r8": "0x0",
+          "r9": "0xdec4f08",
+          "r10": "0xe8c8b5c",
+          "r11": "0xff088e0",
+          "r12": "0xc",
+          "sp": "0xdebe470",
+          "lr": "0xff08858",
+          "cpsr": "0x600001d3",
+          "spsr": "0x0",
+          "abt_sp": "0x0",
+          "abt_lr": "0x0",
+          "abt_spsr": "0x0",
+          "und_sp": "0x0",
+          "und_lr": "0x0",
+          "und_spsr": "0x0",
+          "vbar": "0xff05000",
+          "sctlr": "0xc5087a"
+        },
+        "i2c_transactions_in_recovery": 170
+      },
+      {
+        "boundary": "decompressor-relocated",
+        "expected_pc": "0x26fe1c",
+        "reached_pc": "0x26fe1c",
+        "at_expected_address": true,
+        "registers": {
+          "pc": "0x26fe1c",
+          "r0": "0x26fe1c",
+          "r1": "0x40",
+          "r2": "0x3f",
+          "r3": "0x10",
+          "r4": "0x8000",
+          "r7": "0x0",
+          "sp": "0x11fad0",
+          "lr": "0x171a8",
+          "cpsr": "0x200001d3"
+        },
+        "cp15": {
+          "sctlr": "0xc5587d",
+          "ttbr0": "0x4000",
+          "dacr": "0xfffffffd",
+          "midr": "0x412fc0f1"
+        },
+        "blocks_since_uboot_release": 5202256,
+        "region_sha256": {
+          "initrd": "9fc2917822782e7f0d891bf6eddfa7c9dbddadd45530d16a364b2aedab4d7a70",
+          "framebuffer": "b5c921d0954c88269b79623b3d7b4b47b33d0fef1ebf045b75f00ab62adf7245",
+          "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58",
+          "dtb": "21663438ae832e2ff7237372b27514218c4a8558d6ba33e0de6db8aa9356513f"
+        },
+        "mmio_accesses_since_entry": 0,
+        "i2c_transactions_since_entry": 0,
+        "gpio_log_entries_since_entry": 0
+      },
+      {
+        "boundary": "decompression-complete",
+        "expected_pc": "0x270660",
+        "reached_pc": "0x270660",
+        "at_expected_address": true,
+        "registers": {
+          "pc": "0x270660",
+          "r0": "0x13",
+          "r1": "0x4120c0f1",
+          "r2": "0xf0000",
+          "r3": "0xc",
+          "r4": "0x8000",
+          "r7": "0x0",
+          "sp": "0x378810",
+          "lr": "0x26ffb4",
+          "cpsr": "0x800001d3"
+        },
+        "cp15": {
+          "sctlr": "0xc55878",
+          "ttbr0": "0x4000",
+          "dacr": "0xfffffffd",
+          "midr": "0x412fc0f1"
+        },
+        "blocks_since_uboot_release": 12037240,
+        "region_sha256": {
+          "initrd": "9fc2917822782e7f0d891bf6eddfa7c9dbddadd45530d16a364b2aedab4d7a70",
+          "framebuffer": "b5c921d0954c88269b79623b3d7b4b47b33d0fef1ebf045b75f00ab62adf7245",
+          "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58",
+          "dtb": "21663438ae832e2ff7237372b27514218c4a8558d6ba33e0de6db8aa9356513f"
+        },
+        "mmio_accesses_since_entry": 0,
+        "i2c_transactions_since_entry": 0,
+        "gpio_log_entries_since_entry": 0,
+        "decompressed_image": {
+          "sha256": "1a9392e0e39be32fa1991f13a6d4bdc6734ef281fb94af81b2c3029f7f079a41",
+          "expected_sha256": "1a9392e0e39be32fa1991f13a6d4bdc6734ef281fb94af81b2c3029f7f079a41",
+          "identical_to_Image": true
+        }
+      },
+      {
+        "boundary": "kernel-entry",
+        "expected_pc": "0x8000",
+        "reached_pc": "0x8000",
+        "at_expected_address": true,
+        "registers": {
+          "pc": "0x8000",
+          "r0": "0x0",
+          "r1": "0x0",
+          "r2": "0x3800000",
+          "r3": "0xc",
+          "r4": "0x8000",
+          "r7": "0x0",
+          "sp": "0x378810",
+          "lr": "0x26ffb4",
+          "cpsr": "0x800001d3"
+        },
+        "cp15": {
+          "sctlr": "0xc55878",
+          "ttbr0": "0x4000",
+          "dacr": "0xfffffffd",
+          "midr": "0x412fc0f1"
+        },
+        "blocks_since_uboot_release": 12037241,
+        "region_sha256": {
+          "initrd": "9fc2917822782e7f0d891bf6eddfa7c9dbddadd45530d16a364b2aedab4d7a70",
+          "framebuffer": "b5c921d0954c88269b79623b3d7b4b47b33d0fef1ebf045b75f00ab62adf7245",
+          "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58",
+          "dtb": "21663438ae832e2ff7237372b27514218c4a8558d6ba33e0de6db8aa9356513f"
+        },
+        "mmio_accesses_since_entry": 0,
+        "i2c_transactions_since_entry": 0,
+        "gpio_log_entries_since_entry": 0
+      },
+      {
+        "boundary": "kernel-virtual",
+        "expected_pc": "0xc01d82d0",
+        "reached_pc": "0xc01d82d0",
+        "at_expected_address": true,
+        "registers": {
+          "pc": "0xc01d82d0",
+          "r0": "0x10c53c7d",
+          "r1": "0x0",
+          "r2": "0x3800000",
+          "r3": "0xc01d82d0",
+          "r4": "0x4059",
+          "r7": "0x3800000",
+          "sp": "0xc01d82d0",
+          "lr": "0x8078",
+          "cpsr": "0x500001d3"
+        },
+        "cp15": {
+          "sctlr": "0x10c53c7d",
+          "ttbr0": "0x4059",
+          "dacr": "0x55",
+          "midr": "0x412fc0f1"
+        },
+        "blocks_since_uboot_release": 12039142,
+        "region_sha256": {
+          "initrd": "9fc2917822782e7f0d891bf6eddfa7c9dbddadd45530d16a364b2aedab4d7a70",
+          "framebuffer": "b5c921d0954c88269b79623b3d7b4b47b33d0fef1ebf045b75f00ab62adf7245",
+          "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58",
+          "dtb": "21663438ae832e2ff7237372b27514218c4a8558d6ba33e0de6db8aa9356513f"
+        },
+        "mmio_accesses_since_entry": 0,
+        "i2c_transactions_since_entry": 0,
+        "gpio_log_entries_since_entry": 0,
+        "page_directory": {
+          "address": "0x4000",
+          "nonzero_entries": 6,
+          "kernel_section_0xc00": "0xc0e",
+          "identity_section_0x000": "0xc0e"
+        }
+      },
+      {
+        "boundary": "start-kernel",
+        "expected_pc": "0xc01d85ec",
+        "reached_pc": "0xc01d85ec",
+        "at_expected_address": true,
+        "registers": {
+          "pc": "0xc01d85ec",
+          "r0": "0xc0270100",
+          "r1": "0xc01ff00c",
+          "r2": "0xc01f2a38",
+          "r3": "0xc0200640",
+          "r4": "0xc01d8330",
+          "r7": "0x0",
+          "sp": "0xc01fdff8",
+          "lr": "0x0",
+          "cpsr": "0xa00001d3"
+        },
+        "cp15": {
+          "sctlr": "0x10c53c7d",
+          "ttbr0": "0x4059",
+          "dacr": "0x55",
+          "midr": "0x412fc0f1"
+        },
+        "blocks_since_uboot_release": 12041982,
+        "region_sha256": {
+          "initrd": "9fc2917822782e7f0d891bf6eddfa7c9dbddadd45530d16a364b2aedab4d7a70",
+          "framebuffer": "b5c921d0954c88269b79623b3d7b4b47b33d0fef1ebf045b75f00ab62adf7245",
+          "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58",
+          "dtb": "21663438ae832e2ff7237372b27514218c4a8558d6ba33e0de6db8aa9356513f"
+        },
+        "mmio_accesses_since_entry": 0,
+        "i2c_transactions_since_entry": 0,
+        "gpio_log_entries_since_entry": 0
+      },
+      {
+        "boundary": "setup-arch",
+        "expected_pc": "0xc01dbaa8",
+        "reached_pc": "0xc01dbaa8",
+        "at_expected_address": true,
+        "registers": {
+          "pc": "0xc01dbaa8",
+          "r0": "0xc01fdfe4",
+          "r1": "0x0",
+          "r2": "0x0",
+          "r3": "0x3fffefff",
+          "r4": "0x0",
+          "r7": "0x0",
+          "sp": "0xc01fdfd0",
+          "lr": "0xc01d8640",
+          "cpsr": "0x800001d3"
+        },
+        "cp15": {
+          "sctlr": "0x10c53c7d",
+          "ttbr0": "0x4059",
+          "dacr": "0x55",
+          "midr": "0x412fc0f1"
+        },
+        "blocks_since_uboot_release": 12043404,
+        "region_sha256": {
+          "initrd": "9fc2917822782e7f0d891bf6eddfa7c9dbddadd45530d16a364b2aedab4d7a70",
+          "framebuffer": "b5c921d0954c88269b79623b3d7b4b47b33d0fef1ebf045b75f00ab62adf7245",
+          "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58",
+          "dtb": "21663438ae832e2ff7237372b27514218c4a8558d6ba33e0de6db8aa9356513f"
+        },
+        "mmio_accesses_since_entry": 0,
+        "i2c_transactions_since_entry": 0,
+        "gpio_log_entries_since_entry": 0
+      },
+      {
+        "boundary": "paging-init",
+        "expected_pc": "0xc01dd818",
+        "reached_pc": "0xc01dd818",
+        "at_expected_address": true,
+        "registers": {
+          "pc": "0xc01dd818",
+          "r0": "0xc01f1428",
+          "r1": "0x1",
+          "r2": "0x9",
+          "r3": "0xc026a0dc",
+          "r4": "0xc01f1428",
+          "r7": "0xc01f2a38",
+          "sp": "0xc01fdfb8",
+          "lr": "0xc01dbbbc",
+          "cpsr": "0x600001d3"
+        },
+        "cp15": {
+          "sctlr": "0x10c53c7d",
+          "ttbr0": "0x4059",
+          "dacr": "0x55",
+          "midr": "0x412fc0f1"
+        },
+        "blocks_since_uboot_release": 12115178,
+        "region_sha256": {
+          "initrd": "9fc2917822782e7f0d891bf6eddfa7c9dbddadd45530d16a364b2aedab4d7a70",
+          "framebuffer": "b5c921d0954c88269b79623b3d7b4b47b33d0fef1ebf045b75f00ab62adf7245",
+          "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58",
+          "dtb": "21663438ae832e2ff7237372b27514218c4a8558d6ba33e0de6db8aa9356513f"
+        },
+        "mmio_accesses_since_entry": 0,
+        "i2c_transactions_since_entry": 0,
+        "gpio_log_entries_since_entry": 0
+      },
+      {
+        "boundary": "unflatten-device-tree",
+        "expected_pc": "0xc01ef2a4",
+        "reached_pc": "0xc01ef2a4",
+        "at_expected_address": true,
+        "registers": {
+          "pc": "0xc01ef2a4",
+          "r0": "0x0",
+          "r1": "0x0",
+          "r2": "0x9",
+          "r3": "0xc026a0dc",
+          "r4": "0xc01f1428",
+          "r7": "0xc01f2a38",
+          "sp": "0xc01fdfb8",
+          "lr": "0xc01dbbec",
+          "cpsr": "0x600000d3"
+        },
+        "cp15": {
+          "sctlr": "0x10c53c7d",
+          "ttbr0": "0x4059",
+          "dacr": "0x55",
+          "midr": "0x412fc0f1"
+        },
+        "blocks_since_uboot_release": 12624435,
+        "region_sha256": {
+          "initrd": "9fc2917822782e7f0d891bf6eddfa7c9dbddadd45530d16a364b2aedab4d7a70",
+          "framebuffer": "b5c921d0954c88269b79623b3d7b4b47b33d0fef1ebf045b75f00ab62adf7245",
+          "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58",
+          "dtb": "21663438ae832e2ff7237372b27514218c4a8558d6ba33e0de6db8aa9356513f"
+        },
+        "mmio_accesses_since_entry": 0,
+        "i2c_transactions_since_entry": 0,
+        "gpio_log_entries_since_entry": 0
+      },
+      {
+        "boundary": "mm-core-init",
+        "expected_pc": "0xc01e5068",
+        "reached_pc": "0xc01e5068",
+        "at_expected_address": true,
+        "registers": {
+          "pc": "0xc01e5068",
+          "r0": "0x0",
+          "r1": "0xc01c4548",
+          "r2": "0xc0203278",
+          "r3": "0x3fffefff",
+          "r4": "0x0",
+          "r7": "0x0",
+          "sp": "0xc01fdfd0",
+          "lr": "0xc01d8744",
+          "cpsr": "0x600000d3"
+        },
+        "cp15": {
+          "sctlr": "0x10c53c7d",
+          "ttbr0": "0x4059",
+          "dacr": "0x55",
+          "midr": "0x412fc0f1"
+        },
+        "blocks_since_uboot_release": 12731485,
+        "region_sha256": {
+          "initrd": "9fc2917822782e7f0d891bf6eddfa7c9dbddadd45530d16a364b2aedab4d7a70",
+          "framebuffer": "b5c921d0954c88269b79623b3d7b4b47b33d0fef1ebf045b75f00ab62adf7245",
+          "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58",
+          "dtb": "21663438ae832e2ff7237372b27514218c4a8558d6ba33e0de6db8aa9356513f"
+        },
+        "mmio_accesses_since_entry": 0,
+        "i2c_transactions_since_entry": 0,
+        "gpio_log_entries_since_entry": 0
+      },
+      {
+        "boundary": "sched-init",
+        "expected_pc": "0xc01e1d74",
+        "reached_pc": "0xc01e1d74",
+        "at_expected_address": true,
+        "registers": {
+          "pc": "0xc01e1d74",
+          "r0": "0xc0401a80",
+          "r1": "0xc027027c",
+          "r2": "0x0",
+          "r3": "0xc01ff680",
+          "r4": "0x0",
+          "r7": "0x0",
+          "sp": "0xc01fdfd0",
+          "lr": "0xc01d874c",
+          "cpsr": "0x600000d3"
+        },
+        "cp15": {
+          "sctlr": "0x10c53c7d",
+          "ttbr0": "0x4059",
+          "dacr": "0x55",
+          "midr": "0x412fc0f1"
+        },
+        "blocks_since_uboot_release": 13021675,
+        "region_sha256": {
+          "initrd": "9fc2917822782e7f0d891bf6eddfa7c9dbddadd45530d16a364b2aedab4d7a70",
+          "framebuffer": "b5c921d0954c88269b79623b3d7b4b47b33d0fef1ebf045b75f00ab62adf7245",
+          "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58",
+          "dtb": "21663438ae832e2ff7237372b27514218c4a8558d6ba33e0de6db8aa9356513f"
+        },
+        "mmio_accesses_since_entry": 0,
+        "i2c_transactions_since_entry": 0,
+        "gpio_log_entries_since_entry": 0
+      },
+      {
+        "boundary": "init-irq",
+        "expected_pc": "0xc01db538",
+        "reached_pc": "0xc01db538",
+        "at_expected_address": true,
+        "registers": {
+          "pc": "0xc01db538",
+          "r0": "0x0",
+          "r1": "0xc0407e0c",
+          "r2": "0xc02675d0",
+          "r3": "0xc0407c04",
+          "r4": "0x0",
+          "r7": "0x0",
+          "sp": "0xc01fdfd0",
+          "lr": "0xc01d8770",
+          "cpsr": "0x600000d3"
+        },
+        "cp15": {
+          "sctlr": "0x10c53c7d",
+          "ttbr0": "0x4059",
+          "dacr": "0x55",
+          "midr": "0x412fc0f1"
+        },
+        "blocks_since_uboot_release": 13037316,
+        "region_sha256": {
+          "initrd": "9fc2917822782e7f0d891bf6eddfa7c9dbddadd45530d16a364b2aedab4d7a70",
+          "framebuffer": "b5c921d0954c88269b79623b3d7b4b47b33d0fef1ebf045b75f00ab62adf7245",
+          "kinfo": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58",
+          "dtb": "21663438ae832e2ff7237372b27514218c4a8558d6ba33e0de6db8aa9356513f"
+        },
+        "mmio_accesses_since_entry": 0,
+        "i2c_transactions_since_entry": 0,
+        "gpio_log_entries_since_entry": 0
+      }
+    ],
+    "reached": [
+      "recovery-entry",
+      "zimage-entry",
+      "decompressor-relocated",
+      "decompression-complete",
+      "kernel-entry",
+      "kernel-virtual",
+      "start-kernel",
+      "setup-arch",
+      "paging-init",
+      "unflatten-device-tree",
+      "mm-core-init",
+      "sched-init",
+      "init-irq"
+    ],
+    "deepest_boundary": "init-irq",
+    "completed_all_boundaries": true,
+    "terminal": {
+      "outcome": "continuation-boundary",
+      "pc": "0xc01db538",
+      "linked_pc": "0xc01db538",
+      "blocks": 13037316
+    },
+    "protected_region_writes_after_entry": [],
+    "recovery_phase": {
+      "framebuffer_word_writes": 1733888,
+      "protected_region_writes": [],
+      "key_samples": 166,
+      "first_key_sample_ms": [
+        0.9
+      ],
+      "injected_i2c_stat_reads": 0,
+      "last_key_sample_ms": [
+        3300.5
+      ],
+      "pmic_writes": [],
+      "pmic_reads": [
+        0,
+        1,
+        2,
+        3,
+        255
+      ]
+    },
+    "kernel_log": {
+      "records": [
+        "[    0.000000] Booting Linux on physical CPU 0x0",
+        "[    0.000000] Linux version 6.12.0-atm7039s-input-offline (atm7039s@reproducible) (Debian clang version 19.1.7 (3+b1), Debian LLD 19.1.7) #2 Sun Nov 17 22:15:08 UTC 2024",
+        "[    0.000000] CPU: ARMv7 Processor [412fc0f1] revision 1 (ARMv7), cr=10c53c7d",
+        "[    0.000000] CPU: PIPT / VIPT nonaliasing data cache, PIPT instruction cache",
+        "[    0.000000] OF: fdt: Machine model: Anbernic RG35XX (original, Actions ATM7039S) - L0-INPUT",
+        "[    0.000000] Memory policy: Data cache writeback",
+        "[    0.000000] OF: reserved mem: 0x0fb00000..0x0fbfffff (1024 KiB) map non-reusable kinfo@fb00000",
+        "[    0.000000] OF: reserved mem: 0x0fc00000..0x0fd2bfff (1200 KiB) nomap non-reusable framebuffer@fc00000",
+        "[    0.000000] Zone ranges:",
+        "[    0.000000]   Normal   [mem 0x0000000000000000-0x000000000fffffff]",
+        "[    0.000000] Movable zone start for each node",
+        "[    0.000000] Early memory node ranges",
+        "[    0.000000]   node   0: [mem 0x0000000000000000-0x000000000fbfffff]",
+        "[    0.000000]   node   0: [mem 0x000000000fc00000-0x000000000fd2bfff]",
+        "[    0.000000]   node   0: [mem 0x000000000fd2c000-0x000000000fffffff]",
+        "[    0.000000] Initmem setup node 0 [mem 0x0000000000000000-0x000000000fffffff]",
+        "[    0.000000] CPU: All CPU(s) started in SVC mode.",
+        "[    0.000000] pcpu-alloc: s0 r0 d32768 u32768 alloc=1*32768",
+        "[    0.000000] pcpu-alloc: [0] 0 ",
+        "[    0.000000] Kernel command line: console=ttyS3 console=tty0 clk_ignore_unused rdinit=/init loglevel=8 panic=0 androidboot.dvfslevel=0x705x androidboot.bootdev=sd boot_dev=sd2",
+        "[    0.000000] Unknown kernel command line parameters \"boot_dev=sd2\", will be passed to user space.",
+        "[    0.000000] Dentry cache hash table entries: 32768 (order: 5, 131072 bytes, linear)",
+        "[    0.000000] Inode-cache hash table entries: 16384 (order: 4, 65536 bytes, linear)",
+        "[    0.000000] Built 1 zonelists, mobility grouping on.  Total pages: 65536",
+        "[    0.000000] mem auto-init: stack:all(zero), heap alloc:off, heap free:off",
+        "[    0.000000] SLUB: HWalign=64, Order=0-3, MinObjects=0, CPUs=1, Nodes=1",
+        "[    0.000000] NR_IRQS: 16, nr_irqs: 16, preallocated irqs: 16"
+      ],
+      "skipped": 1
+    },
+    "injections": [
+      {
+        "what": "PMIC SYS_CTL2 configuration bits",
+        "value": "0x2680",
+        "basis": "physical OBS-003 capture (the PR #10 model has no value: firmware never reads it)"
+      },
+      {
+        "what": "PMIC SYS_CTL2 bit 15 (power key)",
+        "value": "pressed during [(3000, 3300)] ms",
+        "basis": "declared modelled operator timeline (T0 time since recovery entry)"
+      },
+      {
+        "what": "I2C1 STAT (0xb0174008) reads by the recovery stage",
+        "value": "0x94",
+        "basis": "physical OBS-003 value; the PR #10 I2C model holds no STAT (the firmware never reads it). Read only by the rcv-diag-2 termination observation, which displays it and makes no decision on it"
+      }
+    ]
+  },
+  "guard": {
+    "violations": 0,
+    "state": "removed",
+    "blocks": 13037316,
+    "boundaries": 12
+  },
+  "console_tail": "ompressed)\r\n   Data Size:    9079 Bytes = 8.9 KiB\r\n   Load Address: 00000000\r\n   Entry Point:  00000000\r\n   Verifying Checksum ... OK\r\n## Flattened Device Tree blob at 03800000\r\n   Booting using the fdt blob at 0x3800000\r\n   XIP Kernel Image ... OK\r\n   Using Device Tree in place at 03800000, end 03803989\r\nowl_boot_fdt_setup <NULL>\r\nread_mi_head, line 433, magic 0x0, length 0, item num 0\r\nread Head null\r\nread SN failed\r\ncmdline: console=ttyS3 console=tty0 clk_ignore_unused rdinit=/init loglevel=8 panic=0 androidboot.dvfslevel=0x705x androidboot.bootdev=sd boot_dev=sd2\r\n\r\nStarting kernel ...\r\n\r\n",
+  "final_dtb": {
+    "sha256": "21663438ae832e2ff7237372b27514218c4a8558d6ba33e0de6db8aa9356513f",
+    "size": 4224
+  },
+  "image_sha256": "22c8a5ebf7dea935424827e998b8ce665f9918f6e628df0691b93604dc1b6962",
+  "checkpoint_i_sha256": "8f0259c6f8fe0e15258a4aac5f1f807b0b6376fdc6a75826ba64f614690de716",
+  "scope": "Fresh original-firmware replay, with existing scripted recovery POWER confirmation. Deliberately stopped by init_IRQ, before GPIO probe.",
+  "scripted_power_press_ms": [
+    [
+      3000,
+      3300
+    ]
+  ],
+  "composite_checks": [
+    {
+      "check": "reached the embedded zImage after the modelled confirmation",
+      "passed": true,
+      "detail": "continuation-boundary"
+    },
+    {
+      "check": "zImage entered with every register, CPSR, SPSR, banked ABT/UND register, VBAR and SCTLR equal to the U-Boot handoff state (only PC differs)",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "check": "DTB, initrd and kinfo unchanged by the recovery stage",
+      "passed": true,
+      "detail": {
+        "dtb": [
+          "21663438ae83",
+          "21663438ae83"
+        ],
+        "initrd": [
+          "9fc291782278",
+          "9fc291782278"
+        ],
+        "kinfo": [
+          "30e14955ebf1",
+          "30e14955ebf1"
+        ]
+      }
+    },
+    {
+      "check": "no recovery-stage store into the DTB, initrd or kinfo",
+      "passed": true,
+      "detail": []
+    },
+    {
+      "check": "no PMIC write on the Linux-launch path",
+      "passed": true,
+      "detail": []
+    },
+    {
+      "check": "every planned Linux boundary reached in order",
+      "passed": true,
+      "detail": [
+        "recovery-entry",
+        "zimage-entry",
+        "decompressor-relocated",
+        "decompression-complete",
+        "kernel-entry",
+        "kernel-virtual",
+        "start-kernel",
+        "setup-arch",
+        "paging-init",
+        "unflatten-device-tree",
+        "mm-core-init",
+        "sched-init",
+        "init-irq"
+      ]
+    },
+    {
+      "check": "decompressor-relocated: at the planned address",
+      "passed": true,
+      "detail": "0x26fe1c"
+    },
+    {
+      "check": "decompression-complete: at the planned address",
+      "passed": true,
+      "detail": "0x270660"
+    },
+    {
+      "check": "kernel-entry: at the planned address",
+      "passed": true,
+      "detail": "0x8000"
+    },
+    {
+      "check": "kernel-virtual: at the planned address",
+      "passed": true,
+      "detail": "0xc01d82d0"
+    },
+    {
+      "check": "decompressed kernel byte-identical to arch/arm/boot/Image",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "check": "kernel entered with r0 = 0, r2 = DTB and MMU/D-cache off",
+      "passed": true,
+      "detail": {
+        "pc": "0x8000",
+        "r0": "0x0",
+        "r1": "0x0",
+        "r2": "0x3800000",
+        "r3": "0xc",
+        "r4": "0x8000",
+        "r7": "0x0",
+        "sp": "0x378810",
+        "lr": "0x26ffb4",
+        "cpsr": "0x800001d3"
+      }
+    },
+    {
+      "check": "framebuffer constant from zimage-entry on (Linux early boot draws nothing)",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "check": "DTB, initrd and kinfo constant through every Linux boundary",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "check": "no store into a protected region after the zImage entry",
+      "passed": true,
+      "detail": []
+    },
+    {
+      "check": "no MMIO, I2C or GPIO access by Linux code",
+      "passed": true,
+      "detail": {
+        "mmio_accesses_since_entry": 0,
+        "i2c_transactions_since_entry": 0,
+        "gpio_log_entries_since_entry": 0
+      }
+    }
+  ]
+}

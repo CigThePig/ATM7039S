@@ -1,0 +1,82 @@
+{
+  "variant": "swapped",
+  "initial_registers": {
+    "outen": 2210512896,
+    "inen": 64,
+    "dat": 130023488,
+    "gate": 268702654
+  },
+  "steps": [
+    {
+      "expected_events": [],
+      "actual_events": [],
+      "expected_mask": 0,
+      "actual_kernel_and_parsed_masks": [
+        [
+          "0",
+          "0"
+        ]
+      ],
+      "pass": true,
+      "injected": 0
+    },
+    {
+      "expected_events": [
+        [
+          544,
+          1
+        ]
+      ],
+      "actual_events": [
+        [
+          547,
+          1
+        ]
+      ],
+      "expected_mask": 1,
+      "actual_kernel_and_parsed_masks": [
+        [
+          "8",
+          "8"
+        ]
+      ],
+      "pass": false,
+      "injected": 1
+    }
+  ],
+  "registered": true,
+  "startup": [
+    "0000"
+  ],
+  "startup_expected": "0000",
+  "registers_after_probe": {
+    "outen": 2147598336,
+    "inen": 62914624,
+    "dat": 130023488,
+    "gate": 268702654
+  },
+  "first_difference": {
+    "expected_events": [
+      [
+        544,
+        1
+      ]
+    ],
+    "actual_events": [
+      [
+        547,
+        1
+      ]
+    ],
+    "expected_mask": 1,
+    "actual_kernel_and_parsed_masks": [
+      [
+        "8",
+        "8"
+      ]
+    ],
+    "pass": false,
+    "injected": 1
+  },
+  "elapsed_seconds": 0.805
+}

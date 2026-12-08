@@ -1,0 +1,83 @@
+{
+  "source_session_id": "stage-a-20261204T085652245Z",
+  "revision": "f8ae4de49d2c2cd240e8e15bd0e5936126bbf056",
+  "status": "partial",
+  "adb_version": "1.0.41 / platform-tools 37.0.3-16887417",
+  "operations": [
+    {
+      "number": 1,
+      "id": "USB-01",
+      "deadline_seconds": 5,
+      "combined_limit_bytes": 8192,
+      "elapsed_ms": 79,
+      "host_exit": 0,
+      "host_intervention": null,
+      "remote_status": "host only",
+      "outcome": "Expected host output",
+      "utc": "2026-12-04T08:57:05.327062+00:00",
+      "arguments": [
+        "version"
+      ],
+      "original_streams": {
+        "stdout": {
+          "name": "01-USB-01.stdout.bin",
+          "bytes": 163,
+          "sha256": "1d3ec64415c36d9b5265d20715e3e16542e2f375ca97ca619e618990a11a3229"
+        },
+        "stderr": {
+          "name": "01-USB-01.stderr.bin",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      }
+    },
+    {
+      "number": 2,
+      "id": "USB-01",
+      "deadline_seconds": 5,
+      "combined_limit_bytes": 8192,
+      "elapsed_ms": 5015,
+      "host_exit": null,
+      "host_intervention": "Stopped only this ADB client",
+      "remote_status": "host only",
+      "outcome": "Command or phase deadline expired.",
+      "utc": "2026-12-04T08:57:05.426524+00:00",
+      "arguments": [
+        "devices",
+        "-l"
+      ],
+      "original_streams": {
+        "stdout": {
+          "name": "02-USB-01.stdout.bin",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "stderr": {
+          "name": "02-USB-01.stderr.bin",
+          "bytes": 48,
+          "sha256": "048fc82f2cad56750f934d5c8cf0128fcc145591f23c95dd5502e0f481feb2e6"
+        }
+      }
+    }
+  ],
+  "conditions": "Original RG35XX with owner-declared standard Koriki #75 spare TF1 card; idle menu and charging indication; no visible anomaly reported.",
+  "originals_policy": "Original private bytes were rehashed locally. Digests identify those bytes, which are omitted here.",
+  "skipped_steps": [
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16
+  ],
+  "observation": "Initial discovery reported local server startup then timed out at 5 s with empty stdout. Existing host log showed the startup ACK pipe closing approximately 5.2 s after dispatch.",
+  "windows_prompt": "Owner saw no additional prompt."
+}

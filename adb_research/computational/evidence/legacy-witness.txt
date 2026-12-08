@@ -1,0 +1,80 @@
+up    +00 560000002002000001000000 gpio/code/flag=(86, 544, 1)
+down  +0c 590000002102000001000000 gpio/code/flag=(89, 545, 1)
+left  +18 580000002202000001000000 gpio/code/flag=(88, 546, 1)
+right +24 570000002302000001000000 gpio/code/flag=(87, 547, 1)
+.text [0x300,0x320)
+0300 b          #0x340
+0304 ldr        r2, [r4, #0xc]
+0308 mov        r0, fp
+030c cmp        r2, #0
+0310 moveq      r2, sl
+0314 bl         #0x314
+0318 mov        r1, sb
+031c subs       sb, r0, #0
+.text [0x48c,0x520)
+048c movw       r3, #0
+0490 mov        r2, #0x38c
+0494 movt       r3, #0
+0498 movw       r1, #0x80d0
+049c ldr        r0, [r3, #0x28]
+04a0 bl         #0x4a0
+04a4 subs       r6, r0, #0
+04a8 beq        #0x568
+04ac ldrb       r3, [r6, #0xc]
+04b0 mov        r2, #0
+04b4 add        ip, r6, #0x1c
+04b8 mov        r0, #0x16
+04bc ldr        r1, [pc, #0xb0]
+04c0 mov        lr, r2
+04c4 bfc        r3, #0, #1
+04c8 mov        r5, #1
+04cc strb       r3, [r6, #0xc]
+04d0 mov        r3, #0x14
+04d4 str        ip, [r6]
+04d8 stmib      r6, {r0, r3}
+04dc b          #0x4e4
+04e0 ldr        ip, [r6]
+04e4 ldr        r4, [r1, #-8]
+04e8 add        r3, ip, r2
+04ec ldr        r0, [r1]
+04f0 add        r1, r1, #0xc
+04f4 str        r4, [r3, #4]
+04f8 ldr        r4, [r1, #-0x10]
+04fc and        r0, r0, #1
+0500 str        r4, [ip, r2]
+0504 add        r2, r2, #0x28
+0508 cmp        r2, #0x370
+050c str        r0, [r3, #8]
+0510 str        lr, [r3, #0xc]
+0514 str        r5, [r3, #0x10]
+0518 str        lr, [r3, #0x14]
+051c bne        #0x4e0
+.text [0x5c4,0x5e8)
+05c4 add        r3, r3, r6
+05c8 add        r6, r6, #0x28
+05cc ldr        r0, [r3, #4]
+05d0 bl         #0x5d0
+05d4 ldr        r1, [r4, #4]
+05d8 cmp        r0, #0
+05dc orreq      r5, r5, r8
+05e0 lsl        r8, r8, #1
+05e4 cmp        r7, r1
+.text [0x650,0x68c)
+0650 moveq      r3, #0
+0654 andne      r3, r3, #1
+0658 cmp        r3, #0
+065c beq        #0x624
+0660 tst        r6, r8
+0664 mov        r1, #1
+0668 movne      r3, #1
+066c moveq      r3, #0
+0670 ldr        r0, [sp, #8]
+0674 add        fp, fp, r1
+0678 bl         #0x678
+067c ldr        r1, [r4, #4]
+0680 lsl        r6, r6, #1
+0684 cmp        r7, r1
+0688 blt        #0x630
+relocation 0x314 gpio_request_one
+relocation 0x5d0 __gpio_get_value
+relocation 0x678 input_event
