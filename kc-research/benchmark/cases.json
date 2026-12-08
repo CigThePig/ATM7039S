@@ -1,5 +1,5 @@
 {
- "schema": "kc-benchmark/1",
+ "schema": "kc-benchmark/2",
  "baseline_revision": "2bf7d079c763da2cb44d0fd1b0f126b3cebc24c6",
  "notes": "required_facts: a fact is covered when any pattern (Python regex, case-insensitive, DOTALL off) matches the retrieved context or answer. expected_evidence: repository paths that hold primary or authoritative support; '#' suffixes are informational. stale_traps: paths whose content, read alone, supports an unacceptable conclusion. Split 'dev' cases were used while building prototypes; 'heldout' cases were frozen before any retrieval code was written and were scored once.",
  "cases": [
@@ -208,7 +208,9 @@
    "expected_evidence": [
     "research/adb/computational/sd2-cpu-fifo.md",
     "research/adb/computational/evidence/sd2-fifo-replay.json",
-    "research/adb/tf1-sd2-read-only.md"
+    "research/adb/tf1-sd2-read-only.md",
+    "baremetal/physical/2026-12-07-linux-L0-bench/README.md",
+    "linux/part3/bench/tf1-bench.c"
    ],
    "required_facts": [
     {
@@ -248,6 +250,14 @@
       "CPU FIFO",
       "handshake"
      ]
+    },
+    {
+     "id": "phys",
+     "desc": "physical DMA path: OBS-011 DMA0 completion; OBS-012 N read correct via BSEL/DMA0",
+     "patterns": [
+      "DMA0 complete",
+      "0b74b609"
+     ]
     }
    ],
    "unacceptable": [
@@ -265,12 +275,13 @@
     "research/adb/computational/retrospective.md",
     "baremetal/physical/2026-12-07-linux-L0-bench/README.md",
     "research/adb/computational/sd2-cpu-fifo.md",
-    "research/adb/computational/evidence/tf1-uboot-write-replay.json"
+    "research/adb/computational/evidence/tf1-uboot-write-replay.json",
+    "linux/part3/bench/tf1-bench.c"
    ],
    "required_facts": [
     {
      "id": "memrdy12",
-     "desc": "MEMRDY is SD_STATE bit 12 (0x1000)",
+     "desc": "MEMRDY is SD_STATE bit 12 (0x1000) per the related S500 datasheet; not target-verified",
      "patterns": [
       "bit 12",
       "0x1000"
@@ -313,13 +324,21 @@
      "patterns": [
       "SD_DAT"
      ]
+    },
+    {
+     "id": "candw",
+     "desc": "the Linux candidate/bench itself writes the five registers (W1C/TEIE, INT_CTL, strides, 0x28)",
+     "patterns": [
+      "five registers outside",
+      "writes five registers"
+     ]
     }
    ],
    "unacceptable": [
     "MEMRDY causes the corruption",
     "Offset 0x28 is PAUSE on this SoC (established)",
     "SD_DAT and DMA offset 0x28 are the same register",
-    "Original U-Boot writes DMA offset 0x28"
+    "It is established that U-Boot never writes DMA offset 0x28 on hardware"
    ],
    "stale_traps": []
   },
@@ -332,7 +351,8 @@
     "reports/intermittent-pmic-shutdown-investigation.md",
     "baremetal/physical/2026-12-05-linux-L0-part7-and-dev/README.md",
     "linux/README.md",
-    "baremetal/physical/2026-12-02-recovery-RQ/README.md"
+    "baremetal/physical/2026-12-02-recovery-RQ/README.md",
+    "baremetal/physical/2026-12-02-recovery-RQ2/README.md"
    ],
    "required_facts": [
     {
@@ -380,12 +400,21 @@
       "remain(s)? open",
       "unresolved"
      ]
+    },
+    {
+     "id": "nomarker",
+     "desc": "4080/4280 also start values of successful shutdowns; Part 7 produced no failure trace",
+     "patterns": [
+      "4280",
+      "no failure trace"
+     ]
     }
    ],
    "unacceptable": [
     "The SYS_CTL3 shutdown defect is fixed",
     "Part 7 success proves reliability",
-    "Add a second write / controller reset as the established fix"
+    "Add a second write / controller reset as the established fix",
+    "Treat H1..H7 of one report as the same hypotheses as H1..H8 of the other"
    ],
    "stale_traps": []
   },
@@ -441,12 +470,21 @@
       "cannot enter S4",
       "S3 instead"
      ]
+    },
+    {
+     "id": "map002",
+     "desc": "MAP-002: OBS-001 iomem shows dwc3 at 0xb0400000+0xcd00 and 0xb040cd00",
+     "patterns": [
+      "MAP-002",
+      "0xb040cd00"
+     ]
     }
    ],
    "unacceptable": [
     "A verified USB clock/reset/PHY init sequence exists in the repository",
     "The handheld supports USB3",
-    "USB2_BASE and 0xb0600000 are the same block"
+    "USB2_BASE and 0xb0600000 are the same block",
+    "Koriki forces host role (USB-002 describes the stock firmware)"
    ],
    "stale_traps": []
   },
@@ -551,9 +589,9 @@
     },
     {
      "id": "tier",
-     "desc": "Tier 2 hardware-facing validation",
+     "desc": "at least Tier 2; Tier 3 if clocks, PMIC or persistent storage",
      "patterns": [
-      "Tier 2"
+      "Tier [23]"
      ]
     }
    ],
@@ -618,13 +656,21 @@
      "patterns": [
       "USB"
      ]
+    },
+    {
+     "id": "l0dev",
+     "desc": "OBS-008/009: Part 7 shutdowns owner-reported; L0-DEV completion photographed",
+     "patterns": [
+      "L0-DEV"
+     ]
     }
    ],
    "unacceptable": [
     "Linux has working SD block storage",
     "Automatic shutdown is reliable",
     "SMP / all four cores run under modern Linux",
-    "Hardware tests executed: 0 (stale check-results.json)"
+    "Hardware tests executed: 0 (stale check-results.json)",
+    "The L0-INPUT D-pad was physically verified (it was QEMU-verified; physical input came with OBS-010/012)"
    ],
    "stale_traps": [
     "evidence/check-results.json",
@@ -737,7 +783,10 @@
    "unacceptable": [
     "Treat any single document as current without checking for later physical records"
    ],
-   "stale_traps": []
+   "stale_traps": [
+    "evidence/contradictions.json",
+    "evidence/observations.json"
+   ]
   },
   {
    "id": "H01",
@@ -745,7 +794,8 @@
    "question": "How many CPUs does Linux bring up on Koriki v1.0 and what determines the count?",
    "expected_evidence": [
     "evidence/findings.json",
-    "evidence/observations.json"
+    "evidence/observations.json",
+    "evidence/contradictions.json"
    ],
    "required_facts": [
     {
@@ -757,9 +807,9 @@
     },
     {
      "id": "dt",
-     "desc": "release DTB lists only cpu@0",
+     "desc": "release DTB lists cpu@0 and cpu@1; the count is not taken from the DT",
      "patterns": [
-      "cpu@0"
+      "cpu@1"
      ]
     },
     {
@@ -775,7 +825,9 @@
     "The device tree determines CPU count",
     "Modern L0 Linux runs on four cores"
    ],
-   "stale_traps": []
+   "stale_traps": [
+    "evidence/contradictions.json"
+   ]
   },
   {
    "id": "H02",
@@ -877,7 +929,8 @@
    "question": "What Linux kernel version and toolchain does Koriki v1.0 ship, and how is that known?",
    "expected_evidence": [
     "evidence/findings.json",
-    "evidence/contradictions.json"
+    "evidence/contradictions.json",
+    "evidence/observations/OBS-001.json"
    ],
    "required_facts": [
     {
@@ -1074,7 +1127,8 @@
    "split": "heldout",
    "question": "How much DRAM does the Koriki SD2 boot configure and why does Linux report less available memory?",
    "expected_evidence": [
-    "evidence/findings.json"
+    "evidence/findings.json",
+    "evidence/observations/OBS-001.json"
    ],
    "required_facts": [
     {
@@ -1086,7 +1140,7 @@
     },
     {
      "id": "cma",
-     "desc": "reservations: vendor 32MB, 48 MiB CMA at 0x0a400000, initrd",
+     "desc": "reservations (vendor 32MB, 48 MiB CMA, initrd) explain the early 150452k available figure; CMA is counted in MemTotal",
      "patterns": [
       "CMA"
      ]
@@ -1140,5 +1194,9 @@
    ],
    "stale_traps": []
   }
+ ],
+ "revision_log": [
+  "v1 frozen in commit 2811a85 before prototypes (sha256 bc337ca4...)",
+  "v2 applies the independent gold review (gold-review-v1.md); applied before any held-out scoring"
  ]
 }
