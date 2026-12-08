@@ -1,0 +1,51 @@
+[
+ {
+  "tool": "Bash",
+  "input": {
+   "command": "python3 kc-research/prototypes/kq/cli.py find \"What is currently established about SD_STATE, MEMRDY and DMA offset 0x28?\"",
+   "description": "Query knowledge CLI"
+  }
+ },
+ {
+  "tool": "Bash",
+  "input": {
+   "command": "grep -rn --exclude-dir=kc-research --exclude-dir=.git -i \"memrdy\\|0x1000.*SD_STATE\\|b0238028\\|SD_DAT\\b\" . | grep -v \"\\.bin:\" | cut -c1-260 | head -60; git log --oneline -5",
+   "description": "Grep MEMRDY and data port references"
+  }
+ },
+ {
+  "tool": "Bash",
+  "input": {
+   "command": "sed -n 60,110p research/adb/computational/tf1_datapath.py; sed -n 320,360p research/adb/computational/tf1_datapath.py; grep -n \"0x28\\|identity_conflict\\|0x1c\\|0x20\\\"\" research/adb/computational/evidence/tf1-datapath.json | head -30; sed -n 120,160p research/adb/computational/retrospective.md",
+   "description": "Read DMA identity and retrospective"
+  }
+ },
+ {
+  "tool": "Bash",
+  "input": {
+   "command": "sed -n 1,15p research/adb/computational/tf1_datapath.py; sed -n 640,700p research/adb/computational/evidence/tf1-datapath.json; sed -n 1,20p research/adb/computational/evidence/tf1-datapath.json",
+   "description": "Read datapath json around 0x28"
+  }
+ },
+ {
+  "tool": "Bash",
+  "input": {
+   "command": "sed -n 590,625p research/adb/computational/evidence/tf1-datapath.json; sed -n 40,60p research/adb/computational/tf1_datapath.py; sed -n 160,200p research/adb/computational/retrospective.md; grep -n \"0x28\\|PAUSE\\|offset 0x28\" research/adb/computational/retrospective.md | head",
+   "description": "Read identity conflict and five-register replay"
+  }
+ },
+ {
+  "tool": "Bash",
+  "input": {
+   "command": "grep -n \"0x28\\|PAUSE\\|ACP\" linux/part3/bench/tf1-bench.c linux/part3/tf1/tf1-test.c; sed -n 16,40p research/adb/computational/sd2-cpu-fifo.md | cut -c1-400",
+   "description": "Check driver 0x28 usage and FIFO doc"
+  }
+ },
+ {
+  "tool": "Bash",
+  "input": {
+   "command": "grep -n \"DMA_REG_28\" linux/part3/bench/tf1-bench.c; grep -n \"0x28\\|offset\\|inherit\" baremetal/physical/2026-12-07-linux-L0-bench/README.md | head",
+   "description": "Check bench handling of DMA 0x28"
+  }
+ }
+]

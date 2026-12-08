@@ -1,0 +1,50 @@
+ANSWER: The Koriki v1.0 SD2 boot hands Linux 256 MiB (268,435,456 bytes) of DRAM as one bank at physical [0x00000000, 0x10000000). This size is not a fixed setting. On a cold boot the stock loader detects DRAM capacity (it probes chip selects and row/column bits) and writes the result into the AFI as ddr_size. U-Boot then sets gd->ram_size from that value and writes /memory reg = <0 0x10000000> into the device tree; the shipped KERNEL.DTB has reg <0 0>.
+
+The board showed this 256 MiB directly. The device tree's /memory/reg and /proc/iomem System RAM both cover 0–0x0fffffff (262,144 KiB), and the stock Koriki #75 kernel logs "owl_reserve: pyhsical memory size 268435456 bytes, end @0x10000000".
+
+Linux shows less because MemTotal only counts pages the kernel's page allocator manages. Memory that is reserved or carved out never enters that count. Observed MemTotal is 237,548 KiB, which is 24,596 KiB (about 24.02 MiB) less than 256 MiB. The memory is not missing.
+
+The legacy #75 kernel reserves these regions at boot (vendor "tiny" layout):
+- 48 MiB CMA pool at 0x0a400000
+- 32 MiB vendor ION PMEM area at 0x0d600000 (logged as "Reserved memory 32MB")
+- 1 MiB KINFO at 0x0f600000
+- 9 MiB framebuffer reserve at 0x0f700000–0x10000000
+- plus the kernel image, initrd, page tables and DTB
+
+That is why the early boot line reads "Memory: 150452k/150452k available, 111692k reserved". Later MemTotal is 87,096 KiB higher. That gain is exactly 49,152 KiB (CMA, handed back) + 32,768 KiB (ION, activated as CMA) + 1,024 KiB (KINFO freed) + 3,728 KiB (initrd freed) + 424 KiB (unused kernel memory freed).
+
+The 24,596 KiB still outside MemTotal is the 9,216 KiB framebuffer carve-out plus 15,380 KiB of other retained memory. That remainder is kernel image and data, struct page metadata and early allocations, but the exact split has not been traced.
+
+The modern L0 kernel on the same 256 MiB bank reports MemTotal 255,132 KiB (17,584 KiB more). It reserves only a 1,228,800-byte framebuffer (no-map, at 0x0fc00000) and 1 MiB of KINFO (at 0x0fb00000), which shows the shortfall comes from the kernel's reservation policy, not from missing RAM. SwapTotal (524,284 KiB) is a 512 MiB card partition, not RAM.
+
+EVIDENCE:
+- 256 MiB is detected and handed over through the AFI, U-Boot and /memory:
+  - evidence/findings.json MEM-006 and MEM-010 (findings.md §MEM-006 L1191, §MEM-010 L1571)
+  - evidence/findings.json BOOT-017 (/memory reg = <0 ram_size>)
+  - evidence/contradictions.json C-INI-RECORD (the ini's 256 MiB is a detection result, not an input)
+  - evidence/findings.json MEM-005 (bootloader.ini record and DRAM init format string)
+- The shipped DTB has /memory reg <0 0>, vendor /reserved/tiny (fb 9, kinfo 1, dma 32) and /reserved/normal heaps, and no /reserved-memory node: evidence/findings.json FW-019
+- 256 MiB U-Boot memory map and LMB table [0, 0x10000000): docs/boot-memory-layout.md L3–L34 and L60–L73; specifications/linux-bringup-contract.json L8
+- Physical 256 MiB in DT and iomem, and MemTotal 237,548 KiB:
+  - research/adb/physical-validation-record.md L29–L30 (MEM-01, MEM-02)
+  - research/adb/evidence/2026-12-04/AB04-expanded.json L1060
+  - research/adb/evidence/2026-12-04/OBS-001-selected.json L30 (physical memory size line), L38–L94 (KINFO/ION/CMA reserve lines, "Memory: 150452k…", initrd and init frees) and L199–L211 (accounting projection)
+- Reconciliation (87,096 KiB delta; 24,596 = 9,216 framebuffer + 15,380 residual) and the reserved-region table: research/adb/koriki-75-characterization.md, "Memory architecture and accounting" (L20–L34)
+- Earlier reconciliation and the swap note: evidence/findings.json MEM-011 (findings.md L1799–L1815)
+- L0 MemTotal 255,132 kB: baremetal/physical/2026-12-03-linux-L0/README.md L45; research/adb/koriki-75-characterization.md L34; linux/dts/atm7039s-rg35xx.dts L24
+
+EVIDENCE CLASS:
+- Loader detects capacity and U-Boot writes /memory = ram_size: original firmware (static and instruction-level analysis), checked by emulation of original instructions. The 256 MiB detection result itself is a hypothesis (single-rank x16 2 Gb) supported by the firmware's own write-back matching byte for byte.
+- 256 MiB in the U-Boot handoff map and LMB: emulated (original instructions under the declared 256 MiB model).
+- 256 MiB in /proc/device-tree/memory/reg and iomem, the "physical memory size 268435456" line, MemTotal 237,548 KiB, and the reservation and free log lines: physical observation (OBS-001 / V3 and AB04 ADB).
+- Shipped DTB /memory <0 0>, vendor heap sizes and kernel format strings: original firmware.
+- Accounting reconciliation (87,096 KiB delta; 9,216 + 15,380 remainder): source-derived arithmetic on physical observations plus traced #75 code paths (owl_ion_probe and cma_activate, owl_kinfo_init and free_owl_reserved_memory).
+- Composition of the 15,380 KiB residual: hypothesis.
+- L0 MemTotal 255,132 KiB: physical observation. The L0 reservation layout is a decision (linux/dts, specifications/linux-memory-layout.json).
+
+UNCERTAINTY:
+- The physical DRAM part and its real capacity have not been seen directly. A serial log of the loader's "DRAM init…/Ok:DCU_CFG:0x202c,256MByte Cap." lines (predicted in C-INI-RECORD) has not been captured. 256 MiB is inferred from detection under the MEM-006 hypothesis plus the size Linux was handed.
+- There is no per-page ledger, /proc/zoneinfo or memblock dump, so the 15,380 KiB residual is not split exactly among kernel image, metadata and early allocations. Whether every CMA page is normally available is also not established; CmaFree is only a sample.
+- MEM-011 (findings.json) is out of date. It explains the 87,096 KiB delta as CMA + initrd + "about 34 MiB" of unattributed vendor/init memory. The newer koriki-75-characterization.md gives the exact split (CMA 48 MiB + ION 32 MiB + KINFO 1 MiB + initrd 3,728 KiB + init 424 KiB). The ledger entry has not been updated to match.
+- Two framebuffer figures describe different boot stages and should not be mixed up. U-Boot uses a 4 MiB carve-out at 0x0fc00000 with KINFO at 0x0fb00000. The legacy Linux kernel re-plans these as 9 MiB at 0x0f700000 and 1 MiB at 0x0f600000.
+- BOOT-039 notes that U-Boot's display code sizes memory from DDR controller register 0xb0290028 with a 256 MiB floor, ignoring gd->ram_size. This only matters for non-256 MiB (synthetic) configurations.

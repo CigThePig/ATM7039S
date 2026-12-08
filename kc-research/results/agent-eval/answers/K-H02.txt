@@ -1,0 +1,36 @@
+ANSWER: The original RG35XX boots Koriki v1.0 from TF1 through the SD2 controller at 0xb0238000, not SD0 at 0xb0230000. The path is: loader block 0 writes boot code 2 (CMU_DEVCLKEN0 bit 7). bootloader.bin turns that into AFI boot_mode 0, boot_dev 0x22, uart 3. U-Boot's check_boot_flag sets bootcmd to "run emmcboot", and emmcargs sets devpart 1:1. U-Boot mmc 1 is SD2. It registers SD0 as mmc 0 and SD2 as mmc 1 in that order, and SD2 stays mmc 1 even when SD0 has no card. owl_boot_fdt_setup, with the GPIOC6 strap high, then passes "... androidboot.bootdev=sd boot_dev=sd2" to Linux. Linux chooses its own numbering from boot_dev=sd2: the boot card becomes mmcblk0 on b0238000 and is labelled "emmc_boot_card". TF2 is SD0, which the vendor kernel names "sd_card".
+
+How it was established:
+- **Physical capture.** OBS-001 was a read-only runtime capture (V3) on the owner's unit with a spare Koriki v1.0 card, on 2026-11-27. Linux reported SD boot via controller 0xb0238000, boot_dev=sd2 and mmcblk0 on b0238000, and the SD0 host reported no card.
+- **Emulated boot paths.** boot_chain.py boot-path ran six hypotheses (boot code × GPIOC6 strap) through the stock loader and U-Boot from the image. Only one, block-0 code 2 with GPIOC6 high, reproduces OBS-001's kernel command line byte for byte. Code 0 (AFI 0x20, mmcboot, mmc 0:1 = SD0) gives boot_dev=sd0 instead.
+- **U-Boot numbering from the image.** Static analysis of mmc_initialize, board_mmc_init and mmc_create shows the registration order above.
+- **Linux numbering from the binary and vendor source.** The kernel binary and vendor source show Linux takes its numbering from boot_dev, not from U-Boot.
+
+This settled contradiction C-BOOTSLOT offline in PR #8. It supersedes BOOT-016, which described the AFI 0x20 / mmc 0 = SD0 path that this unit did not take.
+
+EVIDENCE:
+- evidence/contradictions.json, entry C-BOOTSLOT (status: resolved, chain summary, next_validation)
+- evidence/findings.json, BOOT-022 (the one matching path and the command line; also evidence/findings.md §BOOT-022, near L1701)
+- evidence/firmware/koriki-v1.0-boot-path.json, fields `hypotheses` and `matching` (matching = [{block0_code: 2, gpioc6: "high"}])
+- evidence/findings.json, BOOT-023 (U-Boot registration order; findings.md near L1719)
+- evidence/findings.json, STOR-003 (Linux numbering and card names; findings.md near L1735)
+- evidence/observations.json, OBS-001 (result: "SD boot via controller 0xb0238000, boot_dev=sd2", plus the tf2-empty attestation)
+- evidence/findings.json, BOOT-016 (the earlier AFI 0x20 / SD0 reading, corrected by BOOT-022 and BOOT-023)
+- AGENTS.md, "Experimental discipline" (calls Koriki v1.0 on SD2 the representative boot-chain experiment)
+
+EVIDENCE CLASS:
+- Linux booted from controller 0xb0238000 with boot_dev=sd2, mmcblk0 on b0238000, and only SD2 enumerated a card: physical observation (OBS-001).
+- The full chain (code 2 → AFI 0x22 → emmcboot devpart 1:1 → U-Boot mmc 1 = SD2) is the only one of six hypotheses that matches: emulated. It ran the original firmware's loader and U-Boot, and the strap is an input, not a measurement.
+- U-Boot numbers MMC devices by registration order (SD0 = mmc 0, SD2 = mmc 1 under AFI 0x22): original firmware, from static analysis plus emulation of the release U-Boot binary.
+- Linux takes its numbering from boot_dev, giving the "emmc_boot_card" and "sd_card" names: original firmware (kernel binary) cross-checked as source-derived against the vendor kernel source, and matched to the dmesg lines in OBS-001.
+- TF2 is SD0 at b0230000: hypothesis or inference from source and Koriki scripts; it was not tested with a card in TF2.
+- C-BOOTSLOT is resolved: decision, recorded in the ledger for PR #8.
+
+UNCERTAINTY:
+- **Unobserved middle of the chain.** Nobody observed the Boot ROM's behaviour, the CMU bit it leaves, the AFI bytes, U-Boot's console, or an early serial log. The match between the emulated path and OBS-001 is strong but indirect.
+- **Image vs card.** The match assumes the card's raw loader and U-Boot equal the release image, but OBS-001 did not supply the raw boot-region check.
+- **Strap and DRAM are assumptions.** The GPIOC6 strap level is a hypothesis input, not a measurement. Emulation also supplies the ROM read service and a 256 MiB DRAM result.
+- **TF2 not exercised.** TF2 = SD0 was never tested with a card in TF2; the empty TF2 is inferred from Linux enumeration.
+- **Single capture.** OBS-001 is one device and one session, the board revision is unknown, and the post-capture rootfs check failed by byte hash.
+- **Stale finding.** BOOT-016's SD0 / mmc 0 description is outdated and was corrected by BOOT-022 and BOOT-023.
+- **Optional confirmations not run.** An early serial log showing "bootdev= 0x22" and "emmc boot", reading /proc/bootdev, or a capture with a card in TF2 would confirm the result. None of these is needed to use it.

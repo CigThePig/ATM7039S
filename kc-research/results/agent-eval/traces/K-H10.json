@@ -1,0 +1,20 @@
+[
+ {
+  "tool": "Bash",
+  "input": {
+   "command": "python3 kc-research/prototypes/kq/cli.py find \"What happened in the RQ2 recovery qualification (OBS-006) and what does it establish about recovery?\""
+  }
+ },
+ {
+  "tool": "Bash",
+  "input": {
+   "command": "cat -n baremetal/physical/2026-12-02-recovery-RQ2/README.md; ls baremetal/physical/2026-12-02-recovery-RQ2/"
+  }
+ },
+ {
+  "tool": "Bash",
+  "input": {
+   "command": "python3 kc-research/prototypes/kq/cli.py json evidence/observations.json --at OBS-006 2>&1 | head -40; grep -n \"OBS-006\" -r --exclude-dir=kc-research --include=*.md . | grep -v \"2026-12-02-recovery-RQ2/README\" | head -20"
+  }
+ }
+]

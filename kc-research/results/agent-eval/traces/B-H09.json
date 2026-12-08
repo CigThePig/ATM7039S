@@ -1,0 +1,37 @@
+[
+ {
+  "tool": "Bash",
+  "input": {
+   "command": "sed -n 1,200p AGENTS.md | head -120; ls",
+   "description": "Read agent instructions and list repo"
+  }
+ },
+ {
+  "tool": "Bash",
+  "input": {
+   "command": "grep -rniE \"MemTotal|mem=|256 ?MiB|memory size|dram size|reserved.*MiB|MiB reserved\" --exclude-dir=kc-research --exclude-dir=.git -I . | grep -viE \"\\.(bin|img)\" | cut -c1-300 | head -80",
+   "description": "Search for DRAM size and MemTotal references"
+  }
+ },
+ {
+  "tool": "Bash",
+  "input": {
+   "command": "sed -n 1,60p research/adb/koriki-75-characterization.md; python3 - <<'E'\nimport json\nd=json.load(open('evidence/findings.json'))\nrecs=d if isinstance(d,list) else d.get('findings',d)\nfor r in (recs if isinstance(recs,list) else recs.values()):\n    if r.get('id') in ('MEM-011','MEM-005','FW-019','BOOT-039','BOOT-043'):\n        print(json.dumps(r,indent=1)[:2500]);print('---')\nE",
+   "description": "Read characterization doc and findings"
+  }
+ },
+ {
+  "tool": "Bash",
+  "input": {
+   "command": "python3 - <<'E'\nimport json\nd=json.load(open('evidence/contradictions.json'))\nrecs=d if isinstance(d,list) else d.get('contradictions',d)\nfor r in (recs if isinstance(recs,list) else recs.values()):\n    if r.get('id') in ('C-INI-RECORD',): print(json.dumps(r,indent=1)[:2500])\nd=json.load(open('evidence/findings.json'))\nrecs=d if isinstance(d,list) else d.get('findings',d)\nfor r in recs:\n    if r.g...",
+   "description": "Read contradiction, related findings, OBS-001 log lines"
+  }
+ },
+ {
+  "tool": "Bash",
+  "input": {
+   "command": "grep -n -iE \"256 MiB|ram_size|0x10000000\" docs/boot-memory-layout.md | head -12; grep -n \"MemTotal\\|255\" baremetal/physical/2026-12-03-linux-L0/README.md | head -5; grep -n \"MEM-011\\|MEM-006\\|FW-019\\|MEM-010\" evidence/findings.md | head",
+   "description": "Locate supporting line references"
+  }
+ }
+]

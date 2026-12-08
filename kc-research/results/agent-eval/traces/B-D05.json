@@ -1,0 +1,58 @@
+[
+ {
+  "tool": "Bash",
+  "input": {
+   "command": "sed -n 1,200p AGENTS.md | head -150; ls",
+   "description": "Read agent instructions and list repo"
+  }
+ },
+ {
+  "tool": "Bash",
+  "input": {
+   "command": "grep -rniE --exclude-dir=kc-research --exclude-dir=.git -l \"SD_STATE|MEMRDY|0x28\" . | head -80",
+   "description": "Find files mentioning the terms"
+  }
+ },
+ {
+  "tool": "Bash",
+  "input": {
+   "command": "grep -rniE --exclude-dir=kc-research --exclude-dir=.git -c \"SD_STATE|MEMRDY\" . | grep -v \":0$\" | sort -t: -k2 -nr | head -50",
+   "description": "Count mentions of SD_STATE/MEMRDY"
+  }
+ },
+ {
+  "tool": "Bash",
+  "input": {
+   "command": "grep -niE \"SD_STATE|MEMRDY|0x28|offset 0x28|\\+0x28\" research/adb/computational/retrospective.md research/adb/computational/sd2-cpu-fifo.md research/adb/tf1-sd2-read-only.md baremetal/physical/2026-12-07-linux-L0-bench/README.md linux/part3/bench/README.md baremetal/recovery/L0-BENCH-PHYSICAL-TEST-GUIDE.md evidence/findings.md docs/*.md reports/*.md | head -80",
+   "description": "Grep key docs for terms"
+  }
+ },
+ {
+  "tool": "Bash",
+  "input": {
+   "command": "sed -n 40,175p research/adb/computational/retrospective.md; echo ----; sed -n 1,70p baremetal/physical/2026-12-07-linux-L0-bench/README.md",
+   "description": "Read retrospective and Dec 7 bench README"
+  }
+ },
+ {
+  "tool": "Bash",
+  "input": {
+   "command": "git log --oneline | head -8; grep -niE \"SD_STATE|MEMRDY|ACP|PAUSE|0x28\\b|0xb0260128\" registers/generated/reference.md | head -40; grep -niE \"MEMRDY|ACP_ATTR|SD_STATE\" evidence/upstream-constants.json evidence/hardware/physical-handoff-snapshot.json tools/uboot_runtime_models.py | head -30",
+   "description": "Check registers reference and constants"
+  }
+ },
+ {
+  "tool": "Bash",
+  "input": {
+   "command": "sed -n 1,60p research/adb/computational/sd2-cpu-fifo.md; cat research/adb/computational/evidence/tf1-uboot-write-replay.json | head -60; grep -n \"MEMRDY\\|0x28\\|PAUSE\\|ACP\" linux/part3/bench/tf1-bench.c | head -20",
+   "description": "Read FIFO study, replay evidence, bench source"
+  }
+ },
+ {
+  "tool": "Bash",
+  "input": {
+   "command": "grep -n \"DMA_REG_28\\|STATE_MEMRDY\\|SD_STATE\" linux/part3/bench/tf1-bench.c | head; grep -n \"MEMRDY\\|SD_STATE\\|0x28\" evidence/linux/*.json 2>/dev/null | head; grep -rn \"MEMRDY\\|ACP_ATTRIBUTE\" docs reports README.md | head",
+   "description": "Check bench writes and other docs"
+  }
+ }
+]

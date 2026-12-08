@@ -1,0 +1,23 @@
+[
+ {
+  "tool": "Bash",
+  "input": {
+   "command": "python3 kc-research/prototypes/kq/cli.py find \"How many CPUs does Linux bring up on Koriki v1.0 and what determines the count?\"",
+   "description": "Query knowledge CLI"
+  }
+ },
+ {
+  "tool": "Bash",
+  "input": {
+   "command": "for i in CPU-001 CPU-002 C-CPU; do python3 kc-research/prototypes/kq/cli.py show $i | head -c 2500; echo; done; grep -n -i -E 'ncores|kernel_max|online|possible|MPIDR' evidence/observations/OBS-001.json | head -20",
+   "description": "Show related findings and confirm observation"
+  }
+ },
+ {
+  "tool": "Bash",
+  "input": {
+   "command": "sed -n 620,680p evidence/observations/OBS-001.json; grep -n -i powersave evidence/observations/OBS-001.json | head",
+   "description": "View CPU summary in observation"
+  }
+ }
+]

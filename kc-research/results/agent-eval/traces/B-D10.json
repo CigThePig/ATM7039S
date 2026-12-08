@@ -1,0 +1,50 @@
+[
+ {
+  "tool": "Bash",
+  "input": {
+   "command": "cat AGENTS.md | head -150 && ls"
+  }
+ },
+ {
+  "tool": "Bash",
+  "input": {
+   "command": "cat reports/modern-linux-bringup-readiness.md | head -200; ls reports linux"
+  }
+ },
+ {
+  "tool": "Bash",
+  "input": {
+   "command": "cat -n linux/README.md"
+  }
+ },
+ {
+  "tool": "Bash",
+  "input": {
+   "command": "git log --oneline | head -15; ls baremetal/physical; cat -n evidence/observations/README.md | head -80"
+  }
+ },
+ {
+  "tool": "Bash",
+  "input": {
+   "command": "cat -n baremetal/physical/2026-12-03-linux-L0/README.md | head -120"
+  }
+ },
+ {
+  "tool": "Bash",
+  "input": {
+   "command": "cat -n baremetal/physical/2026-12-05-linux-L0-part7-and-dev/README.md"
+  }
+ },
+ {
+  "tool": "Bash",
+  "input": {
+   "command": "cat -n baremetal/physical/2026-12-06-linux-L0-gamepad-and-tf1/README.md; cat -n baremetal/physical/2026-12-07-linux-L0-bench/README.md"
+  }
+ },
+ {
+  "tool": "Bash",
+  "input": {
+   "command": "grep -n -i \"L0-INPUT\\|physically\\|OBS-01\" README.md | head -30; grep -rn -i \"status\\|physical\" linux/part3/input/README.md | head -15; head -40 research/adb/computational/dpad.md"
+  }
+ }
+]

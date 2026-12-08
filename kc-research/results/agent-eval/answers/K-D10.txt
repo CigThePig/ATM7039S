@@ -1,0 +1,73 @@
+ANSWER: As of the 2026-12-07 OBS-012 trial, the owner's original ATM7039S RG35XX has physically done the following under modern Linux. All runs used the spare Koriki v1.0 card, booted through the original U-Boot and the reviewed recovery stage, ran on CPU0 only, and used the L0-family profiles.
+
+What works:
+- **Boot (OBS-007, 2026-12-03):** Linux 6.12 boots. /init and userspace run, CPU0 runs, the inherited 640×480 framebuffer draws, and timer IRQs advance.
+- **Minimal fallback (OBS-009):** L0-DEV, the no-PMIC fallback profile, reached its completion screen and exited through the POWER-reset-into-recovery route. Restoration was verified.
+- **Instrumented shutdown (OBS-008):** the Part 7 instrumented Linux PMIC shutdown powered the device off twice, as the owner observed.
+- **Controls and UI (OBS-010/012):** an interactive framebuffer UI works. All 17 conventional controls registered 1 press and 1 release each (17/17, input loss 0), using the C-group alternate pads under the Koriki "drop-A" rule.
+- **One SD read (OBS-012):** a single read-only native TF1/SD2 CMD17 read of LBA 4097 without a preceding SCR returned the correct SHA-256. This is the first known correct native sector read under the modern kernel.
+- **Recovery:** recovery and restoration of the Koriki card passed after every trial.
+
+Limitations:
+- **Shutdown:** automatic Linux shutdown failed at the SYS_CTL3 write/verify in OBS-007, stopping before EN_S1. The two later successes come from the instrumented build. The cause is unresolved, there is no reliability claim, and the instrumentation may have changed timing. A dark display does not prove the device is off. Recovery from arbitrary hangs is not guaranteed.
+- **Controller:** five A-group pads read as held, for an unknown electrical reason. Other board revisions, prolonged use, combination presses beyond observed navigation, and actual volume adjustment are not established.
+- **SD card:**
+  - Reads issued after SCR returned corrupted data that no preregistered model predicted. The MEMRDY (0x1000) state difference is only a correlation.
+  - OBS-011's earlier CMD17 read failed its hash.
+  - A displayed "result=ok" means the transfer completed, not that the data is correct.
+  - There is no block device and no multi-sector, consecutive-read or write support. No card writes are allowed.
+- **Not qualified at all:** USB, audio, native display/scanout, GPU acceleration, multicore/SMP, DVFS and clock/voltage changes, battery reporting, suspend, and a native I²C/PMIC driver. Memory reservation accounting is also only partly resolved (OBS-007 reports MemTotal 255132 KiB).
+- **Persistent userspace with a deliberate shutdown:** this is proposed only, not implemented or authorized.
+
+EVIDENCE:
+- **Overall status:**
+  - README.md L5
+  - evidence/observations/README.md (OBS-007 to OBS-012 index)
+- **Boot, CPU0, framebuffer and timer; SYS_CTL3 failure:**
+  - linux/README.md "Current development baseline" (L3–) and "Experiment record" OBS-007 outcome table
+  - baremetal/physical/2026-12-03-linux-L0/README.md
+- **Part 7 shutdown successes and their limits; L0-DEV completion:**
+  - baremetal/physical/2026-12-05-linux-L0-part7-and-dev/README.md "Shutdown comparison and engineering disposition" (L86–)
+  - linux/README.md "Physical update: 2026-12-05"
+- **Controller 12/17, then 17/17; A-pad limitation:**
+  - baremetal/physical/2026-12-06-linux-L0-gamepad-and-tf1/README.md OBS-010
+  - baremetal/physical/2026-12-07-linux-L0-bench/README.md "Controller"
+- **TF1 reads (OBS-011 failure; OBS-012 N pass, D/S corrupted); no block device or writes:**
+  - baremetal/physical/2026-12-06-linux-L0-gamepad-and-tf1/README.md OBS-011
+  - baremetal/physical/2026-12-07-linux-L0-bench/README.md "TF1/SD2 read-only variants" and "Next"
+  - linux/README.md "Physical update: 2026-12-06 and 2026-12-07"
+- **Unqualified subsystems (multicore/DVFS, native display/GPU, MMC/DMA/USB, memory accounting):**
+  - reports/l0-shutdown-diagnostic-verification.md "Reconciliation" table
+  - linux/README.md "Roadmap toward OpenOyster"
+- **Recovery and restore passes:** the host-evidence sections of the OBS-010/011 and OBS-012 records
+- **Recovery limits:**
+  - baremetal/physical/2026-12-02-recovery-RQ2/README.md "Qualification and next gate"
+  - linux/README.md L0-DEV paragraph
+- **Proposed persistent-userspace direction:** Dec 5 record "Owner-directed next development direction"; linux/README.md Roadmap item 1
+
+EVIDENCE CLASS:
+- **Physical observation:**
+  - Linux 6.12 boot, userspace, CPU0, framebuffer and timer IRQs (OBS-007)
+  - SYS_CTL3 shutdown failure (OBS-007)
+  - Two instrumented shutdown successes (OBS-008; owner-reported, not photographed)
+  - L0-DEV completion (photographed; the exit itself is owner-reported)
+  - 17/17 controls and the A-pad held state
+  - TF1 N read correct; D/S reads corrupted; OBS-011 failure
+  - Recovery and restoration passes (owner report plus host logs)
+- **Source-derived / emulated:** the L0-DEV offline build checks and vexpress-a9 generic emulation. These support the artifacts but are not hardware proof.
+- **Source-derived / original firmware:** the multicore, DVFS and memory reconciliation context from Koriki #75, which is not modern-Linux verification.
+- **Fitted:** PR #13's retrospective fit of the OBS-011 digest. It is not a validated mechanism.
+- **Hypothesis:**
+  - Causes of the SYS_CTL3 failure (observer effect, stale RX and others)
+  - The SD post-SCR mechanism and the MEMRDY correlation
+  - The electrical cause of the A-pad held state
+- **Decision:** persistent userspace with deliberate shutdown (proposed, not implemented); the next step of multi-sector read qualification; the no-card-writes rule.
+
+UNCERTAINTY:
+- **Shutdown:** the mechanism of the SYS_CTL3 failure is unresolved and no failure trace was captured. The successes are owner-reported, may be affected by the instrumentation, and support no reliability claim.
+- **SD corruption:** the post-SCR corruption mechanism is open. Both corrupted digests contradict the preregistered predictions. No raw sector bytes were captured, and the digests are visual transcriptions from photographs.
+- **OBS-012 records:** there is a date discrepancy between the confirmation log (Dec 6) and the owner's report date (Dec 7). There was no post-test LBA 4097 check or whole-card verification.
+- **OBS-011 photo hashes:** the photo hash differs from the copy later analysed (probably a re-encode, not confirmed).
+- **Stale contradictions:** the readme snippets in the historical reports (reports/intermittent-pmic-shutdown-investigation.md §17 and reports/physical-recovery-confirmation-investigation.md §16) still say "Modern Linux physical execution: Not attempted". That is superseded by OBS-007 onward.
+- **Stale statement:** the RQ2 record's line "Modern Linux remains physically untested" predates OBS-007.
+- **Memory accounting:** per-page memory reservation accounting remains open.

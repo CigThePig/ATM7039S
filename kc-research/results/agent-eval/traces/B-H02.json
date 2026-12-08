@@ -1,0 +1,38 @@
+[
+ {
+  "tool": "Bash",
+  "input": {
+   "command": "sed -n 1,200p AGENTS.md | head -150; ls; grep -rniE \"koriki\" --exclude-dir=kc-research --exclude-dir=.git -l . | head -50"
+  }
+ },
+ {
+  "tool": "Bash",
+  "input": {
+   "command": "grep -rniE \"TF1.*(SD2|SD0|SD1|controller)|boot path|BROM\" --exclude-dir=kc-research --exclude-dir=.git README.md reports/modern-linux-bringup-readiness.md docs/bootloader-initialization-contract.md research/adb/tf1-sd2-read-only.md research/adb/RESEARCH-SUMMARY.md | head -60"
+  }
+ },
+ {
+  "tool": "Bash",
+  "input": {
+   "command": "sed -n 1,80p reports/modern-linux-bringup-readiness.md; grep -rn \"OBS-001\" --exclude-dir=kc-research --exclude-dir=.git . | grep -v \"^./reports/modern\" | head -30"
+  }
+ },
+ {
+  "tool": "Bash",
+  "input": {
+   "command": "cat -n reports/sd2-boot-path-reconciliation.md | head -120"
+  }
+ },
+ {
+  "tool": "Bash",
+  "input": {
+   "command": "grep -rn \"C-PREDRAM-PATH\\|DEVCLKEN0.*bit 7\\|BOOT-022\\b\" --exclude-dir=kc-research --exclude-dir=.git --exclude-dir=.kq . | grep -v sd2-boot-path-reconciliation | head -25; grep -n \"SD2\\|sd2\\|DEVCLKEN0\" baremetal/physical/2026-12-01/diag2-results.md | head"
+  }
+ },
+ {
+  "tool": "Bash",
+  "input": {
+   "command": "sed -n 20,40p baremetal/physical/2026-12-01/diag2-results.md; grep -n \"BOOT-022\\|BOOT-023\\|STOR-003\" -r docs/*.md | head -5; grep -rn \"\\\"BOOT-022\\\"\" --exclude-dir=kc-research --exclude-dir=.git --exclude-dir=.kq . | head"
+  }
+ }
+]

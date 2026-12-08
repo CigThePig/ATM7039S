@@ -1,0 +1,23 @@
+[
+ {
+  "tool": "Bash",
+  "input": {
+   "command": "python3 kc-research/prototypes/kq/cli.py find \"How much DRAM does the Koriki SD2 boot configure and why does Linux report less available memory?\"",
+   "description": "Query knowledge CLI"
+  }
+ },
+ {
+  "tool": "Bash",
+  "input": {
+   "command": "python3 kc-research/prototypes/kq/cli.py find \"MemTotal lower than 256 MiB reserved memory kernel accounting OBS-001\" | head -120",
+   "description": "Query knowledge CLI on MemTotal"
+  }
+ },
+ {
+  "tool": "Bash",
+  "input": {
+   "command": "python3 kc-research/prototypes/kq/cli.py show MEM-005 | head -40; python3 kc-research/prototypes/kq/cli.py show MEM-006 | head -20; grep -n \"ddr_size\" evidence/firmware/koriki-v1.0-boot-path.json | head; grep -n \"256\\|0x0fffffff\\|10000000\" docs/boot-memory-layout.md | head -20",
+   "description": "Show MEM-005/006 and confirm ddr_size"
+  }
+ }
+]

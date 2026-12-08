@@ -108,12 +108,22 @@ def cmd_show(root, a):
         seen.add(u.uid); print(S.render(u))
     if not seen: print('no exact definition found; try `kq find`')
 
+def pick(cur, part):
+    # list elements may be addressed by index or by an identifying field (post-evaluation fix, see F.4)
+    if isinstance(cur, list):
+        if part.lstrip('-').isdigit(): return cur[int(part)]
+        for el in cur:
+            if isinstance(el, dict) and part in (el.get('id'), el.get('obs_id'), el.get('name'), el.get('observation_id')): return el
+        raise SystemExit(f'kq json: no list element with id {part!r}')
+    if part not in cur: raise SystemExit(f'kq json: key {part!r} not found; keys: {list(cur)[:20]}')
+    return cur[part]
+
 def cmd_json(root, a):
     data = json.loads((Path(root) / a.file).read_text(encoding='utf-8'))
     cur = data
     if a.at:
         for part in a.at.split('.'):
-            cur = cur[int(part)] if isinstance(cur, list) else cur[part]
+            cur = pick(cur, part)
     s = json.dumps(cur, ensure_ascii=False)
     if len(s) <= a.max_bytes and not a.outline: print(json.dumps(cur, indent=1, ensure_ascii=False))
     else:

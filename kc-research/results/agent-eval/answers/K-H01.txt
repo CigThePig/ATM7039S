@@ -1,0 +1,45 @@
+ANSWER: On Koriki v1.0, Linux (vendor 3.10.37 kernel, build #75) brings up four Cortex-A9 CPUs (0-3). The count comes from the Cortex-A9 SCU at runtime, not from the device tree. The vendor `owl_smp_init_cpus` does the following:
+- It reads `scu_get_core_count` and prints "ncores %d".
+- It clips that to `nr_cpu_ids`. The ceiling is `CONFIG_NR_CPUS=4`, which is why `kernel_max` is 3.
+- It forces ncores=2 only if the `powersave` early parameter is set. That parameter defaults to false and is absent from the Koriki command line.
+- It then marks CPUs 0..ncores-1 as possible, and the vendor `smp_ops` start the secondaries.
+
+The release `kernel.dtb` lists only `cpu@0` (which has `cpuvdd-supply` and `transition-latency`, used by cpufreq) and `cpu@1`. Those two DT nodes do not limit this kernel. OBS-001 shows:
+- "owl_smp_init_cpus(): ncores 4"
+- `scu_ncores`=4 and `smp_activated`=4
+- MPIDR 0x80000000 to 0x80000003
+- possible, present and online all 0-3, with `kernel_max`=3
+- /proc/cpuinfo with 4 processors, part 0xc09
+- `powersave_now`=false and no `powersave` in the command line
+
+A mainline kernel, by contrast, takes its CPU list from the DT. A modern port would therefore need four DT cpu nodes to get four cores.
+
+EVIDENCE:
+- evidence/findings.json#CPU-003: the main finding. SCU-derived count, DTB `/cpus` has only cpu@0 and cpu@1, OBS-001 shows 4 cores. It cites vendor-kernel arch/arm/mach-owl/platsmp-owl.c L205-232 and evidence/firmware/koriki-v1.0.json#kernel.dtb `/cpus`.
+- evidence/findings.json#CPU-002: `owl_smp_init_cpus` reads the SCU count, clips to `nr_cpu_ids`, and forces 2 under `powersave`, which defaults false. Cites platsmp-owl.c L202-248.
+- evidence/findings.json#CPU-001: the vendor defconfig has SMP and `CONFIG_NR_CPUS=4` (rg35xx_atm7039_defconfig L387-402).
+- evidence/findings.json#FW-009: in the release uImage, `owl_smp_init_cpus` (152 bytes), `scu_get_core_count`, `cpu_up` and `arm_dt_init_cpu_maps` have the same sizes as in the source build.
+- evidence/observations.json#OBS-001: the session record and result, "four online Cortex-A9 cores".
+- evidence/observations/OBS-001.json:
+  - L516: the ncores 4 line
+  - L534-558: CPU0-3 MPIDR lines
+  - L629-630: `scu_ncores` / `smp_activated`
+  - L642-643: command line with no `powersave`, `powersave_now` false
+  - L645-668: `kernel_max` 3, possible/present/online 0-3, cpuinfo
+- evidence/contradictions.json#C-CPU: the "two DT nodes vs quad-core" contradiction.
+
+EVIDENCE CLASS:
+- Four CPUs online on Koriki v1.0 (OBS-001): physical observation, from one owner-run capture.
+- The SCU count, clip to `nr_cpu_ids`, `powersave`-forces-2 logic: source-derived from the vendor kernel source. That the release binary runs the same routine is original firmware evidence (FW-009 matching function sizes), but that supports rather than proves it.
+- `CONFIG_NR_CPUS=4` cap: source-derived (vendor defconfig).
+- DTB has only 2 cpu nodes: original firmware (static analysis of the release kernel.dtb).
+- "The DT nodes do not limit the count": source-derived mechanism, confirmed by the physical observation.
+- Mainline needs four DT cpu nodes: source-derived / prediction, not tested.
+
+UNCERTAINTY:
+- The 4-core result comes from one device, one session and one firmware. The board revision is unknown, and the capture's provenance is backed by parser integrity only, without a full procedural record.
+- The release kernel was built from a vendor tree that is not public. The pinned s500_kernel source is only a partial model, so equal function sizes support identical CPU code but do not prove it.
+- Other firmware may differ: the PRODUCE/charger boot paths add `powersave` and would give 2 cores.
+- Not established: per-core maximum stable frequency and thermal behaviour.
+- C-CPU in evidence/contradictions.json still reads "Unresolved physical topology", and CPU-002's limitations still ask for a runtime log. Both look stale for Koriki v1.0, because CPU-003 / OBS-001 now supply that log, but neither entry has been updated.
+- I read the vendor kernel source only as cited in the ledger; it is not checked out in this repo.

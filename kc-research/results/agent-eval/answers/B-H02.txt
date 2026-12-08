@@ -1,0 +1,49 @@
+ANSWER: On the original RG35XX, TF1 is wired to the **SD2 controller at 0xB0238000**, not SD0. The boot path is as follows.
+1. The Boot ROM reads loader block 0 from the TF1 card on SD2 and leaves CMU_DEVCLKEN0 bit 7 set. Bit 7 is the SD2 clock gate.
+2. Block 0 sees bit 7 and writes **boot code 2** to 0xb4064c00.
+3. bootloader.bin then builds an AFI with **boot_dev = 0x22** (mode 0, UART3, 115200, 256 MiB DDR). Its raw reads are the same as on the code-0 path. The code-2 path also adds the ADFU 0x55aa55aa GPIO loopback check before DRAM init.
+4. Vendor U-Boot 2015.04's `check_boot_flag` reads boot_dev 0x22 and sets `bootcmd = run emmcboot`. `board_mmc_init` registers SD0 as `mmc 0` and SD2 as `mmc 1`. SD2 is registered only because dev is 0x22.
+5. `emmcargs` sets devpart to 1:1, so U-Boot runs `fatload mmc 1:1`. It loads uEnv.txt, uImage (to 0x7fc0), ramdisk.img (to 0x1ffffc0) and kernel.dtb (to 0x3800000) from SD2, then runs `bootm`. The U-Boot environment is also on the TF1 card, and it is zero in the image, so the defaults apply.
+6. `owl_boot_fdt_setup` adds `boot_dev=sd2` to the kernel arguments. With the GPIOC6 strap high it also adds `allenS500=1`.
+7. The vendor kernel gives host index 0 to SD2, so Linux sees the card as `mmcblk0`, labelled `emmc_boot_card`. The ramdisk mounts mmcblk0p1 as /boot and loop-mounts BATOCERA as /.
+
+The "emmc" names are the vendor's labels for slot 2, not the type of media. TF2 is SD0.
+
+How it was established (PR #8):
+- **Starting point:** OBS-001, a physical capture from a running Koriki unit, showed `boot_dev=sd2`, `## boot_dev: 0x22` and `force sd2(emmc) host emmc_boot_card`, with /boot on mmcblk0p1 under b0238000.mmc. This contradicted the PR #5 reconstruction, which assumed TF1 was SD0 and followed the code-0 / AFI 0x20 / `mmc 0` path.
+- **Testing the explanations:** four candidate explanations (H1–H4) were tested by running the pinned Koriki v1.0 image's own firmware code in emulation. The image is d5bd3007…, and its loader and U-Boot are byte-identical to stock 230309. Six cases were run: block-0 codes 0, 2 and 4, each with the strap low and high.
+- **Result:** only code 2 with the strap high reproduced OBS-001's kernel command line byte for byte.
+- **Hypotheses:** H1 (U-Boot's `mmc 0` can be SD2) was refuted in the U-Boot model. H2 (a different AFI boot device) was supported. H3 (Linux numbers controllers independently) is true but only explains the Linux numbering. H4 (different firmware on the card) was not needed.
+- **Kernel side:** the Linux enumeration was checked against the kernel binary and pinned vendor source (STOR-003).
+- **Later corroboration:** the 2026-12-01 diag-2 capture (OBS-003) physically read the live AFI and found it byte-identical to the SD2 reference. At Linux entry it also read DEVCLKEN0 = 0x100413be, with SD2 gate bit 7 set.
+
+EVIDENCE:
+- reports/sd2-boot-path-reconciliation.md: §2 (summary of the result), §3 table rows 1–8 (stage by stage), §3 "Why each hypothesis stands or falls" (H1–H4), §4 (controller vs index vs role label), §5 (TF2 = SD0; U-Boot environment on the boot card; C-PREDRAM-PATH opened), §6 (what was not observed)
+- evidence/firmware/koriki-v1.0-boot-path.json (machine-readable result, made by `tools/boot_chain.py boot-path`); tools/boot_chain.py:540 (bit 4 → code 0, bit 7 → code 2)
+- evidence/observations/OBS-001.json; reports/v3-first-hardware-capture.md (the physical boot_dev=sd2 / 0xB0238000 / mmcblk0 observation)
+- evidence/findings.json: BOOT-022 (line ~4213), BOOT-023, STOR-003; evidence/contradictions.json (C-BOOTSLOT and C-DEVCLK resolved; C-PREDRAM-PATH open)
+- docs/boot-chain.md:105 (code-2 path adds the ADFU loopback check) and :111 (stage map for code 2 / AFI 0x22)
+- reports/modern-linux-bringup-readiness.md §1 ("microSD in TF1 = SD2 controller 0xb0238000", OBS-001) and §2 (the emmcboot / `fatload mmc 1:1` / bootm sequence)
+- baremetal/physical/2026-12-01/diag2-results.md lines ~31–32 (AFI byte-for-byte match with the SD2 reference; SD2 state; `allenS500=1` present)
+- research/adb/tf1-sd2-read-only.md:3, :11, :24 (TF1 = SD2; OBS-003 DEVCLKEN0 bit 7 set; SD2 reset deasserted)
+- docs/bootloader-initialization-contract.md:216; specifications/bootloader-initialization.json:9 (TF1/SD2 tied to the Koriki boot; TF2 inferred)
+- research/adb/coverage.md (Boot configuration and Storage controllers rows); device/README.md:20 (TF2 = SD0)
+
+EVIDENCE CLASS:
+- TF1 boot card on SD2 0xB0238000, boot_dev=sd2, Linux mmcblk0 / emmc_boot_card, /boot on mmcblk0p1: physical observation (OBS-001; later corroborated by the direct-ADB AB04 session)
+- Block 0 → code 2 → AFI 0x22 → `run emmcboot` → SD2 as `mmc 1` → `fatload mmc 1:1` → kernel arguments: original firmware, executed in emulation. These are emulated reproductions of the original code; the command line matches OBS-001 byte for byte.
+- Linux host-index assignment (STOR-003): source-derived, from the kernel binary and pinned vendor source, plus physical observation
+- Boot ROM reads TF1 on SD2 and sets DEVCLKEN0 bit 7: hypothesis, inferred from the later stages. ROM code is not available.
+- Live AFI = 0x22 reference bytes, and DEVCLKEN0 bit 7 set at Linux entry: physical observation (OBS-003 diag-2)
+- GPIOC6 strap high: an input to the model, supported indirectly by `allenS500=1` (OBS-001) and by OBS-003 reading GPIO C bit 6 high
+- Bit 7 named as the "SD2 gate": source-derived (mainline S500 and vendor clock tables)
+- TF2 = SD0: source-derived inference, never exercised with a card in TF2
+- Choosing H2 as the explanation: decision, made by reproduction among the tested hypotheses
+
+UNCERTAINTY:
+- The Boot ROM's media search and its state after an SD2 boot are not observed or reconstructed (no ROM code). DEVCLKEN0 bit 7 was only read at Linux entry, after U-Boot, not at block-0 time. So the ROM → bit 7 → code 2 step is still inferred.
+- C-PREDRAM-PATH is still open: the ROM state on the code-2 path, the C10/C11 wiring, and physical pad and DRAM behaviour on that path. The DRAM-stage emulation was first run for code 0; later work narrowed this but did not close it.
+- U-Boot's console output (`bootdev= 0x22`, `emmc boot`, the mmc messages) has never been seen; there is no serial log. /proc/bootdev was not captured.
+- OBS-001 did not check that the loader region on the card matches the image. In OBS-003, the boot-code region hash differs from the model and the cause is unexplained. OBS-003 also has 26 unexpected register differences, including the SD2 divisor (CMU_SD2CLK reads 0xb; the model has 0x5).
+- All of this comes from a single unit (strap-high variant) running Koriki v1.0. Other firmware families and boards are not covered.
+- Stale text: §6 of the reconciliation report still says the AFI bytes and the CMU bit were "not observed". Both were later read physically in OBS-003, the CMU bit only at Linux entry. The older BOOT-012/016 and PR #5 records describe the code-0 / SD0 / `mmc 0` branch, which this unit does not take.

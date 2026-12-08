@@ -1,0 +1,60 @@
+ANSWER:
+- **SD_STATE** is SD2 register +0x08 (address 0xb0238008). Its bit names come from S500/upstream sources and have not been confirmed on this chip. MEMRDY is bit 12 (mask 0x1000).
+  - **OBS-003 (stock U-Boot hand-off, measured on the device):** SD_STATE=0x00040ca8, controller idle (TS=0), TEI=1 and MEMRDY=0. So a TEI bit already set on entry does not mean data is ready to read.
+  - **OBS-012 (Dec 7 L0-BENCH, measured on the device):**
+    - Variant N, CMD17 with no SCR read first: 00040ca8 → 00040c88, and the sector was correct (digest 0b74b609).
+    - SCR read (ACMD51) in variants D and S: 00040ca8 → 00041c88, so MEMRDY became set.
+    - Every CMD17 after the SCR read: 00041c88 → 00041c88, and the data was wrong (digests 62e39b35 and aebe2b77, which matched no prediction).
+  - Whether MEMRDY is set separates the good end state from the corrupted ones, but the repository records this only as correlation. It is not proof of data left in the buffer, of a retained byte count, or of cause.
+  - Dec 6 TF1 photo: final STATE 00041c88 (MEMRDY set). A held-128-byte model matched that digest byte for byte, but it was fitted after the fact. It is not a validated mechanism and does not fit the Dec 7 digests.
+  - What clears MEMRDY is still open. Candidates, all hypotheses: the CMD6 64-byte reads, a non-data command, or the SD_EN width change that original U-Boot performs before its first CMD17.
+  - S500 datasheet: MEMRDY means "data memory ready" for the CPU (AHB) path, with BSEL=0 and SD_DAT at SD2+0x28 (0xb0238028, which is also the DMA source address). The handshake is undocumented: whether ready covers one word or a whole bank, and when it drops. Linux owl-mmc defines MEMRDY but never uses it. The CPU FIFO path has not been tested on the device.
+- **DMA channel offset 0x28** (DMA0 = 0xb0260128):
+  - The name conflicts. Vendor U-Boot (owl_dma.h), the vendor kernel (owl_hdmac_regs.h) and the register reference call it ACP_ATTRIBUTE; vendor sources pause a channel through START bit 31. Upstream owl-dma.c calls it PAUSE, because it maps the S500 to the S900 layout.
+  - The candidate TF1 driver and the bench driver write 0 to it (tf1-bench.c defines DMA_REG_28). Original U-Boot does not.
+  - A replay that recorded every guest store from the first U-Boot instruction to checkpoint I (Koriki v1.0, modeled 256 MiB SD2) found zero writes to 0x28. The same is true for SD_STATE, DMA INT_CTL and both strides. So U-Boot uses W1C/TEIE on SD_STATE, INT_CTL, the strides and 0x28 only as values left by earlier code, at most.
+  - OBS-003 did not capture offset 0x28. The test fixture accepts any value there. The hardware meaning, the value left by earlier code, and the ACP route are all untested.
+  - Recommendation (a decision, not executed): leave 0x28, INT_CTL and the strides as inherited, or record them before writing.
+- **Name clash:** "offset 0x28" also means SD_DAT in the SD2 block, which is a different register from DMA channel offset 0x28.
+
+EVIDENCE:
+- research/adb/computational/retrospective.md:
+  - "Register differential" (line ~56): naming conflict, extra writes in the candidate driver, OBS-003 did not capture 0x28.
+  - line ~65: ACP route untested.
+  - line ~74: Dec 6 fit; MEMRDY set at the end.
+  - "Original U-Boot never does what TF1 does": candidate clearing mechanisms.
+  - line ~119: remaining physical uncertainties.
+  - "December 7 L0-BENCH" section (lines ~124–145): SD_STATE transitions; correlation, not causation; fitted status.
+  - "Five-register write replay" (lines ~150–168): zero writes.
+- research/adb/computational/evidence/tf1-uboot-write-replay.json: replay identities, 0 writes to 0xb0238008 and 0xb0260128.
+- baremetal/physical/2026-12-07-linux-L0-bench/README.md: "TF1/SD2 read-only variants" table, the paragraph after it, and "Next".
+- research/adb/computational/sd2-cpu-fifo.md:
+  - lines 3, 12–13: datasheet MEMRDY bit 12 and SD_DAT at SD2+0x28.
+  - line 16: OBS-003 values.
+  - line 20: Linux owl-mmc does not use MEMRDY.
+  - "Model control" bullet: the emulator ignores BSEL.
+- registers/generated/reference.md:
+  - line ~1862: OWL_SD_STATE_MEMRDY mask 0x1000, "unknown on target", S500-source.
+  - lines 1014+: DMA0–11_ACP_ATTRIBUTE at 0x28, inferred / related ATM7039 header.
+- evidence/upstream-constants.json ~1980 (OWL_SD_STATE_MEMRDY).
+- linux/part3/bench/tf1-bench.c lines 64–65, 157, 171: comment on the two names; the driver writes 0 to 0x28 and reads it back.
+- linux/part3/bench/README.md line 27: D and S keep the DMA writes, including 0x28.
+
+EVIDENCE CLASS:
+- OBS-003 SD_STATE 0x00040ca8 (MEMRDY=0, TEI=1): physical observation.
+- OBS-012 SD_STATE transitions and digests: physical observation (visually transcribed from photos).
+- MEMRDY = bit 12 and its meaning; SD_DAT at SD2+0x28: source-derived (S500 datasheet and upstream headers; not confirmed on this chip).
+- MEMRDY linked to the corruption: hypothesis (correlation only).
+- Held-128-byte residue model: fitted (matches Dec 6 only; does not fit Dec 7).
+- Mechanisms that clear MEMRDY: hypothesis.
+- Names ACP_ATTRIBUTE / PAUSE for DMA 0x28: source-derived, and the sources conflict.
+- Zero U-Boot writes to the five registers: emulated (original firmware instructions under the model; DMA and card completions are synthetic).
+- Leave 0x28, INT_CTL and strides inherited, or record them first: decision/recommendation.
+
+UNCERTAINTY:
+- The hardware meaning of DMA offset 0x28 (ACP attribute or pause) is unresolved. Its value left by earlier code was never captured (not in OBS-003), and the ACP route is untested.
+- The replay covers only U-Boot up to checkpoint I on Koriki v1.0 under the model. It does not cover earlier loader stages, the command loop, other releases, writes made by the host-side model (such as modeled DMA), or real hardware.
+- What sets and clears MEMRDY, the CPU FIFO handshake, and whether the extra writes (0 to 0x28, INT_CTL, strides, SD_STATE TEIE) contribute to the post-SCR corruption are all open. So is whether 1-bit 512-byte DMA behaves like U-Boot's 4-bit path.
+- The Dec 7 digests are unexplained. No raw payload was captured, and the "next offline work" listed in the retrospective has not been run.
+- The Dec 6 photo hash may be a re-encode; this has not been confirmed.
+- Calling bit 0x1000 "MEMRDY" rests on prior register research from S500 sources, not on target documentation.

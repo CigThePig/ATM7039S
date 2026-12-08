@@ -1,0 +1,20 @@
+[
+ {
+  "tool": "Bash",
+  "input": {
+   "command": "cd /home/user/ATM7039S; grep -rn --exclude-dir=kc-research --exclude-dir=.git -l \"OBS-006\" . | head -50; sed -n 1,200p AGENTS.md | head -120"
+  }
+ },
+ {
+  "tool": "Bash",
+  "input": {
+   "command": "cd /home/user/ATM7039S; cat -n baremetal/physical/2026-12-02-recovery-RQ2/README.md; ls baremetal/physical/2026-12-02-recovery-RQ2/; grep -n \"OBS-006\" -A3 evidence/observations/README.md"
+  }
+ },
+ {
+  "tool": "Bash",
+  "input": {
+   "command": "cd /home/user/ATM7039S; grep -n \"OBS-006\\|RQ2\" reports/recovery-and-instrumented-linux.md baremetal/recovery/README.md baremetal/physical/2026-12-03-linux-L0/README.md specifications/linux-bringup-readiness.json | head -40"
+  }
+ }
+]

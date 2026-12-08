@@ -1,0 +1,53 @@
+ANSWER: Mainline Linux 6.12 (pinned upstream adc21867, LLVM 18 build, "6.12.0-atm7039s-exp") has booted physically on the owner's one original ATM7039S RG35XX. It starts from a spare Koriki v1.0 microSD through the unmodified stock ROM, loader and U-Boot chain, with a bare-metal recovery stage in front of Linux. Physically verified so far:
+- **Boot and userspace (OBS-007, 008, 009):** the kernel boots and the initramfs /init reaches userspace.
+- **CPU and memory:** only CPU0 runs, a Cortex-A9 r4p1 (part 0xc09). The kernel is uniprocessor and does not bring up SMP. MemTotal is 255132 KiB.
+- **Display:** the 640×480 a8r8g8b8 framebuffer that U-Boot leaves running at 0x0fc00000 works as simplefb plus fbcon on tty0, and /dev/fb0 mmap works.
+- **Timer:** clocksource "timer" and clockevent owl_tick work. Timer IRQ counts advanced by about 98 per 10 s of kernel time across three heartbeats.
+- **Shutdown and exit:** the Part 7 instrumented PMIC shutdown (through /dev/mem and I2C1) powered the device off automatically twice (OBS-008). L0-DEV, which has no PMIC code, reached its completion screen and the owner reported a POWER-reset exit (OBS-009).
+- **Recovery:** after the Linux shutdown failure in OBS-007, a POWER hold returned to the recovery stage, which then powered off by default. Koriki was restored and verified after every trial.
+- **Controls (OBS-010, OBS-012):** a GPIO polled-keys/evdev interactive UI worked. All 17 conventional controls are now physically demonstrated, but only with Koriki's "drop-A" rule, which reads Start, Select, Menu, Vol+ and Vol− from the alternate C-group pads (C21, C20, C7, C8, C9) instead of the A-group pads. The first gamepad build scored 12/17 because the A-group pads read as held. A part3 README also says an earlier input package passed the four D-pad directions on hardware.
+- **SD card (OBS-011, OBS-012):** a read-only TF1/SD2 bench driver read one correct 512-byte sector (LBA 4097, CMD17) only when no SCR command preceded it. After an SCR, sector reads complete but return corrupted data with digests nobody predicted.
+
+Limitations:
+- **Storage:** no block device, no MMC root filesystem, no multi-sector or back-to-back read qualification, and no writes.
+- **Shutdown:** the first automatic Linux shutdown failed. The SYS_CTL3 write/verify step read 4080 > 4080, and the sequence stopped before EN_S1 without retrying. The cause is unknown. The two later successes come from an instrumented build and prove neither a fix nor reliability. The device can only power down through the direct-MMIO workaround, not a native PMIC driver.
+- **Missing drivers:** no clock, pinctrl, regulator, UART, DMA-engine or DRM driver. There is no native display driver (only the inherited scanout), no PL310 L2 cache and no SMP. There is no UART or earlycon console, and UART pad access is unverified. USB, audio, battery reporting, CPU frequency/voltage control and graphics acceleration are all untested.
+- **Scope of the evidence:** one unit and one board revision (not recorded). Results are single exploratory runs, mostly the owner's reports plus screen photos. There are no reliability campaigns, and recovery from an arbitrary hang has not been shown. Timer counts say nothing about oscillator accuracy. A completed DMA transfer says nothing about cache coherency or payload correctness.
+- **Not authorized:** the persistent interactive userspace that combines a deliberate shutdown trigger has been proposed but is not built or approved.
+
+EVIDENCE:
+- linux/README.md lines 5, 9–10, 22, 26, 38, 44–51 (summary of the current baseline and the OBS-007 outcome table); lines 71–77 (roadmap and what is not implemented); lines 113–122 (uniprocessor; no clock, pinctrl, UART, MMC or block drivers; no PL310 or SMP; simplefb)
+- baremetal/physical/2026-12-03-linux-L0/README.md lines 3, 31–64 (kernel, CPU, memory, framebuffer, timer heartbeats), 66–93 (CP11 SYS_CTL3 failure, fail-closed stop, recovery limits)
+- baremetal/physical/2026-12-05-linux-L0-part7-and-dev/README.md lines 5–21 (OBS-008: two shutdowns), 23–37 (OBS-009: L0-DEV), 41–54 (comparison table), 86–96 (no root cause or reliability claim; next step only proposed)
+- baremetal/physical/2026-12-06-linux-L0-gamepad-and-tf1/README.md lines 5–20 (12/17 controls), 22–36 (TF1 CMD17 digest FAIL)
+- baremetal/physical/2026-12-07-linux-L0-bench/README.md lines 7–19 (17/17 with drop-A and what is not established), 21–45 (variant N correct; D and S corrupted after SCR; no block-device or write qualification), 67–69 (next steps)
+- evidence/observations/README.md (OBS-001 to OBS-012 index)
+- linux/part3/input/README.md line 34 (D-pad passed on hardware in an earlier package; 17 controls via OBS-012)
+- reports/modern-linux-bringup-readiness.md §6 (UART pads unverified; drivers still to verify)
+
+EVIDENCE CLASS:
+- Linux 6.12 boot, userspace, CPU0 identity, MemTotal, framebuffer and timer progression: physical observation (screen photos plus owner reports, OBS-007, 008, 009)
+- Two automatic Part 7 shutdowns and the L0-DEV exit: physical observation, but the power-off itself is owner-reported, not an electrical measurement
+- OBS-007 SYS_CTL3 failure and fail-closed stop: physical observation. That it stopped before EN_S1 without retrying is source-derived (reviewed /init source)
+- Recovery from the Linux failure and Koriki restoration: physical observation (owner report plus host logs and hashes)
+- 12/17 controls, then 17/17 with drop-A: physical observation
+- Why the A-group pads read as held: hypothesis (unresolved)
+- SD read variant N correct, D and S corrupted: physical observation (digests transcribed from photos)
+- The MEMRDY bit 0x1000 correlation: hypothesis
+- The earlier fit of the TF1 digest: fitted (retrospective)
+- The pre-registered digest predictions: prediction (they failed)
+- No SMP, UART, clock or MMC block driver: source-derived (kernel config and DT) and decision
+- The combined interactive and shutdown baseline: decision (proposed, not implemented)
+- D-pad mapping correction and evdev wait fix: emulated (QEMU) plus original firmware (Koriki module), not physical
+- Earlier D-pad hardware pass: a README statement without its own OBS record
+
+UNCERTAINTY:
+- **Shutdown:** why the SYS_CTL3 step failed is unresolved (observer effect, stale completion, delayed PMIC visibility, ordinary intermittency). Shutdown reliability is unquantified.
+- **SD reads:** the post-SCR corruption mechanism is open. There is no raw sector capture and no post-test LBA check.
+- **Controls:** why the A-group pads read as asserted is unknown. Other board revisions are untested, and actual volume adjustment is not established.
+- **Unrecorded D-pad trial:** the earlier "four D-pad directions passed on hardware" claim (L0-INPUT/L0-UI) has no OBS entry in the index.
+- **Stale document:** research/adb/computational/dpad.md still says the owner has yet to confirm each physical key, which later records have overtaken.
+- **Startup anomaly:** OBS-007 had three unexplained failed power-ons before a card reseat.
+- **Date conflict:** OBS-012's host logs (confirmation Dec 6, restore Dec 7) conflict with the reported trial date.
+- **Coverage:** everything rests on a single unit. Most results are single runs with owner reports, the photos are not published, and the board revision was not recorded.
+- **Stale handoff text:** older parts of the readiness report (for example "Nothing here was tested on hardware") are historical and superseded by linux/README.md.

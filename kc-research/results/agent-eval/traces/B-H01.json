@@ -1,0 +1,65 @@
+[
+ {
+  "tool": "Bash",
+  "input": {
+   "command": "sed -n 1,200p AGENTS.md | head -150; ls",
+   "description": "Read agent instructions and list repo"
+  }
+ },
+ {
+  "tool": "Bash",
+  "input": {
+   "command": "grep -rniE \"nr_cpus|maxcpus|CPU[s]? (online|brought|up)|smp|secondary cpu|cpu1\" --exclude-dir=kc-research --exclude-dir=.git -l . | head -50",
+   "description": "Search for CPU count references"
+  }
+ },
+ {
+  "tool": "Bash",
+  "input": {
+   "command": "cat reports/cpu-topology.md; grep -rniE \"nr_cpus|maxcpus|cpu.?count|cpus online|possible|present\" research/adb/measurements.md research/adb/measurement-register.md reports/modern-linux-bringup-readiness.md | head -40",
+   "description": "Read CPU topology report"
+  }
+ },
+ {
+  "tool": "Bash",
+  "input": {
+   "command": "grep -rniE \"P-CPU|ncores|0-3|four processors|online.*0-|possible\" --exclude-dir=kc-research --exclude-dir=.git --exclude-dir=.kq reports/v3-first-hardware-capture.md reports/v3-additional-analysis.md evidence/predictions.json research/adb/evidence/2026-12-04/*.md research/adb/coverage.md reports/foundational-research-closeout.md 2>/dev/null | head -40; ls research/adb/evidence/2026-12-04/",
+   "description": "Find physical CPU observations"
+  }
+ },
+ {
+  "tool": "Bash",
+  "input": {
+   "command": "sed -n 1,40p reports/v3-additional-analysis.md; sed -n 1,40p reports/v3-first-hardware-capture.md; grep -niE \"cpu|possible|online|present|ncores\" research/adb/evidence/2026-12-04/AB04-expanded.json research/adb/evidence/2026-12-04/OBS-001-selected.json | head -30",
+   "description": "Read V3 analysis and ADB evidence"
+  }
+ },
+ {
+  "tool": "Bash",
+  "input": {
+   "command": "sed -n 1005,1055p research/adb/evidence/2026-12-04/AB04-expanded.json; grep -rnE \"\\\"(CPU-00[1-3]|BOOT-017)\\\"\" --exclude-dir=kc-research --exclude-dir=.git --exclude-dir=.kq . | head; grep -niE \"cpu|ncores\" evidence/observations/OBS-001.json | head -20",
+   "description": "Check AB04 masks, findings, OBS-001"
+  }
+ },
+ {
+  "tool": "Bash",
+  "input": {
+   "command": "grep -rnE \"CPU-00[1-3]|BOOT-017\" --exclude-dir=kc-research --exclude-dir=.git --exclude-dir=.kq -l . | head -20; grep -niE \"P-CPU|outcome|ncores\" evidence/observations/OBS-001*.json | head -20",
+   "description": "Locate finding definitions and P-CPU outcome"
+  }
+ },
+ {
+  "tool": "Bash",
+  "input": {
+   "command": "grep -nE \"CPU-00[1-3]|BOOT-017|FW-009\" evidence/findings.md | head; sed -n 2320,2345p evidence/observations/OBS-001.json; grep -n -iE \"powersave|PRODUCE\" docs/boot-chain.md reports/stock-boot-chain-reconstruction.md | head -8; grep -n -iE \"cpu|smp\" reports/modern-linux-bringup-readiness.md | head",
+   "description": "Read finding entries and P-CPU"
+  }
+ },
+ {
+  "tool": "Bash",
+  "input": {
+   "command": "sed -n 71,90p evidence/findings.md; sed -n 1361,1366p evidence/findings.md; sed -n 1759,1770p evidence/findings.md; sed -n 791,800p evidence/findings.md",
+   "description": "Read CPU findings text"
+  }
+ }
+]

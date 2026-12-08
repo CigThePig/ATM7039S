@@ -18,3 +18,6 @@ iter3 result: A2 0.69/0.74/0.86. D07 still 0.00: OR-BM25 lets units matching sev
 ## iter4 — rarest-term anchoring
 Units containing neither of the two rarest content terms of the question (by FTS document frequency) are scored x0.35. A standard coordination heuristic; nothing case-specific.
 iter4 result: no gain (A2 0.68/0.72/0.86), latency 25 ms -> 700 ms. Diagnosis: the "rarest" terms were the instruction verb "retrieve" (df 2) and "development"; the lexical system cannot know that "USB" is the subject. REVERTED (negative result). Kept: instruction verbs (retrieve, find, list, describe, ...) added to stopwords.
+
+## Post-evaluation change (after held-out and agent runs; does not affect any reported number)
+- `kq json --at` now addresses list elements by identifying field (`id`, `obs_id`, `name`), e.g. `kq json evidence/observations.json --at OBS-001`, and reports missing keys instead of a traceback. Motivated by agent K-H10's failed lookup (F.4). Retrieval systems unchanged.

@@ -1,0 +1,30 @@
+[
+ {
+  "tool": "Bash",
+  "input": {
+   "command": "python3 kc-research/prototypes/kq/cli.py find \"Which controller and boot path does the original RG35XX use to boot Koriki v1.0 from TF1\" 2>&1 | head -60",
+   "description": "Query knowledge CLI"
+  }
+ },
+ {
+  "tool": "Bash",
+  "input": {
+   "command": "python3 kc-research/prototypes/kq/cli.py find \"TF1 boot path SD controller BROM Koriki v1.0 card boot chain\" 2>&1 | head -80; sed -n 1,80p AGENTS.md | head -40",
+   "description": "Second knowledge query"
+  }
+ },
+ {
+  "tool": "Bash",
+  "input": {
+   "command": "python3 kc-research/prototypes/kq/cli.py show BOOT-022 2>&1 | head -40; python3 kc-research/prototypes/kq/cli.py show BOOT-023 2>&1 | head -20; python3 kc-research/prototypes/kq/cli.py show STOR-003 2>&1 | head -20",
+   "description": "Show BOOT-022, BOOT-023, STOR-003"
+  }
+ },
+ {
+  "tool": "Bash",
+  "input": {
+   "command": "python3 kc-research/prototypes/kq/cli.py json evidence/firmware/koriki-v1.0-boot-path.json --at matching 2>&1 | head -30; grep -rn \"BOOT-016\" --exclude-dir=kc-research evidence/findings.json | head -3 | cut -c1-600",
+   "description": "Check boot-path JSON and BOOT-016"
+  }
+ }
+]

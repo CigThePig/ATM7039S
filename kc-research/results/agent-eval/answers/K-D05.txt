@@ -1,0 +1,69 @@
+ANSWER:
+- **SD_STATE** is SD2 register 0xb0238008 (SD base 0xb0238000, offset 0x8). Its field map comes from the vendor ATM7039 header and the related Actions S500 datasheet. The register model marks it "inferred", related-header scope, hardware_validated=False. The S500 datasheet (v1.4, p.121) defines bit 12 as MEMRDY, meaning data memory/buffer ready. Bit 14 is BAEP, an MMC boot-mode acknowledge error. TEI (0x20) is a write-one-to-clear transfer-end latch, and TEIE is 0x40.
+- **SD_STATE on the device, OBS-003 (2026-12-01):** sampled after the stock handoff, SD_STATE was 0x00040ca8. The controller was idle (TS=0), TEI was 1 and MEMRDY was 0. A TEI=1 left over from earlier firmware therefore cannot be used as a readiness check.
+- **SD_STATE on the device, OBS-012 (2026-12-07 L0-bench, LBA 4097):** a CMD17 with no SCR read first was correct, and SD_STATE went 00040ca8 → 00040c88. An SCR (ACMD51) read moved it 00040ca8 → 00041c88. Every CMD17 after the SCR stayed at 00041c88 and returned unmatched, corrupted data (digests 62e39b35… and aebe2b77…). So bit 0x1000 (MEMRDY) separates the good and corrupted end states. The record calls this correlation only, not proof of what is left in the FIFO or of cause.
+- **The December 6 explanation:** a "128-byte leftover from the SCR transfer" model exactly reproduces the December 6 digest, and the final state that day also had MEMRDY=1. That model was found by search after the fact and does not fit December 7.
+- **What clears MEMRDY, and how the CPU FIFO handshake works, are still open.** Upstream Linux defines MEMRDY but never uses it. The emulator ignores BSEL and does not model a direct CPU read of the data port.
+- **SD2 data port:** SD2 offset 0x28 is SD_DAT (0xb0238028), the 32-bit data port. The datasheet describes two 512-byte SRAM banks. Original Koriki U-Boot, in a replay, programs DMA channel 0 with mode 0x00080804 and source 0xb0238028 for its first ACMD51 and CMD17. OBS-003 physically shows the same mode and source left in channel 0.
+- **DMA offset 0x28:** this is DMA0 channel register 0xb0260128. Its identity is disputed between sources. Upstream owl-dma.c, which maps S500 to the S900 layout, calls it PAUSE. Vendor U-Boot (owl_dma.h) calls it ACP_ATTRIBUTE and the vendor kernel (owl_hdmac_regs.h) calls it ACP_ATTR. In the vendor sources, pausing is done through START bit 31 instead.
+- **How the project's drivers use DMA offset 0x28:** both tf1-test.c and tf1-bench.c write 0 to it and then check it reads back as 0. tf1-test.c names it DMA_PAUSE; tf1-bench.c deliberately names it DMA_REG_28 to stay neutral.
+- **Original firmware and offset 0x28:** it is not in the original firmware's setup snapshots taken at each transfer start, and OBS-003 did not capture DMA 0x1c, 0x20 or 0x28. A full trace of every U-Boot write, from the first instruction to checkpoint I, found zero writes to SD_STATE, DMA0 INT_CTL, both strides, or DMA0 offset 0x28. That is 13,962,660 write events, 15,271 of them to MMIO.
+- **Still open for offset 0x28:** what it means in hardware and what value it holds on the device are unknown. The ACP route through 0x28 is untested as a cause of the TF1 corruption. The proposed next step is to leave 0x28, INT_CTL and the strides inherited, or record them before writing, matching U-Boot.
+
+EVIDENCE:
+- **SD_STATE register model and MEMRDY bit:**
+  - registers/canonical/hardware.json (SD2_STATE @0xb0238008, OWL_SD_STATE_MEMRDY ≈ line 18850; vendor header regs_map-atm7039.h:980)
+  - registers/generated/reference.md:1978 (MEMRDY "unknown on target", inferred / S500-source)
+  - registers/generated/registers.csv:769 (SD2_DAT 0x28)
+- **Datasheet semantics, SD_DAT at 0x28, two banks, OBS-003 SD state and DMA setup:**
+  - research/adb/computational/sd2-cpu-fifo.md, lines 3 and 12–16, plus the "Pinned Owl paths" section (around lines 20–24: Linux defines MEMRDY without using it; U-Boot DMA source 0xb0238028; the emulator ignores BSEL)
+- **OBS-003 raw record:**
+  - baremetal/physical/2026-12-01/diag2-results.md ("Comparison against the existing model": SD2 state=0x00040ca8)
+  - evidence/observations.json#OBS-003
+  - baremetal/physical/2026-12-01/diag2-register-values.txt
+- **OBS-012 SD_STATE transitions and MEMRDY correlation:**
+  - baremetal/physical/2026-12-07-linux-L0-bench/README.md, section "TF1/SD2 read-only variants (LBA 4097)" (L21) and "Next" (L67)
+  - research/adb/computational/retrospective.md, lines 120–145
+- **December 6 128-byte fitted model and MEMRDY corroboration:**
+  - research/adb/computational/tf1_datapath.py, dec6_result (around lines 330–350)
+  - research/adb/computational/evidence/tf1-datapath.json, lines 1–20
+- **DMA offset 0x28 identity conflict:**
+  - research/adb/computational/tf1_datapath.py, DMA_IDENTITY (around line 50) and CANDIDATE_CMD17 "written as PAUSE"
+  - research/adb/computational/evidence/tf1-datapath.json, around lines 602–613 (identity_conflict for 0xb0260128) and around line 515 (original_scope)
+  - research/adb/computational/retrospective.md, lines 56, 65, 104, 117 and 119
+- **Driver writes to offset 0x28:**
+  - linux/part3/tf1/tf1-test.c, lines 50, 131 and 145
+  - linux/part3/bench/tf1-bench.c, lines 64–65, 157 and 171
+- **Zero writes in the full U-Boot write replay:**
+  - research/adb/computational/retrospective.md, "Five-register write replay" (around lines 148–168)
+  - research/adb/computational/evidence/tf1-uboot-write-replay.json (referenced there; not opened)
+- **Original U-Boot DMA source address:**
+  - research/adb/computational/evidence/sd2-fifo-replay.json, lines 60, 143 and 226 (value 0xb0238028)
+
+EVIDENCE CLASS:
+- **source-derived:**
+  - SD_STATE field map and MEMRDY = bit 12, from the vendor header and S500 datasheet.
+  - SD_DAT at SD2 offset 0x28 and the two 512-byte banks.
+  - The PAUSE vs ACP_ATTRIBUTE/ACP_ATTR conflict for DMA offset 0x28.
+- **physical observation:**
+  - OBS-003: SD_STATE 0x00040ca8 with MEMRDY=0 and TEI=1; DMA channel 0 mode and source 0xb0238028.
+  - OBS-012: SD_STATE transitions and the correct vs corrupted digests. These were transcribed visually from photographs.
+  - The December 6 final state 00041c88.
+- **original firmware run in the emulator:**
+  - The U-Boot replay showing DMA source 0xb0238028.
+  - Zero writes to SD_STATE and DMA0 offset 0x28 in the full write trace.
+- **fitted:** the December 6 128-byte leftover model.
+- **hypothesis:**
+  - That MEMRDY's link to corruption is causal.
+  - That the ACP route through 0x28 is involved.
+  - The CPU FIFO readiness handshake.
+- **decision:** the candidate drivers write 0 to DMA 0x28, and tf1-bench renames it to DMA_REG_28. The proposed next step is to leave 0x28 inherited or record it first.
+- **synthetic:** the PR #12 fixture accepts any value at 0x28. It tests the digest comparison, not the data path.
+
+UNCERTAINTY:
+- **MEMRDY:** not validated on the ATM7039S. Its link to corrupted reads is correlation only. What clears it is unknown; candidates are draining reads, a non-data command, or SD_EN. Whether readiness covers one word or a whole bank is also unknown.
+- **Leftover-data model:** the December 6 128-byte model is fitted and does not explain the December 7 digests.
+- **No raw data:** no raw returned sector bytes were captured, and the digests are photo transcriptions.
+- **DMA offset 0x28:** the correct name (PAUSE vs ACP_ATTRIBUTE), its hardware meaning and its value on the device are all unresolved, because OBS-003 did not capture it. The zero-write result covers only the emulated U-Boot path up to checkpoint I. It excludes earlier loader stages, the command loop, other firmware and real hardware, and it does not show the value U-Boot inherited.
+- **Possible conflict:** the candidate drivers still write 0 to 0x28, while the retrospective recommends leaving it inherited.
+- **Not exercised:** the CPU read path through SD_DAT (BSEL=0) has not been run on the device, and the emulator cannot model it.

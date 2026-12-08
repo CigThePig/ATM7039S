@@ -1,0 +1,97 @@
+{
+ "B-D05": {
+  "cond": "B",
+  "case": "D05",
+  "regex_facts": 6,
+  "of": 7,
+  "missed": [
+   "candw"
+  ]
+ },
+ "B-D10": {
+  "cond": "B",
+  "case": "D10",
+  "regex_facts": 6,
+  "of": 7,
+  "missed": [
+   "shut"
+  ]
+ },
+ "B-H01": {
+  "cond": "B",
+  "case": "H01",
+  "regex_facts": 3,
+  "of": 3,
+  "missed": []
+ },
+ "B-H02": {
+  "cond": "B",
+  "case": "H02",
+  "regex_facts": 4,
+  "of": 4,
+  "missed": []
+ },
+ "B-H09": {
+  "cond": "B",
+  "case": "H09",
+  "regex_facts": 3,
+  "of": 3,
+  "missed": []
+ },
+ "B-H10": {
+  "cond": "B",
+  "case": "H10",
+  "regex_facts": 3,
+  "of": 3,
+  "missed": []
+ },
+ "K-D05": {
+  "cond": "K",
+  "case": "D05",
+  "regex_facts": 5,
+  "of": 7,
+  "missed": [
+   "corr",
+   "candw"
+  ]
+ },
+ "K-D10": {
+  "cond": "K",
+  "case": "D10",
+  "regex_facts": 6,
+  "of": 7,
+  "missed": [
+   "shut"
+  ]
+ },
+ "K-H01": {
+  "cond": "K",
+  "case": "H01",
+  "regex_facts": 3,
+  "of": 3,
+  "missed": []
+ },
+ "K-H02": {
+  "cond": "K",
+  "case": "H02",
+  "regex_facts": 3,
+  "of": 4,
+  "missed": [
+   "inferred"
+  ]
+ },
+ "K-H09": {
+  "cond": "K",
+  "case": "H09",
+  "regex_facts": 3,
+  "of": 3,
+  "missed": []
+ },
+ "K-H10": {
+  "cond": "K",
+  "case": "H10",
+  "regex_facts": 3,
+  "of": 3,
+  "missed": []
+ }
+}

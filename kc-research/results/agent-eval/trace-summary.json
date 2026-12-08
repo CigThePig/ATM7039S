@@ -1,0 +1,74 @@
+{
+ "B-H01": {
+  "tool_calls": 9,
+  "kq_calls": 0,
+  "kc_research_access_other_than_cli": 0,
+  "leak_detail": []
+ },
+ "K-H01": {
+  "tool_calls": 3,
+  "kq_calls": 2,
+  "kc_research_access_other_than_cli": 0,
+  "leak_detail": []
+ },
+ "B-H02": {
+  "tool_calls": 6,
+  "kq_calls": 0,
+  "kc_research_access_other_than_cli": 0,
+  "leak_detail": []
+ },
+ "K-H02": {
+  "tool_calls": 4,
+  "kq_calls": 4,
+  "kc_research_access_other_than_cli": 0,
+  "leak_detail": []
+ },
+ "B-H09": {
+  "tool_calls": 5,
+  "kq_calls": 0,
+  "kc_research_access_other_than_cli": 0,
+  "leak_detail": []
+ },
+ "K-H09": {
+  "tool_calls": 3,
+  "kq_calls": 3,
+  "kc_research_access_other_than_cli": 0,
+  "leak_detail": []
+ },
+ "B-H10": {
+  "tool_calls": 3,
+  "kq_calls": 0,
+  "kc_research_access_other_than_cli": 0,
+  "leak_detail": []
+ },
+ "K-H10": {
+  "tool_calls": 3,
+  "kq_calls": 2,
+  "kc_research_access_other_than_cli": 0,
+  "leak_detail": []
+ },
+ "B-D05": {
+  "tool_calls": 8,
+  "kq_calls": 0,
+  "kc_research_access_other_than_cli": 0,
+  "leak_detail": []
+ },
+ "K-D05": {
+  "tool_calls": 7,
+  "kq_calls": 1,
+  "kc_research_access_other_than_cli": 0,
+  "leak_detail": []
+ },
+ "B-D10": {
+  "tool_calls": 8,
+  "kq_calls": 0,
+  "kc_research_access_other_than_cli": 0,
+  "leak_detail": []
+ },
+ "K-D10": {
+  "tool_calls": 3,
+  "kq_calls": 1,
+  "kc_research_access_other_than_cli": 0,
+  "leak_detail": []
+ }
+}

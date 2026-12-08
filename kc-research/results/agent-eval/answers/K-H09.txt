@@ -1,0 +1,37 @@
+ANSWER: The Koriki v1.0 SD2 boot uses Anbernic's stock 230309 loader and U-Boot. That loader's DRAM record is 468 MHz, 256 MiB, x16 bus, one chip select, type 0x10. On a cold boot it actually runs a training and capacity-probe path. In the emulated model, that path writes back a 256 MiB single-rank x16 geometry, which matches the shipped record byte for byte. The AFI `ddr_size` is 0x10000000 (256 MiB). U-Boot puts one 256 MiB bank `[0, 0x10000000)` into the device-tree `/memory` node.
+
+Linux confirms the full bank: on the Koriki V3 physical capture (OBS-001), iomem shows System RAM `0x0–0x0fffffff` and the kernel prints "Memory: 256MB". MemTotal is lower (237,548 KiB in that capture) because MemTotal only counts pages given to the kernel's page allocator. Memory that is reserved, never freed or not mapped is not counted. It is still inside the 256 MiB, not missing RAM.
+- **Early boot line** "150452k available, 111692k reserved": the reserved part covers the kernel image, the 3.6 MiB initrd, page tables, the device tree, a 48 MiB CMA pool at 0x0a400000 and a 32 MiB vendor ION/PMEM area at 0x0d600000.
+- **Later MemTotal is 87,096 KiB higher.** That is exactly both CMA areas returned to the allocator (48 + 32 MiB), plus 1 MiB of freed KINFO, 3,728 KiB of freed initrd and 424 KiB of freed init sections.
+- **Still missing from MemTotal: 24,596 KiB.** This is the 9 MiB vendor framebuffer carve-out at `0x0f700000–0x10000000`, plus about 15,380 KiB held by the kernel image, kernel metadata and early allocations.
+- **Swap is not RAM.** SwapTotal of about 512 MiB is a partition on the card.
+
+For comparison, the project's own Linux 6.12 L0 boot (OBS-007) sees the same 256 MiB bank and reports MemTotal 255,132 KiB. It reserves only a 1,228,800-byte no-map framebuffer at `0x0fc00000` and a 1 MiB KINFO area at `0x0fb00000`.
+
+EVIDENCE:
+- **DRAM record (468 MHz / 256 MiB / x16 / 1 CS):** `evidence/findings.json` MEM-005; `docs/technical-reference.md` "Stock firmware continuation" (around L273). Koriki's loader and U-Boot are stock 230309's: same section (FW-016/017, BOOT-010).
+- **Cold-boot training and probe; write-back reproduces 256 MiB single-rank x16:** `evidence/findings.json` MEM-006; `reports/dram-complete-reconstruction.md`; `reports/sd2-dram-reconstruction.md`.
+- **AFI `ddr_size` 0x10000000 on the SD2 path:** `evidence/firmware/koriki-v1.0-boot-path.json` L40 and L216.
+- **U-Boot `/memory` and LMB `[0, 0x10000000)` on Koriki SD2:** `docs/boot-memory-layout.md` L3, L58–73.
+- **Physical: 256 MiB System RAM, MemTotal 237,548 KiB, early 150452k/111692k:** `evidence/observations.json` OBS-001; `reports/v3-first-hardware-capture.md`; `reports/v3-additional-analysis.md` "Memory (MEM-011)" (L22); `evidence/findings.json` MEM-011.
+- **Range-by-range reconciliation (87,096 KiB delta; 24,596 KiB remainder = 9,216 KiB framebuffer + 15,380 KiB other):** `research/adb/koriki-75-characterization.md` "Memory architecture and accounting" (L20).
+- **L0 MemTotal 255,132 KiB and its reservations:** `baremetal/physical/2026-12-03-linux-L0/soft-evidence-boot-transcription.md` (around L73); same section of `koriki-75-characterization.md`.
+- **The reservations are vendor-kernel choices:** `docs/optimization-opportunities.md` OPT-004; MEM-011 limitations.
+
+EVIDENCE CLASS:
+- **256 MiB / 468 MHz / x16 / 1 CS record in the loader:** original firmware (static analysis of hash-pinned binaries).
+- **Training and probe flow, and the write-back reproducing 256 MiB:** source-derived plus emulated (Unicorn/z3 under synthetic hypotheses). The training outcome on hardware is not observed.
+- **AFI `ddr_size` and U-Boot `/memory`/LMB layout:** emulated (original instructions run under declared models).
+- **Linux 256 MiB System RAM and MemTotal 237,548 KiB (Koriki):** physical observation (OBS-001).
+- **MemTotal 255,132 KiB (L0):** physical observation (OBS-007, reconstructed transcription).
+- **Range-by-range reconciliation of the reserved and freed areas:** source-derived reconciliation of physical log values. The arithmetic is exact; the per-page attribution is a hypothesis.
+- **"Reservations are vendor choices, not hardware facts":** decision/interpretation.
+
+UNCERTAINTY:
+- **Conflicting explanations of the gap.** MEM-011 and `reports/v3-additional-analysis.md` call the reservation a "vendor 32 MB" block and say about 34 MiB of the 87,096 KiB delta was not traced. The newer `research/adb/koriki-75-characterization.md` closes the 87,096 KiB exactly: it treats the 32 MiB as a second CMA area (ION PMEM) and counts the KINFO and init releases. MEM-011 looks stale on this point.
+- **Remaining 15,380 KiB is not itemized.** There is no per-page ledger, `/proc/zoneinfo` or memblock dump, so its exact split is unknown.
+- **CmaFree is idle capacity, not guaranteed-usable memory.** It is still counted in MemTotal.
+- **Physical DRAM size and training are not observed.** 256 MiB is the configured and handed-over value, consistent with the emulated probe but not measured on hardware. The probe also depends on a modeled DMM wrap-around.
+- **Single device, unknown board revision.** OBS-001's raw capture is private; its boot-region checks and post-capture rootfs equivalence are missing.
+- **The DRAM manufacturer's 32-bit claim conflicts with x16 (C-DDR-WIDTH).** The resume-path DRAM reset question (C-RESUME-DRAMRST) is still open.
+- **Framebuffer carve-out sizes differ by stage.** U-Boot reserves 4 MiB, the Koriki kernel 9 MiB and L0 1.2 MB. Each figure belongs to its own boot stage.

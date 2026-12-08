@@ -1,0 +1,27 @@
+ANSWER: Four. On Koriki v1.0, the vendor Linux 3.10.37 kernel brings up four Cortex-A9 r4p1 cores (part 0xc09). The boot log shows "owl_smp_init_cpus(): ncores 4", MPIDR runs from 0x80000000 to 0x80000003, the possible, present and online masks are all 0-3, and kernel_max is 3. The device tree does not set the count. The vendor owl_smp_init_cpus routine reads it from the Cortex-A9 SCU through scu_get_core_count, caps it at nr_cpu_ids (CONFIG_NR_CPUS=4), and forces 2 only when the `powersave` early boot parameter is passed. That parameter defaults to false and was absent from the observed cmdline. The routine then marks CPUs 0 to ncores-1 as possible, and the vendor smp_ops start the secondary cores. The release DTB lists only cpu@0 and cpu@1, which cpufreq uses (cpu@0 carries cpuvdd-supply and transition-latency). So the two DT nodes do not limit the count on this kernel. This applies to the vendor kernel only: a mainline kernel enumerates CPUs from /cpus, so a modern DT would need four cpu nodes plus the S500 SMP enable method. The readiness plan is to start with `nosmp` or `maxcpus=1` and then add SMP.
+
+EVIDENCE:
+- evidence/findings.md, CPU-003 (line ~1759): the count comes from the SCU, not the DT; ncores 4, MPIDR 0-3, masks 0-3, kernel_max 3, no powersave.
+- evidence/findings.md, CPU-001 (line 71): vendor defconfig has SMP and CONFIG_NR_CPUS=4. CPU-002 (line 83): the SCU count is capped at nr_cpu_ids and forced to 2 by powersave. FW-009 (line 791): in the release kernel, owl_smp_init_cpus, scu_get_core_count, cpu_up and arm_dt_init_cpu_maps have the same sizes as in the pinned source build.
+- reports/v3-additional-analysis.md, "CPU and SMP (CPU-003)" table: covers the mechanism, the observed values, and the static-only PRODUCE/powersave path (two cores).
+- reports/v3-first-hardware-capture.md, "Observed vs inferred" CPU row: four cores possible, present and online; the DT has two nodes.
+- evidence/observations/OBS-001.json, line ~516 ("owl_smp_init_cpus(): ncores 4") and lines ~2326-2340 (P-CPU outcome "four-online", class "alternative").
+- research/adb/evidence/2026-12-04/AB04-expanded.json, lines ~1011-1031: AB04 ADB session masks possible/present/online = 0,1,2,3, matching the reference.
+- reports/cpu-topology.md: source mechanism (platsmp-owl.c:202-248), defconfig, the two-node DTB, and no powersave in /uEnv.txt.
+- reports/modern-linux-bringup-readiness.md, lines 20 and 72: four cores physically observed; SMP bring-up plan for mainline.
+
+EVIDENCE CLASS:
+- Four CPUs brought up (ncores 4, masks 0-3, MPIDR, cpuinfo): physical observation (OBS-001 V3 capture, repeated in the AB04 ADB session).
+- The count comes from the SCU, capped by NR_CPUS=4, forced to 2 by powersave, DT not a limit: source-derived (vendor platsmp-owl.c and defconfig) plus original firmware (release binary function-size match FW-009, and the release DTB with two cpu nodes). Together with the observation, CPU-003 is rated "verified".
+- No powersave on the observed boot: physical observation (cmdline). Also static original firmware (/uEnv.txt has no powersave).
+- PRODUCE/charger path would add powersave and give two CPUs: source-derived/original firmware static analysis, not observed.
+- A mainline kernel would need four DT cpu nodes: hypothesis/decision for the future implementation.
+
+UNCERTAINTY:
+- reports/cpu-topology.md is stale. It still says "None is selected as the established explanation. No four-usable-core claim is made." That predates PR #8 and conflicts with CPU-003 and v3-additional-analysis.md, which now settle the question.
+- v3-additional-analysis.md cites BOOT-017 for "U-Boot appends powersave on PRODUCE". The BOOT-017 text in findings.md does not mention powersave, so that path is static and unobserved, with a weak citation.
+- The observations cover one unit with one firmware (Koriki v1.0, V6C model string), so this is not a guarantee across all silicon or boards. The SCU core count was read by the kernel, not probed directly.
+- FW-009 equal function sizes support, but do not prove, that the release's CPU code matches the pinned source. The release kernel has no embedded config (FW-018), so NR_CPUS=4 for the release rests on the source defconfig plus kernel_max=3.
+- Online masks reflect runtime hotplug policy (stock kernels include Owl CPU-hotplug policy), so a single snapshot does not prove all four cores stay online.
+- The P-CPU outcome was classed "alternative", not "expected", against the preregistered predictions.
+- Mainline SMP bring-up on this hardware is untested.

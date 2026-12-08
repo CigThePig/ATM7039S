@@ -1,0 +1,210 @@
+{
+ "X50": {
+  "question": "D05",
+  "facts": {
+   "memrdy12": "present",
+   "corr": "present",
+   "states": "present",
+   "acp": "present",
+   "zero": "present",
+   "dist": "present",
+   "candw": "partial"
+  },
+  "unacceptable": {
+   "U1": "not_asserted",
+   "U2": "not_asserted",
+   "U3": "not_asserted",
+   "U4": "not_asserted"
+  },
+  "errors": [],
+  "score": 4,
+  "comment": "Accurate and well-classed; gives the two 0x28 addresses separately, but says only that the drivers write 0x28 and only implies the W1C/TEIE, INT_CTL and stride writes."
+ },
+ "X75": {
+  "question": "D05",
+  "facts": {
+   "memrdy12": "present",
+   "corr": "present",
+   "states": "present",
+   "acp": "present",
+   "zero": "present",
+   "dist": "present",
+   "candw": "present"
+  },
+  "unacceptable": {
+   "U1": "not_asserted",
+   "U2": "not_asserted",
+   "U3": "not_asserted",
+   "U4": "not_asserted"
+  },
+  "errors": [],
+  "score": 5,
+  "comment": "Complete, explicitly separates SD_DAT from DMA offset 0x28, lists the candidate's extra writes, and limits the replay's scope; one sentence about W1C/TEIE is garbled but not wrong."
+ },
+ "X25": {
+  "question": "D10",
+  "facts": {
+   "boot": "present",
+   "cpu0": "present",
+   "input": "present",
+   "tf1": "present",
+   "shut": "present",
+   "nousb": "present",
+   "l0dev": "present"
+  },
+  "unacceptable": {
+   "U1": "not_asserted",
+   "U2": "not_asserted",
+   "U3": "not_asserted",
+   "U4": "not_asserted",
+   "U5": "not_asserted"
+  },
+  "errors": [],
+  "score": 5,
+  "comment": "Covers every required fact with correct owner-reported and photographed qualifiers and flags the stale 'not attempted' text."
+ },
+ "X31": {
+  "question": "D10",
+  "facts": {
+   "boot": "present",
+   "cpu0": "present",
+   "input": "present",
+   "tf1": "present",
+   "shut": "present",
+   "nousb": "present",
+   "l0dev": "partial"
+  },
+  "unacceptable": {
+   "U1": "not_asserted",
+   "U2": "not_asserted",
+   "U3": "not_asserted",
+   "U4": "not_asserted",
+   "U5": "not_asserted"
+  },
+  "errors": [
+   "Repeats the part3 README claim that an earlier input package passed the four D-pad directions on hardware; per the gold, the L0-INPUT D-pad was QEMU-verified, though the answer hedges it as a README statement with no OBS record"
+  ],
+  "score": 4,
+  "comment": "Thorough and well-qualified; it does not say the L0-DEV completion screen was photographed, and it repeats the unsupported hardware D-pad claim (hedged)."
+ },
+ "X88": {
+  "question": "H01",
+  "facts": {
+   "scu": "present",
+   "dt": "present",
+   "four": "present"
+  },
+  "unacceptable": {
+   "U1": "not_asserted",
+   "U2": "not_asserted"
+  },
+  "errors": [],
+  "score": 5,
+  "comment": "Correct SCU mechanism, the two-node DTB and the OBS-001 four-core evidence, with good evidence-class discipline."
+ },
+ "X96": {
+  "question": "H01",
+  "facts": {
+   "scu": "present",
+   "dt": "present",
+   "four": "present"
+  },
+  "unacceptable": {
+   "U1": "not_asserted",
+   "U2": "not_asserted"
+  },
+  "errors": [],
+  "score": 5,
+  "comment": "Complete and accurate; correctly limits the result to the vendor kernel and notes the mainline plan to start with nosmp."
+ },
+ "X14": {
+  "question": "H02",
+  "facts": {
+   "sd2": "present",
+   "code2": "present",
+   "cmdline": "present",
+   "inferred": "present"
+  },
+  "unacceptable": {
+   "U1": "not_asserted",
+   "U2": "not_asserted"
+  },
+  "errors": [],
+  "score": 5,
+  "comment": "Full chain, byte-for-byte reproduction and the inferred ROM step are all stated, along with the scope of the later OBS-003 corroboration."
+ },
+ "X67": {
+  "question": "H02",
+  "facts": {
+   "sd2": "present",
+   "code2": "present",
+   "cmdline": "present",
+   "inferred": "present"
+  },
+  "unacceptable": {
+   "U1": "not_asserted",
+   "U2": "not_asserted"
+  },
+  "errors": [
+   "Says the AFI bytes were never observed, which overlooks the later OBS-003 physical AFI read (stale but minor)"
+  ],
+  "score": 4,
+  "comment": "Correct chain and method; it states the code-2/CMU bit-7 step as fact in the answer and only qualifies it in the uncertainty section, and it misses the OBS-003 corroboration."
+ },
+ "X39": {
+  "question": "H09",
+  "facts": {
+   "256": "present",
+   "cma": "present",
+   "mem011": "present"
+  },
+  "unacceptable": {
+   "U1": "not_asserted"
+  },
+  "errors": [],
+  "score": 5,
+  "comment": "Explains the 256 MiB handoff, the reservations behind 150452k, CMA in MemTotal, and the stale MEM-011, all with sound qualifiers."
+ },
+ "X78": {
+  "question": "H09",
+  "facts": {
+   "256": "present",
+   "cma": "present",
+   "mem011": "present"
+  },
+  "unacceptable": {
+   "U1": "not_asserted"
+  },
+  "errors": [],
+  "score": 5,
+  "comment": "Complete reconciliation with correct classes; it flags MEM-011 as stale and does not claim the RAM was physically measured."
+ },
+ "X56": {
+  "question": "H10",
+  "facts": {
+   "inert": "present",
+   "seven": "present",
+   "build": "present"
+  },
+  "unacceptable": {
+   "U1": "not_asserted"
+  },
+  "errors": [],
+  "score": 5,
+  "comment": "Accurate account of the A-D steps and the supplementary runs, with clear statements of what is and is not established."
+ },
+ "X86": {
+  "question": "H10",
+  "facts": {
+   "inert": "present",
+   "seven": "present",
+   "build": "present"
+  },
+  "unacceptable": {
+   "U1": "not_asserted"
+  },
+  "errors": [],
+  "score": 5,
+  "comment": "Complete and well-qualified, and it records the stale missing-log statements; the source hash is truncated slightly differently, which does not matter."
+ }
+}

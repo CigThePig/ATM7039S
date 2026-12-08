@@ -1,0 +1,56 @@
+ANSWER: OBS-006 (2026-12-02) was a physical, owner-run qualification of the recovery-only RQ2 build on the original ATM7039S RG35XX. The test setup: profile R, package rq-4ec4cb1f55fbc, stage r3-96e78a2cbcf8a, diagnostic format rcv-diag-2, uImage SHA-256 867f2fcb…, tested source 9677eb5. It ran on battery only from the spare Koriki v1.0 card, with no Linux payload.
+
+The initial session ran in this order:
+- **A (three no-input controls):** each counted down and shut down automatically. The registers read SYS_CTL0 E0CB, CTL1 200F, CTL3 4080 and CTL2 0680, with 0 read errors.
+- **B (confirmation):** one press of 140 ms / 7 samples was accepted, and the orange "CONFIRMATION ACCEPTED – INERT PAYLOAD / INERT HALT" screen appeared. Pending bit 2 asserted physically (pend 0004 → 4004). The old-mask reject counter reached 7. This strongly supports the OBS-004 explanation that the earlier 0x1fff mask rejected confirmation.
+- **C (hardware recovery):** holding POWER about 10 s from INERT HALT gave an automatic restart into recovery (CTL1 004F, CTL2 4680, pending 4000). The countdown then shut the device down. A later manual power-on also booted normally and shut down.
+- **D (restore):** the host restored the card at 12:55:42-05:00 and the checks passed. The owner then attested that Koriki boots and shuts down normally.
+
+A supplementary session followed after Koriki had run, with RQ2 reinstalled:
+- The post-Koriki control started from a different PMIC state (CTL1 2017, CTL3 4280, CTL2 0A80) and still shut down.
+- The owner held POWER through a reset from INERT HALT. The screen showed "POWER key HELD – release it first (not armed)" (CTL2 A680, pending 2000), so the held key was not taken as a fresh confirmation. The device shut down after release.
+
+That makes seven owner-observed automatic shutdowns with RQ2 and no red failure screen. The record also retroactively clarifies OBS-005's starting and recovery conditions.
+
+What it establishes: the defined PB-1 / RQ2 physical recovery qualification is satisfied for the deliberate INERT HALT path, on this one device and under this exact procedure. That covers the no-input default shutdown, fresh confirmation, hardware reset recovery, held-button rejection (which closes the earlier gap) and verified restore. The repository records R/RQ2 as "physically qualified for the specific RQ2 procedure in OBS-006". This qualification was the basis for the GO decision on the L0 experiment.
+
+What it does not establish:
+- Recovery from arbitrary Linux-created hardware states.
+- A statistical reliability guarantee or a transport fix.
+- The cause of the OBS-005 SYS_CTL3 write/verify failure, which remains unresolved and was not reproduced.
+- Causation from the CTL3 starting values (4080 or 4280 here versus 42A0 in OBS-005).
+- Any new authorization.
+
+EVIDENCE:
+- Scope, build hashes and provenance: baremetal/physical/2026-12-02-recovery-RQ2/README.md L3–12.
+- OBS-005 clarification: same file, L14–16.
+- Test sequence, seven shutdowns and A/C register table: same file, L18–32.
+- B confirmation and pending-bit evidence: same file, L34–51.
+- C hardware recovery and its limits: same file, L53–57.
+- D restore: same file, L59–61.
+- Host-log reconciliation: same file, L63–84.
+- Supplementary post-Koriki and held-button tests: same file, L98–109.
+- Qualification summary and next gate (PB-1, limits): same file, L118–126.
+- Index entry: evidence/observations/README.md (OBS-006 row).
+- Profile disposition: baremetal/recovery/README.md L31.
+- Use as the L0 GO basis: reports/l0-first-boot-readiness.md L7, L32, L87.
+- Later closure of the missing supplementary RQ2 preparation log: baremetal/physical/2026-12-03-linux-L0/README.md, "Host archive reconciliation" (~L95–103).
+- Later cross-study framing: research/adb/shutdown-report.md L10; research/adb/measurement-safety-research.md L181.
+
+EVIDENCE CLASS:
+- Countdown shutdowns, INERT HALT screen, automatic restart, held-key rejection and owner-reported Koriki boot/shutdown: physical observation. These are owner-reported, with screen frames; power-off was seen by the operator, not measured on a rail.
+- Register hex values (SYS_CTL0–3, pending bits): physical observation, transcribed from on-screen diagnostics.
+- Host restore and hash checks: physical observation (tool-verified host logs).
+- Firmware baseline hashes: original firmware (Koriki uImage 1b79…, release image d5bd…).
+- Old-mask rejection explaining OBS-004, and the wake-flag reading of CTL1 XOR 2040: hypothesis. These are strongly supported or "consistent with" documented flags, but not proven.
+- PB-1 qualification satisfied, "physically qualified" status and the L0 GO: decision.
+- Recovery from Linux-created states and the cause of OBS-005: hypothesis, unresolved.
+
+UNCERTAINTY:
+- This is a single device with an unrecorded board revision. Seven shutdowns are not a reliability statistic.
+- There was no rail or current measurement, and the full videos were not independently reviewed.
+- Rest and hold durations were not timed independently. The arming transition after the held-key reset was not photographed.
+- The OBS-005 failure cause is still open. RQ2 captured no failure window, and adding instrumentation could change timing.
+- Recovery from states created by Linux is not covered by this record. OBS-007 later exercised one Linux failure path separately.
+- Stale statements: OBS-006 L100 and reports/l0-first-boot-readiness.md L87 say the supplementary RQ2 installation log was never supplied. The later OBS-007 record (baremetal/physical/2026-12-03-linux-L0/README.md, ~L103) says that log (prepare-20261202-131334.json) was supplied and closes the gap. It adds no screen or timing evidence. OBS-006 itself was left unchanged.
+- I could not query evidence/observations.json through the knowledge tool: the `kq json --at OBS-006` lookup failed because the file is a list, not indexed by ID. I relied on the primary README.
