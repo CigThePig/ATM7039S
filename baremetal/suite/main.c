@@ -296,9 +296,15 @@ void rec_blob(u32 key, int status, u32 address, const u8 *data, u32 len)
     rec(key, status, 0, len);
 }
 
-/* diag-2 pmic.c and timer.c call these two. */
+/* diag-2 pmic.c and timer.c call these two. A failed PMIC read during a capture (timeout, NACK, fault; not a
+ * skip) is counted so the capture verdict cannot pass on a successful identity check alone. */
+u32 pmic_capture_faults;
+
 void capture_record(int index, int status, int sample, u32 value)
 {
+    if (pmic_capture_active && status != ST_OK && status != ST_SKIP_GATE && status != ST_SKIP_PROFILE &&
+            status != ST_SKIP_DEPENDENCY)
+        pmic_capture_faults++;
     rec((u32)index, status, sample, value);
 }
 
@@ -448,6 +454,7 @@ static void run_entry(int i)
     int v;
     suite_state = 2;
     pmic_identity_ok = false;
+    pmic_capture_faults = 0;
     probe_fault.kind = 0;
     if (suite_setjmp(jb) == 0) {
         in_test = true;

@@ -105,52 +105,105 @@
     }
    },
    "physical": "not physically tested"
+  },
+  {
+   "identities": {
+    "full": {
+     "build_id": "s1-2e38bf3305a90",
+     "image": {
+      "card_name": "uImage",
+      "entry": "0x8000",
+      "file": "suite-full.uimg",
+      "load": "0x8000",
+      "name": "ATM7039S suite full",
+      "sha256": "6a59daf6b96bd7961d71358189bc912e532d498382d8e581867063c4d853cf3c",
+      "size": 86048
+     },
+     "inventory_tag": "0xb1762eb2",
+     "payload": {
+      "file": "suite-full.bin",
+      "sha256": "e57ab2fa59104b91ebb7471f7b64917b648661ca60fe0af9fd595e77faa2ce30",
+      "size": 85984
+     },
+     "plan_slot": {
+      "offset": 83936,
+      "size": 2048
+     },
+     "profile": "full",
+     "tests_tag": "0x2fd96218"
+    },
+    "readonly": {
+     "build_id": "s1-2e38bf3305a90",
+     "image": {
+      "card_name": "uImage",
+      "entry": "0x8000",
+      "file": "suite-readonly.uimg",
+      "load": "0x8000",
+      "name": "ATM7039S suite readonly",
+      "sha256": "53d454e68e8664c4fe1c91427156e3da35f32ee6db02baa4e471faa6ffb826b8",
+      "size": 74464
+     },
+     "inventory_tag": "0xb1762eb2",
+     "payload": {
+      "file": "suite-readonly.bin",
+      "sha256": "000f35fdcc0972fa3fc7c4ebfaca15874e80f99ac0bb044cb83e8d355d8a03ad",
+      "size": 74400
+     },
+     "plan_slot": {
+      "offset": 72352,
+      "size": 2048
+     },
+     "profile": "readonly",
+     "tests_tag": "0x2fd96218"
+    }
+   },
+   "physical": "not physically tested"
   }
  ],
  "identities": {
   "full": {
-   "build_id": "s1-2e38bf3305a90",
+   "build_id": "s1-d5b7ef09e6ebc",
    "image": {
     "card_name": "uImage",
     "entry": "0x8000",
     "file": "suite-full.uimg",
     "load": "0x8000",
     "name": "ATM7039S suite full",
-    "sha256": "6a59daf6b96bd7961d71358189bc912e532d498382d8e581867063c4d853cf3c",
-    "size": 86048
+    "sha256": "3db91e9a6ca57c828f60f5d6c38137f2be90cae30410946a3a3eeda45f2c222b",
+    "size": 86224
    },
    "inventory_tag": "0xb1762eb2",
    "payload": {
     "file": "suite-full.bin",
-    "sha256": "e57ab2fa59104b91ebb7471f7b64917b648661ca60fe0af9fd595e77faa2ce30",
-    "size": 85984
+    "sha256": "e691cea71e206ac77c5bb1b39c290d417dc3cc1c696eb59579eaa7088c3ba306",
+    "size": 86160
    },
    "plan_slot": {
-    "offset": 83936,
+    "offset": 84112,
     "size": 2048
    },
    "profile": "full",
    "tests_tag": "0x2fd96218"
   },
   "readonly": {
-   "build_id": "s1-2e38bf3305a90",
+   "build_id": "s1-d5b7ef09e6ebc",
    "image": {
     "card_name": "uImage",
     "entry": "0x8000",
     "file": "suite-readonly.uimg",
     "load": "0x8000",
     "name": "ATM7039S suite readonly",
-    "sha256": "53d454e68e8664c4fe1c91427156e3da35f32ee6db02baa4e471faa6ffb826b8",
-    "size": 74464
+    "sha256": "f8ed01cc735b6c4efb9e94ffb5686379b69cfbda7e992edc2139798715e7713c",
+    "size": 74560
    },
    "inventory_tag": "0xb1762eb2",
    "payload": {
     "file": "suite-readonly.bin",
-    "sha256": "000f35fdcc0972fa3fc7c4ebfaca15874e80f99ac0bb044cb83e8d355d8a03ad",
-    "size": 74400
+    "sha256": "ec3fc26ac58e2f07b3c55bfcdf0b9db169543b78bfdd1ea423ba5ccf22963b1b",
+    "size": 74496
    },
    "plan_slot": {
-    "offset": 72352,
+    "offset": 72448,
     "size": 2048
    },
    "profile": "readonly",

@@ -405,6 +405,21 @@ class EmulationTests(unittest.TestCase):
         self.assertEqual([s['verdict'] for s in parsed['sections'][:3]], ['crashed', 'inconclusive', 'pass'])
         self.assertEqual(pmic_writes(res), [])
 
+    def test_failed_pmic_register_read_makes_capture_inconclusive(self):
+        """Identity confirmed but a later PMIC register read NACKs: the capture must not pass."""
+        def prep(e, sc):
+            sc['pmic']['nack'] = [0x02]                                # SYS_CTL2, read after SADDR
+        capture = dict(test='capture', params=dict(sections=['pmic']))
+        res, _, parsed, _ = run(dict(end='halt', entries=[capture]), prepare=prep)
+        self.assertClean(res, 'halted')
+        section = parsed['sections'][0]
+        self.assertEqual(section['verdict'], 'inconclusive')
+        statuses = {r['name']: r['status'] for r in section['records']}
+        self.assertEqual(statuses['pmic.saddr'], 'ok')
+        self.assertNotEqual(statuses['pmic.sys_ctl2'], 'ok')
+        res, _, parsed, _ = run(dict(end='halt', entries=[capture]))
+        self.assertEqual(parsed['sections'][0]['verdict'], 'pass')
+
     def test_invalid_plan_runs_no_test(self):
         e = emu()
         out, _ = built()

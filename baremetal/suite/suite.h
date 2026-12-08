@@ -42,6 +42,7 @@ extern u8 boot_status[M_COUNT];
 extern bool cbar_ok;
 extern volatile bool pmic_capture_active;
 extern bool pmic_capture_interrupted;
+extern u32 pmic_capture_faults;
 
 /* Tests (one file each). p = the plan entry's parameters, in tests.json order. */
 int test_handoff(const u32 *p);

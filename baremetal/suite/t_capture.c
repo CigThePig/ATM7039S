@@ -60,7 +60,14 @@ int test_capture(const u32 *p)
     if (mask >> SEC_PMIC & 1u) {
         q = fmt_str(tline, DIAG_PROFILE == PROFILE_FULL ? "PMIC: " : "PMIC: not in the readonly profile");
         if (DIAG_PROFILE == PROFILE_FULL)
-            fmt_str(q, pmic_identity_ok ? "identity 0x00ca confirmed, registers read" : "NOT read (identity)");
+            if (!pmic_identity_ok) {
+                fmt_str(q, "NOT read (identity)");
+            } else if (pmic_capture_faults) {
+                q = fmt_str(q, "identity 0x00ca confirmed, failed register reads ");
+                fmt_dec(q, pmic_capture_faults);
+            } else {
+                fmt_str(q, "identity 0x00ca confirmed, registers read");
+            }
         test_line(2, tline, C_WHITE);
         q = tline + strlen(tline);
         q = fmt_str(q, "; ");
@@ -75,5 +82,6 @@ int test_capture(const u32 *p)
     fmt_dec(q, skip);
     test_summary(tline);
     delay_ms(2000);
-    return fault || ((mask >> SEC_PMIC & 1u) && !pmic_identity_ok) || (!ok && !pmic_identity_ok) ? TR_INCONCLUSIVE : TR_PASS;
+    return fault || pmic_capture_faults || ((mask >> SEC_PMIC & 1u) && !pmic_identity_ok) ||
+           (!ok && !pmic_identity_ok) ? TR_INCONCLUSIVE : TR_PASS;
 }
