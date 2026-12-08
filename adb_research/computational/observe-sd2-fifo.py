@@ -12,6 +12,8 @@ from unittest.mock import patch
 
 root = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(root / 'tools'))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from activity import activity  # noqa: E402
 import uboot_memory as memory
 import uboot_relocation as reloc
 from uboot_runtime_models import (
@@ -75,8 +77,9 @@ def observe_replay(firmware):
 
     release, scenario = 'koriki-v1.0', 'sd2-reference'
     committed = memory.committed_record(release, scenario, memory.I)
-    print('Running original Koriki U-Boot to verified checkpoint I', file=sys.stderr, flush=True)
-    with patch.object(reloc.Runtime, '_mmio_log', observe):
+    with activity('Running original Koriki U-Boot to verified checkpoint I (about 2 minutes)',
+                  detail=lambda: f'{sum(counts.values())} SD2/DMA accesses observed'), \
+            patch.object(reloc.Runtime, '_mmio_log', observe):
         with reloc.replay(firmware, release, scenario, memory.I, committed['sha256']) as (runtime, reached):
             assert reached['sha256'] == committed['sha256']
             sd2_dmas = sum(d['slot'] == 2 for d in runtime.dma.transfers)

@@ -347,6 +347,7 @@ def uboot_transfer_sequence(firmware, limit=8):
     import sys
     from unittest.mock import patch
     sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
     import uboot_memory as memory
     import uboot_relocation as reloc
     from uboot_runtime_models import SD_ARG, SD_BLK_NUM, SD_BLK_SIZE, SD_CMD, SD_CTL, SD_CTL_TS, SD_EN
@@ -371,10 +372,13 @@ def uboot_transfer_sequence(firmware, limit=8):
             log.append(entry)
         last[addr] = value
 
+    from activity import activity
     record = memory.committed_record("koriki-v1.0", "sd2-reference", memory.I)
-    with patch.object(reloc.Runtime, "_mmio_log", observe):
-        with reloc.replay(Path(firmware), "koriki-v1.0", "sd2-reference", memory.I, record["sha256"]):
-            pass
+    with activity("Replaying original Koriki U-Boot to checkpoint I (about 2 minutes)",
+                  detail=lambda: f"{len(log)} SD2/reset writes observed"):
+        with patch.object(reloc.Runtime, "_mmio_log", observe):
+            with reloc.replay(Path(firmware), "koriki-v1.0", "sd2-reference", memory.I, record["sha256"]):
+                pass
     data = [i for i, e in enumerate(log) if " data " in e]
     shown = log[:data[limit - 1] + 1] if len(data) >= limit else log
     scr = next(i for i, e in enumerate(log) if e.startswith("CMD51 "))

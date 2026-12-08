@@ -158,3 +158,22 @@ class PredictiveVerification(unittest.TestCase):
         _, table = gamepad.run_case(poll)
         committed = json.loads((COMPUTATIONAL / "evidence/gamepad-layouts.json").read_text(encoding="utf-8"))
         self.assertEqual(table, committed["scenarios"])
+
+
+class OperatorActivity(unittest.TestCase):
+    def test_long_runs_report_stage_heartbeat_and_end_state(self):
+        import io
+        activity = _computational("activity").activity
+        out = io.StringIO()
+        with activity("replay", interval=0.01, stream=out, detail=lambda: "3 writes"):
+            import time
+            time.sleep(0.05)
+        text = out.getvalue()
+        self.assertTrue(text.startswith("replay ..."))
+        self.assertRegex(text, r"still running: replay \(\d+s elapsed; 3 writes\)")
+        self.assertIn("DONE: replay in", text)
+        failed = io.StringIO()
+        with self.assertRaises(ValueError):
+            with activity("replay", interval=10, stream=failed):
+                raise ValueError("stop")
+        self.assertIn("FAILED: replay after", failed.getvalue())
