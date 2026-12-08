@@ -33,6 +33,10 @@ The [L0-INPUT profile](part3/input/README.md) uses the inherited framebuffer con
 
 Each earlier L0 package answered one question per prepare, boot, recover and restore cycle. The [L0-BENCH package](part3/bench/README.md) is the L0-GAMEPAD build plus all 22 Koriki controller pads and a read-only SD2 bench driver. The driver runs a variant only when asked, and a failure disables it until restart. A menu runs the controller wiring survey, the Koriki selection rule and the SD read variants N, D and S that [PR #13](https://github.com/CigThePig/ATM7039S/pull/13) pre-registered. Each test runs on its own; a failed one leaves the others available. One results screen is the record. [Owner guide](../baremetal/recovery/L0-BENCH-PHYSICAL-TEST-GUIDE.md).
 
+## Physical update: 2026-12-06 and 2026-12-07
+
+[OBS-010/011](../baremetal/physical/2026-12-06-linux-L0-gamepad-and-tf1/README.md): L0-GAMEPAD worked for 12/17 controls with the interactive UI PASS; the five failures were the A-group pads. TF1 completed discovery, SCR, IRQ and DMA but failed the CMD17 sector hash. [OBS-012](../baremetal/physical/2026-12-07-linux-L0-bench/README.md): L0-BENCH confirmed the C-group alternates and the Koriki `drop-A` rule (17/17). A CMD17 without a preceding SCR returned the correct sector; reads after SCR were corrupted with digests no preregistered model predicted. Carry the 17-control implementation and the bench forward. Qualify consecutive and multi-sector reads before exposing a read-only block device; no card writes.
+
 ## Experiment record
 
 Keep the question, decision it informs, exact change and artifact, expected observations, minimum useful evidence, tolerable failures, recovery steps, material stop conditions, and criteria for repeating or deferring the work. One short test card is sufficient for a routine smoke test. Preserve original recordings, raw decoded bytes, automatic install and restore logs, and a brief record of any deviations. Identify provenance as physical, firmware-backed emulation, generic emulation, or synthetic.

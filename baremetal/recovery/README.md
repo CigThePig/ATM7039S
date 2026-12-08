@@ -30,7 +30,7 @@ With USB disconnected, hold POWER continuously for about **10 seconds**. Release
 | --- | --- | --- |
 | R / RQ2 | Recovery-only, with a deliberate INERT HALT when confirmed | Physically qualified for the specific RQ2 procedure in OBS-006 |
 | L0 | Reviewed Linux automatic-shutdown diagnostic | OBS-007 physically established boot. The instrumented Part 7 candidate goes through the separate exact-archive handoff |
-| L0-DEV | CPU0 Linux, inherited framebuffer, heartbeat and idle completion | Linux-side PMIC termination is compiled out. The dedicated exit trial is pending |
+| L0-DEV | CPU0 Linux, inherited framebuffer, heartbeat and idle completion | Linux-side PMIC termination is compiled out. Completion and exit trial done in [OBS-009](../physical/2026-12-05-linux-L0-part7-and-dev/README.md); kept as the no-PMIC fallback |
 | L1 | CP4–CP7 early kernel checkpoints | Use for a concrete pre-console boot regression and review the actual profile and recovery |
 | L2 | Larger cross-stage snapshots, diagnostic record and optical export | Retained offline. A future physical experiment should activate only the reviewed measurements needed for its question |
 | B | Direct Part 2 image set | Offline comparison only |
