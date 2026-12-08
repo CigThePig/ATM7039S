@@ -504,11 +504,14 @@ def run(profile='full', scenario=None, out=HERE / 'out', snapshots=None, timeout
     restore_entry_registers(uc, A, sc)
     error = None
     pc = 0x8000
-    deadline = time.monotonic() + timeout_us / 1e6     # one bound for the whole run, not per emu_start call
+    # One bound for the whole run, not per emu_start call. perf_counter is high resolution on every host
+    # (time.monotonic can advance in ~16 ms steps on Windows).
+    deadline = time.perf_counter() + timeout_us / 1e6
+    timeout_error = f'wall-clock timeout after {timeout_us / 1e6:.0f} s without halt or power-off'
     while True:
-        remaining = int((deadline - time.monotonic()) * 1e6)
+        remaining = int((deadline - time.perf_counter()) * 1e6)
         if remaining <= 0:
-            error = f'wall-clock timeout after {timeout_us / 1e6:.0f} s without halt or power-off'
+            error = timeout_error
             break
         try:
             uc.emu_start(pc, 0xffffffff, timeout=remaining)
@@ -516,13 +519,12 @@ def run(profile='full', scenario=None, out=HERE / 'out', snapshots=None, timeout
             error = str(ex)
         if st['violations'] or st['outcome'] or error:
             break
-        if time.monotonic() >= deadline:
-            # Unicorn stopped because the time ran out. Report that even if no instruction ran since the last
-            # start (possible with a short bound or a slow timer thread), rather than treating it as a halt.
-            error = f'wall-clock timeout after {timeout_us / 1e6:.0f} s without halt or power-off'
-            break
         new_pc = uc.reg_read(A.UC_ARM_REG_PC)
-        if new_pc == pc and not st['faults_injected']:
+        if time.perf_counter() >= deadline or (new_pc == pc and not st['faults_injected']):
+            # Every hook that calls emu_stop records an outcome or a violation, so a return without either and
+            # without progress can only be Unicorn's own timeout (its timer may fire before this host clock
+            # shows the deadline, or before the first instruction runs). Never treat it as a halt.
+            error = timeout_error
             break
         pc = new_pc
         if len(st['faults_injected']) > 1000:
