@@ -279,5 +279,915 @@
       "session_date_source": "Host prepare, restore and collect timestamps; operator report.",
       "device_clock": "Not recorded."
     }
+  },
+  {
+    "id": "OBS-004",
+    "record_kind": "physical-record",
+    "date": "2026-12-02",
+    "plan_test": "RQ-A",
+    "approval": {
+      "approved_by": "device owner (operator)",
+      "date": "2026-12-02",
+      "scope": "Owner-operated recovery-stage experiment A (profile R), spare Koriki v1.0 card; owner's local approval for this exact image only.",
+      "reference": "Owner operated the test and requested incorporation of the results; see the physical record."
+    },
+    "device": {
+      "model": "Anbernic RG35XX (original, ATM7039S)",
+      "board_revision": "unknown"
+    },
+    "firmware": {
+      "source": "koriki-v1.0-release",
+      "image_sha256": "d5bd300740884d80faee2fd3ae70d91f86e6a316610c56efc0e1f7545539d6ae",
+      "boot_kernel": "uImage",
+      "dtb": "kernel.dtb",
+      "modifications": [
+        "/uImage replaced with recovery-stage image 2d211b0a… (profile R). Restoration is not described in this record."
+      ]
+    },
+    "media": {
+      "description": "Spare Koriki v1.0 card (same spare card as OBS-002/OBS-003).",
+      "excluded_owner_card": false
+    },
+    "procedure": {
+      "tool": "baremetal/recovery (recovery stage r3-072b7b9f1b82a, profile R)",
+      "tool_sha256": "2d211b0a745fb239ff772ba701a50b198abec318db953fcc9d3fc3babf623c46",
+      "launch": "ATM7039S-BareMetal.cmd option 5, profile R; owner booted the prepared card through the stock boot chain.",
+      "deviations": [
+        "Confirmation did not reach INERT HALT; screen went black after the arming state."
+      ]
+    },
+    "capture": {
+      "record": "baremetal/physical/2026-12-02-recovery-A/README.md",
+      "artifacts": [
+        {
+          "role": "recovery uImage",
+          "sha256": "2d211b0a745fb239ff772ba701a50b198abec318db953fcc9d3fc3babf623c46",
+          "source": "baremetal/physical/2026-12-02-recovery-A/observations.json"
+        }
+      ],
+      "raw_location": "Owner-held videos; not uploaded. Owner readings of extracted frames are in the record and observations.json."
+    },
+    "result": "No-input control counted down and powered off by default. One brief POWER press after ARMED showed yellow arming for 2-3 frames then a black screen; CONFIRMED and INERT HALT were not shown.",
+    "limitations": "Single unit; values are the owner's readings of extracted frames, original videos not reviewed. Power-off is operator-observed. The confirmation failure was later attributed to the old 0x1fff pending mask (OBS-006 strongly supports, does not prove).",
+    "attestations": {
+      "owner-cards-excluded": {
+        "status": "operator-reported",
+        "basis": "Spare-card procedure; host boot-file hashes match Koriki, card not independently identified physically."
+      },
+      "tf2-empty": {
+        "status": "not-recorded",
+        "basis": "No completed contemporaneous checklist."
+      },
+      "charger-disconnected": {
+        "status": "not-recorded",
+        "basis": "No completed contemporaneous checklist."
+      },
+      "overclocking-unset": {
+        "status": "not-recorded",
+        "basis": "No independent test of overclock configuration."
+      },
+      "raw-boot-region-check": {
+        "status": "not-recorded",
+        "basis": "No host log for this run is in the repository."
+      },
+      "prepared-card-check": {
+        "status": "not-recorded",
+        "basis": "No host log for this run is in the repository."
+      },
+      "post-capture-card-check": {
+        "status": "not-recorded",
+        "basis": "Restoration not described in the record."
+      },
+      "shutdown": {
+        "status": "operator-reported",
+        "basis": "Owner observed automatic power-off on the no-input control; not an electrical measurement."
+      },
+      "board-revision": {
+        "status": "not-recorded",
+        "basis": "No silkscreen observation."
+      },
+      "approval-record": {
+        "status": "operator-reported",
+        "basis": "Owner's local approval for this exact image only (observations.json)."
+      }
+    },
+    "dates": {
+      "session_date": "2026-12-02",
+      "session_date_source": "Physical record (host log timestamps where available; otherwise owner report).",
+      "device_clock": "Not recorded."
+    }
+  },
+  {
+    "id": "OBS-005",
+    "record_kind": "physical-record",
+    "date": "2026-12-02",
+    "plan_test": "RQ",
+    "approval": {
+      "approved_by": "device owner (operator)",
+      "date": "2026-12-02",
+      "scope": "Owner-operated recovery qualification run RQ (profile R, rcv-diag-1), spare Koriki v1.0 card; owner's local approval for this exact image only (option 6).",
+      "reference": "Owner operated the test and requested incorporation of the results; see the physical record."
+    },
+    "device": {
+      "model": "Anbernic RG35XX (original, ATM7039S)",
+      "board_revision": "unknown"
+    },
+    "firmware": {
+      "source": "koriki-v1.0-release",
+      "image_sha256": "d5bd300740884d80faee2fd3ae70d91f86e6a316610c56efc0e1f7545539d6ae",
+      "boot_kernel": "uImage",
+      "dtb": "kernel.dtb",
+      "modifications": [
+        "/uImage replaced with recovery image 49f113eb… (package rq-91293d36db673). Restoration is not described in this record."
+      ]
+    },
+    "media": {
+      "description": "Spare Koriki v1.0 card (same spare card as OBS-002/OBS-003).",
+      "excluded_owner_card": false
+    },
+    "procedure": {
+      "tool": "baremetal/recovery (package rq-91293d36db673, recovery r3-4fab1e8c876d1, rcv-diag-1)",
+      "tool_sha256": "49f113eb15018fb1c965122c51e6677ad493d544f5e4b2e562e05df11c7afeda",
+      "launch": "ATM7039S-BareMetal.cmd prepare-recovery (menu option 7 closed the window); owner booted the prepared card through the stock boot chain.",
+      "deviations": [
+        "Menu option 7 closed the command window; the direct prepare-recovery command was used."
+      ]
+    },
+    "capture": {
+      "record": "baremetal/physical/2026-12-02-recovery-RQ/README.md",
+      "artifacts": [
+        {
+          "role": "recovery uImage",
+          "sha256": "49f113eb15018fb1c965122c51e6677ad493d544f5e4b2e562e05df11c7afeda",
+          "source": "baremetal/physical/2026-12-02-recovery-RQ/observations.json"
+        }
+      ],
+      "raw_location": "Owner-held photographs and videos; not uploaded."
+    },
+    "result": "First no-input control stopped safely with SHUTDOWN FAILED - NOT RETRIED: SYS_CTL3 write/verify failed before EN_S1 (SYS_CTL3 42A0>42A0). Second no-input run apparently powered off (operator report; POWER OFF screen not seen).",
+    "limitations": "Single unit; owner-relayed screen readings. Starting and recovery conditions were later clarified by owner attestation in OBS-006. Cause of the SYS_CTL3 failure unresolved.",
+    "attestations": {
+      "owner-cards-excluded": {
+        "status": "operator-reported",
+        "basis": "Spare-card procedure; host boot-file hashes match Koriki, card not independently identified physically."
+      },
+      "tf2-empty": {
+        "status": "not-recorded",
+        "basis": "No completed contemporaneous checklist."
+      },
+      "charger-disconnected": {
+        "status": "not-recorded",
+        "basis": "No completed contemporaneous checklist."
+      },
+      "overclocking-unset": {
+        "status": "not-recorded",
+        "basis": "No independent test of overclock configuration."
+      },
+      "raw-boot-region-check": {
+        "status": "not-recorded",
+        "basis": "No host log for this run is in the repository."
+      },
+      "prepared-card-check": {
+        "status": "not-recorded",
+        "basis": "No host log for this run is in the repository."
+      },
+      "post-capture-card-check": {
+        "status": "not-recorded",
+        "basis": "Restoration not described in the record."
+      },
+      "shutdown": {
+        "status": "operator-reported",
+        "basis": "Run 1 stopped fail-closed (photographed); run 2 apparent power-off by operator report."
+      },
+      "board-revision": {
+        "status": "not-recorded",
+        "basis": "No silkscreen observation."
+      },
+      "approval-record": {
+        "status": "operator-reported",
+        "basis": "Owner's local approval for this exact image only (observations.json)."
+      }
+    },
+    "dates": {
+      "session_date": "2026-12-02",
+      "session_date_source": "Physical record (host log timestamps where available; otherwise owner report).",
+      "device_clock": "Not recorded."
+    }
+  },
+  {
+    "id": "OBS-006",
+    "record_kind": "physical-record",
+    "date": "2026-12-02",
+    "plan_test": "RQ2",
+    "approval": {
+      "approved_by": "device owner (operator)",
+      "date": "2026-12-02",
+      "scope": "Owner-operated RQ2 recovery-only qualification (profile R, rcv-diag-2), battery only, spare Koriki v1.0 card, no Linux payload.",
+      "reference": "Owner operated the test and requested incorporation of the results; see the physical record."
+    },
+    "device": {
+      "model": "Anbernic RG35XX (original, ATM7039S)",
+      "board_revision": "unknown"
+    },
+    "firmware": {
+      "source": "koriki-v1.0-release",
+      "image_sha256": "d5bd300740884d80faee2fd3ae70d91f86e6a316610c56efc0e1f7545539d6ae",
+      "boot_kernel": "uImage",
+      "dtb": "kernel.dtb",
+      "modifications": [
+        "Only /uImage replaced with RQ2 image 867f2fcb…; restore logs report empty restored_other_files."
+      ]
+    },
+    "media": {
+      "description": "Spare Koriki v1.0 card (same spare card as OBS-002/OBS-003).",
+      "excluded_owner_card": false,
+      "write_verified": true
+    },
+    "procedure": {
+      "tool": "baremetal/recovery (package rq-4ec4cb1f55fbc, recovery r3-96e78a2cbcf8a, rcv-diag-2)",
+      "tool_sha256": "867f2fcba4961e647690cd8f7e0b634e99b4b09325c4ec7649659d5b8b1df27e",
+      "launch": "Owner prepared the card with the RQ2 guide and booted it through the stock boot chain."
+    },
+    "capture": {
+      "record": "baremetal/physical/2026-12-02-recovery-RQ2/README.md",
+      "artifacts": [
+        {
+          "role": "recovery uImage",
+          "sha256": "867f2fcba4961e647690cd8f7e0b634e99b4b09325c4ec7649659d5b8b1df27e",
+          "source": "baremetal/physical/2026-12-02-recovery-RQ2/README.md"
+        },
+        {
+          "role": "host card-data archive",
+          "sha256": "6ff2341ba495b0541abd4ab8d02408a9f331baee4fe9323974fac988dededdd8",
+          "source": "baremetal/physical/2026-12-02-recovery-RQ2/README.md"
+        }
+      ],
+      "raw_location": "Owner retains photographs, videos and the original archive; log and image hashes and transcriptions are in the record."
+    },
+    "result": "Three no-input controls powered off; fresh 140 ms confirmation reached INERT HALT (pending bit 2 asserted); a ~10 s POWER hold restarted into recovery which powered off; host restore verified. Supplementary post-Koriki control and held-button rejection also powered off: seven owner-reported automatic shutdowns, no red failure screen.",
+    "limitations": "Single unit; power-off operator-observed, no rail measurement; durations not timed; full videos not reviewed. Establishes the PB-1 qualification for the deliberate INERT HALT path only; OBS-005 cause unresolved.",
+    "attestations": {
+      "owner-cards-excluded": {
+        "status": "operator-reported",
+        "basis": "Spare-card procedure; host boot-file hashes match Koriki, card not independently identified physically."
+      },
+      "tf2-empty": {
+        "status": "not-recorded",
+        "basis": "No completed contemporaneous checklist."
+      },
+      "charger-disconnected": {
+        "status": "operator-reported",
+        "basis": "Battery-only procedure per the record."
+      },
+      "overclocking-unset": {
+        "status": "not-recorded",
+        "basis": "No independent test of overclock configuration."
+      },
+      "raw-boot-region-check": {
+        "status": "verified-by-tool",
+        "basis": "Host logs: every prepare and restore raw check passed (early region, U-Boot, SFVD)."
+      },
+      "prepared-card-check": {
+        "status": "verified-by-tool",
+        "basis": "Preparation log: written uImage equals the approved hash; baseline checks passed."
+      },
+      "post-capture-card-check": {
+        "status": "verified-by-tool",
+        "basis": "Final restore of the initial session verified; supplementary installation log later supplied (see OBS-007 record)."
+      },
+      "shutdown": {
+        "status": "operator-reported",
+        "basis": "Seven owner-reported automatic shutdowns; not electrical measurements."
+      },
+      "board-revision": {
+        "status": "not-recorded",
+        "basis": "No silkscreen observation."
+      },
+      "approval-record": {
+        "status": "operator-reported",
+        "basis": "Owner's local exact-hash approval recorded in the host preparation log; repository approvals empty. Authorizes nothing further."
+      }
+    },
+    "dates": {
+      "session_date": "2026-12-02",
+      "session_date_source": "Physical record (host log timestamps where available; otherwise owner report).",
+      "device_clock": "Not recorded."
+    }
+  },
+  {
+    "id": "OBS-007",
+    "record_kind": "physical-record",
+    "date": "2026-12-03",
+    "plan_test": "L0",
+    "approval": {
+      "approved_by": "device owner (operator)",
+      "date": "2026-12-03",
+      "scope": "Owner-operated first physical modern Linux boot (L0) on the spare Koriki v1.0 card; owner's local exact-hash approval dated 2026-12-03.",
+      "reference": "Owner operated the test and requested incorporation of the results; see the physical record."
+    },
+    "device": {
+      "model": "Anbernic RG35XX (original, ATM7039S)",
+      "board_revision": "unknown"
+    },
+    "firmware": {
+      "source": "koriki-v1.0-release",
+      "image_sha256": "d5bd300740884d80faee2fd3ae70d91f86e6a316610c56efc0e1f7545539d6ae",
+      "boot_kernel": "uImage",
+      "dtb": "kernel.dtb",
+      "modifications": [
+        "/uImage, /ramdisk.img, /kernel.dtb and /uEnv.txt replaced with the package's four boot files (hashes in the cited approval request); originals restored and verified by the host restore log."
+      ]
+    },
+    "media": {
+      "description": "Spare Koriki v1.0 card (same spare card as OBS-002/OBS-003).",
+      "excluded_owner_card": false,
+      "write_verified": true
+    },
+    "procedure": {
+      "tool": "linux/part3 L0 package p3-66fd95f3f73d0 (recovery r3-96e78a2cbcf8a, kernel l2-2fcc3f8ea0bac, userspace i3-afdaf22d24dc8)",
+      "tool_sha256": "93b49c92a38003cbeea11610098090763c1f12100f06a28d834b2182b2785277",
+      "launch": "Owner prepared the card from the exact CI artifact and booted it through the stock boot chain into the recovery stage, then confirmed one Linux run.",
+      "deviations": [
+        "Three unresponsive power-ons before a card reseat.",
+        "Supplementary no-input control added after the startup anomaly."
+      ]
+    },
+    "capture": {
+      "record": "baremetal/physical/2026-12-03-linux-L0/README.md",
+      "artifacts": [
+        {
+          "role": "package artifact ZIP",
+          "sha256": "93b49c92a38003cbeea11610098090763c1f12100f06a28d834b2182b2785277",
+          "source": "baremetal/recovery/approval-request-l0.json"
+        },
+        {
+          "role": "uImage",
+          "sha256": "4ab50f6e50b59c27a9bd533746833f6ec6356f3852ab092128f82bf18521f785",
+          "source": "baremetal/physical/2026-12-03-linux-L0/README.md"
+        },
+        {
+          "role": "host card-data archive",
+          "sha256": "0f8bf6c1d6a8ee6435b90134c5dc39cfcd174e0e943424e2ef52bdce102d9491",
+          "source": "baremetal/physical/2026-12-03-linux-L0/README.md"
+        }
+      ],
+      "raw_location": "Owner retains photographs and the original archive; transcriptions and hashes are in the record and soft-evidence-boot-transcription.md."
+    },
+    "result": "Linux 6.12 booted to userspace on CPU0 with the inherited framebuffer and advancing timer heartbeats. Automatic Linux power-off failed at SYS_CTL3 write/verify (stopped before EN_S1, not retried); a ~10 s POWER hold returned to recovery, which powered off. Koriki restored and verified.",
+    "limitations": "Single unit and run; three unexplained unresponsive power-ons before a card reseat. Power-off and recovery are owner-reported. Failure cause unresolved; recovery shown for this Linux failure state only.",
+    "attestations": {
+      "owner-cards-excluded": {
+        "status": "operator-reported",
+        "basis": "Spare-card procedure; host boot-file hashes match Koriki, card not independently identified physically."
+      },
+      "tf2-empty": {
+        "status": "not-recorded",
+        "basis": "No completed contemporaneous checklist."
+      },
+      "charger-disconnected": {
+        "status": "operator-reported",
+        "basis": "Battery-only and USB disconnected were the prescribed conditions; no independent measurement."
+      },
+      "overclocking-unset": {
+        "status": "not-recorded",
+        "basis": "No independent test of overclock configuration."
+      },
+      "raw-boot-region-check": {
+        "status": "verified-by-tool",
+        "basis": "All three raw checks passed (early region, U-Boot, SFVD) in preparation and restore logs."
+      },
+      "prepared-card-check": {
+        "status": "verified-by-tool",
+        "basis": "Preparation log and installed card files match the four L0 hashes."
+      },
+      "post-capture-card-check": {
+        "status": "verified-by-tool",
+        "basis": "Final restore verified all original boot files and raw checks."
+      },
+      "shutdown": {
+        "status": "operator-reported",
+        "basis": "Linux power-off failed fail-closed (photographed); recovery power-off owner-reported."
+      },
+      "board-revision": {
+        "status": "not-recorded",
+        "basis": "No silkscreen observation."
+      },
+      "approval-record": {
+        "status": "operator-reported",
+        "basis": "Owner's local exact-hash approval recorded in the host preparation log; repository approvals empty. Authorizes nothing further."
+      }
+    },
+    "dates": {
+      "session_date": "2026-12-03",
+      "session_date_source": "Physical record (host log timestamps where available; otherwise owner report).",
+      "device_clock": "Not recorded."
+    }
+  },
+  {
+    "id": "OBS-008",
+    "record_kind": "physical-record",
+    "date": "2026-12-05",
+    "plan_test": "L0-PART7",
+    "approval": {
+      "approved_by": "device owner (operator)",
+      "date": "2026-12-05",
+      "scope": "Owner-operated Part 7 instrumented Linux shutdown trial on the spare Koriki v1.0 card; local confirmation recorded at 02:29:42.",
+      "reference": "Owner operated the test and requested incorporation of the results; see the physical record."
+    },
+    "device": {
+      "model": "Anbernic RG35XX (original, ATM7039S)",
+      "board_revision": "unknown"
+    },
+    "firmware": {
+      "source": "koriki-v1.0-release",
+      "image_sha256": "d5bd300740884d80faee2fd3ae70d91f86e6a316610c56efc0e1f7545539d6ae",
+      "boot_kernel": "uImage",
+      "dtb": "kernel.dtb",
+      "modifications": [
+        "/uImage, /ramdisk.img, /kernel.dtb and /uEnv.txt replaced with the package's four boot files (hashes in the cited approval request); originals restored and verified by the host restore log."
+      ]
+    },
+    "media": {
+      "description": "Spare Koriki v1.0 card (same spare card as OBS-002/OBS-003).",
+      "excluded_owner_card": false,
+      "write_verified": true
+    },
+    "procedure": {
+      "tool": "linux/part3 Part 7 package p3-1cddbf2db531e (init i3-bc85e77c5668b, kernel l2-2fcc3f8ea0bac, recovery r3-96e78a2cbcf8a)",
+      "tool_sha256": "328ccd2c93263767fde28969eb76365dffd8a297192396c435cc1229c038bc80",
+      "launch": "Installed from clean Koriki with the host tool; owner booted through the stock boot chain and recovery stage.",
+      "deviations": [
+        "Battery initially depleted and charged before testing.",
+        "Second Linux run beyond the one-run guide."
+      ]
+    },
+    "capture": {
+      "record": "baremetal/physical/2026-12-05-linux-L0-part7-and-dev/README.md#obs-008-part-7-instrumented-linux-shutdown",
+      "artifacts": [
+        {
+          "role": "package artifact ZIP",
+          "sha256": "328ccd2c93263767fde28969eb76365dffd8a297192396c435cc1229c038bc80",
+          "source": "baremetal/physical/2026-12-05-linux-L0-part7-and-dev/README.md"
+        },
+        {
+          "role": "uImage",
+          "sha256": "4ab50f6e50b59c27a9bd533746833f6ec6356f3852ab092128f82bf18521f785",
+          "source": "baremetal/physical/2026-12-05-linux-L0-part7-and-dev/README.md"
+        }
+      ],
+      "raw_location": "Owner retains photographs and archives; hashes and transcriptions are in the record."
+    },
+    "result": "Two Linux runs reached userspace and shut down automatically (owner-reported); run 2 photographed CPU0, boot_dev sd2, framebuffer mmap OK, advancing heartbeats and CP11 using the atm7039s backend. Restored and verified.",
+    "limitations": "Owner-reported power-off, no rail or transfer trace; run 2 was an extra run on the same installation. The OBS-007 fault did not reproduce; no root cause or reliability claim; instrumentation may change timing.",
+    "attestations": {
+      "owner-cards-excluded": {
+        "status": "operator-reported",
+        "basis": "Spare-card procedure; host boot-file hashes match Koriki, card not independently identified physically."
+      },
+      "tf2-empty": {
+        "status": "not-recorded",
+        "basis": "No completed contemporaneous checklist."
+      },
+      "charger-disconnected": {
+        "status": "not-recorded",
+        "basis": "No completed contemporaneous checklist."
+      },
+      "overclocking-unset": {
+        "status": "not-recorded",
+        "basis": "No independent test of overclock configuration."
+      },
+      "raw-boot-region-check": {
+        "status": "verified-by-tool",
+        "basis": "Baseline, post-restore and raw-region checks all PASS in host logs."
+      },
+      "prepared-card-check": {
+        "status": "verified-by-tool",
+        "basis": "Intended, approval, installed and outgoing hashes agree for the profile."
+      },
+      "post-capture-card-check": {
+        "status": "verified-by-tool",
+        "basis": "Restored at 03:41:45; all four original files and raw checks passed."
+      },
+      "shutdown": {
+        "status": "operator-reported",
+        "basis": "Two automatic shutdowns reported by the owner; not electrical measurements."
+      },
+      "board-revision": {
+        "status": "not-recorded",
+        "basis": "No silkscreen observation."
+      },
+      "approval-record": {
+        "status": "operator-reported",
+        "basis": "Owner's local exact-hash approval recorded in the host preparation log; repository approvals empty. Authorizes nothing further."
+      }
+    },
+    "dates": {
+      "session_date": "2026-12-05",
+      "session_date_source": "Physical record (host log timestamps where available; otherwise owner report).",
+      "device_clock": "Not recorded."
+    }
+  },
+  {
+    "id": "OBS-009",
+    "record_kind": "physical-record",
+    "date": "2026-12-05",
+    "plan_test": "L0-DEV",
+    "approval": {
+      "approved_by": "device owner (operator)",
+      "date": "2026-12-05",
+      "scope": "Owner-operated L0-DEV completion trial (no Linux PMIC shutdown) on the spare Koriki v1.0 card; local confirmation at 03:44:49.",
+      "reference": "Owner operated the test and requested incorporation of the results; see the physical record."
+    },
+    "device": {
+      "model": "Anbernic RG35XX (original, ATM7039S)",
+      "board_revision": "unknown"
+    },
+    "firmware": {
+      "source": "koriki-v1.0-release",
+      "image_sha256": "d5bd300740884d80faee2fd3ae70d91f86e6a316610c56efc0e1f7545539d6ae",
+      "boot_kernel": "uImage",
+      "dtb": "kernel.dtb",
+      "modifications": [
+        "/uImage, /ramdisk.img, /kernel.dtb and /uEnv.txt replaced with the package's four boot files (hashes in the cited approval request); originals restored and verified by the host restore log."
+      ]
+    },
+    "media": {
+      "description": "Spare Koriki v1.0 card (same spare card as OBS-002/OBS-003).",
+      "excluded_owner_card": false,
+      "write_verified": true
+    },
+    "procedure": {
+      "tool": "linux/part3 L0-DEV package p3-6593357587330 (init i3-fba726f4cdabe, kernel l2-2fcc3f8ea0bac, recovery r3-96e78a2cbcf8a)",
+      "tool_sha256": "b713904819d248cdc83437e92484a49d14e3e6cf90787f3544395455a4c24df3",
+      "launch": "Installed after verified Koriki restoration; owner booted through the stock boot chain and recovery stage."
+    },
+    "capture": {
+      "record": "baremetal/physical/2026-12-05-linux-L0-part7-and-dev/README.md#obs-009-l0-dev-completion-and-exit",
+      "artifacts": [
+        {
+          "role": "package artifact ZIP",
+          "sha256": "b713904819d248cdc83437e92484a49d14e3e6cf90787f3544395455a4c24df3",
+          "source": "baremetal/physical/2026-12-05-linux-L0-part7-and-dev/README.md"
+        }
+      ],
+      "raw_location": "Owner retains photographs and archives; hashes and transcriptions are in the record."
+    },
+    "result": "L0-DEV reached its completion screen (photographed: userspace, framebuffer mmap and timer PASS, Linux PMIC shutdown DISABLED). Owner reported a successful POWER-reset exit; restored and verified.",
+    "limitations": "Exit sequence, recovery screen and timing were not separately captured; does not establish arbitrary-hang recovery or shutdown reliability.",
+    "attestations": {
+      "owner-cards-excluded": {
+        "status": "operator-reported",
+        "basis": "Spare-card procedure; host boot-file hashes match Koriki, card not independently identified physically."
+      },
+      "tf2-empty": {
+        "status": "not-recorded",
+        "basis": "No completed contemporaneous checklist."
+      },
+      "charger-disconnected": {
+        "status": "not-recorded",
+        "basis": "No completed contemporaneous checklist."
+      },
+      "overclocking-unset": {
+        "status": "not-recorded",
+        "basis": "No independent test of overclock configuration."
+      },
+      "raw-boot-region-check": {
+        "status": "verified-by-tool",
+        "basis": "Raw-region checks PASS in host logs."
+      },
+      "prepared-card-check": {
+        "status": "verified-by-tool",
+        "basis": "Intended, approval, installed and outgoing hashes agree."
+      },
+      "post-capture-card-check": {
+        "status": "verified-by-tool",
+        "basis": "Restored at 04:09:42; all four original files and raw checks passed."
+      },
+      "shutdown": {
+        "status": "operator-reported",
+        "basis": "Owner-reported successful exit via POWER reset; Linux PMIC shutdown disabled by design."
+      },
+      "board-revision": {
+        "status": "not-recorded",
+        "basis": "No silkscreen observation."
+      },
+      "approval-record": {
+        "status": "operator-reported",
+        "basis": "Owner's local exact-hash approval recorded in the host preparation log; repository approvals empty. Authorizes nothing further."
+      }
+    },
+    "dates": {
+      "session_date": "2026-12-05",
+      "session_date_source": "Physical record (host log timestamps where available; otherwise owner report).",
+      "device_clock": "Not recorded."
+    }
+  },
+  {
+    "id": "OBS-010",
+    "record_kind": "physical-record",
+    "date": "2026-12-06",
+    "plan_test": "L0-GAMEPAD",
+    "approval": {
+      "approved_by": "device owner (operator)",
+      "date": "2026-12-06",
+      "scope": "Owner-operated L0-GAMEPAD (OpenOyster) controller trial on the spare Koriki v1.0 card; local confirmation at 20:35:04.",
+      "reference": "Owner operated the test and requested incorporation of the results; see the physical record."
+    },
+    "device": {
+      "model": "Anbernic RG35XX (original, ATM7039S)",
+      "board_revision": "unknown"
+    },
+    "firmware": {
+      "source": "koriki-v1.0-release",
+      "image_sha256": "d5bd300740884d80faee2fd3ae70d91f86e6a316610c56efc0e1f7545539d6ae",
+      "boot_kernel": "uImage",
+      "dtb": "kernel.dtb",
+      "modifications": [
+        "/uImage, /ramdisk.img, /kernel.dtb and /uEnv.txt replaced with the package's four boot files (hashes in the cited approval request); originals restored and verified by the host restore log."
+      ]
+    },
+    "media": {
+      "description": "Spare Koriki v1.0 card (same spare card as OBS-002/OBS-003).",
+      "excluded_owner_card": false,
+      "write_verified": true
+    },
+    "procedure": {
+      "tool": "linux/part3 L0-GAMEPAD package p3-gamepad-167b8321cd0ed (recovery r3-96e78a2cbcf8a)",
+      "tool_sha256": "977d3b0492a71a3686a760527fc4a7055d1e8cdd1c54886461c6f6dd614646fa",
+      "launch": "Prepared with the host tool; owner booted through the stock boot chain and recovery stage."
+    },
+    "capture": {
+      "record": "baremetal/physical/2026-12-06-linux-L0-gamepad-and-tf1/README.md#obs-010-l0-gamepad-openoyster-17-primary-controls",
+      "artifacts": [
+        {
+          "role": "package artifact ZIP",
+          "sha256": "977d3b0492a71a3686a760527fc4a7055d1e8cdd1c54886461c6f6dd614646fa",
+          "source": "baremetal/recovery/approval-request-l0-gamepad.json"
+        },
+        {
+          "role": "owner photograph",
+          "sha256": "788cb7f6cace4b7329d82ebc5b7410852406cdbad489b0c55ac4a8c4e6b9f217",
+          "source": "baremetal/physical/2026-12-06-linux-L0-gamepad-and-tf1/README.md"
+        }
+      ],
+      "raw_location": "Owner retains the photograph and card-data archive (hashes in the record)."
+    },
+    "result": "Controller page: tested 12/17, held 5, input loss 0. Start, Select, Menu, Vol+ and Vol- (A14/A15/A16/A20/A19) read held 0/0; the interactive UI worked.",
+    "limitations": "Single unit; combination and idle-duration results not reported. The A-pad held state was a hypothesis until OBS-012.",
+    "attestations": {
+      "owner-cards-excluded": {
+        "status": "operator-reported",
+        "basis": "Spare-card procedure; host boot-file hashes match Koriki, card not independently identified physically."
+      },
+      "tf2-empty": {
+        "status": "not-recorded",
+        "basis": "No completed contemporaneous checklist."
+      },
+      "charger-disconnected": {
+        "status": "not-recorded",
+        "basis": "No completed contemporaneous checklist."
+      },
+      "overclocking-unset": {
+        "status": "not-recorded",
+        "basis": "No independent test of overclock configuration."
+      },
+      "raw-boot-region-check": {
+        "status": "verified-by-tool",
+        "basis": "All three raw-region checks PASS in the restore log."
+      },
+      "prepared-card-check": {
+        "status": "verified-by-tool",
+        "basis": "Preparation and outgoing boot files match the pinned package hashes."
+      },
+      "post-capture-card-check": {
+        "status": "verified-by-tool",
+        "basis": "Restore reports all four original files matching the catalogue."
+      },
+      "shutdown": {
+        "status": "operator-reported",
+        "basis": "Linux-side PMIC shutdown disabled; recovery reported working by the owner."
+      },
+      "board-revision": {
+        "status": "not-recorded",
+        "basis": "No silkscreen observation."
+      },
+      "approval-record": {
+        "status": "operator-reported",
+        "basis": "Owner's local exact-hash approval recorded in the host preparation log; repository approvals empty. Authorizes nothing further."
+      }
+    },
+    "dates": {
+      "session_date": "2026-12-06",
+      "session_date_source": "Physical record (host log timestamps where available; otherwise owner report).",
+      "device_clock": "Not recorded."
+    }
+  },
+  {
+    "id": "OBS-011",
+    "record_kind": "physical-record",
+    "date": "2026-12-06",
+    "plan_test": "L0-TF1",
+    "approval": {
+      "approved_by": "device owner (operator)",
+      "date": "2026-12-06",
+      "scope": "Owner-operated read-only TF1 (SD2) sector-read trial on the spare Koriki v1.0 card; local confirmation at 20:41:52.",
+      "reference": "Owner operated the test and requested incorporation of the results; see the physical record."
+    },
+    "device": {
+      "model": "Anbernic RG35XX (original, ATM7039S)",
+      "board_revision": "unknown"
+    },
+    "firmware": {
+      "source": "koriki-v1.0-release",
+      "image_sha256": "d5bd300740884d80faee2fd3ae70d91f86e6a316610c56efc0e1f7545539d6ae",
+      "boot_kernel": "uImage",
+      "dtb": "kernel.dtb",
+      "modifications": [
+        "/uImage, /ramdisk.img, /kernel.dtb and /uEnv.txt replaced with the package's four boot files (hashes in the cited approval request); originals restored and verified by the host restore log."
+      ]
+    },
+    "media": {
+      "description": "Spare Koriki v1.0 card (same spare card as OBS-002/OBS-003).",
+      "excluded_owner_card": false,
+      "write_verified": true
+    },
+    "procedure": {
+      "tool": "linux/part3 L0-TF1 package p3-tf1-937fad1fdd24d (kernel ktf1-bead641106608, userspace itf1-cceb3dbcace35)",
+      "tool_sha256": "45527fe5ba2755bf7aa04afd9c543c8321eabbe229537068393c22558e3f38ea",
+      "launch": "Prepared with the host tool; owner booted through the stock boot chain and recovery stage."
+    },
+    "capture": {
+      "record": "baremetal/physical/2026-12-06-linux-L0-gamepad-and-tf1/README.md#obs-011-tf1-read-only-sd-card-read",
+      "artifacts": [
+        {
+          "role": "package artifact ZIP",
+          "sha256": "45527fe5ba2755bf7aa04afd9c543c8321eabbe229537068393c22558e3f38ea",
+          "source": "baremetal/physical/2026-12-06-linux-L0-gamepad-and-tf1/README.md"
+        },
+        {
+          "role": "expected LBA 4097 digest",
+          "sha256": "0b74b6090bb166c54c903ee43bb162059f69ac7c0e657b212803c86834a39ee6",
+          "source": "baremetal/physical/2026-12-06-linux-L0-gamepad-and-tf1/README.md"
+        },
+        {
+          "role": "owner photograph",
+          "sha256": "f601644bae30faea3c9dd44cb1849ef8a8fa615ae6808a85c257e3ae4fbc6543",
+          "source": "baremetal/physical/2026-12-06-linux-L0-gamepad-and-tf1/README.md"
+        }
+      ],
+      "raw_location": "Owner retains the photograph and card-data archive (hashes in the record). No raw sector payload was captured."
+    },
+    "result": "Card discovery, SCR, SD2 IRQ and DMA0 completion passed; CMD17 LBA 4097 sector digest FAILED (EBADMSG) against the pre-installation digest. Linux reached userspace.",
+    "limitations": "Read-only; no raw payload captured. DMA completion is not proof of payload correctness. The later retrospective fit is fitted, not a validated mechanism.",
+    "attestations": {
+      "owner-cards-excluded": {
+        "status": "operator-reported",
+        "basis": "Spare-card procedure; host boot-file hashes match Koriki, card not independently identified physically."
+      },
+      "tf2-empty": {
+        "status": "not-recorded",
+        "basis": "No completed contemporaneous checklist."
+      },
+      "charger-disconnected": {
+        "status": "not-recorded",
+        "basis": "No completed contemporaneous checklist."
+      },
+      "overclocking-unset": {
+        "status": "not-recorded",
+        "basis": "No independent test of overclock configuration."
+      },
+      "raw-boot-region-check": {
+        "status": "verified-by-tool",
+        "basis": "All three raw-region checks PASS in the restore log."
+      },
+      "prepared-card-check": {
+        "status": "verified-by-tool",
+        "basis": "Preparation verified LBA 4097 digest and package hashes."
+      },
+      "post-capture-card-check": {
+        "status": "verified-by-tool",
+        "basis": "Restore reports all four original files matching the catalogue."
+      },
+      "shutdown": {
+        "status": "operator-reported",
+        "basis": "Recovery reported working by the owner; no shutdown qualification implied."
+      },
+      "board-revision": {
+        "status": "not-recorded",
+        "basis": "No silkscreen observation."
+      },
+      "approval-record": {
+        "status": "operator-reported",
+        "basis": "Owner's local exact-hash approval recorded in the host preparation log; repository approvals empty. Authorizes nothing further."
+      }
+    },
+    "dates": {
+      "session_date": "2026-12-06",
+      "session_date_source": "Physical record (host log timestamps where available; otherwise owner report).",
+      "device_clock": "Not recorded."
+    }
+  },
+  {
+    "id": "OBS-012",
+    "record_kind": "physical-record",
+    "date": "2026-12-07",
+    "plan_test": "L0-BENCH",
+    "approval": {
+      "approved_by": "device owner (operator)",
+      "date": "2026-12-07",
+      "scope": "Owner-operated L0-BENCH controller survey and read-only TF1 variants on the spare Koriki v1.0 card.",
+      "reference": "Owner operated the test and requested incorporation of the results; see the physical record."
+    },
+    "device": {
+      "model": "Anbernic RG35XX (original, ATM7039S)",
+      "board_revision": "unknown"
+    },
+    "firmware": {
+      "source": "koriki-v1.0-release",
+      "image_sha256": "d5bd300740884d80faee2fd3ae70d91f86e6a316610c56efc0e1f7545539d6ae",
+      "boot_kernel": "uImage",
+      "dtb": "kernel.dtb",
+      "modifications": [
+        "/uImage, /ramdisk.img, /kernel.dtb and /uEnv.txt replaced with the package's four boot files (hashes in the cited approval request); originals restored and verified by the host restore log."
+      ]
+    },
+    "media": {
+      "description": "Spare Koriki v1.0 card (same spare card as OBS-002/OBS-003).",
+      "excluded_owner_card": false,
+      "write_verified": true
+    },
+    "procedure": {
+      "tool": "linux/part3 L0-BENCH package p3-bench-8e9918a752607 (kernel kb-53014c4fa1983, userspace ob-ad2939bba2e35, recovery r3-96e78a2cbcf8a)",
+      "tool_sha256": "05623f9b215083be696eeceb9093d4a7cb7081899ecebb9f6458a06cdf97bbfc",
+      "launch": "Prepared with the host tool; owner booted through the stock boot chain and recovery stage; one interactive session.",
+      "deviations": [
+        "Host log dates (Dec 6 confirmation, Dec 7 restore) differ from the reported trial date; preserved."
+      ]
+    },
+    "capture": {
+      "record": "baremetal/physical/2026-12-07-linux-L0-bench/README.md",
+      "artifacts": [
+        {
+          "role": "package artifact ZIP",
+          "sha256": "05623f9b215083be696eeceb9093d4a7cb7081899ecebb9f6458a06cdf97bbfc",
+          "source": "baremetal/physical/2026-12-07-linux-L0-bench/README.md"
+        },
+        {
+          "role": "uImage",
+          "sha256": "4cef2af73d4df28a2b99af517a2b7351ed81618dfb113b3cfd0f3d32dd049635",
+          "source": "baremetal/recovery/approval-request-l0-bench.json"
+        }
+      ],
+      "raw_location": "Owner retains photographs and archives (hashes in the record)."
+    },
+    "result": "Controller: all five C-group alternate pads responded and the Koriki drop-A rule gave 17/17 controls, input loss 0; A-group pads read held. TF1: variant N (CMD17 without SCR) returned the correct LBA 4097 sector; after SCR, CMD17 reads completed but returned unmatched digests; SD_STATE MEMRDY (0x1000) set only in the post-SCR states.",
+    "limitations": "Single session; digests transcribed from photographs; no raw payload. MEMRDY difference is correlation only. Log dates (confirmation Dec 6, restore Dec 7) differ from the reported trial date.",
+    "attestations": {
+      "owner-cards-excluded": {
+        "status": "operator-reported",
+        "basis": "Spare-card procedure; host boot-file hashes match Koriki, card not independently identified physically."
+      },
+      "tf2-empty": {
+        "status": "not-recorded",
+        "basis": "No completed contemporaneous checklist."
+      },
+      "charger-disconnected": {
+        "status": "not-recorded",
+        "basis": "No completed contemporaneous checklist."
+      },
+      "overclocking-unset": {
+        "status": "not-recorded",
+        "basis": "No independent test of overclock configuration."
+      },
+      "raw-boot-region-check": {
+        "status": "verified-by-tool",
+        "basis": "All three raw-region checks PASS in the restore log."
+      },
+      "prepared-card-check": {
+        "status": "verified-by-tool",
+        "basis": "Confirmation and preparation records match the artifact and four boot-file hashes; LBA 4097 digest checked."
+      },
+      "post-capture-card-check": {
+        "status": "verified-by-tool",
+        "basis": "Restored four files match the Koriki catalogue; backups independently hashed."
+      },
+      "shutdown": {
+        "status": "operator-reported",
+        "basis": "Owner confirms Koriki boots and runs; no separate shutdown report."
+      },
+      "board-revision": {
+        "status": "not-recorded",
+        "basis": "No silkscreen observation."
+      },
+      "approval-record": {
+        "status": "operator-reported",
+        "basis": "Owner's local exact-hash approval recorded in the host preparation log; repository approvals empty. Authorizes nothing further."
+      }
+    },
+    "dates": {
+      "session_date": "2026-12-07",
+      "session_date_source": "Physical record (host log timestamps where available; otherwise owner report).",
+      "device_clock": "Not recorded."
+    }
   }
 ]

@@ -19,11 +19,12 @@ All tools read ordinary files. They do not open block devices, mount images, exe
 | `research.py firmware component output.json` | Ordinary file | SHA-256, length, MBR entries/bounds, embedded FDT candidates, legacy uImage CRC/load metadata and ELF identities |
 | `research.py compare left.json right.json diff.json` | Two tree outputs | Byte-normalized property differences; ignores ordering/line/DTB-offset metadata |
 | `compare_layouts.py left.json right.json output.json` | Two tree outputs | Numeric base matches with sizes/IRQ differences preserved; no compatibility assertion |
-| `research.py validate` | Repository ledgers and canonical data | Schema, source IDs, duplicates, confidence checks; overlap/alias warnings |
+| `research.py validate` | Repository ledgers and canonical data | Schema, source IDs, duplicates, confidence checks, observation records against their files and the OBS index, relation targets, broken Markdown links and anchors (`kq/lint.py`); overlap/alias, pending-pre-test and uncited-observation warnings |
 | `research.py generate [--check]` | Canonical hardware JSON | Register Markdown, CSV, candidate C header; `--check` fails on stale outputs |
 | `audit_sources.py inputs` | Retrieved input files | Checks file hashes/sizes and evidence path/line bounds |
 | `fetch_sources.py inputs` | Pinned manifest + public URLs | Downloads exact input files; aborts on size/hash mismatch; does not execute them |
 | `build_dataset.py inputs` | Pinned source checkouts or manifest-verified files | Rebuilds source-derived tree/register/artifact datasets and generated reference |
+| `kq build` / `status [--fetch]` / `find Q` / `show ID…` / `json FILE [--at P]` / `context PATH…` / `lint` / `handoff` (run as `python tools/kq …`) | This checkout | Read-only knowledge lookup ([usage](../AGENTS.md#finding-knowledge-kq)). Index in git-ignored `.kq/`, keyed to HEAD and the content of changed files; stale indexes are rebuilt in memory. Upstream counts are as of the last fetch. `path hint` classes come from file paths only |
 | `render_catalogue.py` | Source/findings JSON | Human-readable evidence indexes |
 | `render_html.py` | Maintained Markdown | Local `site/` HTML; no deployment/publication |
 | `uboot_analysis.py evidence FW` / `check FW` / `sources SRC` | Five pinned RG35XX images or pinned U-Boot source files | [Startup, relocation and memory evidence](../reports/uboot-static-reconstruction.md#reproduction) |

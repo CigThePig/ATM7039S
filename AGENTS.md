@@ -57,4 +57,17 @@ Read [docs/research-validation-workflow.md](docs/research-validation-workflow.md
 8. **Performance claims.** Measure with `tools/benchmark_research.py` on the same workload before and after, and require `identical_result: true`. Keep timing out of evidence and identities.
 9. **Scope and safety.** Physical tests are performed by the project owner under a proportionate, clearly described plan accepted by the owner on a spare microSD card, never on the known-good card and never with intentional internal-storage writes. For direct ADB metadata collection only, a local agent may operate on the owner’s Windows host under the exact reviewed plan and with explicit session authorization. The owner connects the handheld and observes it. All other agent work is offline. See the [direct ADB session plan](research/adb/physical-validation.md) and [spare-card risk assessment](reports/spare-card-risk.md). Preserve original, narrowly scoped physical research captures when the owner approves publication and the evidence review in [CONTRIBUTING.md](CONTRIBUTING.md) is satisfied. Do not publish unrestricted memory dumps, secrets, personal identifiers, or complete proprietary firmware images; keep uncertain third-party material clearly identified. Report skipped or deferred validation as skipped or deferred.
 
+## Finding knowledge (kq)
+
+`python tools/kq <command>` is a read-only lookup over this checkout (index in the git-ignored `.kq/`; it rebuilds in memory when stale, `build` persists it in a few seconds). Use it before reading whole files:
+
+- `kq show OBS-012 BOOT-022 C-USB SD2_STATE 0xb0238008`: exact record, with any `STATUS` line from [evidence/relations.json](evidence/relations.json) (outcome, superseded-by, narrowed-by).
+- `kq json FILE --at key.0.ID`: outline or extract part of a large JSON file. Use it for `evidence/firmware/*.json` and other multi-megabyte evidence instead of opening them.
+- `kq find "question"`: ranked sections within a token budget. Its `path hint` labels are guessed from file paths and are not evidence status; open the cited record.
+- `kq context PATH`: owning component, downstream tests and the documents that cite the path, before changing it.
+- `kq status` / `kq handoff`: index freshness and a session summary. Upstream counts are as of the last fetch unless you pass `--fetch`.
+- `kq lint`: the knowledge checks `tools/research.py validate` also runs (broken links are errors; pending pre-test records without a relation and uncited observations are warnings).
+
+USB questions (controller, OTG, ADB gadget) are a known weak spot: use `git grep -n -i usb` there. When a physical test is recorded, add its `evidence/observations.json` record and index row, cite it from findings, and link the pre-test record with a `has-outcome` relation instead of editing it.
+
 Closed research phase: [reports/foundational-research-closeout.md](reports/foundational-research-closeout.md) (PR #10) · next implementation handoff: [reports/modern-linux-bringup-readiness.md](reports/modern-linux-bringup-readiness.md) · historical handoff: [reports/uboot-research-handoff.md](reports/uboot-research-handoff.md).

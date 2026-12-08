@@ -28,3 +28,6 @@ baremetal/suite/out/
 # PR #12 part 2 Linux build outputs and source cache (tools/linux_build.py)
 build/
 baremetal/recovery/out/
+
+# kq knowledge-query index (tools/kq; derived, local only)
+.kq/

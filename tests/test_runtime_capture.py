@@ -910,8 +910,10 @@ class ScriptSafetyTests(unittest.TestCase):
 # ---------------------------------------------------------------- observation ledger
 
 def repo_copy(dest):
-    for rel in ['evidence', 'device']:
+    # the ledgers reference physical records, approval requests and reports (physical-record observations, relations)
+    for rel in ['evidence', 'device', 'baremetal/physical', 'baremetal/recovery', 'reports', 'research']:
         shutil.copytree(ROOT / rel, dest / rel)
+    shutil.copy(ROOT / 'README.md', dest / 'README.md')
     return dest
 
 
@@ -946,7 +948,9 @@ class ObservationLedgerTests(unittest.TestCase):
         self.obs['capture']['manifest_sha256'] = self.summary['capture']['manifest_sha256']
 
     def write(self, observations=None, findings_extra=None):
-        (self.root / 'evidence/observations.json').write_text(json.dumps([self.obs] if observations is None else observations))
+        if observations is None:  # the record under test replaces OBS-001; the repository's other records stay
+            observations = [self.obs] + [o for o in json.loads((ROOT / 'evidence/observations.json').read_text()) if o['id'] != 'OBS-001']
+        (self.root / 'evidence/observations.json').write_text(json.dumps(observations))
         findings = json.loads((ROOT / 'evidence/findings.json').read_text())
         if findings_extra:
             findings.append(findings_extra)
@@ -983,8 +987,8 @@ class ObservationLedgerTests(unittest.TestCase):
         self.assertTrue(any("'observations' is a required" in e for e in self.write(findings_extra=f)))
 
     def test_unknown_observation_cited(self):
-        f = self.finding(observations=['OBS-002'])
-        f['evidence'][0]['observation'] = 'OBS-002'
+        f = self.finding(observations=['OBS-099'])
+        f['evidence'][0]['observation'] = 'OBS-099'
         self.assertTrue(any('unknown observation' in e for e in self.write(findings_extra=f)))
 
     def test_missing_capture_item(self):

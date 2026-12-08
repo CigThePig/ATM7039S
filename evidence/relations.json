@@ -1,0 +1,203 @@
+[
+  {
+    "id": "REL-001",
+    "subject": "evidence/linux/part3-gamepad.json",
+    "relation": "has-outcome",
+    "objects": [
+      "OBS-010"
+    ],
+    "outcome": "PARTIAL",
+    "date": "2026-12-06",
+    "basis": "Pre-test review of package p3-gamepad-167b8321cd0ed (physical_status pending); tested in OBS-010: 12/17 controls, UI worked."
+  },
+  {
+    "id": "REL-002",
+    "subject": "evidence/linux/part3-tf1.json",
+    "relation": "has-outcome",
+    "objects": [
+      "OBS-011"
+    ],
+    "outcome": "FAIL",
+    "date": "2026-12-06",
+    "basis": "Pre-test review of package p3-tf1-937fad1fdd24d (physical_validation pending); tested in OBS-011: CMD17 sector digest failed."
+  },
+  {
+    "id": "REL-003",
+    "subject": "evidence/linux/part3-bench-review.json",
+    "relation": "has-outcome",
+    "objects": [
+      "OBS-012"
+    ],
+    "outcome": "PARTIAL",
+    "date": "2026-12-07",
+    "basis": "Pre-test review and predictions for package p3-bench-8e9918a752607 (physical_execution not run); tested in OBS-012: 17/17 controls, variant N read correct, post-SCR reads unmatched."
+  },
+  {
+    "id": "REL-004",
+    "subject": "evidence/check-results.json",
+    "relation": "superseded-by",
+    "objects": [
+      "evidence/observations.json",
+      "README.md"
+    ],
+    "date": "2026-12-07",
+    "basis": "2026-11-22 snapshot of research.py validate output and counts. Current values come from running `python tools/research.py validate` and the generated README ledger counts; the snapshot is kept as history."
+  },
+  {
+    "id": "REL-005",
+    "subject": "evidence/validation-status.json",
+    "relation": "superseded-by",
+    "objects": [
+      "evidence/observations.json",
+      "evidence/observations/README.md"
+    ],
+    "date": "2026-12-07",
+    "basis": "2026-11-27 session status listing one hardware test (OBS-001). Executed hardware tests are now OBS-001 to OBS-012 in the observation ledger; the snapshot is kept as history."
+  },
+  {
+    "id": "REL-006",
+    "subject": "C-CPU",
+    "relation": "resolved-by",
+    "objects": [
+      "CPU-003",
+      "OBS-001"
+    ],
+    "date": "2026-11-27",
+    "basis": "OBS-001 shows four CPUs online and CPU-003 explains the count from the SCU; the 'unresolved physical topology' status predates both. Scope: Koriki v1.0 vendor kernel."
+  },
+  {
+    "id": "REL-007",
+    "subject": "reports/cpu-topology.md",
+    "relation": "superseded-by",
+    "objects": [
+      "CPU-003",
+      "OBS-001"
+    ],
+    "date": "2026-11-27",
+    "basis": "States that no four-usable-core claim is made; CPU-003 (hardware-observation, OBS-001) now establishes four cores brought up under Koriki v1.0."
+  },
+  {
+    "id": "REL-008",
+    "subject": "CPU-002",
+    "relation": "narrowed-by",
+    "objects": [
+      "CPU-003",
+      "OBS-001"
+    ],
+    "date": "2026-11-27",
+    "basis": "CPU-002's limitation asks for a runtime log; OBS-001 supplied it and CPU-003 records the observed four-core bring-up."
+  },
+  {
+    "id": "REL-009",
+    "subject": "BOOT-016",
+    "relation": "superseded-by",
+    "objects": [
+      "BOOT-022",
+      "BOOT-023"
+    ],
+    "date": "2026-11-27",
+    "basis": "BOOT-016 described the code-0 / AFI 0x20 / mmc 0 = SD0 path; BOOT-022 and BOOT-023 establish that this unit boots Koriki v1.0 via code 2 / AFI 0x22 / mmc 1 = SD2."
+  },
+  {
+    "id": "REL-010",
+    "subject": "MEM-011",
+    "relation": "narrowed-by",
+    "objects": [
+      "research/adb/koriki-75-characterization.md"
+    ],
+    "date": "2026-12-08",
+    "basis": "MEM-011 attributes the 87,096 KiB MemTotal increase to CMA 48 MiB, initrd 3,728 KiB and 'about 34 MiB' of vendor/init reservations; the Koriki #75 characterization accounts for it exactly (CMA 48 MiB, ION 32 MiB activated as CMA, KINFO 1 MiB, initrd 3,728 KiB, init 424 KiB). Source-derived reconciliation of the same OBS-001 values."
+  },
+  {
+    "id": "REL-011",
+    "subject": "reports/sd2-boot-path-reconciliation.md",
+    "relation": "narrowed-by",
+    "objects": [
+      "OBS-003"
+    ],
+    "date": "2026-12-01",
+    "basis": "Section 6 lists the AFI bytes and the CMU bit as not observed; OBS-003 later read the live AFI (byte-identical to the SD2 reference) and DEVCLKEN0 with bit 7 set at Linux entry, not at block-0 time."
+  },
+  {
+    "id": "REL-012",
+    "subject": "baremetal/physical/2026-12-02-recovery-RQ2/README.md#supplementary-rq2-physical-qualification-post-koriki-state-and-held-button-rejection",
+    "relation": "narrowed-by",
+    "objects": [
+      "OBS-007"
+    ],
+    "date": "2026-12-03",
+    "basis": "The supplementary RQ2 installation log reported as not supplied was later supplied and reconciled in the OBS-007 record (host archive reconciliation); it adds no screen or timing evidence."
+  },
+  {
+    "id": "REL-013",
+    "subject": "baremetal/physical/2026-12-02-recovery-RQ2/README.md#qualification-and-next-gate",
+    "relation": "superseded-by",
+    "objects": [
+      "OBS-007"
+    ],
+    "date": "2026-12-03",
+    "basis": "'Modern Linux remains physically untested' was true when written; OBS-007 is the first physical Linux boot."
+  },
+  {
+    "id": "REL-014",
+    "subject": "reports/intermittent-pmic-shutdown-investigation.md",
+    "relation": "superseded-by",
+    "objects": [
+      "OBS-007"
+    ],
+    "date": "2026-12-03",
+    "basis": "Status table row 'Modern Linux physical execution: Not attempted' predates OBS-007."
+  },
+  {
+    "id": "REL-015",
+    "subject": "reports/physical-recovery-confirmation-investigation.md",
+    "relation": "superseded-by",
+    "objects": [
+      "OBS-007"
+    ],
+    "date": "2026-12-03",
+    "basis": "Status table row 'Modern Linux physical execution: Not attempted' predates OBS-007."
+  },
+  {
+    "id": "REL-016",
+    "subject": "research/adb/computational/gamepad.md#original-rg35xx-controller-mapping",
+    "relation": "superseded-by",
+    "objects": [
+      "OBS-012",
+      "INPUT-002"
+    ],
+    "date": "2026-12-07",
+    "basis": "'Which group this handheld actually uses remains unmeasured' is answered by OBS-012: the C-group alternates respond and the drop-A rule gives 17/17."
+  },
+  {
+    "id": "REL-017",
+    "subject": "research/adb/computational/dpad.md",
+    "relation": "superseded-by",
+    "objects": [
+      "OBS-010"
+    ],
+    "date": "2026-12-06",
+    "basis": "'The owner has yet to confirm each physical key' predates OBS-010, which registered Up 5/5, Down 2/2, Left 5/5 and Right 4/4."
+  },
+  {
+    "id": "REL-018",
+    "subject": "evidence/linux/part3-bench.json",
+    "relation": "superseded-by",
+    "objects": [
+      "evidence/linux/part3-bench-review.json"
+    ],
+    "date": "2026-12-07",
+    "basis": "Offline record of the earlier package p3-bench-2019ba2390374 (source e9c5321). It was replaced before any physical run by p3-bench-8e9918a752607, whose review names this file as historical_evidence (linux/part3/bench/README.md). This package was never physically tested; OBS-012 tested the replacement (REL-003)."
+  },
+  {
+    "id": "REL-019",
+    "subject": "C-RAM",
+    "relation": "resolved-by",
+    "objects": [
+      "MEM-011",
+      "OBS-001"
+    ],
+    "date": "2026-11-27",
+    "basis": "The status ('placeholder does not disprove installed RAM') predates OBS-001. OBS-001 reports 256 MiB of System RAM (iomem 0-0x0fffffff) from the AFI ddr_size U-Boot wrote to /memory, and MEM-011 reconciles that with the early free-page count. Scope: this unit under Koriki v1.0."
+  }
+]

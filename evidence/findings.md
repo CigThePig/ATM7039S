@@ -1,6 +1,6 @@
 # Findings ledger
 
-Confidence applies to the exact claim and scope. A verified source observation is not hardware validation. All findings in this edition are unvalidated on the physical target. See `findings.json` for structured records and `contradictions.json` for unresolved conflicts.
+Confidence applies to the exact claim and scope. A verified source observation is not hardware validation. Findings with validation `hardware-observation` cite records in `observations.json` (owner-operated, single unit); none is marked `hardware_validated`. Outcome, resolution and supersession links are in `relations.json`. See `findings.json` for structured records and `contradictions.json` for unresolved conflicts.
 
 ## ID-001
 
@@ -1714,6 +1714,8 @@ Evidence:
 
 - [owner-device](https://github.com/CigThePig/ATM7039S/tree/main/evidence/observations)
 
+- [owner-device / baremetal/physical/2026-12-01/diag2-results.md](https://github.com/CigThePig/ATM7039S/tree/main/evidence/observations)
+
 Limits: A match between an executed path and the observed result is strong but indirect: the Boot ROM, the CMU bit it left, the AFI bytes and U-Boot's console were not observed. The match assumes the card's raw loader and U-Boot equal the image (the raw boot-region check was not supplied for OBS-001). Emulation supplies the ROM read service, DRAM outcome (256 MiB) and getenv/setenv/printf; the strap is an input, not a measurement.
 
 ## BOOT-023
@@ -2291,3 +2293,93 @@ Evidence:
 - [koriki-v1.0-release / evidence/firmware/uboot-linux-handoff.json](https://github.com/rg35xx-cfw/Koriki/releases/tag/koriki_rg35xx_v1.0)
 
 Limits: Consequence is analytical; no physical observation.
+
+## BOOT-050
+
+On the owner's unit, the unmodified Koriki v1.0 loader and U-Boot chain loads and executes a replaced legacy /uImage containing a bare-metal payload from the spare TF1 card: the framebuffer diagnostic drew its expected pattern after the Koriki backdrop (OBS-002) and diag-2 ran its allowlisted acquisition, exported it optically and powered off (OBS-003). Replacing only /uImage is a working entry point for bare-metal code without changing earlier boot stages.
+
+**Confidence:** strongly-supported · **Scope:** ATM7039S-board · **Validation:** hardware-observation
+
+Evidence:
+
+- [owner-device / baremetal/physical/2026-12-01/README.md](https://github.com/CigThePig/ATM7039S/tree/main/evidence/observations)
+
+- [owner-device / baremetal/physical/2026-12-01/diag2-results.md](https://github.com/CigThePig/ATM7039S/tree/main/evidence/observations)
+
+Limits: One unit and card; executes as the U-Boot bootm payload, after stock initialization. Long-press stop failed in OBS-002 (not a qualified recovery method). Does not establish independent initialization or driver equivalence.
+
+## PMIC-003
+
+The bare-metal recovery stage r3-96e78a2cbcf8a (RQ2, profile R) behaves as designed on the owner's unit: with no input its countdown powers the device off; a fresh 140 ms POWER press reaches INERT HALT with pending bit 2 asserted under the corrected mask; a ~10 s POWER hold from INERT HALT restarts into recovery, which then powers off by default; a key held through reset is not accepted as confirmation (OBS-006). The earlier stage r3-072b7b9f1b82a failed to reach INERT HALT on confirmation (OBS-004), consistent with the old 0x1fff pending mask.
+
+**Confidence:** strongly-supported · **Scope:** ATM7039S-board · **Validation:** hardware-observation
+
+Evidence:
+
+- [owner-device / baremetal/physical/2026-12-02-recovery-A/README.md](https://github.com/CigThePig/ATM7039S/tree/main/evidence/observations)
+
+- [owner-device / baremetal/physical/2026-12-02-recovery-RQ2/README.md](https://github.com/CigThePig/ATM7039S/tree/main/evidence/observations)
+
+Limits: Seven owner-reported automatic shutdowns, no rail measurement; durations not timed. Qualifies the deliberate INERT HALT path only, not recovery from arbitrary Linux-created states. The OBS-004 mask explanation is strongly supported, not proven.
+
+## PMIC-004
+
+The project's PMIC power-off sequence has an intermittent failure at the SYS_CTL3 write/verify step on the owner's unit, in two execution environments: bare-metal RQ (OBS-005, SYS_CTL3 42A0>42A0, stopped before EN_S1) and Linux L0 /init (OBS-007, 4080>4080, stopped before EN_S1, not retried). Both stopped fail-closed. The same step later succeeded in repeat RQ runs (OBS-005, OBS-006) and in two instrumented Part 7 Linux runs (OBS-008).
+
+**Confidence:** verified · **Scope:** ATM7039S-board · **Validation:** hardware-observation
+
+Evidence:
+
+- [owner-device / baremetal/physical/2026-12-02-recovery-RQ/README.md](https://github.com/CigThePig/ATM7039S/tree/main/evidence/observations)
+
+- [owner-device / baremetal/physical/2026-12-02-recovery-RQ2/README.md](https://github.com/CigThePig/ATM7039S/tree/main/evidence/observations)
+
+- [owner-device / baremetal/physical/2026-12-03-linux-L0/README.md](https://github.com/CigThePig/ATM7039S/tree/main/evidence/observations)
+
+- [owner-device / baremetal/physical/2026-12-05-linux-L0-part7-and-dev/README.md](https://github.com/CigThePig/ATM7039S/tree/main/evidence/observations)
+
+Limits: Root cause unresolved (transport, completion, visibility or timing hypotheses open); identical cause across environments not established. Successes are owner-reported and the instrumentation may change timing; no reliability or fix claim.
+
+## LINUX-001
+
+Mainline-based Linux 6.12 (L0 family) boots on the owner's original RG35XX from the spare Koriki card through the stock loader, stock U-Boot and the project's recovery stage, reaching userspace on CPU0 with the inherited 640x480 framebuffer (simplefb/fbcon, /dev/fb0 mmap) and advancing timer interrupts (OBS-007; repeated in OBS-008 and OBS-009). L0-DEV, without Linux PMIC shutdown, reached its completion screen and exited through POWER reset into recovery (OBS-009).
+
+**Confidence:** strongly-supported · **Scope:** ATM7039S-board · **Validation:** hardware-observation
+
+Evidence:
+
+- [owner-device / baremetal/physical/2026-12-03-linux-L0/README.md](https://github.com/CigThePig/ATM7039S/tree/main/evidence/observations)
+
+- [owner-device / baremetal/physical/2026-12-05-linux-L0-part7-and-dev/README.md](https://github.com/CigThePig/ATM7039S/tree/main/evidence/observations)
+
+- [owner-device / baremetal/physical/2026-12-05-linux-L0-part7-and-dev/README.md](https://github.com/CigThePig/ATM7039S/tree/main/evidence/observations)
+
+Limits: Uniprocessor only; no clock, pinctrl, regulator, UART, DMA-engine, DRM, MMC block, USB, audio or SMP support qualified. Timer counts do not establish oscillator accuracy. Three unexplained unresponsive power-ons preceded the OBS-007 boot.
+
+## INPUT-002
+
+All 17 conventional controls register on the owner's unit under Linux when Start, Select, Menu, Vol+ and Vol- are read from the C-group alternate pads C21, C20, C7, C8 and C9 (Koriki drop-A rule): 17/17, input loss 0 (OBS-012). The corresponding A-group pads A14, A15, A16, A20 and A19 read asserted from the first sample and never change (OBS-010, OBS-012).
+
+**Confidence:** verified · **Scope:** ATM7039S-board · **Validation:** hardware-observation
+
+Evidence:
+
+- [owner-device / baremetal/physical/2026-12-06-linux-L0-gamepad-and-tf1/README.md](https://github.com/CigThePig/ATM7039S/tree/main/evidence/observations)
+
+- [owner-device / baremetal/physical/2026-12-07-linux-L0-bench/README.md](https://github.com/CigThePig/ATM7039S/tree/main/evidence/observations)
+
+Limits: One unit and board revision (unrecorded). Electrical reason for the asserted A pads, idle levels under stock firmware, other board revisions, prolonged use and actual volume adjustment are not established.
+
+## MMC-003
+
+A read-only Linux bench driver reads TF1/SD2 sector LBA 4097 correctly on the owner's unit with a single CMD17 issued without a preceding SCR read (OBS-012 variant N). After an SCR (ACMD51) read, CMD17 transfers complete but return unmatched data (OBS-011; OBS-012 variants D and S), and SD_STATE ends with bit 0x1000 (MEMRDY in the related S500 datasheet) set only in the post-SCR states.
+
+**Confidence:** strongly-supported · **Scope:** ATM7039S-board · **Validation:** hardware-observation
+
+Evidence:
+
+- [owner-device / baremetal/physical/2026-12-06-linux-L0-gamepad-and-tf1/README.md](https://github.com/CigThePig/ATM7039S/tree/main/evidence/observations)
+
+- [owner-device / baremetal/physical/2026-12-07-linux-L0-bench/README.md](https://github.com/CigThePig/ATM7039S/tree/main/evidence/observations)
+
+Limits: Digests transcribed from photographs; no raw payload captured. The MEMRDY difference is a correlation, not a mechanism. No block device, multi-sector, consecutive-read or write qualification; DMA completion is not proof of payload correctness.

@@ -624,7 +624,9 @@
         "research/adb/**"
       ],
       "impact": "presentation",
-      "downstream": [],
+      "downstream": [
+        "part3-recovery"
+      ],
       "tests": [
         "tests.test_adb_research",
         "tests.test_runtime_capture"
@@ -652,10 +654,25 @@
       "downstream": [],
       "tests": [
         "tests.test_research",
-        "tests.test_offline_firmware"
+        "tests.test_offline_firmware",
+        "tests.test_runtime_capture"
       ],
       "experiments": [],
       "ledger_checks": true
+    },
+    "knowledge-query": {
+      "description": "kq knowledge-query CLI and the knowledge-consistency lint used by research.py validate",
+      "paths": [
+        "tools/kq/*"
+      ],
+      "impact": "tooling",
+      "downstream": [
+        "research-ledgers"
+      ],
+      "tests": [],
+      "experiments": [],
+      "ledger_checks": true,
+      "note": "Read-only knowledge query (python tools/kq). Its index lives in the git-ignored .kq/ folder and is never evidence. kq/lint.py also runs inside tools/research.py validate, hence the research-ledgers edge."
     },
     "bare-metal-payload": {
       "description": "PR #11: independently written bare-metal payloads. Part 1: framebuffer diagnostic (fb_diag). Part 2: diag-2 hardware interrogation runtime (baremetal/diag: measurement allowlist, freestanding runtime, build with static checks, isolated emulator with allowlist enforcement and fault injection, optical export decoder, physical-versus-emulated comparison, firmware-backed expected capture via the replay API). Part 3: multi-test suite runtime (baremetal/suite: test registry, boot plans in a fixed image slot, auto/menu selection, per-test crash isolation, A7S1 results over the diag-2 optical export, two-boot DRAM retention). Spare-card operator tool and launcher. Reads committed evidence and the replay API; changes no firmware execution infrastructure or evidence",
