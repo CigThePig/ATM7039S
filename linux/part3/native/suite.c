@@ -352,6 +352,7 @@ static const char *classify(const unsigned char digest[32])
 #define DT_BL "/sys/firmware/devicetree/base/backlight"
 #define DT_PMIC DT_I2C "/pmic@65"
 #define DT_AUDIO DT_SOC "audio@b0100000"
+#define DT_USB DT_SOC "usb-glue@b040cd00"
 #define BOUND "/sys/bus/platform/devices/"
 
 static int storage_present(struct result *r)
@@ -689,6 +690,8 @@ static int t_drivers(struct result *r)
 		{ DT_PMIC, BOUND "atc2603c-rtc/driver", "PMIC RTC (forward port)" },
 		{ DT_PMIC, BOUND "atc2603c-adc/driver", "PMIC ADC (forward port)" },
 		{ DT_AUDIO, BOUND "b0100000.audio/driver", "I2S + ATC2603C audio (forward port)" },
+		{ DT_USB, BOUND "b040cd00.usb-glue/driver", "USB glue (forward port)" },
+		{ DT_USB, BOUND "b0400000.usb/driver", "DWC3 core, peripheral" },
 		{ "/sys/firmware/devicetree/base/gpio-keys", BOUND "gpio-keys/driver", "Gamepad input" },
 	};
 	unsigned int bound = 0, expected = 0, cpus;
@@ -1292,6 +1295,46 @@ static int audio_tone(int line, unsigned int half)
 	}
 }
 
+/* ---- USB device mode (forward port: DWC3 glue + serial gadget) ---- */
+
+#define USB_GLUE_STATE BOUND "b040cd00.usb-glue/state"
+#define USB_UDC "/sys/class/udc/b0400000.usb"
+
+static int t_usb(struct result *r)
+{
+	char state[300], udc[40], fn[40];
+	static const char hello[] = "OpenOyster RG35XX USB serial OK\r\n";
+	int fd;
+
+	if (!exists(DT_USB))
+		return verdict(r, ST_NA, "profile has no USB node");
+	if (read_text(USB_GLUE_STATE, state, sizeof(state)) <= 0)
+		return verdict(r, ST_FAIL, "atm7039s-dwc3 glue did not bind");
+	add(r, state);
+	if (!exists(USB_UDC))
+		return verdict(r, ST_FAIL, "DWC3 did not register a gadget controller");
+	if (read_text(USB_UDC "/state", udc, sizeof(udc)) <= 0)
+		return verdict(r, ST_FAIL, "UDC state unreadable");
+	add(r, "UDC state ");
+	add(r, udc);
+	add(r, "\n");
+	if (read_text(USB_UDC "/function", fn, sizeof(fn)) > 0) {
+		add(r, "gadget ");
+		add(r, fn);
+		add(r, "\n");
+	}
+	if (!find(udc, "configured"))
+		return verdict(r, ST_PARTIAL, "controller up; connect USB to a computer, run again");
+	fd = open("/dev/ttyGS0", O_WRONLY | O_NONBLOCK | O_NOCTTY | O_CLOEXEC);
+	if (fd >= 0) {
+		int n = write(fd, hello, sizeof(hello) - 1);
+
+		close(fd);
+		add(r, n == (int)sizeof(hello) - 1 ? "greeting written to ttyGS0\n" : "ttyGS0 write not accepted\n");
+	}
+	return verdict(r, ST_PASS, "a computer enumerated and configured the gadget");
+}
+
 static unsigned int cpus_possible(void)
 {
 	char text[16];
@@ -1617,7 +1660,7 @@ static int t_compute(struct result *r)
 
 /* ---- The test table ---- */
 
-enum group { G_NONE, G_STORAGE, G_DMA, G_I2C, G_SMP, G_PERIPH, G_AUDIO, G_COUNT };
+enum group { G_NONE, G_STORAGE, G_DMA, G_I2C, G_SMP, G_PERIPH, G_AUDIO, G_USB, G_COUNT };
 
 struct test {
 	const char *id, *title;
@@ -1647,6 +1690,7 @@ static struct test tests[] = {
 	{ .id = "adc", .title = "PMIC voltages (ADC)", .run = t_adc, .group = G_I2C, .timeout_s = 10 },
 	{ .id = "audio", .title = "Audio playback (I2S, DMA)", .run = t_audio, .group = G_AUDIO, .timeout_s = 30 },
 	{ .id = "speaker", .title = "Speaker check (you answer)", .run = NULL, .group = G_NONE, .timeout_s = 0 },
+	{ .id = "usb", .title = "USB device (to a computer)", .run = t_usb, .group = G_USB, .timeout_s = 10 },
 	{ .id = "cpus", .title = "CPUs online", .run = t_cpus, .group = G_SMP, .timeout_s = 10 },
 	{ .id = "percpu", .title = "Per-CPU execution", .run = t_percpu, .group = G_SMP, .timeout_s = 20 },
 	{ .id = "coherency", .title = "Cross-CPU coherency", .run = t_coherency, .group = G_SMP, .timeout_s = 40 },
@@ -1788,7 +1832,7 @@ static const char *const suite_home[] = {
 	"Tests", "Run all compatible tests", "Repeat failed tests", "Results", "Export results",
 	"About this build",
 };
-enum { SUITE_HOME_ITEMS = 6, LIST_Y = 66, ROW_H = 20, LIST_ROWS = 18, RESULT_Y = 76, RESULT_H = 14 };
+enum { SUITE_HOME_ITEMS = 6, LIST_Y = 66, ROW_H = 20, LIST_ROWS = 18, RESULT_Y = 74, RESULT_H = 13 };
 _Static_assert(RESULT_Y + RESULT_H * TEST_COUNT + 4 + 8 <= 428, "Results rows overlap the footer");
 
 struct suite {

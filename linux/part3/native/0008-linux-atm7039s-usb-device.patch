@@ -1,0 +1,319 @@
+ATM7039S (RG35XX) forward ports of vendor peripheral drivers, part 4:
+USB device mode (drivers/usb/dwc3/dwc3-atm7039s.c).
+
+The board DT's "actions,atm7059tc-usb" (0xb0400000, SPI 23) is a
+DesignWare USB3 DRD core. The upstream DWC3 core runs it as a child of
+this glue, which ports the vendor's IC_ATM7059A sequence
+(dwc3-actions.c dwc3_clk_init(), core.c dwc3_core_init() and
+dwc3_phy_init(DWC3_MODE_DEVICE), powergate-owl.c):
+
+  - USB3 power domain on (SPS_PG_CTL bit 10, ack bit 14, 5 ms bound)
+    with RESET_USB3 held while it powers up; skipped if already on. Only
+    this domain is touched: the generic owl-sps driver, which can switch
+    unused domains off, is not used.
+  - CMU_USBPLL |= 0x7f: the vendor's PLL and clock enables. No rate
+    field exists or is written. Flagged for review.
+  - PHY bias enable and the USB3_P0_CTL PHY LDO enable with the vendor
+    reference select (3). Flagged for review. D+/D- pull-ups cleared.
+  - The vendor analog register values, written before the core probes
+    and again after its DCTL soft reset, then the vendor device-mode USB2
+    PHY settings for both ports (slew rate from usb_hs_output_strength).
+  - Device mode only, forced to high speed through maximum-speed.
+  - The VBUS/ID soft overrides are never written (no vendor code sets
+    them); sysfs "state" reports the sensed VBUS, BVALID and ID bits.
+
+The ATC2603C charger and VBUS supply are not touched.
+diff --git a/drivers/usb/dwc3/Kconfig b/drivers/usb/dwc3/Kconfig
+index 31078f3d4..05fe80f6f 100644
+--- a/drivers/usb/dwc3/Kconfig
++++ b/drivers/usb/dwc3/Kconfig
+@@ -118,6 +118,14 @@ config USB_DWC3_OF_SIMPLE
+ 	  Currently supports Xilinx and Qualcomm DWC USB3 IP.
+ 	  Say 'Y' or 'M' if you have one such device.
+ 
++config USB_DWC3_ATM7039S
++	tristate "Actions ATM7039S (Anbernic RG35XX) glue"
++	depends on (ARCH_ACTIONS || COMPILE_TEST) && OF
++	help
++	  Glue for the DWC3 on the original Anbernic RG35XX: USB3 power
++	  domain, USB PLL enables and the vendor PHY settings, forward-
++	  ported from the Actions 3.10 vendor driver. Device mode.
++
+ config USB_DWC3_ST
+ 	tristate "STMicroelectronics Platforms"
+ 	depends on (ARCH_STI || COMPILE_TEST) && OF
+diff --git a/drivers/usb/dwc3/Makefile b/drivers/usb/dwc3/Makefile
+index 124eda252..5a78c66b4 100644
+--- a/drivers/usb/dwc3/Makefile
++++ b/drivers/usb/dwc3/Makefile
+@@ -50,6 +50,7 @@ obj-$(CONFIG_USB_DWC3_HAPS)		+= dwc3-haps.o
+ obj-$(CONFIG_USB_DWC3_KEYSTONE)		+= dwc3-keystone.o
+ obj-$(CONFIG_USB_DWC3_MESON_G12A)	+= dwc3-meson-g12a.o
+ obj-$(CONFIG_USB_DWC3_OF_SIMPLE)	+= dwc3-of-simple.o
++obj-$(CONFIG_USB_DWC3_ATM7039S)	+= dwc3-atm7039s.o
+ obj-$(CONFIG_USB_DWC3_ST)		+= dwc3-st.o
+ obj-$(CONFIG_USB_DWC3_QCOM)		+= dwc3-qcom.o
+ obj-$(CONFIG_USB_DWC3_IMX8MP)		+= dwc3-imx8mp.o
+diff --git a/drivers/usb/dwc3/dwc3-atm7039s.c b/drivers/usb/dwc3/dwc3-atm7039s.c
+new file mode 100644
+index 000000000..b3c2e5651
+--- /dev/null
++++ b/drivers/usb/dwc3/dwc3-atm7039s.c
+@@ -0,0 +1,257 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * DWC3 glue for the original ATM7039S Anbernic RG35XX (board DT
++ * "actions,atm7059tc-usb" at 0xb0400000, SPI 23).
++ *
++ * Forward port of the Actions 3.10 vendor glue and core changes
++ * (drivers/usb/dwc3/dwc3-actions.c dwc3_clk_init(), core.c
++ * dwc3_core_init() and dwc3_phy_init(), mach-owl powergate-owl.c) for the
++ * vendor's IC_ATM7059A path, device mode only. The upstream DWC3 core
++ * runs as the child node. Values and order are the vendor's:
++ *
++ *  1. USB3 power domain on (SPS_PG_CTL bit 10, ack bit 14) with the USB3
++ *     module reset held during power-up; skipped when already on.
++ *  2. CMU_USBPLL |= 0x7f (the vendor's USB PLL and clock enables; no
++ *     rate field is written), 1 ms, USB3 reset pulse.
++ *  3. PHY bias enable (glue 0x20 bit 20) and the USB3_P0_CTL PHY LDO
++ *     enable with the vendor's reference select (bit 31, bits 29:28 = 3);
++ *     D+/D- pull-up enables cleared.
++ *  4. The vendor analog values (ANA02/0E/0F, REV1, PAGE1 02/06-09/0B).
++ *  5. After the core has reset itself (DCTL.CSFTRST), step 4 again and
++ *     the vendor device-mode USB2 PHY settings on both ports through the
++ *     VDCTRL strobe interface, slew rate from usb_hs_output_strength (2).
++ *
++ * The VBUS/ID soft overrides in USB3_P0_CTL are not written: the vendor
++ * tree has no code that sets them. Their sensed state is in sysfs
++ * "state". Nothing here touches the ATC2603C charger or VBUS supply.
++ */
++#include <linux/bitfield.h>
++#include <linux/delay.h>
++#include <linux/io.h>
++#include <linux/iopoll.h>
++#include <linux/module.h>
++#include <linux/of.h>
++#include <linux/of_platform.h>
++#include <linux/platform_device.h>
++#include <linux/reset.h>
++
++/* glue window at 0xb040cd00 */
++#define ANA02		0x08
++#define ANA0E		0x38
++#define ANA0F		0x3c
++#define REV1		0x68
++#define PAGE1(n)	(0x80 + 4 * (n))
++#define DEBUG_LDO	0x20
++#define DEBUG_LDO_BIAS	BIT(20)
++#define VDCTRL(port)	(0x100 + 0x10 * (port))
++
++#define P0_PLLLDOEN	BIT(31)
++#define P0_LDOVREFSEL	GENMASK(29, 28)
++#define P0_DMPUEN	BIT(15)
++#define P0_DPPUEN	BIT(14)
++#define P0_ID		BIT(11)
++#define P0_BVALID	BIT(10)
++#define P0_SOFTIDEN	BIT(8)
++#define P0_SOFTVBUSEN	BIT(6)
++#define P0_VBUS		BIT(5)
++
++#define USBPLL_EN	0x7f
++#define SPS_USB3_PWR	BIT(10)
++#define SPS_USB3_ACK	BIT(14)
++
++struct atm7039s_dwc3 {
++	struct device *dev;
++	void __iomem *phy, *usbpll, *usbecs, *sps;
++	struct reset_control *reset;
++	u32 slew;
++	int powered_here;
++	int pg_timeout;
++};
++
++static void rmw(void __iomem *reg, u32 clr, u32 set)
++{
++	writel((readl(reg) & ~clr) | set, reg);
++}
++
++/* core.c setphy(): two nibble strobes through VDCTRL */
++static void setphy(struct atm7039s_dwc3 *d, u8 reg, u8 value, int port)
++{
++	void __iomem *vc = d->phy + VDCTRL(port);
++	u32 v = (u32)value << 8;
++	u32 lo = reg & 0x0f, hi = (reg >> 4) & 0x0f;
++
++	writel(v | lo | 0x10, vc);
++	mb();
++	writel(v | lo, vc);
++	mb();
++	writel(v | lo | 0x10, vc);
++	mb();
++	writel(v | hi | 0x10, vc);
++	mb();
++	writel(v | hi, vc);
++	mb();
++	writel(v | hi | 0x10, vc);
++	mb();
++}
++
++/* dwc3_phy_init(DWC3_MODE_DEVICE, port), IC_ATM7059A */
++static void phy_init_device(struct atm7039s_dwc3 *d, int port)
++{
++	const u8 page1 = (1 << 7) | (1 << 5) | (1 << 4) | (2 << 2) | (3 << 0);
++	const u8 page0 = (1 << 7) | (0 << 5) | (1 << 4) | (2 << 2) | (3 << 0);
++
++	setphy(d, 0xf4, page1, port);
++	setphy(d, 0xe0, (1 << 5) | (1 << 4) | (0 << 3) | (1 << 2) | (1 << 0), port);
++	setphy(d, 0xf4, page1, port);
++	setphy(d, 0xe1, (d->slew << 5) | (0 << 4) | (1 << 3) | (1 << 2) | (3 << 0), port);
++	setphy(d, 0xf4, page0, port);
++	setphy(d, 0xe6, (1 << 7) | (4 << 4) | (1 << 3) | (0 << 2) | (3 << 0), port);
++	setphy(d, 0xf4, page0, port);
++	setphy(d, 0xe7, (7 << 4) | (0 << 1) | (1 << 0), port);
++	setphy(d, 0xf4, page0, port);
++	setphy(d, 0xe4, (9 << 4) | (7 << 0), port);
++}
++
++/* dwc3_core_init(), IC_ATM7059A analog values */
++static void analog_init(struct atm7039s_dwc3 *d)
++{
++	writel(0x6046, d->phy + ANA02);
++	writel(0x2010, d->phy + ANA0E);
++	writel(0x8000, d->phy + ANA0F);
++	writel(0x0, d->phy + REV1);
++	writel(0x0013, d->phy + PAGE1(2));
++	writel(0x0004, d->phy + PAGE1(6));
++	writel(0x22ed, d->phy + PAGE1(7));
++	writel(0xf802, d->phy + PAGE1(8));
++	writel(0x3080, d->phy + PAGE1(9));
++	writel(0x2030, d->phy + PAGE1(0xb));
++	writel(BIT(14), d->phy + ANA0F);
++}
++
++static void power_on(struct atm7039s_dwc3 *d)
++{
++	u32 v;
++
++	if (readl(d->sps) & SPS_USB3_ACK)
++		return;
++	reset_control_assert(d->reset);
++	rmw(d->sps, 0, SPS_USB3_PWR);
++	d->pg_timeout = readl_poll_timeout_atomic(d->sps, v, v & SPS_USB3_ACK, 50, 5000);
++	udelay(10);
++	reset_control_deassert(d->reset);
++	d->powered_here = 1;
++}
++
++/* dwc3-actions.c dwc3_clk_init(), IC_ATM7059A */
++static void clk_init(struct atm7039s_dwc3 *d)
++{
++	rmw(d->usbpll, 0, USBPLL_EN);
++	udelay(1000);
++	reset_control_assert(d->reset);
++	udelay(100);
++	reset_control_deassert(d->reset);
++	udelay(100);
++	rmw(d->phy + DEBUG_LDO, 0, DEBUG_LDO_BIAS);
++	rmw(d->usbecs, 0, P0_PLLLDOEN | FIELD_PREP(P0_LDOVREFSEL, 3));
++	udelay(100);
++	rmw(d->usbecs, P0_DPPUEN | P0_DMPUEN, 0);
++	udelay(1000);
++}
++
++static ssize_t state_show(struct device *dev, struct device_attribute *attr, char *buf)
++{
++	struct atm7039s_dwc3 *d = dev_get_drvdata(dev);
++	u32 e = readl(d->usbecs);
++
++	return sysfs_emit(buf,
++		"sps_pg_ctl %#x powered_here %d pg_timeout %d\nusbpll %#x usb3_p0_ctl %#x\n"
++		"vbus %d bvalid %d id %d softvbus_en %d softid_en %d\nana0f %#x debug_ldo %#x\n",
++		readl(d->sps), d->powered_here, d->pg_timeout, readl(d->usbpll), e,
++		!!(e & P0_VBUS), !!(e & P0_BVALID), !!(e & P0_ID), !!(e & P0_SOFTVBUSEN),
++		!!(e & P0_SOFTIDEN), readl(d->phy + ANA0F), readl(d->phy + DEBUG_LDO));
++}
++static DEVICE_ATTR_RO(state);
++
++static struct attribute *atm7039s_dwc3_attrs[] = {
++	&dev_attr_state.attr,
++	NULL
++};
++ATTRIBUTE_GROUPS(atm7039s_dwc3);
++
++static void __iomem *map(struct platform_device *pdev, const char *name, resource_size_t size)
++{
++	struct resource *res = platform_get_resource_byname(pdev, IORESOURCE_MEM, name);
++
++	/* CMU, timer and SPS blocks belong to other drivers: map, do not request. */
++	if (!res || resource_size(res) < size)
++		return IOMEM_ERR_PTR(-EINVAL);
++	return devm_ioremap(&pdev->dev, res->start, resource_size(res)) ?: IOMEM_ERR_PTR(-ENOMEM);
++}
++
++static int atm7039s_dwc3_probe(struct platform_device *pdev)
++{
++	struct device *dev = &pdev->dev;
++	struct atm7039s_dwc3 *d;
++	int ret;
++
++	d = devm_kzalloc(dev, sizeof(*d), GFP_KERNEL);
++	if (!d)
++		return -ENOMEM;
++	d->dev = dev;
++	d->phy = map(pdev, "phy", 0x120);
++	d->usbpll = map(pdev, "usbpll", 4);
++	d->usbecs = map(pdev, "usbecs", 4);
++	d->sps = map(pdev, "sps", 4);
++	if (IS_ERR(d->phy) || IS_ERR(d->usbpll) || IS_ERR(d->usbecs) || IS_ERR(d->sps))
++		return dev_err_probe(dev, -EINVAL, "unexpected glue resources\n");
++	d->reset = devm_reset_control_get_exclusive(dev, NULL);
++	if (IS_ERR(d->reset))
++		return PTR_ERR(d->reset);
++	if (of_property_read_u32(dev->of_node, "actions,hs-output-strength", &d->slew) || d->slew > 7)
++		d->slew = 2;
++	platform_set_drvdata(pdev, d);
++
++	power_on(d);
++	clk_init(d);
++	analog_init(d);
++
++	ret = of_platform_populate(dev->of_node, NULL, NULL, dev);
++	if (ret)
++		return dev_err_probe(dev, ret, "DWC3 core did not populate\n");
++
++	/* The core's DCTL.CSFTRST has run: the vendor order from here. */
++	analog_init(d);
++	phy_init_device(d, 0);
++	phy_init_device(d, 1);
++
++	dev_info(dev, "USB3 domain %s, USBPLL %#x, P0_CTL %#x (VBUS %d, BVALID %d, ID %d)\n",
++		 d->powered_here ? (d->pg_timeout ? "ack timeout" : "powered") : "already on",
++		 readl(d->usbpll), readl(d->usbecs), !!(readl(d->usbecs) & P0_VBUS),
++		 !!(readl(d->usbecs) & P0_BVALID), !!(readl(d->usbecs) & P0_ID));
++	return 0;
++}
++
++static void atm7039s_dwc3_remove(struct platform_device *pdev)
++{
++	of_platform_depopulate(&pdev->dev);
++}
++
++static const struct of_device_id atm7039s_dwc3_match[] = {
++	{ .compatible = "actions,atm7039s-dwc3" },
++	{ }
++};
++MODULE_DEVICE_TABLE(of, atm7039s_dwc3_match);
++
++static struct platform_driver atm7039s_dwc3_driver = {
++	.probe = atm7039s_dwc3_probe,
++	.remove = atm7039s_dwc3_remove,
++	.driver = {
++		.name = "atm7039s-dwc3",
++		.of_match_table = atm7039s_dwc3_match,
++		.dev_groups = atm7039s_dwc3_groups,
++	},
++};
++module_platform_driver(atm7039s_dwc3_driver);
++
++MODULE_DESCRIPTION("ATM7039S RG35XX DWC3 glue (vendor ATM7059A sequence)");
++MODULE_LICENSE("GPL");

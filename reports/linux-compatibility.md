@@ -66,7 +66,8 @@ The [OpenOyster suite](../linux/part3/native/README.md) runs upstream Owl driver
 | Watchdog | Forward-ported vendor `owl_wdt`, soft mode only (`atm7039s_twd_wdt`) | Builds; QEMU Cortex-A9 watchdog model: tick rate, pings, magic close, one soft expiry, no reset | Physical tick rate from COREPLL/BUSCLK |
 | PMIC core, RTC, ADC | Upstream ATC260x MFD on SIRQ2 (upstream `irq-owl-sirq`), forward-ported read-only ATC2603C RTC and auxiliary ADC (L0-PERIPH) | Builds; config, symbol and DT checks. No QEMU model of the PMIC. | Physical MFD probe, RTC progress and plausible battery, system and die readings |
 | Audio (playback) | Forward-ported vendor I2S0 DAI + owl-dma (request 7) + ATC2603C codec sequence, one ASoC driver (L0-PERIPH). AUDIOPLL only at the vendor's 45.1584/49.152 MHz. | Builds; config, symbol and DT checks. No QEMU model of the I2S block or PMIC. | DMA-paced playback at both rates; the owner reports which speaker-line level is heard |
-| USB, display | DWC3 glue/PHY and DE/LCD, to forward-port | Planned, after audio | The USB PLL and PHY rails need review |
+| USB device | Forward-ported vendor DWC3 glue sequence (USB3 power domain, `CMU_USBPLL` enables, PHY LDO/bias, analog and USB2 PHY values) under the upstream DWC3 core, peripheral only, serial gadget (L0-PERIPH) | Builds; config, symbol and DT checks. No QEMU model. | A computer enumerates the serial gadget; PLL enable and PHY LDO reference flagged for review |
+| Display | DE/LCD, to forward-port | Planned, after USB | Simplefb remains |
 
 ## Related Owl ports
 

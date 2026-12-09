@@ -35,6 +35,11 @@
  *              the vendor's 45158400 or 49152000 Hz. The I2S0 pad mux is
  *              read, not set. The speaker amplifier line (GPIO 40) is a raw
  *              control because the vendor sources disagree on its polarity.
+ *   USB        dwc3-atm7039s glue (0008-linux-atm7039s-usb-device.patch) and the
+ *              upstream DWC3 core in peripheral mode at high speed, with the
+ *              built-in serial gadget. Vendor sequence: USB3 power domain,
+ *              CMU_USBPLL enables (|= 0x7f), PHY LDO/bias, analog and USB2
+ *              PHY values. VBUS/ID are reported, never forced.
  */
 / {
 	model = "Anbernic RG35XX (original, Actions ATM7039S) - OpenOyster peripherals";
@@ -87,6 +92,32 @@
 		dmas = <&dma 7>;
 		dma-names = "tx";
 		actions,pmic = <&pmic>;
+	};
+
+	/*
+	 * USB device mode (0008): the glue window of the board's
+	 * atm7059tc-usb node (analog PHY at +0xcd00, USB2 PHY strobes at
+	 * +0xce00), CMU_USBPLL, USB3_P0_CTL and SPS_PG_CTL, the last three
+	 * mapped but not requested. RESET_USB3 37. The DWC3 core is the
+	 * board node's first region and interrupt (SPI 23).
+	 */
+	usb-glue@b040cd00 {
+		compatible = "actions,atm7039s-dwc3";
+		reg = <0xb040cd00 0x120>, <0xb0160080 0x4>, <0xb0168080 0x4>, <0xb01b0100 0x4>;
+		reg-names = "phy", "usbpll", "usbecs", "sps";
+		resets = <&cmu 37>;
+		actions,hs-output-strength = <2>;
+		#address-cells = <1>;
+		#size-cells = <1>;
+		ranges;
+
+		usb@b0400000 {
+			compatible = "snps,dwc3";
+			reg = <0xb0400000 0xcd00>;
+			interrupts = <0 23 4>;
+			dr_mode = "peripheral";
+			maximum-speed = "high-speed";
+		};
 	};
 
 	sirq: interrupt-controller@b01b0200 {
