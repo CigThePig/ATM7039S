@@ -1,0 +1,38 @@
+{
+  "status": "inactive",
+  "profile": "L0-NATIVE",
+  "candidate": "native-drivers",
+  "experiment": "L0-NATIVE-native-storage-dma-i2c",
+  "procedure": "baremetal/recovery/L0-SUITE-PHYSICAL-TEST-GUIDE.md",
+  "source_revision": "5a22bd7fb1d1a2677c1f1f85a56f175a4f6c310b",
+  "package_build": "p3-suite-364251d70743d",
+  "recovery_build": "r3-96e78a2cbcf8a",
+  "kernel_build": "kn-23ab6b877b7e3",
+  "userspace_build": "os-4e9a2d28312ff",
+  "artifact_zip_sha256": "26f490b5ab5080b5ae1675def5faf08b37a995650e43626b1fe9907b63e83bf1",
+  "boot_files": {
+    "uImage": {
+      "size": 1368184,
+      "sha256": "993c1b5d6b10b8f688543f545d72fbb540cae2eba518607f5ee03df044dca084"
+    },
+    "ramdisk.img": {
+      "size": 68704,
+      "sha256": "361c25f42568e8b6600f3e4d461835f5af99f16db2cbb7dc72338be5efe84aa9"
+    },
+    "kernel.dtb": {
+      "size": 5434,
+      "sha256": "46ba7e200200c35f8f17865f282b7a5b7704658f0344090766ff03f8fafc955f"
+    },
+    "uEnv.txt": {
+      "size": 206,
+      "sha256": "a6ccc69c41275fe0ca9d5daa3ea730460caee67904d79c1b9784a8d5e34665c1"
+    }
+  },
+  "limitations": [
+    "Use the verified spare Koriki v1.0 card in TF1. TF2 stays empty.",
+    "Native SD2 driver: reads only; data writes, erase and protect commands are refused and the disk is read-only.",
+    "I2C1 reads one PMIC identity register. No PMIC, regulator or charger driver.",
+    "Clock provider registers rates and reads them; clk_ignore_unused stays on.",
+    "Use the established POWER-to-recovery procedure."
+  ]
+}

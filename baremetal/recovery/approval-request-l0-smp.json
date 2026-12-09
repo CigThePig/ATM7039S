@@ -1,0 +1,37 @@
+{
+  "status": "inactive",
+  "profile": "L0-SMP",
+  "candidate": "smp-cores",
+  "experiment": "L0-SMP-secondary-cores",
+  "procedure": "baremetal/recovery/L0-SUITE-PHYSICAL-TEST-GUIDE.md",
+  "source_revision": "5a22bd7fb1d1a2677c1f1f85a56f175a4f6c310b",
+  "package_build": "p3-suite-364251d70743d",
+  "recovery_build": "r3-96e78a2cbcf8a",
+  "kernel_build": "kn-b80e3bd5ebb02",
+  "userspace_build": "os-9aab8a54b631f",
+  "artifact_zip_sha256": "26f490b5ab5080b5ae1675def5faf08b37a995650e43626b1fe9907b63e83bf1",
+  "boot_files": {
+    "uImage": {
+      "size": 1289344,
+      "sha256": "3d502b2b48333bdd9823a364fe28c892d8b785dba38b32d03814f1c317f5a600"
+    },
+    "ramdisk.img": {
+      "size": 68680,
+      "sha256": "786490a79fd85a2d9aada2184ac691b324fdf6abbd6f02d2e07af2b811317e3f"
+    },
+    "kernel.dtb": {
+      "size": 4904,
+      "sha256": "614c592f5bde1e560c1ad1456f3c1dd0a2a4350994fbdca711cec2022c537fb0"
+    },
+    "uEnv.txt": {
+      "size": 206,
+      "sha256": "a6ccc69c41275fe0ca9d5daa3ea730460caee67904d79c1b9784a8d5e34665c1"
+    }
+  },
+  "limitations": [
+    "Use the verified spare Koriki v1.0 card in TF1. TF2 stays empty.",
+    "First boot of CPUs 1-3. No storage, DMA or I2C driver in this kernel.",
+    "A secondary CPU that never starts leaves CPU0 running the suite.",
+    "Use the established POWER-to-recovery procedure."
+  ]
+}

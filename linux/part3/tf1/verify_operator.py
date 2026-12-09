@@ -21,12 +21,15 @@ from image_inventory import Window
 from verify_tf1 import sectors
 
 # Profiles whose installation includes the read-only check of the pinned TF1 sector.
-REQUESTS = {"L0-TF1": "L0_TF1_REQUEST", "L0-BENCH": "L0_BENCH_REQUEST"}
+REQUESTS = {"L0-TF1": "L0_TF1_REQUEST", "L0-BENCH": "L0_BENCH_REQUEST",
+            "L0-NATIVE": "L0_NATIVE_REQUEST", "L0-SMP": "L0_SMP_REQUEST"}
 
 
 def verify(package, request, image, profile="L0-TF1"):
     oracle = json.loads((HERE / "oracle.json").read_text())
-    multi = json.loads(request.read_text())["experiment"] == "L0-BENCH-tf1-consecutive-and-multiblock"
+    # Profiles that read past LBA 4097 also need the next sector checked before installation.
+    multi = (json.loads(request.read_text())["experiment"] == "L0-BENCH-tf1-consecutive-and-multiblock" or
+             profile in ("L0-NATIVE", "L0-SMP"))
     sectors(image, oracle)
     with image.open("rb") as source:
         raw = source.read(HEAD_SIZE)

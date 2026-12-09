@@ -9,6 +9,10 @@ L0-BENCH answered OBS-012 with a purpose-built SD2 driver. This package moves th
 
 L0-BENCH stays unchanged as the diagnostic fallback (`p3-bench-082c5828237d8`).
 
+## Current package
+
+`p3-suite-364251d70743d`, built at `5a22bd7fb1d1a2677c1f1f85a56f175a4f6c310b`. All eight boot files and every build identity from the CI artifact match a clean local build; only the toolchain path recorded in `profiles.json` differs. Both profiles use recovery stage `r3-96e78a2cbcf8a`, the one used physically for L0-BENCH. CI ran the generic guest trials and the [local guest record](../../../evidence/linux/part3-suite-guest.json) adds the Koriki-image positive control. Hardware results are pending. [Exact CI artifact](https://github.com/CigThePig/ATM7039S/actions/runs/48309740063/artifacts/16288732076) · [L0-NATIVE request](../../../baremetal/recovery/approval-request-l0-native.json) · [L0-SMP request](../../../baremetal/recovery/approval-request-l0-smp.json) · [Owner guide](../../../baremetal/recovery/L0-SUITE-PHYSICAL-TEST-GUIDE.md)
+
 ## Test list
 
 Each test prints `SUITE <id> <STATUS>` and its detail lines to the console and the RAM kernel log. A test whose device the running profile does not declare reports **N/A**. Automatic tests run in a child process with a deadline. A test that does not return disables the rest of its group (storage, DMA, I2C or SMP) for that boot, and the menu stays usable.

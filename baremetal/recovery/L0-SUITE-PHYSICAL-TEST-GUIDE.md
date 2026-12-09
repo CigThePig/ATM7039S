@@ -1,6 +1,6 @@
 # OpenOyster suite on the original RG35XX: native drivers, then four cores
 
-Download the [CI artifact](CI_ARTIFACT_URL), extract the outer archive and keep the inner **ATM7039S-OPENOYSTER-SUITE.zip** intact. Use the [Windows tools from the draft branch](https://github.com/CigThePig/ATM7039S/archive/refs/heads/related-owl-linux.zip). One ZIP holds two profiles. Each has its own request: [L0-NATIVE](approval-request-l0-native.json) and [L0-SMP](approval-request-l0-smp.json), both naming package `PACKAGE_ID`. Run the two sessions in this order, with a restore between them. L0-SMP has no DMA or storage driver, so a first-time coherency problem cannot be confused with a new DMA path.
+Download the [CI artifact](https://github.com/CigThePig/ATM7039S/actions/runs/48309740063/artifacts/16288732076), extract the outer archive and keep the inner **ATM7039S-OPENOYSTER-SUITE.zip** intact. Use the [Windows tools from the draft branch](https://github.com/CigThePig/ATM7039S/archive/refs/heads/related-owl-linux.zip). One ZIP holds two profiles. Each has its own request: [L0-NATIVE](approval-request-l0-native.json) and [L0-SMP](approval-request-l0-smp.json), both naming package `p3-suite-364251d70743d` (ZIP SHA-256 `26f490b5ab5080b5ae1675def5faf08b37a995650e43626b1fe9907b63e83bf1`). Run the two sessions in this order, with a restore between them. L0-SMP has no DMA or storage driver, so a first-time coherency problem cannot be confused with a new DMA path.
 
 ## Session 1: L0-NATIVE
 
