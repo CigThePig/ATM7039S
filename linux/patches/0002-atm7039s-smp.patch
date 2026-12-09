@@ -1,16 +1,18 @@
 diff --git a/arch/arm/mach-actions/platsmp.c b/arch/arm/mach-actions/platsmp.c
-index 7b208e9..7009224 100644
+index 7b208e96fbb67edc6d1074124fcfc65f55495443..f2545ae2f09e3c46ea88835b6f6fb78dcd421c4b 100644
 --- a/arch/arm/mach-actions/platsmp.c
 +++ b/arch/arm/mach-actions/platsmp.c
-@@ -11,5 +11,7 @@
+@@ -10,6 +10,8 @@
+  * Copyright (c) 2017 Andreas Färber
   */
-
+ 
 +#include <linux/completion.h>
 +#include <linux/panic.h>
  #include <linux/delay.h>
  #include <linux/io.h>
  #include <linux/of.h>
-@@ -153,2 +155,177 @@ static const struct smp_operations s500_smp_ops __initconst = {
+@@ -152,3 +154,179 @@ static const struct smp_operations s500_smp_ops __initconst = {
+ 	.smp_boot_secondary = s500_smp_boot_secondary,
  };
  CPU_METHOD_OF_DECLARE(s500_smp, "actions,s500-smp", &s500_smp_ops);
 +
@@ -190,29 +192,33 @@ index 7b208e9..7009224 100644
 +};
 +CPU_METHOD_OF_DECLARE(atm7039s_smp, "actions,atm7039s-smp", &atm7039s_smp_ops);
 diff --git a/drivers/Makefile b/drivers/Makefile
-index 45d1c3e..de86641 100644
+index 45d1c3e630f754672deb5baf1491e57f4ca830d3..de86641ac6eaecddabf2a69701281ff1787ae98a 100644
 --- a/drivers/Makefile
 +++ b/drivers/Makefile
-@@ -45,5 +45,7 @@ obj-$(CONFIG_DMADEVICES)	+= dma/
+@@ -44,7 +44,9 @@ obj-$(CONFIG_DMADEVICES)	+= dma/
+ 
  # SOC specific infrastructure drivers.
  obj-y				+= soc/
 -obj-$(CONFIG_PM_GENERIC_DOMAINS)	+= pmdomain/
 +ifneq ($(CONFIG_PM_GENERIC_DOMAINS)$(CONFIG_OWL_PM_DOMAINS_HELPER),)
 +obj-y				+= pmdomain/
 +endif
-
+ 
  obj-y				+= virtio/
+ obj-$(CONFIG_VDPA)		+= vdpa/
 diff --git a/drivers/pmdomain/Makefile b/drivers/pmdomain/Makefile
-index a68ece2..26dec6a 100644
+index a68ece2f4c68a28bfc5495a532336b369e8a4ff3..26dec6abc42ec2b0abdd37e5ba8563e3a94306f9 100644
 --- a/drivers/pmdomain/Makefile
 +++ b/drivers/pmdomain/Makefile
-@@ -1,4 +1,5 @@
+@@ -1,5 +1,6 @@
  # SPDX-License-Identifier: GPL-2.0-only
  obj-y					+= actions/
 +ifdef CONFIG_PM_GENERIC_DOMAINS
  obj-y					+= amlogic/
  obj-y					+= apple/
-@@ -18,2 +19,3 @@ obj-y					+= ti/
+ obj-y					+= arm/
+@@ -17,3 +18,4 @@ obj-y					+= tegra/
+ obj-y					+= ti/
  obj-y					+= xilinx/
  obj-y					+= core.o governor.o
 +endif
