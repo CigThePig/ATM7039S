@@ -1,6 +1,6 @@
 # OpenOyster storage test on the original RG35XX
 
-Use the **ATM7039S-L0-BENCH.zip** inside the matching CI artifact and the Windows tools from the same draft PR. The [current request](approval-request-l0-bench.json) identifies the exact ZIP the installer accepts. The older OBS-012 package and its instructions are [preserved at the tested revision](https://github.com/CigThePig/ATM7039S/blob/d0acecfee13637c1a3f1b2f9b70aa6fa57628a0a/baremetal/recovery/L0-BENCH-PHYSICAL-TEST-GUIDE.md).
+Download the [CI artifact](https://github.com/CigThePig/ATM7039S/actions/runs/48267955643/artifacts/16265329704), extract the outer archive and keep the inner **ATM7039S-L0-BENCH.zip** intact. Use the [Windows tools from the draft branch](https://github.com/CigThePig/ATM7039S/archive/refs/heads/related-owl-linux.zip). The [current request](approval-request-l0-bench.json) identifies package `p3-bench-082c5828237d8`. The older OBS-012 package and instructions are [preserved at the tested revision](https://github.com/CigThePig/ATM7039S/blob/d0acecfee13637c1a3f1b2f9b70aa6fa57628a0a/baremetal/recovery/L0-BENCH-PHYSICAL-TEST-GUIDE.md).
 
 1. **Prepare the verified spare Koriki card.** Restore an earlier experiment if needed. Cancel any Windows format prompt. Put the inner ZIP in Downloads and run this from the matching tools folder in Command Prompt.
 

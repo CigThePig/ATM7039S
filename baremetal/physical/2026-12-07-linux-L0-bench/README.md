@@ -2,7 +2,9 @@
 
 Physical observation on the owner's original ATM7039S RG35XX, using the existing Koriki v1.0 spare card. One interactive session covered the controller wiring survey, the Koriki selection rule and three read-only SD variants. This record transcribes the results first reported in the [PR #12](https://github.com/CigThePig/ATM7039S/pull/12) description so that they remain in the repository after merge. It is documentation only. It changes no artifact approvals or hardware code. The prospective comparison is in PR #13's [retrospective](../../../research/adb/computational/retrospective.md#december-7-l0-bench-prospective-predictions-versus-physical-results).
 
-Package `p3-bench-8e9918a752607`, kernel `kb-53014c4fa1983`, userspace `ob-ad2939bba2e35`, recovery `r3-96e78a2cbcf8a`, source `73ce726f3f37ae7d52b36cc834b0bcbcd7d1b5df`, artifact SHA-256 `05623f9b215083be696eeceb9093d4a7cb7081899ecebb9f6458a06cdf97bbfc`. [Exact CI artifact](https://github.com/CigThePig/ATM7039S/actions/runs/47898237255/artifacts/16096545425) · [owner guide](../../recovery/L0-BENCH-PHYSICAL-TEST-GUIDE.md) · [offline evidence and pre-test predictions](../../../evidence/linux/part3-bench-review.json) · [package](../../../linux/part3/bench/README.md).
+Package `p3-bench-8e9918a752607`, kernel `kb-53014c4fa1983`, userspace `ob-ad2939bba2e35`, recovery `r3-96e78a2cbcf8a`, source `73ce726f3f37ae7d52b36cc834b0bcbcd7d1b5df`, artifact SHA-256 `05623f9b215083be696eeceb9093d4a7cb7081899ecebb9f6458a06cdf97bbfc`. [Exact CI artifact](https://github.com/CigThePig/ATM7039S/actions/runs/47898237255/artifacts/16096545425) · [tested owner guide](https://github.com/CigThePig/ATM7039S/blob/d0acecfee13637c1a3f1b2f9b70aa6fa57628a0a/baremetal/recovery/L0-BENCH-PHYSICAL-TEST-GUIDE.md) · [tested boot-file hashes](https://github.com/CigThePig/ATM7039S/blob/d0acecfee13637c1a3f1b2f9b70aa6fa57628a0a/baremetal/recovery/approval-request-l0-bench.json) · [offline evidence and pre-test predictions](../../../evidence/linux/part3-bench-review.json).
+
+Tested `uImage` SHA-256 `4cef2af73d4df28a2b99af517a2b7351ed81618dfb113b3cfd0f3d32dd049635`.
 
 ## Controller
 

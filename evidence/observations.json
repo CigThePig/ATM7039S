@@ -1135,7 +1135,7 @@
         {
           "role": "uImage",
           "sha256": "4cef2af73d4df28a2b99af517a2b7351ed81618dfb113b3cfd0f3d32dd049635",
-          "source": "baremetal/recovery/approval-request-l0-bench.json"
+          "source": "baremetal/physical/2026-12-07-linux-L0-bench/README.md"
         }
       ],
       "raw_location": "Owner retains photographs and archives (hashes in the record)."

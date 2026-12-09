@@ -2,22 +2,22 @@
   "status": "inactive",
   "profile": "L0-BENCH",
   "candidate": "test-bench",
-  "experiment": "PR12-L0-BENCH-wiring-koriki-sd-variants",
+  "experiment": "L0-BENCH-tf1-consecutive-and-multiblock",
   "procedure": "baremetal/recovery/L0-BENCH-PHYSICAL-TEST-GUIDE.md",
-  "source_revision": "73ce726f3f37ae7d52b36cc834b0bcbcd7d1b5df",
-  "package_build": "p3-bench-8e9918a752607",
+  "source_revision": "13f68d97bb6bcb064977b3acbbe07578294cbacd",
+  "package_build": "p3-bench-082c5828237d8",
   "recovery_build": "r3-96e78a2cbcf8a",
-  "kernel_build": "kb-53014c4fa1983",
-  "userspace_build": "ob-ad2939bba2e35",
-  "artifact_zip_sha256": "05623f9b215083be696eeceb9093d4a7cb7081899ecebb9f6458a06cdf97bbfc",
+  "kernel_build": "kb-c743f9c211fde",
+  "userspace_build": "ob-17320618dfc6a",
+  "artifact_zip_sha256": "8e346bad32a6b348a39b40a25dac1a535682f89b72c6ec6b7f793ff2d65c4998",
   "boot_files": {
     "uImage": {
-      "size": 1153960,
-      "sha256": "4cef2af73d4df28a2b99af517a2b7351ed81618dfb113b3cfd0f3d32dd049635"
+      "size": 1154096,
+      "sha256": "8c8ad0cb87b1dd18e8f5ddd17bab8d76c2203453450d91c776107da48af9ec88"
     },
     "ramdisk.img": {
       "size": 27463,
-      "sha256": "a7a3d381394c7913d52d968f7300741afce1abe9afc7158daada8ec534779d51"
+      "sha256": "6a2047d8cc33e9f656ab2f65b9e2c1922fe0f50435f10964f7dbcf98582f5f39"
     },
     "kernel.dtb": {
       "size": 4518,
@@ -31,7 +31,7 @@
   "limitations": [
     "Use the verified spare Koriki v1.0 card in TF1.",
     "Input-only GPIO for all 22 Koriki rows, including five pads L0-GAMEPAD left alone.",
-    "SD tests read one fixed sector only. A failure disables SD reads until restart.",
+    "SD tests only read two fixed sectors. A transport failure disables SD reads until restart.",
     "Use the established POWER-to-recovery procedure."
   ]
 }
