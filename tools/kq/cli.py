@@ -241,7 +241,7 @@ def cmd_context(root, a):
         cs = claims(spec, p)
         ds = closure(spec, cs)
         print(f'## {p}\nclaimed by: {", ".join(cs) or "NOTHING (unclaimed: validate_research escalates to full)"}')
-        if ds != cs:
+        if set(ds) != set(cs):
             print(f'downstream closure: {", ".join(ds)}')
         tests = sorted({t for c in ds for t in spec['components'][c].get('tests', [])})
         exps = sorted({e for c in ds for e in spec['components'][c].get('experiments', [])})
@@ -270,8 +270,11 @@ def cmd_context(root, a):
         print('read first (documents that cite this path; path hints only):')
         for path, (cls, n) in ranked[:a.limit]:
             print(f'  - {path} [path hint: {cls}] ({n} mentions)')
-        print(f'run: python tools/validate_research.py targeted --component {cs[0]} --dry-run' if cs else
-              'run: python tools/validate_research.py affected --base origin/main --dry-run')
+        if cs:
+            components = ' '.join(f'--component {name}' for name in cs)
+            print(f'run: python tools/validate_research.py targeted {components} --dry-run')
+        else:
+            print('run: python tools/validate_research.py affected --base origin/main --dry-run')
         print()
 
 

@@ -1,13 +1,27 @@
+from argparse import Namespace
+from contextlib import redirect_stdout
+import io
 import json
 from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 
-from tools.kq import lint, search, units
+from tools.kq import cli, lint, search, units
 
 
 class KnowledgeQueryTests(unittest.TestCase):
+    def test_context_selects_all_validation_owners(self):
+        root = Path(__file__).resolve().parents[1]
+        output = io.StringIO()
+        args = Namespace(paths=['linux/part3/bench/build_bench.py'], limit=0)
+        with patch.object(cli, 'get_units', return_value=[]), redirect_stdout(output):
+            cli.cmd_context(root, args)
+
+        self.assertIn('targeted --component linux-bringup --component part3-recovery --dry-run',
+                      output.getvalue())
+
     def test_lint_checks_working_tree_during_a_rename(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
