@@ -19,6 +19,10 @@ QEMU cannot present a read-only SD card, so every guest disk is writable and
 the protection test must FAIL here: it detects a writable disk. Drives use
 snapshot=on, so no image file is modified. The read-only path of the target
 driver needs the handheld.
+  periph      the L0-PERIPH init with no card. The forward-ported PWM,
+              temperature sensor and TWD watchdog do not exist in QEMU virt,
+              so their tests must report N/A; this checks the packaged init
+              and UI only, not the drivers.
   smp4/smp2   the L0-SMP init on a 4-CPU guest, and a 2-CPU negative control.
 
 No result here is physical.
@@ -53,11 +57,11 @@ import part3_build  # noqa: E402
 from part3_build import BOOT_FILES  # noqa: E402
 
 IDS = ("wiring", "koriki", "drivers", "clocks", "dma", "card", "protect", "sectors", "multiblock",
-       "repeat", "pmic", "cpus", "percpu", "coherency", "irqs", "compute", "log")
+       "repeat", "pmic", "backlight", "thermal", "watchdog", "cpus", "percpu", "coherency", "irqs", "compute", "log")
 STATUSES = ("NOT TESTED", "PASS", "FAIL", "PARTIAL", "INCONCLUSIVE", "N/A")
 RESULT = re.compile(r"^SUITE (\w+) (NOT TESTED|PASS|FAIL|PARTIAL|INCONCLUSIVE|N/A)\r?$", re.M)
 PASS_INK = 0xff9fe5d8
-NATIVE_ONLY = dict(clocks="N/A", dma="N/A", pmic="N/A")
+NATIVE_ONLY = dict(clocks="N/A", dma="N/A", pmic="N/A", backlight="N/A", thermal="N/A", watchdog="N/A")
 SMP_NA = {k: "N/A" for k in ("cpus", "percpu", "coherency", "irqs", "compute")}
 STORAGE_NA = {k: "N/A" for k in ("card", "protect", "sectors", "multiblock", "repeat")}
 UNTOUCHED = dict(wiring="NOT TESTED", koriki="NOT TESTED", drivers="PASS")
@@ -72,6 +76,7 @@ EXPECTED = {
                   "sectors": "PARTIAL", "multiblock": "PARTIAL", "repeat": "FAIL"},
     "smp4": {**UNTOUCHED, **NATIVE_ONLY, **STORAGE_NA, "cpus": "PASS", "percpu": "PASS",
              "coherency": "PASS", "irqs": "PASS", "compute": "PASS"},
+    "periph": {**UNTOUCHED, **NATIVE_ONLY, **SMP_NA, **STORAGE_NA},
     "smp2": {**UNTOUCHED, **NATIVE_ONLY, **STORAGE_NA, "cpus": "PARTIAL", "percpu": "PARTIAL",
              "coherency": "FAIL", "irqs": "PARTIAL", "compute": "FAIL"},
 }
@@ -92,7 +97,7 @@ def archive_profiles(path):
             binary, = [r["data"] for r in initramfs.parse_cpio(cpio) if r["name"] == "init"]
             require(lb.sha256(binary) == entry["init"]["sha256"], "Wrong packaged ARM init")
             profiles[entry["id"]] = (entry, files, ramdisk)
-    require(set(profiles) == {"L0-NATIVE", "L0-SMP"}, f"Unexpected profiles {sorted(profiles)}")
+    require(set(profiles) == {"L0-NATIVE", "L0-PERIPH", "L0-SMP"}, f"Unexpected profiles {sorted(profiles)}")
     return manifest, profiles
 
 
@@ -232,7 +237,7 @@ def trial(guest, pins, idle, name, font):
     # The Results page draws each verdict in its status colour.
     for index, test in enumerate(IDS):
         if first[test] == "PASS":
-            shown = screen_text(guest, font, 123, 80 + 18 * index, 4, 1, PASS_INK)
+            shown = screen_text(guest, font, 123, 76 + 16 * index, 4, 1, PASS_INK)
             require(shown == "PASS", f"{name}: Results row {test} shows {shown!r}")
     d.key("b", "Home", 0)
 
@@ -290,7 +295,8 @@ def run(args):
         plans += [("koriki", "L0-NATIVE", args.native_kernel, 1, koriki),
                   ("corrupted", "L0-NATIVE", args.native_kernel, 1, args.out / "corrupted.img")]
         corrupted_card(koriki, args.out / "corrupted.img")
-    plans += [("smp4", "L0-SMP", args.smp_kernel, 4, None),
+    plans += [("periph", "L0-PERIPH", args.native_kernel, 1, None),
+              ("smp4", "L0-SMP", args.smp_kernel, 4, None),
               ("smp2", "L0-SMP", args.smp_kernel, 2, None)]
     synthetic_card(args.out / "synthetic.img")
     for name, profile, kernel, cpus, card in plans:

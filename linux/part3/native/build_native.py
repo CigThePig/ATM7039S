@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: (GPL-2.0+ OR MIT)
-"""Build the OpenOyster suite package: L0-NATIVE and L0-SMP in one ZIP.
+"""Build the OpenOyster suite package: L0-NATIVE, L0-PERIPH and L0-SMP in one ZIP.
 
 Both profiles boot through the physically used L0 recovery stage and boot
 route, run the same suite /init (suite.c) and keep the L0-BENCH 22-row
@@ -9,6 +9,9 @@ controller tree with the Koriki rule.
   L0-NATIVE  CPU0. Upstream owl-s500 CMU (clock + reset), owl-dma and owl-mmc
              with the ATM7039S adaptations (0004 patch, read-only SD2/TF1),
              i2c-owl on I2C1 with i2c-dev, dmatest, debugfs.
+  L0-PERIPH  CPU0. The L0-NATIVE kernel without MMC or block layer, plus the
+             forward-ported vendor PWM, temperature sensor and soft-mode TWD
+             watchdog (0005 patch) and upstream pwm-backlight on PWM0.
   L0-SMP     The PR #15 four-core kernel (0002 patch) and DT. No DMA,
              storage, I2C or CMU driver, so first-time coherency is isolated.
 
@@ -40,6 +43,9 @@ GUIDE = "baremetal/recovery/L0-SUITE-PHYSICAL-TEST-GUIDE.md"
 NATIVE_PATCH = HERE / "0004-linux-atm7039s-owl-dma-mmc.patch"
 NATIVE_TREE = HERE / "atm7039s-rg35xx-l0-native.dts"
 NATIVE_FRAGMENT = HERE / "native.config"
+PERIPH_PATCH = HERE / "0005-linux-atm7039s-pwm-tsensor-twd.patch"
+PERIPH_TREE = HERE / "atm7039s-rg35xx-l0-periph.dts"
+PERIPH_FRAGMENT = HERE / "periph.config"
 GUEST_FRAGMENT = HERE / "tests/guest.config"
 SUITE = HERE / "suite.c"
 FIRMWARE = ROOT / "evidence/firmware/koriki-v1.0.json"
@@ -70,6 +76,26 @@ PROFILES = {
                      "I2C1 reads one PMIC identity register. No PMIC, regulator or charger driver.",
                      "Clock provider registers rates and reads them; clk_ignore_unused stays on.",
                      "Use the established POWER-to-recovery procedure."]),
+    "L0-PERIPH": dict(
+        candidate="forward-ported-peripherals", name="OpenOyster peripherals",
+        purpose="Forward-ported PWM backlight, SoC temperature sensor and soft-mode watchdog with the suite UI",
+        experiment="L0-PERIPH-pwm-tsensor-watchdog", tree=PERIPH_TREE,
+        about=("CPU0, PWM backlight, TSENSOR, TWD", "Soft watchdog: never resets; no card I/O"),
+        required=("CLK_OWL_S500", "PWM_ATM7039S", "BACKLIGHT_PWM", "SENSORS_ATM7039S_TSENSOR",
+                  "ATM7039S_TWD_WATCHDOG", "WATCHDOG_SYSFS", "DEBUG_FS", "GPIO_RG35XX_DPAD",
+                  "KEYBOARD_GPIO_POLLED"),
+        absent=("SMP", "MMC", "BLOCK", "THERMAL", "WATCHDOG_NOWAYOUT", "WATCHDOG_HANDLE_BOOT_ENABLED"),
+        symbols=("atm7039s_pwm_apply", "atm7039s_ts_read", "atm7039s_wdt_start", "pwm_backlight_probe",
+                 "s500_clk_probe"),
+        no_symbols=("atm7039s_smp_boot_secondary", "owl_mmc_probe", "tf1_probe", "write_mem"),
+        strings=(b"actions,atm7039s-pwm", b"actions,atm7039s-tsensor", b"actions,atm7039s-twd-wdt",
+                 b"ATM7039S TWD (soft mode)"),
+        limitations=["Use the verified spare Koriki v1.0 card in TF1. TF2 stays empty. No card driver.",
+                     "Backlight: PWM0 brightness changes for a few seconds, then returns.",
+                     "Watchdog: soft timer mode only. An expiry is counted and logged; it never resets.",
+                     "Temperature sensor: read only, no thermal action or trip.",
+                     "PWM pin mux is inherited from the bootloader. No PLL, voltage or charging change.",
+                     "Use the established POWER-to-recovery procedure."]),
     "L0-SMP": dict(
         candidate="smp-cores", name="OpenOyster four-core",
         purpose="Secondary CPU startup, coherency, IPIs and local timers with the suite UI",
@@ -92,6 +118,10 @@ NATIVE_DT_CHANGES = {("property-changed", "/:model"), ("node-added", "/losc"), (
                      ("node-removed", bench.DT_PATH), ("node-added", "/soc/clock-controller@b0160000"),
                      ("node-added", "/soc/dma-controller@b0260000"), ("node-added", "/soc/mmc@b0238000"),
                      ("node-added", "/soc/i2c@b0174000")}
+PERIPH_DT_CHANGES = {("property-changed", "/:model"), ("property-removed", "/aliases:mmc0"),
+                     ("node-removed", "/soc/mmc@b0238000"), ("node-added", "/backlight"),
+                     ("node-added", "/soc/pwm@b01b0050"), ("node-added", "/soc/tsensor@b01b00e8"),
+                     ("node-added", "/soc/watchdog@b0020600")}
 
 
 def row(data):
@@ -193,6 +223,40 @@ def check_native_tree(bench_blob, blob):
     return diff
 
 
+def check_periph_tree(native_blob, blob):
+    require(not fdt.validate(blob), "Peripheral FDT structure is invalid")
+    diff = fdt.semantic_diff(fdt.parse(native_blob), fdt.parse(blob))
+    require({(r["change"], r["path"]) for r in diff} == PERIPH_DT_CHANGES, f"Unexpected peripheral DT changes: {diff}")
+    nodes = fdt.parse(blob).nodes
+    cmu_phandle, = fdt.cells(nodes["/soc/clock-controller@b0160000"]["phandle"])
+    hosc_phandle, = fdt.cells(nodes["/hosc"]["phandle"])
+    losc_phandle, = fdt.cells(nodes["/losc"]["phandle"])
+    pwm, bl, ts, wdt = (nodes[p] for p in ("/soc/pwm@b01b0050", "/backlight", "/soc/tsensor@b01b00e8",
+                                           "/soc/watchdog@b0020600"))
+    pwm_phandle, = fdt.cells(pwm["phandle"])
+    require(fdt.strings(pwm["compatible"]) == ["actions,atm7039s-pwm"] and
+            fdt.cells(pwm["reg"]) == [0xb01b0050, 0x10] and
+            fdt.cells(pwm["clocks"]) == [losc_phandle, hosc_phandle, cmu_phandle, 23, cmu_phandle, 24,
+                                         cmu_phandle, 25, cmu_phandle, 26] and
+            fdt.strings(pwm["clock-names"]) == ["losc", "hosc", "pwm0", "pwm1", "pwm2", "pwm3"],
+            "PWM node differs from the reviewed resources")
+    require(fdt.strings(bl["compatible"]) == ["pwm-backlight"] and
+            fdt.cells(bl["pwms"]) == [pwm_phandle, 0, 50000, 0] and
+            fdt.cells(bl["brightness-levels"]) == [0, 1024] and
+            fdt.cells(bl["num-interpolated-steps"]) == [1024] and
+            fdt.cells(bl["default-brightness-level"]) == [400] and
+            not any(p in bl for p in ("enable-gpios", "power-supply")),
+            "Backlight node differs from the board DT values")
+    require(fdt.strings(ts["compatible"]) == ["actions,atm7039s-tsensor"] and
+            fdt.cells(ts["reg"]) == [0xb01b00e8, 0x8] and "interrupts" not in ts,
+            "Temperature sensor node differs from the reviewed resources")
+    require(fdt.strings(wdt["compatible"]) == ["actions,atm7039s-twd-wdt"] and
+            fdt.cells(wdt["reg"]) == [0xb0020600, 0x40, 0xb0160000, 0x20] and
+            fdt.cells(wdt["interrupts"]) == [1, 14, 0x104], "Watchdog node differs from the reviewed resources")
+    require(not any(p.startswith("/soc/mmc@") for p in nodes), "L0-PERIPH must not describe an MMC host")
+    return diff
+
+
 def recovery_stage(out):
     recovery = bench.recovery_module()
     require(recovery.inventory.main([]) == 0, "Recovery inventory stale")
@@ -265,9 +329,11 @@ def build(args):
         part3_build.run(["git", "-C", source, "apply", "--whitespace=nowarn", patch])
     base_parts = (lb.FRAGMENT, INPUT / "l0-input.config")
     native_series = [PATCH_SHA256, *(part3_build.fsha(p) for p in (GAMEPAD_PATCH, bench.KORIKI_PATCH, NATIVE_PATCH))]
-    smp_series = [*native_series, part3_build.fsha(bench.SMP_PATCH)]
+    periph_series = [*native_series, part3_build.fsha(PERIPH_PATCH)]
+    smp_series = [*periph_series, part3_build.fsha(bench.SMP_PATCH)]
 
-    print("[2/6] Compile the L0-NATIVE kernel and its generic guest", flush=True)
+    print("[2/6] Compile the L0-NATIVE kernel and its generic guest; apply the 0005 patch; compile L0-PERIPH",
+          flush=True)
     kernels = {}
     native_env = {**env, "LOCALVERSION": "-atm7039s-native"}
     kernel = args.out / "kernel-native"
@@ -279,6 +345,13 @@ def build(args):
     configure(source, guest, fragment(args.out, "guest-native", *base_parts, NATIVE_FRAGMENT,
                                       INPUT / "tests/virt.config", GUEST_FRAGMENT), native_env)
     compile_kernel(source, guest, args.jobs, native_env)
+    part3_build.run(["git", "-C", source, "apply", "--whitespace=nowarn", PERIPH_PATCH])
+    periph_env = {**env, "LOCALVERSION": "-atm7039s-periph"}
+    kernel = args.out / "kernel-periph"
+    configure(source, kernel, fragment(args.out, "periph", *base_parts, NATIVE_FRAGMENT, PERIPH_FRAGMENT), periph_env)
+    compile_kernel(source, kernel, args.jobs, periph_env)
+    require(linux_artifacts.inspect(kernel)["result"] == "PASS", "Peripheral ARM artifact inspection failed")
+    kernels["L0-PERIPH"] = (kernel, periph_series, check_kernel("L0-PERIPH", source, kernel))
 
     print("[3/6] Apply the SMP patch; compile the L0-SMP kernel and its generic guest", flush=True)
     part3_build.run(["git", "-C", source, "apply", "--whitespace=nowarn", bench.SMP_PATCH])
@@ -301,6 +374,9 @@ def build(args):
     trees = {}
     blob, warnings = compile_tree(NATIVE_TREE, args.out / "native.dtb")
     trees["L0-NATIVE"] = (blob, check_native_tree(bench_dtb, blob), warnings)
+    native_dtb = blob
+    blob, warnings = compile_tree(PERIPH_TREE, args.out / "periph.dtb")
+    trees["L0-PERIPH"] = (blob, check_periph_tree(native_dtb, blob), warnings)
     blob, warnings = compile_tree(bench.SMP_TREE, args.out / "smp.dtb")
     smp_diff = fdt.semantic_diff(fdt.parse(bench_dtb), fdt.parse(blob))
     require({(r["change"], r["path"]) for r in smp_diff} ==
@@ -313,7 +389,7 @@ def build(args):
     print("[5/6] Suite init, recovery stage and boot files", flush=True)
     stage_info = recovery_stage(args.out)
     inputs_files = [*lb.IDENTITY_INPUTS, *sorted(HERE.glob("*.py")), SUITE, NATIVE_PATCH, NATIVE_TREE,
-                    NATIVE_FRAGMENT, GUEST_FRAGMENT, BENCH / "init.c", bench.KORIKI_PATCH, bench.TREE,
+                    NATIVE_FRAGMENT, PERIPH_PATCH, PERIPH_TREE, PERIPH_FRAGMENT, GUEST_FRAGMENT, BENCH / "init.c", bench.KORIKI_PATCH, bench.TREE,
                     bench.SMP_TREE, SMP_FRAGMENT, bench.SMP_PATCH, *sorted(INPUT.glob("*.h")),
                     INPUT / "l0-input.config", bench.GAMEPAD_TREE, PATCH, GAMEPAD_PATCH, CONTENTS,
                     bench.BASE_TREE, SCREEN_FONT, bench.TF1 / "oracle.json", FIRMWARE]

@@ -126,6 +126,7 @@ class Part3OperatorTool(unittest.TestCase):
         archive = self.tmp / 'ATM7039S-OPENOYSTER-SUITE.zip'
         archive.write_bytes(b'not the reviewed download')
         for profile, attr, candidate in (('L0-NATIVE', 'L0_NATIVE_REQUEST', 'native-drivers'),
+                                         ('L0-PERIPH', 'L0_PERIPH_REQUEST', 'forward-ported-peripherals'),
                                          ('L0-SMP', 'L0_SMP_REQUEST', 'smp-cores')):
             self.assertIn(profile, card.PART3_SESSION_PROFILES)
             with mock.patch.object(card, attr, self.tmp / 'no-request.json'):

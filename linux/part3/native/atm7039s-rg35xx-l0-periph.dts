@@ -1,0 +1,63 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/include/ "atm7039s-rg35xx-l0-native.dts"
+
+/*
+ * L0-PERIPH: the L0-NATIVE tree without the TF1 MMC node (the card stays
+ * untouched in this session), plus the forward-ported vendor peripherals of
+ * 0005-linux-atm7039s-legacy-forward-ports.patch:
+ *
+ *   PWM        pwm-atm7039s at GPIO_MFP_PWM 0x50 (vendor pwm-owl, chip_type 1)
+ *              with the CMU pwm0-3 clocks (CLK_PWM0 23 .. CLK_PWM3 26).
+ *              Pin muxing is inherited from the bootloader (no pinctrl).
+ *   Backlight  upstream pwm-backlight on PWM0 at 20 kHz (50000 ns), 1024
+ *              steps, default 400: the board DT's owl-pwm-backlight values.
+ *   TSENSOR    atm7039s-tsensor at 0xb01b00e8 (vendor owl_thermal), hwmon
+ *              only; no thermal zone and no trip action.
+ *   Watchdog   atm7039s-twd-wdt: the Cortex-A9 private watchdog (PPI 14) in
+ *              soft timer mode only. It never resets the board. The second
+ *              region is the CMU, read only for COREPLL and BUSCLK. The
+ *              board DT names 0xb0168000 there (the timer block); the vendor
+ *              driver reads COREPLL at offset 0, which is CMU 0xb0160000.
+ *              The board DT also has this node disabled, so the vendor driver
+ *              never ran on this board.
+ */
+/ {
+	model = "Anbernic RG35XX (original, Actions ATM7039S) - OpenOyster peripherals";
+
+	aliases {
+		/delete-property/ mmc0;
+	};
+
+	backlight: backlight {
+		compatible = "pwm-backlight";
+		pwms = <&pwm 0 50000 0>;
+		brightness-levels = <0 1024>;
+		num-interpolated-steps = <1024>;
+		default-brightness-level = <400>;
+		phandle = <0x104>;
+	};
+};
+
+&{/soc} {
+	/delete-node/ mmc@b0238000;
+
+	pwm: pwm@b01b0050 {
+		compatible = "actions,atm7039s-pwm";
+		reg = <0xb01b0050 0x10>;
+		clocks = <&losc>, <&hosc>, <&cmu 23>, <&cmu 24>, <&cmu 25>, <&cmu 26>;
+		clock-names = "losc", "hosc", "pwm0", "pwm1", "pwm2", "pwm3";
+		#pwm-cells = <3>;
+		phandle = <0x103>;
+	};
+
+	tsensor@b01b00e8 {
+		compatible = "actions,atm7039s-tsensor";
+		reg = <0xb01b00e8 0x8>;
+	};
+
+	watchdog@b0020600 {
+		compatible = "actions,atm7039s-twd-wdt";
+		reg = <0xb0020600 0x40>, <0xb0160000 0x20>;
+		interrupts = <1 14 0x104>;
+	};
+};

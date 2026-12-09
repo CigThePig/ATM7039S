@@ -9,7 +9,7 @@ Preparation replaces only the selected boot files on the BATOCERA partition. No 
     python baremetal/card.py plans                     # list the committed test-suite plans
     python baremetal/card.py restore
     python baremetal/card.py collect --media FOLDER    # decode photos/videos, compare, write the evidence ZIP
-    python baremetal/card.py prepare-part3 --profile R|L0|L0-DEV|L0-INPUT|L0-INPUT-GFX|L0-UI|L0-GAMEPAD|L0-TF1|L0-BENCH|L0-NATIVE|L0-SMP|L1|L2 [--package ZIP|DIR]   # PR #12 part 3 profiles
+    python baremetal/card.py prepare-part3 --profile R|L0|L0-DEV|L0-INPUT|L0-INPUT-GFX|L0-UI|L0-GAMEPAD|L0-TF1|L0-BENCH|L0-NATIVE|L0-PERIPH|L0-SMP|L1|L2 [--package ZIP|DIR]   # PR #12 part 3 profiles
     python baremetal/card.py approve-recovery [--package ZIP|DIR]    # PR #12 part 4: owner approves the RQ image
     python baremetal/card.py prepare-recovery [--package ZIP|DIR]    # PR #12 part 4: install the RQ image
     python baremetal/card.py approve-l0 [--package ZIP|DIR]          # owner approves the exact L0 package
@@ -91,7 +91,7 @@ PAYLOADS = ('diag2-full', 'diag2-readonly', 'fb-diag', 'suite-full', 'suite-read
 DEFAULT_PLAN = 'quick-check'
 # PR #12 part 3 experiment profiles (baremetal/recovery). Each needs an exact-hash owner approval (approvals.json).
 PART3_SESSION_PROFILES = ('L0-DEV', 'L0-INPUT', 'L0-INPUT-GFX', 'L0-UI', 'L0-GAMEPAD', 'L0-TF1', 'L0-BENCH',
-                          'L0-NATIVE', 'L0-SMP')
+                          'L0-NATIVE', 'L0-PERIPH', 'L0-SMP')
 PART3_PROFILES = ('R', 'L0', *PART3_SESSION_PROFILES, 'L1', 'L2')
 PART3_APPROVALS = HERE / 'recovery' / 'approvals.json'
 PART3_PACKAGE = 'atm7039s-part3-profiles-NOT-FOR-PHYSICAL-EXECUTION.zip'
@@ -112,8 +112,9 @@ L0_UI_REQUEST = HERE / 'recovery' / 'approval-request-l0-ui.json'
 L0_GAMEPAD_REQUEST = HERE / 'recovery' / 'approval-request-l0-gamepad.json'
 L0_TF1_REQUEST = HERE / 'recovery' / 'approval-request-l0-tf1.json'
 L0_BENCH_REQUEST = HERE / 'recovery' / 'approval-request-l0-bench.json'
-# OpenOyster suite: both profiles ship in one ZIP (linux/part3/native/build_native.py).
+# OpenOyster suite: all three profiles ship in one ZIP (linux/part3/native/build_native.py).
 L0_NATIVE_REQUEST = HERE / 'recovery' / 'approval-request-l0-native.json'
+L0_PERIPH_REQUEST = HERE / 'recovery' / 'approval-request-l0-periph.json'
 L0_SMP_REQUEST = HERE / 'recovery' / 'approval-request-l0-smp.json'
 TF1_ORACLE = ROOT / 'linux/part3/tf1/oracle.json'
 
@@ -121,6 +122,8 @@ TF1_ORACLE = ROOT / 'linux/part3/tf1/oracle.json'
 def development_request(profile):
     if profile == 'L0-NATIVE':
         return read_session_request(L0_NATIVE_REQUEST, profile, 'native-drivers')
+    if profile == 'L0-PERIPH':
+        return read_session_request(L0_PERIPH_REQUEST, profile, 'forward-ported-peripherals')
     if profile == 'L0-SMP':
         return read_session_request(L0_SMP_REQUEST, profile, 'smp-cores')
     if profile == 'L0-BENCH':
@@ -231,6 +234,7 @@ def known_diagnostics():
                                      (L0_TF1_REQUEST, 'L0-TF1', 'tf1-read-only'),
                                      (L0_BENCH_REQUEST, 'L0-BENCH', 'test-bench'),
                                      (L0_NATIVE_REQUEST, 'L0-NATIVE', 'native-drivers'),
+                                     (L0_PERIPH_REQUEST, 'L0-PERIPH', 'forward-ported-peripherals'),
                                      (L0_SMP_REQUEST, 'L0-SMP', 'smp-cores')):
         try:
             request = read_session_request(path, profile, candidate)
@@ -1204,7 +1208,7 @@ def menu(ask=input, out=print):
           '  2  Restore the spare card (put the original uImage back, then re-check the boot region)\n'
           '  3  Check the spare card\n'
           '  4  Decode the photos/videos and build the results ZIP (diag-2, Part 3 and test suite)\n'
-          '  5  Prepare a PR #12 part 3 experiment profile (R, L0, L0-DEV, L0-INPUT, L0-INPUT-GFX, L0-UI, L0-GAMEPAD, L0-TF1, L0-BENCH, L0-NATIVE, L0-SMP, L1, L2; exact build required)\n'
+          '  5  Prepare a PR #12 part 3 experiment profile (R, L0, L0-DEV, L0-INPUT, L0-INPUT-GFX, L0-UI, L0-GAMEPAD, L0-TF1, L0-BENCH, L0-NATIVE, L0-PERIPH, L0-SMP, L1, L2; exact build required)\n'
           '  6  Approve the corrective recovery qualification image (owner only; exact SHA-256; profile R only)\n'
           '  7  Prepare the spare card with the corrective recovery qualification image (after option 6)\n'
           '  8  Prepare the spare card with the TEST SUITE (choose a plan; also switches plans without a restore)\n')

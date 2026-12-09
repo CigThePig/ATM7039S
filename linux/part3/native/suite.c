@@ -58,6 +58,7 @@ static int bench_main(void);
 
 #include <linux/i2c.h>
 #include <linux/i2c-dev.h>
+#include <linux/watchdog.h>
 #include "suite-oracle.h"
 
 #ifndef O_DIRECT
@@ -344,6 +345,10 @@ static const char *classify(const unsigned char digest[32])
 #define DT_DMA DT_SOC "dma-controller@b0260000"
 #define DT_MMC DT_SOC "mmc@b0238000"
 #define DT_I2C DT_SOC "i2c@b0174000"
+#define DT_PWM DT_SOC "pwm@b01b0050"
+#define DT_TS DT_SOC "tsensor@b01b00e8"
+#define DT_WDT DT_SOC "watchdog@b0020600"
+#define DT_BL "/sys/firmware/devicetree/base/backlight"
 #define BOUND "/sys/bus/platform/devices/"
 
 static int storage_present(struct result *r)
@@ -673,6 +678,10 @@ static int t_drivers(struct result *r)
 		{ DT_DMA, BOUND "b0260000.dma-controller/driver", "DMA (ATM7039S)" },
 		{ DT_MMC, BOUND "b0238000.mmc/driver", "SD2 / TF1 MMC" },
 		{ DT_I2C, BOUND "b0174000.i2c/driver", "I2C1" },
+		{ DT_PWM, BOUND "b01b0050.pwm/driver", "PWM (forward port)" },
+		{ DT_BL, BOUND "backlight/driver", "PWM backlight" },
+		{ DT_TS, BOUND "b01b00e8.tsensor/driver", "Temperature sensor (forward port)" },
+		{ DT_WDT, BOUND "b0020600.watchdog/driver", "TWD watchdog, soft (forward port)" },
 		{ "/sys/firmware/devicetree/base/gpio-keys", BOUND "gpio-keys/driver", "Gamepad input" },
 	};
 	unsigned int bound = 0, expected = 0, cpus;
@@ -735,6 +744,226 @@ static int t_log(struct result *r)
 	add(r, "\n");
 	return verdict(r, errors ? ST_PARTIAL : ST_PASS,
 		       errors ? "kernel reported errors; see lines" : "no error-level kernel messages");
+}
+
+/* ---- Forward-ported peripherals: backlight, temperature, soft watchdog ---- */
+
+#define BL "/sys/class/backlight/backlight/"
+
+/* duty and period of PWM0 from the pwm debugfs summary, in ns. */
+static int pwm0_state(unsigned long *period, unsigned long *duty)
+{
+	static char summary[2048];
+	const char *line, *p;
+
+	if (read_text("/sys/kernel/debug/pwm", summary, sizeof(summary)) <= 0)
+		return -1;
+	line = find(summary, "pwm-0");
+	if (!line)
+		return -1;
+	p = find(line, "period:");
+	if (!p)
+		return -1;
+	*period = number_after(p + 7);
+	p = find(line, "duty:");
+	if (!p)
+		return -1;
+	*duty = number_after(p + 5);
+	return 0;
+}
+
+static int t_backlight(struct result *r)
+{
+	static const unsigned int levels[] = { 100, 1024 };
+	static const char *const level_text[] = { "100", "1024" };
+	char value[16], saved[16];
+	unsigned int good = 0;
+	unsigned long max;
+
+	if (!exists(DT_BL))
+		return verdict(r, ST_NA, "profile has no native backlight");
+	mkdir("/sys/kernel/debug", 0700);
+	mount("debugfs", "/sys/kernel/debug", "debugfs", 0, "");
+	if (read_text(BL "max_brightness", value, sizeof(value)) <= 0 ||
+	    read_text(BL "brightness", saved, sizeof(saved)) <= 0)
+		return verdict(r, ST_FAIL, "no backlight device");
+	max = number_after(value);
+	add(r, "max ");
+	add(r, value);
+	add(r, " now ");
+	add(r, saved);
+	add(r, "\n");
+	for (unsigned int i = 0; i < sizeof(levels) / sizeof(levels[0]); i++) {
+		unsigned long period = 0, duty = 0, got, want;
+		const char *text = level_text[i];
+
+		add(r, "level ");
+		add(r, text);
+		if (levels[i] > max || write_text(BL "brightness", text) < 0) {
+			add(r, " refused\n");
+			continue;
+		}
+		msleep(1500); /* Visible on the screen: dim, then full. */
+		if (pwm0_state(&period, &duty) < 0) {
+			add(r, " no pwm state\n");
+			continue;
+		}
+		/* No divider in this libc: compare duty/period with level/max within 2%. */
+		got = duty * max;
+		want = period * levels[i];
+		add(r, " period ");
+		addu(r, period);
+		add(r, " duty ");
+		addu(r, duty);
+		add(r, "\n");
+		good += period == 50000 && 50 * (got > want ? got - want : want - got) <= period * max;
+	}
+	write_text(BL "brightness", saved);
+	add(r, "restored ");
+	add(r, saved);
+	add(r, "\nLook: the screen dims, goes bright, then returns.\n");
+	return verdict(r, good == 2 ? ST_PASS : good ? ST_PARTIAL : ST_FAIL,
+		       good == 2 ? "PWM0 follows brightness; check the screen" : "PWM0 did not follow brightness");
+}
+
+static int hwmon_find(const char *name, char *dir, unsigned int size)
+{
+	char path[64], value[32];
+
+	for (unsigned int i = 0; i < 8; i++) {
+		char index[2] = { (char)('0' + i), 0 };
+
+		strcpy(path, "/sys/class/hwmon/hwmon");
+		append(path, index);
+		append(path, "/");
+		strcpy(value, path);
+		append(value, "name");
+		{
+			char got[32];
+
+			if (read_text(value, got, sizeof(got)) > 0 && !strcmp(got, name) && strlen(path) < size) {
+				strcpy(dir, path);
+				return 0;
+			}
+		}
+	}
+	return -1;
+}
+
+static int t_thermal(struct result *r)
+{
+	char dir[48], path[64], value[16];
+	long low = 1000000, high = -1000000;
+	unsigned int reads = 0;
+
+	if (!exists(DT_TS))
+		return verdict(r, ST_NA, "profile has no native temperature sensor");
+	if (hwmon_find("atm7039s_tsensor", dir, sizeof(dir)) < 0)
+		return verdict(r, ST_FAIL, "no atm7039s_tsensor hwmon device");
+	for (unsigned int i = 0; i < 3; i++) {
+		long mc;
+
+		strcpy(path, dir);
+		append(path, "temp1_input");
+		if (read_text(path, value, sizeof(value)) <= 0) {
+			add(r, "read failed errno ");
+			addu(r, (unsigned long)errno);
+			add(r, "\n");
+			continue;
+		}
+		mc = value[0] == '-' ? -(long)number_after(value + 1) : (long)number_after(value);
+		reads++;
+		low = mc < low ? mc : low;
+		high = mc > high ? mc : high;
+		add(r, "temp1 ");
+		add(r, value);
+		strcpy(path, dir);
+		append(path, "code");
+		if (read_text(path, value, sizeof(value)) > 0) {
+			add(r, " mC code ");
+			add(r, value);
+		}
+		add(r, "\n");
+		msleep(300);
+	}
+	if (!reads)
+		return verdict(r, ST_FAIL, "sensor did not convert");
+	if (reads < 3)
+		return verdict(r, ST_PARTIAL, "some conversions failed");
+	if (low < 0 || high > 100000)
+		return verdict(r, ST_INCONCLUSIVE, "converts; value outside 0-100 C (calibration unknown)");
+	return verdict(r, high - low <= 5000 ? ST_PASS : ST_PARTIAL,
+		       high - low <= 5000 ? "plausible, stable SoC temperature" : "readings unstable");
+}
+
+#define WDT_DEV "/dev/watchdog0"
+#define WDT_SYS "/sys/class/watchdog/watchdog0/"
+
+static int wdt_open(int timeout)
+{
+	int fd = open(WDT_DEV, O_WRONLY | O_CLOEXEC);
+
+	if (fd >= 0 && ioctl(fd, WDIOC_SETTIMEOUT, &timeout) < 0) {
+		write(fd, "V", 1);
+		close(fd);
+		return -1;
+	}
+	return fd;
+}
+
+static void wdt_close(int fd)
+{
+	write(fd, "V", 1); /* magic close: the driver stops the timer */
+	close(fd);
+}
+
+static int t_watchdog(struct result *r)
+{
+	char value[48], before[16], after[16];
+	int fd, left = -1, steps = 0;
+
+	if (!exists(DT_WDT))
+		return verdict(r, ST_NA, "profile has no native watchdog");
+	if (read_text(WDT_SYS "identity", value, sizeof(value)) <= 0 || !find(value, "soft mode"))
+		return verdict(r, ST_FAIL, "no soft-mode TWD watchdog device");
+	add(r, value);
+	add(r, "\n");
+	if (read_text(WDT_SYS "boot_control", value, sizeof(value)) > 0) {
+		add(r, "control/resetstat ");
+		add(r, value);
+		add(r, "\n");
+	}
+	/* 1: start, ping, time left after 1 s checks the derived tick rate. */
+	fd = wdt_open(4);
+	if (fd < 0)
+		return verdict(r, ST_FAIL, "could not start the watchdog");
+	ioctl(fd, WDIOC_KEEPALIVE, 0);
+	msleep(1000);
+	ioctl(fd, WDIOC_GETTIMELEFT, &left);
+	wdt_close(fd);
+	add(r, "timeout 4 s, after 1 s left ");
+	addu(r, left < 0 ? 0 : (unsigned long)left);
+	add(r, " s\n");
+	steps += left >= 2 && left <= 3;
+	/* 2: no ping. The soft expiry is logged and counted; nothing resets. */
+	if (read_text(WDT_SYS "soft_expiries", before, sizeof(before)) <= 0)
+		strcpy(before, "?");
+	fd = wdt_open(2);
+	if (fd >= 0) {
+		msleep(3500);
+		wdt_close(fd);
+	}
+	if (read_text(WDT_SYS "soft_expiries", after, sizeof(after)) <= 0)
+		strcpy(after, "?");
+	add(r, "soft expiries ");
+	add(r, before);
+	add(r, " -> ");
+	add(r, after);
+	add(r, "\n");
+	steps += before[0] != '?' && after[0] != '?' && number_after(after) == number_after(before) + 1;
+	return verdict(r, steps == 2 ? ST_PASS : steps ? ST_PARTIAL : ST_FAIL,
+		       steps == 2 ? "timer rate and soft expiry as expected; no reset"
+				  : "watchdog timing or expiry differs");
 }
 
 /* ---- SMP: CPUs, coherency, IPIs and local timers ---- */
@@ -1064,7 +1293,7 @@ static int t_compute(struct result *r)
 
 /* ---- The test table ---- */
 
-enum group { G_NONE, G_STORAGE, G_DMA, G_I2C, G_SMP, G_COUNT };
+enum group { G_NONE, G_STORAGE, G_DMA, G_I2C, G_SMP, G_PERIPH, G_COUNT };
 
 struct test {
 	const char *id, *title;
@@ -1087,6 +1316,9 @@ static struct test tests[] = {
 	{ .id = "multiblock", .title = "TF1 multiblock 1.7 MiB", .run = t_multiblock, .group = G_STORAGE, .timeout_s = 60 },
 	{ .id = "repeat", .title = "TF1 repeat reads x3", .run = t_repeat, .group = G_STORAGE, .timeout_s = 90 },
 	{ .id = "pmic", .title = "I2C1 PMIC identity", .run = t_pmic, .group = G_I2C, .timeout_s = 10 },
+	{ .id = "backlight", .title = "Backlight via PWM0", .run = t_backlight, .group = G_PERIPH, .timeout_s = 15 },
+	{ .id = "thermal", .title = "SoC temperature", .run = t_thermal, .group = G_PERIPH, .timeout_s = 10 },
+	{ .id = "watchdog", .title = "Watchdog (soft, no reset)", .run = t_watchdog, .group = G_PERIPH, .timeout_s = 20 },
 	{ .id = "cpus", .title = "CPUs online", .run = t_cpus, .group = G_SMP, .timeout_s = 10 },
 	{ .id = "percpu", .title = "Per-CPU execution", .run = t_percpu, .group = G_SMP, .timeout_s = 20 },
 	{ .id = "coherency", .title = "Cross-CPU coherency", .run = t_coherency, .group = G_SMP, .timeout_s = 40 },
@@ -1228,7 +1460,8 @@ static const char *const suite_home[] = {
 	"Tests", "Run all compatible tests", "Repeat failed tests", "Results", "Export results",
 	"About this build",
 };
-enum { SUITE_HOME_ITEMS = 6, LIST_Y = 66, ROW_H = 20 };
+enum { SUITE_HOME_ITEMS = 6, LIST_Y = 66, ROW_H = 20, LIST_ROWS = 18, RESULT_Y = 76, RESULT_H = 16 };
+_Static_assert(RESULT_Y + RESULT_H * TEST_COUNT + 4 + 8 <= 428, "Results rows overlap the footer");
 
 struct suite {
 	enum spage page;
@@ -1242,8 +1475,11 @@ static unsigned int status_color(int status)
 
 static void list_draw(unsigned int selected)
 {
-	for (unsigned int i = 0; i < TEST_COUNT; i++) {
-		int y = LIST_Y + ROW_H * (int)i;
+	/* A window of LIST_ROWS rows that follows the selection. */
+	unsigned int first = selected >= LIST_ROWS ? selected - LIST_ROWS + 1 : 0;
+
+	for (unsigned int i = first; i < TEST_COUNT && i < first + LIST_ROWS; i++) {
+		int y = LIST_Y + ROW_H * (int)(i - first);
 		unsigned int fill = i == selected ? selected_fill : bg;
 
 		screen_rect(20, y, 600, ROW_H - 2, fill);
@@ -1294,7 +1530,7 @@ static void suite_results_draw(void)
 	header("Results");
 	screen_text(27, 64, ATM_SUITE_PROFILE "  " ATM_BUILD_ID, 1, muted, bg);
 	for (unsigned int i = 0; i < TEST_COUNT; i++) {
-		int y = 80 + 18 * (int)i;
+		int y = RESULT_Y + RESULT_H * (int)i;
 		const char *first = tests[i].result.text;
 		char summary[44];
 		unsigned int len = 0;
@@ -1314,7 +1550,7 @@ static void suite_results_draw(void)
 		screen_text(235, y, summary, 1, muted, bg);
 	}
 	{
-		int y = 80 + 18 * TEST_COUNT + 4, x = 27;
+		int y = RESULT_Y + RESULT_H * TEST_COUNT + 4, x = 27;
 
 		for (unsigned int s = 1; s < ST_COUNT; s++) {
 			screen_text(x, y, status_names[s], 1, status_color((int)s), bg);

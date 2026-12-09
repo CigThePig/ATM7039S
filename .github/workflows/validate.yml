@@ -552,7 +552,7 @@ jobs:
             build/l0-bench/smp-linked.json
 
   openoyster-suite:
-    name: OpenOyster suite (L0-NATIVE, L0-SMP)
+    name: OpenOyster suite (L0-NATIVE, L0-PERIPH, L0-SMP)
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -576,7 +576,7 @@ jobs:
           python linux/part3/native/build_native.py --out build/native \
             --oracle research/adb/computational/gamepad-v1.json \
             --predictions research/adb/computational/evidence/tf1-datapath.json
-      - name: Generic ARM guest (suite UI, SDHCI storage negative control, 4- and 2-CPU SMP)
+      - name: Generic ARM guest (suite UI, SDHCI storage negative control, L0-PERIPH UI, 4- and 2-CPU SMP)
         run: |
           python linux/part3/native/tests/suite_guest.py \
             --zip build/native/ATM7039S-OPENOYSTER-SUITE.zip \
@@ -584,6 +584,10 @@ jobs:
             --native-kernel build/native/kernel-guest-native/arch/arm/boot/zImage \
             --smp-kernel build/native/kernel-guest-smp/arch/arm/boot/zImage \
             --out build/native/guest
+      - name: Forward-port emulation (L0-PERIPH zImage on vexpress-a9; PWM, backlight, watchdog)
+        run: |
+          python linux/part3/native/tests/periph_emulation.py --kernel build/native/kernel-periph \
+            --linux-src build/native/linux-src --out build/native/periph-emulation
       - uses: actions/upload-artifact@v4
         with:
           name: atm7039s-OPENOYSTER-SUITE-opt-in
@@ -592,8 +596,11 @@ jobs:
           path: |
             build/native/ATM7039S-OPENOYSTER-SUITE.zip
             build/native/approval-request-l0-native.json
+            build/native/approval-request-l0-periph.json
             build/native/approval-request-l0-smp.json
             build/native/profiles.json
             build/native/target-checks.json
             build/native/guest/result.json
             build/native/guest/*/serial.log
+            build/native/periph-emulation/result.json
+            build/native/periph-emulation/kernel-log.txt

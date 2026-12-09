@@ -50,7 +50,7 @@ The [released component catalogue](firmware-analysis.md) now anchors one origina
 
 ## Native driver status
 
-The [OpenOyster suite](../linux/part3/native/README.md) is the first package that runs upstream Owl drivers on the target. Its status is offline: every row below still needs the owner sessions.
+The [OpenOyster suite](../linux/part3/native/README.md) runs upstream Owl drivers on the target and forward-ported vendor drivers where Linux has none. Its status is offline: every row below still needs the owner sessions.
 
 | Subsystem | Driver in the suite | Offline state | Next blocker |
 | --- | --- | --- | --- |
@@ -61,7 +61,11 @@ The [OpenOyster suite](../linux/part3/native/README.md) is the first package tha
 | I²C1 / PMIC ID | `i2c-owl`, i2c-dev, one CHIP_VER read | Builds | Physical read at 0x65. The ATC260x MFD stays off. |
 | SMP | PR #15 enable method (L0-SMP, no DMA or storage) | Four-CPU and two-CPU guest controls behave as designed | First physical secondary start |
 | GPIO / input | Input-only Koriki GPIO, gpio-keys-polled | Physically confirmed in OBS-012 | Pinctrl ownership before a native switch |
-| Audio, display, USB, RTC, watchdog, thermal, ADC, PWM | None | Not started | No upstream S500 drivers; several depend on the PMIC MFD |
+| PWM / backlight | Forward-ported vendor `pwm-owl` (`pwm-atm7039s`) and upstream `pwm-backlight` (L0-PERIPH) | Builds; vexpress-a9 emulation checks CMU and `PWM_CTL0` against the vendor arithmetic at five levels | Physical brightness change on PWM0 |
+| Thermal | Forward-ported vendor `owl_thermal` as hwmon (`atm7039s-tsensor`), no trips | Builds; not emulated (no model of the ready bit) | Physical conversions and plausibility |
+| Watchdog | Forward-ported vendor `owl_wdt`, soft mode only (`atm7039s_twd_wdt`) | Builds; QEMU Cortex-A9 watchdog model: tick rate, pings, magic close, one soft expiry, no reset | Physical tick rate from COREPLL/BUSCLK |
+| RTC, ADC | Vendor ATC2603C RTC and AUXADC, to forward-port onto the upstream ATC260x MFD | In progress | S500 SIRQ for the PMIC interrupt; MFD probe without regulator, onkey, poweroff or charger children |
+| Audio, USB, display | Vendor I2S/codec, DWC3 glue/PHY and DE/LCD, to forward-port | Planned, after the PMIC | Codec and PHY rails depend on the PMIC; the USB PLL needs review |
 
 ## Related Owl ports
 
