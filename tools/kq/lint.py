@@ -4,7 +4,7 @@ Used by `kq lint` and by `tools/research.py validate`. Checks are relation-based
 (evidence/relations.json, the ledgers and the files themselves), never guesses
 from dates.
 
-  errors    broken relative Markdown links or #anchors in tracked Markdown files
+  errors    broken relative Markdown links or #anchors in checkout Markdown files
   warnings  a pre-test record whose physical status is still pending but has no
             has-outcome or superseded-by relation; an observation record that no
             finding cites
@@ -31,12 +31,15 @@ FENCE_RX = re.compile(r'```.*?```', re.S)
 PENDING_RX = re.compile(r'"(?:physical_status|physical_validation|physical_execution)"\s*:\s*"(?:pending|not run)[^"]*"', re.I)
 
 
-def tracked(root, *patterns):
-    """Tracked files matching patterns, or None when root is not a Git checkout."""
-    r = subprocess.run(['git', '-C', str(root), 'ls-files', '-z', *patterns], capture_output=True, text=True)
+def git_files(root, *patterns, include_untracked=False):
+    """Checkout files matching patterns, or None when root is not a Git checkout."""
+    args = ['git', '-C', str(root), 'ls-files', '-z', '--cached']
+    if include_untracked:
+        args += ['--others', '--exclude-standard']
+    r = subprocess.run([*args, '--', *patterns], capture_output=True, text=True)
     if r.returncode or not (root / '.git').exists():
         return None
-    return [f for f in r.stdout.split('\0') if f]
+    return sorted({f for f in r.stdout.split('\0') if f and (root / f).is_file()})
 
 
 def item(check, where, message):
@@ -45,7 +48,7 @@ def item(check, where, message):
 
 def link_errors(root):
     errors, slugs = [], {}
-    for f in tracked(root, '*.md') or []:   # partial copies (tests) are not checked
+    for f in git_files(root, '*.md', include_untracked=True) or []:   # partial copies (tests) are not checked
         text = FENCE_RX.sub('', (root / f).read_text(encoding='utf-8'))
         for link in LINK_RX.findall(text):
             if re.match(r'[a-z][a-z0-9+.-]*:', link, re.I):
@@ -70,7 +73,7 @@ def pretest_warnings(root):
     linked = {r['subject'].partition('#')[0] for r in load(root, 'evidence/relations.json')
               if r['relation'] in ('has-outcome', 'superseded-by')}
     out = []
-    files = tracked(root, '*.json')
+    files = git_files(root, '*.json', include_untracked=True)
     if files is None:
         files = sorted(p.relative_to(root).as_posix() for p in root.rglob('*.json') if '.git' not in p.parts)
     for f in files:
@@ -94,7 +97,7 @@ def unclaimed_info(root):
     spec = load(root, 'specifications/research-validation-dependencies.json')
     globs = [g for c in spec['components'].values() for g in c.get('paths') or []]
     symbol_files = {f for c in spec['components'].values() for f in c.get('symbols') or {}}
-    uncl = [f for f in tracked(root) or [] if f not in symbol_files and not any(fnmatch.fnmatch(f, g) for g in globs)]
+    uncl = [f for f in git_files(root) or [] if f not in symbol_files and not any(fnmatch.fnmatch(f, g) for g in globs)]
     return [item('unclaimed-paths', 'specifications/research-validation-dependencies.json',
                  f'{len(uncl)} tracked paths claimed by no component (validate_research escalates them to full): '
                  + ', '.join(uncl[:8]))] if uncl else []

@@ -663,13 +663,16 @@
     "knowledge-query": {
       "description": "kq knowledge-query CLI and the knowledge-consistency lint used by research.py validate",
       "paths": [
-        "tools/kq/*"
+        "tools/kq/*",
+        "tests/test_knowledge_query.py"
       ],
       "impact": "tooling",
       "downstream": [
         "research-ledgers"
       ],
-      "tests": [],
+      "tests": [
+        "tests.test_knowledge_query"
+      ],
       "experiments": [],
       "ledger_checks": true,
       "note": "Read-only knowledge query (python tools/kq). Its index lives in the git-ignored .kq/ folder and is never evidence. kq/lint.py also runs inside tools/research.py validate, hence the research-ledgers edge."

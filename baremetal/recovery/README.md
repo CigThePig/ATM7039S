@@ -1,14 +1,10 @@
 # ATM7039S recovery stage and Part 3 experiment profiles — operator guide
 
-[Part 7 L0 shutdown diagnosis](L0-PART7-PHYSICAL-TEST-GUIDE.md) and [Part 8 L0-DEV completion and reset](L0-DEV-PHYSICAL-TEST-GUIDE.md) are distinct sessions. Use the exact download and the launcher command in the appropriate guide. [Linux baseline and progression policy](../../linux/README.md).
+Use the [profile and trial guide index](#profile-and-trial-guide-index) to find the procedure, matching request, and result for an experiment. Use the exact archive and launcher named in its guide. See the [Linux development baseline](../../linux/README.md) for the next milestones.
 
 [OBS-006 (RQ2)](../physical/2026-12-02-recovery-RQ2/README.md) observed seven automatic shutdowns, fresh confirmation, held-key rejection, hardware restart from INERT HALT, successful default shutdown and Koriki restoration. [OBS-007](../physical/2026-12-03-linux-L0/README.md) added Linux boot, failure containment, restart and recovery shutdown from that specific CP11 failure. The earlier intermittent recovery shutdown documented in [OBS-005](../physical/2026-12-02-recovery-RQ/README.md) is still unresolved. [OBS-009](../physical/2026-12-05-linux-L0-part7-and-dev/README.md#obs-009-l0-dev-completion-and-exit) records the owner-reported L0-DEV completion-state exit with verified restoration.
 
-**Status (PR #12 part 4, corrective phase 2 — historical investigation):** the corrective image `r3-4fab1e8c876d1` (rcv-diag-1) booted and counted down correctly, but its first no-input control stopped safely with `SHUTDOWN FAILED – NOT RETRIED` / `SYS_CTL3 write/verify failed` (`42A0>42A0`). A repeat run powered off ([OBS-005](../physical/2026-12-02-recovery-RQ/README.md)). The cause is **unresolved**: the old screen cannot distinguish a write the PMIC did not apply, a late-visible write, a stale completion indication from the I2C controller and a stale read-back. The **diagnostic revision `rcv-diag-2`** keeps the power-down decisions identical. It adds a RAM-only termination record, per-transfer controller observations, a bounded read-only re-read window after a failed step, a classified failure screen and the starting `SYS_CTL0/1/3` values on the countdown screen. Report: [reports/intermittent-pmic-shutdown-investigation.md](../../reports/intermittent-pmic-shutdown-investigation.md). Guide: [PHYSICAL-TEST-GUIDE.md](PHYSICAL-TEST-GUIDE.md) (phase A: automatic shutdown three times; use `ATM7039S-BareMetal.cmd prepare-recovery` from a Command Prompt if menu option 7 closes the window). The approval request names only the new image; `prepare-recovery` refuses any other image even if it was approved earlier.
-
-**Status (PR #12 part 4, corrective phase 1 — historical):** experiment A ran the Part 3 image `r3-072b7b9f1b82a` on the handheld. The countdown and the default power-off worked, but a brief press after ARMED blanked the screen instead of showing INERT HALT ([OBS-004](../physical/2026-12-02-recovery-A/README.md)). The probable cause is the `SYS_CTL2` configuration mask including the documented key-down pending bit 2 (supported, **not physically confirmed**). The corrective image `rcv-diag-1` is built as a separate recovery-only package, with its own [step-by-step guide](PHYSICAL-TEST-GUIDE.md) and an **inactive** exact-hash approval request ([approval-request-rq.json](approval-request-rq.json); `ATM7039S-BareMetal.cmd` options 6 and 7). Report: [reports/physical-recovery-confirmation-investigation.md](../../reports/physical-recovery-confirmation-investigation.md). `approvals.json` stays empty in the repository; L0, L1 and L2 are not approved.
-
-Part 3 status (historical): **Status: implemented and validated offline (PR #12 part 3). NOTHING here is approved for physical execution.** `approvals.json` is empty; `ATM7039S-BareMetal.cmd` option 5 refuses every profile until the owner adds an approval naming one profile and the exact SHA-256 of each of its boot files (Part 4). Technical report: [reports/recovery-and-instrumented-linux.md](../../reports/recovery-and-instrumented-linux.md).
+The [original recovery design](../../reports/recovery-and-instrumented-linux.md), [confirmation investigation](../../reports/physical-recovery-confirmation-investigation.md), and [intermittent shutdown investigation](../../reports/intermittent-pmic-shutdown-investigation.md) retain the earlier procedures, diagnostic revisions, and unresolved causes.
 
 ## What the recovery stage does (every experimental boot)
 
@@ -29,13 +25,31 @@ With USB disconnected, hold POWER continuously for about **10 seconds**. Release
 | Profile | Use | Current disposition |
 | --- | --- | --- |
 | R / RQ2 | Recovery-only, with a deliberate INERT HALT when confirmed | Physically qualified for the specific RQ2 procedure in OBS-006 |
-| L0 | Reviewed Linux automatic-shutdown diagnostic | OBS-007 physically established boot. The instrumented Part 7 candidate goes through the separate exact-archive handoff |
+| L0 | Reviewed Linux automatic-shutdown diagnostic | OBS-007 established boot. The Part 7 instrumented build powered off twice in OBS-008. Shutdown reliability and the original failure mechanism remain open |
 | L0-DEV | CPU0 Linux, inherited framebuffer, heartbeat and idle completion | Linux-side PMIC termination is compiled out. Completion and exit trial done in [OBS-009](../physical/2026-12-05-linux-L0-part7-and-dev/README.md); kept as the no-PMIC fallback |
 | L1 | CP4–CP7 early kernel checkpoints | Use for a concrete pre-console boot regression and review the actual profile and recovery |
 | L2 | Larger cross-stage snapshots, diagnostic record and optical export | Retained offline. A future physical experiment should activate only the reviewed measurements needed for its question |
 | B | Direct Part 2 image set | Offline comparison only |
 
-The original Part 4 A–D sequence is documented in the [historical Part 3 report](../../reports/recovery-and-instrumented-linux.md). The current [Part 7 guide](L0-PART7-PHYSICAL-TEST-GUIDE.md) covers the expected CP11 failure and evidence capture. An ordinary contained CP11 failure allows the documented recovery attempt. Loss of that route or an uncertain power state blocks affected physical work.
+An ordinary contained CP11 failure allows the documented recovery attempt. Loss of that route or an uncertain power state blocks affected physical work.
+
+## Profile and trial guide index
+
+These guide and request files document specific packages. The launcher checks the package identity and the applicable approvals when preparing a card.
+
+| Profile | Owner guide | Package request | Trial or successor |
+| --- | --- | --- | --- |
+| L0-BENCH | [Integrated controller and TF1 diagnostics](L0-BENCH-PHYSICAL-TEST-GUIDE.md) | [L0-BENCH](approval-request-l0-bench.json) | [OBS-012](../physical/2026-12-07-linux-L0-bench/README.md) |
+| L0-GAMEPAD | [Full controller and UI trial](L0-GAMEPAD-PHYSICAL-TEST-GUIDE.md) | [L0-GAMEPAD](approval-request-l0-gamepad.json) | [OBS-010](../physical/2026-12-06-linux-L0-gamepad-and-tf1/README.md#obs-010-l0-gamepad-openoyster-17-primary-controls) |
+| L0-TF1 | [Single-sector TF1 read](L0-TF1-PHYSICAL-TEST-GUIDE.md) | [L0-TF1](approval-request-l0-tf1.json) | [OBS-011](../physical/2026-12-06-linux-L0-gamepad-and-tf1/README.md#obs-011-tf1-read-only-sd-card-read) |
+| L0-UI | [Early OpenOyster menu](L0-UI-PHYSICAL-TEST-GUIDE.md) | [L0-UI](approval-request-l0-ui.json) | Superseded by L0-GAMEPAD |
+| L0-INPUT-GFX | [Graphical D-pad trial](L0-INPUT-GFX-PHYSICAL-TEST-GUIDE.md) | [L0-INPUT-GFX](approval-request-l0-input-gfx.json) | Full controller successor in OBS-010 |
+| L0-INPUT | [D-pad console trial](L0-INPUT-PHYSICAL-TEST-GUIDE.md) | [L0-INPUT](approval-request-l0-input.json) | Full controller successor in OBS-010 |
+| L0-DEV | [Completion and recovery](L0-DEV-PHYSICAL-TEST-GUIDE.md) | [L0-DEV](approval-request-l0-dev.json) | [OBS-009](../physical/2026-12-05-linux-L0-part7-and-dev/README.md#obs-009-l0-dev-completion-and-exit) |
+| L0 Part 7 | [Instrumented Linux shutdown](L0-PART7-PHYSICAL-TEST-GUIDE.md) | [L0 Part 7](approval-request-l0-part7.json) | [OBS-008](../physical/2026-12-05-linux-L0-part7-and-dev/README.md#obs-008-part-7-instrumented-linux-shutdown) |
+| L0 | [First Linux boot](L0-PHYSICAL-TEST-GUIDE.md) | [L0](approval-request-l0.json) | [OBS-007](../physical/2026-12-03-linux-L0/README.md) |
+| RQ2 | [Recovery qualification with `rcv-diag-2`](PHYSICAL-TEST-GUIDE.md) | [RQ2](approval-request-rq.json) | [OBS-006](../physical/2026-12-02-recovery-RQ2/README.md) |
+| RQ | [Historical `rcv-diag-1` guide](PHYSICAL-TEST-GUIDE-rcv-diag-1.md) | Superseded by RQ2 | [OBS-005](../physical/2026-12-02-recovery-RQ/README.md) |
 
 ## Optional timer measurement from Part 4
 

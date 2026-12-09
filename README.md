@@ -21,7 +21,7 @@ The original RG35XX has booted Linux 6.12 on hardware. The latest integrated tri
 
 Manufacturer-origin evidence explicitly distinguishes ATM7039S from ATM7039. Public board artifacts and related source provide useful resource maps, but their compatibility strings do not prove silicon equivalence. The related S500 manual and mainline drivers are valuable comparison sources; target applicability must be demonstrated block by block.
 
-This edition records:
+The technical reference brings together these sources.
 
 | Research product | Scope |
 |---|---|
@@ -50,7 +50,7 @@ A manufacturer-branded **329-page S500 document** was found and catalogued, with
 | Linux compatibility report | [driver assessment](reports/linux-compatibility.md), [structured report](reports/linux-compatibility.json) |
 | Reusable tools | [commands, installation and reproduction](tools/README.md) |
 | Coverage/gaps | [coverage](reports/coverage-matrix.md), [gaps](reports/knowledge-gaps.md) |
-| Hardware validation plan | [proposed tests; V3 observed separately](reports/hardware-validation-plan.md); [V3 readiness (PR #7)](reports/v3-hardware-validation-readiness.md); [first V3 capture](reports/v3-first-hardware-capture.md); [SD0/SD2 reconciliation](reports/sd2-boot-path-reconciliation.md); [SD2 pre-DRAM reconstruction (PR #9)](reports/sd2-predram-reconstruction.md), [pre-DRAM reference](docs/predram-initialization.md), [ADFU loopback reconstruction](reports/adfu-loopback-reconstruction.md), [SD2 DRAM caller comparison](reports/sd2-dram-reconstruction.md); [more from V3](reports/v3-additional-analysis.md); [session retrospective](reports/v3-session-retrospective.md); [next hardware research (proposal)](reports/next-hardware-research.md) |
+| Hardware validation | [Observation index](evidence/observations/README.md), [original validation plan](reports/hardware-validation-plan.md), [proposed hardware research](reports/next-hardware-research.md) |
 | Continuation roadmap | [ranked tasks](reports/next-investigations.md) |
 
 ## Reproduce and validate
@@ -76,7 +76,7 @@ The [validation report](reports/validation-results.md) records executed checks. 
 
 A **verified source observation** means a file or manufacturer statement actually contains the claimed information. It is not a hardware test. Related-chip definitions remain candidates even when multiple sources agree. Unknown access types, reset values, widths, package pins and electrical limits are left unknown. No percentage of the processor is claimed documented.
 
-Do not run the generated constants against hardware. This phase authorizes offline research only; future hardware procedures require explicit approval. The owner's working GarlicOS card and failing factory card are excluded from experiments.
+Treat the generated constants as research data. Follow the [repository's physical testing procedure](AGENTS.md#experimental-risk-and-physical-bring-up) for owner-operated experiments on the verified spare card.
 
 ## Licensing and attribution
 

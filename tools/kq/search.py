@@ -13,7 +13,7 @@ import re
 import sqlite3
 from pathlib import Path
 
-from .units import ID_RX, ntok, slug
+from .units import ID_RX, ntok
 
 STOP = set('''a an the of and or to in on for with by from at as is are was were be been being this that these those it its
 what which who whom whose when where why how does do did done can could should would will may might must not no yes
@@ -54,16 +54,18 @@ class Relations:
         p = Path(root) / 'evidence/relations.json'
         self.rels = json.loads(p.read_text(encoding='utf-8')) if p.exists() else []
 
-    def for_unit(self, u):
-        out = []
-        anchors = {slug(h) for h in u.title.split(' :: ', 1)[-1].split(' > ')} if u.kind == 'md-section' else set()
+    def matching(self, u):
         for r in self.rels:
             path, _, frag = r['subject'].partition('#')
-            hit = r['subject'] in u.defines or (path == u.path and (
-                not frag or frag in anchors or (frag.startswith('/') and u.kind != 'md-section')))
-            if hit:
-                what = r['relation'] + (f" ({r['outcome']})" if r.get('outcome') else '')
-                out.append(f"STATUS [{r['id']}]: {r['subject']} {what} {', '.join(r['objects'])}. {r.get('basis', '')}".strip())
+            if r['subject'] in u.defines or (path == u.path and (
+                    not frag or section_has_anchor(u, frag) or (frag.startswith('/') and u.kind != 'md-section'))):
+                yield r
+
+    def for_unit(self, u):
+        out = []
+        for r in self.matching(u):
+            what = r['relation'] + (f" ({r['outcome']})" if r.get('outcome') else '')
+            out.append(f"STATUS [{r['id']}]: {r['subject']} {what} {', '.join(r['objects'])}. {r.get('basis', '')}".strip())
         return out
 
 
@@ -114,6 +116,13 @@ def rankable(u, q):
 
 
 # ------------------------------------------------------------------ identifiers
+def section_has_anchor(unit, anchor):
+    if unit.kind != 'md-section':
+        return False
+    section = unit.locator.split('@L', 1)[0].split('~', 1)[0]
+    return section == anchor
+
+
 class Resolver:
     def __init__(self, units):
         self.by_def = collections.defaultdict(list)
@@ -141,7 +150,7 @@ class Resolver:
                     if m:
                         secs = self.by_path.get(m.group(1), [])
                         want = m.group(2)
-                        out += ([x for x in secs if want and x.locator.startswith(want)] or secs[:1])[:1]
+                        out += ([x for x in secs if want and section_has_anchor(x, want)] or secs[:1])[:1]
         return out
 
 
@@ -164,11 +173,6 @@ class Index:
         self.db.executemany('INSERT INTO u VALUES (?,?,?,?)',
                             [(u.uid, u.title, ' '.join(sum(u.ids.values(), []) + u.defines), u.text) for u in units])
         self.obs = {d: us[0] for d, us in self.res.by_def.items() if d.startswith('obs-') and us}
-        # relation links: subject -> objects (pre-test record -> observation, superseded -> successor)
-        self.links = collections.defaultdict(list)
-        for r in (rel.rels if rel else []):
-            self.links[r['subject'].partition('#')[0]] += r['objects']
-            self.links[r['subject']] += r['objects']
 
     def fts(self, q, limit=300):
         special, words = terms(q)
@@ -189,30 +193,34 @@ class Index:
         out.sort(key=lambda x: (-x[0], x[1].uid))
         return [u for _, u in out]
 
-    def best_in(self, path, q):
-        hits = [u for u, _ in self.fts(q, limit=400) if u.path == path]
-        return hits[0] if hits else (self.res.by_path.get(path) or [None])[0]
-
     def follow(self, ref):
         if ref.lower() in self.res.by_def:
             return self.res.by_def[ref.lower()][:1]
-        path = ref.partition('#')[0]
-        return self.res.by_path.get(path, [])[:1]
+        path, _, anchor = ref.partition('#')
+        hits = self.res.by_path.get(path, [])
+        if anchor and path.endswith('.md'):
+            hits = [u for u in hits if section_has_anchor(u, anchor)]
+        return hits[:1]
 
     def expand(self, ranked, q, k=8):
         res = []
+        best_by_path = None
         for i, u in enumerate(ranked):
             res.append(u)
             if i < 6 and u.kind == 'md-section':                    # cited repository documents
                 for t in re.findall(r'\]\(([^)\s#]+\.md)', u.text)[:4]:
                     tp = posixpath.normpath(posixpath.join(posixpath.dirname(u.path), t))
                     if tp != u.path and tp in self.res.by_path:
-                        b = self.best_in(tp, q)
-                        if b:
-                            res.append(b)
+                        if best_by_path is None:
+                            best_by_path = {}
+                            for match, _ in self.fts(q, limit=400):
+                                best_by_path.setdefault(match.path, match)
+                        res.append(best_by_path.get(tp, self.res.by_path[tp][0]))
             if i < k:
-                for ref in (self.links.get(u.path, []) + [x for d in u.defines for x in self.links.get(d, [])])[:3]:
-                    res += self.follow(ref)
+                if self.rel:
+                    refs = [ref for relation in self.rel.matching(u) for ref in relation['objects']]
+                    for ref in refs[:3]:
+                        res += self.follow(ref)
                 for o in u.ids.get('observation', [])[:3]:
                     if o.lower() in self.obs:
                         res.append(self.obs[o.lower()])

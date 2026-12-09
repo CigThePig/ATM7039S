@@ -59,15 +59,8 @@ Read [docs/research-validation-workflow.md](docs/research-validation-workflow.md
 
 ## Finding knowledge (kq)
 
-`python tools/kq <command>` is a read-only lookup over this checkout (index in the git-ignored `.kq/`; it rebuilds in memory when stale, `build` persists it in a few seconds). Use it before reading whole files:
+Use `python tools/kq show OBS-012`, `python tools/kq find "question"`, or `python tools/kq json FILE --at KEY` before reading whole files. [Lookup commands and evidence limits](tools/README.md#knowledge-query)
 
-- `kq show OBS-012 BOOT-022 C-USB SD2_STATE 0xb0238008`: exact record, with any `STATUS` line from [evidence/relations.json](evidence/relations.json) (outcome, superseded-by, narrowed-by).
-- `kq json FILE --at key.0.ID`: outline or extract part of a large JSON file. Use it for `evidence/firmware/*.json` and other multi-megabyte evidence instead of opening them.
-- `kq find "question"`: ranked sections within a token budget. Its `path hint` labels are guessed from file paths and are not evidence status; open the cited record.
-- `kq context PATH`: owning component, downstream tests and the documents that cite the path, before changing it.
-- `kq status` / `kq handoff`: index freshness and a session summary. Upstream counts are as of the last fetch unless you pass `--fetch`.
-- `kq lint`: the knowledge checks `tools/research.py validate` also runs (broken links are errors; pending pre-test records without a relation and uncited observations are warnings).
-
-USB questions (controller, OTG, ADB gadget) are a known weak spot: use `git grep -n -i usb` there. When a physical test is recorded, add its `evidence/observations.json` record and index row, cite it from findings, and link the pre-test record with a `has-outcome` relation instead of editing it.
+When recording a physical trial, add its ledger record and index row, cite it from findings, and link the pre-test record with a `has-outcome` relation. [Observation index](evidence/observations/README.md) · [Evidence relations](evidence/relations.json)
 
 Closed research phase: [reports/foundational-research-closeout.md](reports/foundational-research-closeout.md) (PR #10) · next implementation handoff: [reports/modern-linux-bringup-readiness.md](reports/modern-linux-bringup-readiness.md) · historical handoff: [reports/uboot-research-handoff.md](reports/uboot-research-handoff.md).

@@ -2,11 +2,12 @@
 
 ## Current development baseline
 
-The original ATM7039S RG35XX physically booted Linux 6.12 in [OBS-007](../baremetal/physical/2026-12-03-linux-L0/README.md). CPU0, userspace, inherited 640×480 framebuffer and timer IRQ progression worked. Automatic Linux shutdown failed at SYS_CTL3. The protected sequence stopped before EN_S1, then the owner reset into recovery, observed default shutdown and restored normal Koriki operation.
+The original ATM7039S RG35XX booted Linux 6.12 with CPU0, userspace, inherited 640×480 framebuffer and timer IRQ progression in [OBS-007](../baremetal/physical/2026-12-03-linux-L0/README.md). The latest integrated trial confirmed all 17 controller inputs using the Koriki selection rule and a correct single-sector TF1 read without SCR. Reads after SCR returned corrupted data. [OBS-012](../baremetal/physical/2026-12-07-linux-L0-bench/README.md)
 
 | Profile | Use now | Remaining evidence |
 | --- | --- | --- |
-| L0 | Completed Part 7 diagnostic trial: two owner-observed successful automatic shutdowns. [Owner guide](../baremetal/recovery/L0-PART7-PHYSICAL-TEST-GUIDE.md) · [verification](../reports/l0-shutdown-diagnostic-verification.md) | The original failure mechanism and automatic shutdown reliability remain open; no failure trace was produced. |
+| L0-BENCH | Interactive OpenOyster UI, Koriki controller selection and read-only TF1 diagnostics. [Package](part3/bench/README.md) · [Owner guide](../baremetal/recovery/L0-BENCH-PHYSICAL-TEST-GUIDE.md) | Consecutive and multi-sector TF1 reads and the post-SCR failure mechanism remain open. |
+| L0 | Completed Part 7 diagnostic trial with two owner-observed automatic shutdowns. [Owner guide](../baremetal/recovery/L0-PART7-PHYSICAL-TEST-GUIDE.md) · [Verification](../reports/l0-shutdown-diagnostic-verification.md) | OBS-007 stopped before EN_S1 after a SYS_CTL3 failure. The owner recovered and restored Koriki. Part 7 produced no failure trace, so the cause and shutdown reliability remain open. |
 | L0-DEV | Minimal CPU0 Linux for functional experiments; initial completion/exit trial completed. [Owner guide](../baremetal/recovery/L0-DEV-PHYSICAL-TEST-GUIDE.md) | Completion photographed; successful exit owner-reported, restoration verified. Preserve as the no-PMIC fallback. |
 | L1 | Available when a concrete regression stops before the framebuffer console. CP4–CP7 markers separate early kernel, GIC setup and timer delivery. | Existing isolated, firmware-backed and generic evidence is retained. Review the exact L1 variant against the failure and recovery needed. A no-termination instrumented derivative could be reviewed if useful. |
 | L2 | Optional diagnostic infrastructure. Reuse record and optical export code for specific questions. | Bulk physical capture is deferred. Firmware-backed L2 hits an unmodeled S0 read. Isolated and generic controls cover their declared models. |
@@ -27,11 +28,11 @@ Generic vexpress-a9 emulation reached the idle completion screen with three adva
 
 ## L0-INPUT opt-in D-pad trial
 
-The [L0-INPUT profile](part3/input/README.md) uses the inherited framebuffer console for a bounded four-direction diagnostic and the L0-DEV POWER exit convention. Start with the [owner trial and artifact status](../baremetal/recovery/L0-INPUT-PHYSICAL-TEST-GUIDE.md). The [PR #13 D-pad demonstration](../research/adb/computational/dpad.md) records where the mapping came from and why the initial userspace wait failed.
+The [L0-INPUT profile](part3/input/README.md) uses the inherited framebuffer console for a bounded four-direction diagnostic and the L0-DEV POWER exit convention. See the [owner trial and artifact status](../baremetal/recovery/L0-INPUT-PHYSICAL-TEST-GUIDE.md). The [D-pad demonstration](../research/adb/computational/dpad.md) records where the mapping came from and why the initial userspace wait failed.
 
 ## L0-BENCH: several questions per boot
 
-Each earlier L0 package answered one question per prepare, boot, recover and restore cycle. The [L0-BENCH package](part3/bench/README.md) is the L0-GAMEPAD build plus all 22 Koriki controller pads and a read-only SD2 bench driver. The driver runs a variant only when asked, and a failure disables it until restart. A menu runs the controller wiring survey, the Koriki selection rule and the SD read variants N, D and S that [PR #13](https://github.com/CigThePig/ATM7039S/pull/13) pre-registered. Each test runs on its own; a failed one leaves the others available. One results screen is the record. [Owner guide](../baremetal/recovery/L0-BENCH-PHYSICAL-TEST-GUIDE.md).
+The [L0-BENCH package](part3/bench/README.md) adds all 22 Koriki controller pads and a read-only SD2 bench driver to L0-GAMEPAD. Its menu runs the wiring survey, the Koriki selection rule and the [pre-registered SD read variants](../research/adb/computational/evidence/tf1-datapath.json). An SD failure disables the SD driver until restart. The controller pages remain available. [Owner guide](../baremetal/recovery/L0-BENCH-PHYSICAL-TEST-GUIDE.md)
 
 ## Physical update: 2026-12-06 and 2026-12-07
 
@@ -69,8 +70,8 @@ A legacy driver can run live getters from power-supply `uevent`, wait on charger
 ## Roadmap toward OpenOyster
 
 1. Dedicated L0 trials are complete ([OBS-008/009](../baremetal/physical/2026-12-05-linux-L0-part7-and-dev/README.md)). Proposed next integration: persistent interactive userspace with deliberately triggered Part 7 instrumented shutdown, preserving L0-DEV as the no-PMIC fallback. Collect incidental shutdown evidence during ordinary development; retain fail-closed checks and failure export, review I²C ownership before native driver integration, and validate the new trigger proportionately. This combined baseline is not implemented or authorized by the present record. Plan reliable Linux sys-off for release, with battery/external-power behavior identified. No dedicated repetitions without an actionable question or regression.
-2. Bring up gameplay input using the inherited display. Map GPIO/pinmux and IRQ ownership offline, confirm one reviewed set of input events, and leave the PMIC POWER key with recovery. This gives early visible interaction and a controllable development UI. Prioritize a graphical button-state display with raw event evidence, rather than another diagnostic-only milestone.
-3. Establish TF1/SD2 read-only storage on verified media. Review clocks, pinctrl, IRQs, DMA and coherency first. Validate actual reads and data integrity before writes or another slot. A usable modest userspace and emulator workload can follow with the inherited display. Verify persistent writes separately.
+2. Carry the [observed 17-control mapping and Koriki selection rule](../baremetal/physical/2026-12-07-linux-L0-bench/README.md) into the interactive development baseline. Keep raw input diagnostics available and leave the PMIC POWER key with recovery.
+3. Use the [Koriki transfer sequence and L0-BENCH evidence](../research/adb/computational/retrospective.md) to bring up TF1/SD2 read-only storage. Verify consecutive and multi-sector reads and handle the post-SCR failure before exposing a block device. A userspace and emulator workload can follow with the inherited display. Verify persistent writes separately.
 4. Bring up native display ownership and panel/scanout with bounded mappings, followed by performance tests on a reproducible workload. Compare CPU0 baseline before trying secondary cores, SCU/cache coherency or rate changes. Multicore and CPU frequency/voltage each need separate evidence; prioritize the measured emulator bottleneck.
 5. Add audio once clock, DMA and codec paths are understood. Add battery reporting and USB with exact provider, role and supply behavior reviewed. Defer graphics acceleration and tighter memory reservations until workloads or ownership evidence justify them. Treat independent boot and replacement of any firmware stage as a separate change to the recovery and initialization contract.
 

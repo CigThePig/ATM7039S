@@ -17,6 +17,6 @@
 
 ## Machine-readable evidence
 
-The [observation ledger](../observations.json) covers OBS-001 through OBS-003. The later records link to their own logs and evidence where available. The individual records describe which raw captures were published with owner approval and which remain private.
+The [observation ledger](../observations.json) covers OBS-001 through OBS-012. Each record links to its supporting evidence and describes its limits. [Evidence relations](../relations.json) link preliminary reviews to recorded outcomes and point readers to newer findings.
 
-Summaries from capture script version 3 carry `format_version` 2 and a `capture.state` of `authenticated-complete`, `authenticated-partial` or `quarantined`. Only an authenticated summary from a live device (no `fixture_root`, no `path_override`) can back an observation record; `research.py validate` enforces this.
+Capture-summary records require an authenticated live-device capture. Capture script version 3 uses `format_version` 2 and records whether its capture is authenticated, partial or quarantined. Physical-record entries use the linked owner trial and artifact hashes as evidence. `python tools/research.py validate` checks the backing evidence for each record type.
