@@ -583,12 +583,13 @@ static int t_clocks(struct result *r)
 	static char summary[12288];
 	int fd, total = 0, n, good = 0;
 
+	if (!exists(DT_CMU))
+		return verdict(r, ST_NA, "profile has no native CMU");
 	mkdir("/sys/kernel/debug", 0700);
 	mount("debugfs", "/sys/kernel/debug", "debugfs", 0, "");
 	fd = open("/sys/kernel/debug/clk/clk_summary", O_RDONLY | O_CLOEXEC);
 	if (fd < 0)
-		return verdict(r, exists(DT_CMU) ? ST_FAIL : ST_NA,
-			       exists(DT_CMU) ? "no clk_summary" : "profile has no native CMU");
+		return verdict(r, ST_FAIL, "no clk_summary");
 	while (total + 1 < (int)sizeof(summary) &&
 	       (n = read(fd, summary + total, sizeof(summary) - 1 - total)) > 0)
 		total += n;
