@@ -1,0 +1,1658 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * OpenOyster hardware suite /init for the L0-NATIVE and L0-SMP profiles.
+ *
+ * One graphical test list for every profile. Each test checks a Linux
+ * subsystem through its standard interface (evdev, block device, i2c-dev,
+ * dmaengine test, debugfs clk, sysfs CPU state, /proc/interrupts) and reports
+ * PASS, FAIL, PARTIAL, INCONCLUSIVE, NOT TESTED or N/A when the running
+ * profile does not provide the device. Non-interactive tests run in a child
+ * with a deadline, so a stalled driver costs only its own group.
+ *
+ * The controller pages, Koriki selection rule, input framing and screen code
+ * are the L0-BENCH implementation, included unchanged from ../bench/init.c
+ * with its page logic renamed out of the way.
+ *
+ * Serial/kmsg lines: "UI <page> selected=<n>", "SUITE <id> <STATUS> <summary>".
+ */
+#if !defined(ATM_SUITE_PROFILE)
+#error "Build with ATM_SUITE_PROFILE"
+#endif
+
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wunused-function"
+#pragma clang diagnostic ignored "-Wunused-variable"
+#pragma clang diagnostic ignored "-Wunused-const-variable"
+#define main bench_main
+#define ui bench_ui
+#define page bench_page
+#define ui_draw bench_ui_draw
+#define ui_press bench_ui_press
+#define ui_report bench_ui_report
+#define ui_run bench_ui_run
+#define interactive bench_interactive
+#define results_draw bench_results_draw
+#define page_names bench_page_names
+#define home_items bench_home_items
+#define test_items bench_test_items
+#define HOME_ITEMS BENCH_HOME_ITEMS
+#define TEST_ITEMS BENCH_TEST_ITEMS
+#include "../bench/init.c"
+#undef main
+#undef ui
+#undef page
+#undef ui_draw
+#undef ui_press
+#undef ui_report
+#undef ui_run
+#undef interactive
+#undef results_draw
+#undef page_names
+#undef home_items
+#undef test_items
+#undef HOME_ITEMS
+#undef TEST_ITEMS
+#pragma clang diagnostic pop
+
+#include <linux/i2c.h>
+#include <linux/i2c-dev.h>
+#include "suite-oracle.h"
+
+#ifndef O_DIRECT
+#define O_DIRECT 0200000
+#endif
+
+/* ---- Results ---- */
+
+enum status { ST_NOT_TESTED, ST_PASS, ST_FAIL, ST_PARTIAL, ST_INCONCLUSIVE, ST_NA, ST_COUNT };
+static const char *const status_names[ST_COUNT] = {
+	"NOT TESTED", "PASS", "FAIL", "PARTIAL", "INCONCLUSIVE", "N/A",
+};
+
+enum { TEXT_BYTES = 760 };
+
+struct result {
+	int status;
+	unsigned int len;
+	char text[TEXT_BYTES];
+};
+
+static void add(struct result *r, const char *s)
+{
+	while (*s && r->len + 1 < sizeof(r->text))
+		r->text[r->len++] = *s++;
+	r->text[r->len] = '\0';
+}
+
+static void addu(struct result *r, unsigned long value)
+{
+	char digits[21];
+
+	utoa_r(value, digits);
+	add(r, digits);
+}
+
+static void addx(struct result *r, const unsigned char *bytes, unsigned int count)
+{
+	static const char hex[] = "0123456789abcdef";
+	char pair[3] = { 0 };
+
+	for (unsigned int i = 0; i < count; i++) {
+		pair[0] = hex[bytes[i] >> 4];
+		pair[1] = hex[bytes[i] & 15];
+		add(r, pair);
+	}
+}
+
+static int verdict(struct result *r, int status, const char *summary)
+{
+	r->status = status;
+	add(r, summary);
+	add(r, "\n");
+	return status;
+}
+
+static char *append(char *dst, const char *src)
+{
+	strcpy(dst + strlen(dst), src);
+	return dst;
+}
+
+/* Reads a small text file, without the trailing newline. */
+static int read_text(const char *path, char *buffer, unsigned int size)
+{
+	int fd = open(path, O_RDONLY | O_CLOEXEC), total = 0, n;
+
+	if (fd < 0)
+		return -1;
+	while (total + 1 < (int)size && (n = read(fd, buffer + total, size - 1 - total)) > 0)
+		total += n;
+	close(fd);
+	while (total && (buffer[total - 1] == '\n' || buffer[total - 1] == ' '))
+		total--;
+	buffer[total] = '\0';
+	return total;
+}
+
+static int write_text(const char *path, const char *text)
+{
+	int fd = open(path, O_WRONLY | O_CLOEXEC), ok;
+
+	if (fd < 0)
+		return -1;
+	ok = write(fd, text, strlen(text)) == (ssize_t)strlen(text);
+	close(fd);
+	return ok ? 0 : -1;
+}
+
+static int exists(const char *path)
+{
+	int fd = open(path, O_RDONLY | O_CLOEXEC);
+
+	if (fd >= 0)
+		close(fd);
+	return fd >= 0;
+}
+
+static const char *find(const char *text, const char *word)
+{
+	unsigned int n = strlen(word);
+
+	for (; *text; text++)
+		if (!memcmp(text, word, n))
+			return text;
+	return NULL;
+}
+
+static unsigned long number_after(const char *text)
+{
+	unsigned long value = 0;
+
+	while (*text == ' ')
+		text++;
+	while (*text >= '0' && *text <= '9')
+		value = value * 10 + (unsigned long)(*text++ - '0');
+	return value;
+}
+
+/* ---- SHA-256 (FIPS 180-4) ---- */
+
+struct sha256 {
+	unsigned int h[8], used;
+	unsigned long long bytes;
+	unsigned char block[64];
+};
+
+static const unsigned int sha_k[64] = {
+	0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+	0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+	0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+	0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+	0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+	0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+	0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+	0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+};
+
+static unsigned int ror(unsigned int x, int n)
+{
+	return x >> n | x << (32 - n);
+}
+
+static void sha256_block(struct sha256 *s, const unsigned char *p)
+{
+	unsigned int w[64], v[8];
+
+	for (int i = 0; i < 16; i++)
+		w[i] = (unsigned int)p[4 * i] << 24 | (unsigned int)p[4 * i + 1] << 16 |
+		       (unsigned int)p[4 * i + 2] << 8 | p[4 * i + 3];
+	for (int i = 16; i < 64; i++)
+		w[i] = w[i - 16] + (ror(w[i - 15], 7) ^ ror(w[i - 15], 18) ^ w[i - 15] >> 3) + w[i - 7] +
+		       (ror(w[i - 2], 17) ^ ror(w[i - 2], 19) ^ w[i - 2] >> 10);
+	memcpy(v, s->h, sizeof(v));
+	for (int i = 0; i < 64; i++) {
+		unsigned int t1 = v[7] + (ror(v[4], 6) ^ ror(v[4], 11) ^ ror(v[4], 25)) +
+				  ((v[4] & v[5]) ^ (~v[4] & v[6])) + sha_k[i] + w[i];
+		unsigned int t2 = (ror(v[0], 2) ^ ror(v[0], 13) ^ ror(v[0], 22)) +
+				  ((v[0] & v[1]) ^ (v[0] & v[2]) ^ (v[1] & v[2]));
+
+		memmove(v + 1, v, 7 * sizeof(v[0]));
+		v[4] += t1;
+		v[0] = t1 + t2;
+	}
+	for (int i = 0; i < 8; i++)
+		s->h[i] += v[i];
+}
+
+static void sha256_init(struct sha256 *s)
+{
+	static const unsigned int iv[8] = {
+		0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
+		0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
+	};
+
+	memcpy(s->h, iv, sizeof(iv));
+	s->used = 0;
+	s->bytes = 0;
+}
+
+static void sha256_add(struct sha256 *s, const unsigned char *p, unsigned long n)
+{
+	s->bytes += n;
+	while (n) {
+		unsigned int take = 64 - s->used < n ? 64 - s->used : (unsigned int)n;
+
+		memcpy(s->block + s->used, p, take);
+		s->used += take;
+		p += take;
+		n -= take;
+		if (s->used == 64) {
+			sha256_block(s, s->block);
+			s->used = 0;
+		}
+	}
+}
+
+static void sha256_end(struct sha256 *s, unsigned char out[32])
+{
+	unsigned long long bits = s->bytes * 8;
+	unsigned char pad = 0x80, zero = 0, length[8];
+
+	sha256_add(s, &pad, 1);
+	while (s->used != 56)
+		sha256_add(s, &zero, 1);
+	for (int i = 0; i < 8; i++)
+		length[i] = (unsigned char)(bits >> (56 - 8 * i));
+	sha256_add(s, length, 8);
+	for (int i = 0; i < 32; i++)
+		out[i] = (unsigned char)(s->h[i / 4] >> (24 - 8 * (i % 4)));
+}
+
+/* ---- Storage: the native MMC block device, read-only ---- */
+
+enum { IO_BYTES = 256 * 1024 };
+static unsigned char *io_buffer;
+
+static int io_ready(void)
+{
+	if (!io_buffer) {
+		void *p = mmap(NULL, IO_BYTES, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+
+		if (p == MAP_FAILED)
+			return -1;
+		io_buffer = p;
+	}
+	return 0;
+}
+
+/* Hash `bytes` from `offset` with O_DIRECT reads of at most `chunk` bytes. */
+static int hash_region(unsigned long offset, unsigned long bytes, unsigned long chunk,
+		       unsigned char digest[32], struct result *r)
+{
+	struct sha256 s;
+	unsigned long done = 0;
+	int fd;
+
+	if (io_ready() < 0) {
+		add(r, "no I/O buffer\n");
+		return -1;
+	}
+	fd = open(SUITE_DISK, O_RDONLY | O_DIRECT | O_CLOEXEC);
+	if (fd < 0) {
+		add(r, "open " SUITE_DISK " failed, errno ");
+		addu(r, (unsigned long)errno);
+		add(r, "\n");
+		return -1;
+	}
+	sha256_init(&s);
+	while (done < bytes) {
+		unsigned long want = bytes - done < chunk ? bytes - done : chunk;
+		unsigned long aligned = (want + 511) & ~511ul;
+		ssize_t got;
+
+		if (lseek(fd, (off_t)(offset + done), SEEK_SET) != (off_t)(offset + done) ||
+		    (got = read(fd, io_buffer, aligned)) != (ssize_t)aligned) {
+			add(r, "read failed at byte ");
+			addu(r, offset + done);
+			add(r, ", errno ");
+			addu(r, (unsigned long)errno);
+			add(r, "\n");
+			close(fd);
+			return -1;
+		}
+		sha256_add(&s, io_buffer, want);
+		done += want;
+	}
+	close(fd);
+	sha256_end(&s, digest);
+	return 0;
+}
+
+static const char *classify(const unsigned char digest[32])
+{
+	for (unsigned int i = 0; i < sizeof(tf1_classes) / sizeof(tf1_classes[0]); i++)
+		if (!memcmp(digest, tf1_classes[i].sha256, 32))
+			return tf1_classes[i].name;
+	return "unmatched";
+}
+
+/* The profile provides a device when its tree declares the node. */
+#define DT_SOC "/sys/firmware/devicetree/base/soc/"
+#define DT_CMU DT_SOC "clock-controller@b0160000"
+#define DT_DMA DT_SOC "dma-controller@b0260000"
+#define DT_MMC DT_SOC "mmc@b0238000"
+#define DT_I2C DT_SOC "i2c@b0174000"
+#define BOUND "/sys/bus/platform/devices/"
+
+static int storage_present(struct result *r)
+{
+	if (exists(SUITE_DISK))
+		return 1;
+	verdict(r, exists(DT_MMC) ? ST_FAIL : ST_NA,
+		exists(DT_MMC) ? "native MMC declared but no card disk" : "profile has no storage");
+	return 0;
+}
+
+static int t_card(struct result *r)
+{
+	static const char *const files[] = { "type", "name", "scr", "csd", "date", "oemid" };
+	char path[64], value[96];
+	int sd = 0, ro;
+
+	if (!storage_present(r))
+		return r->status;
+	for (unsigned int i = 0; i < sizeof(files) / sizeof(files[0]); i++) {
+		strcpy(path, SUITE_SYSDISK "/device/");
+		append(path, files[i]);
+		if (read_text(path, value, sizeof(value)) < 0)
+			strcpy(value, "?");
+		add(r, files[i]);
+		add(r, " ");
+		add(r, value);
+		add(r, "\n");
+		sd |= i == 0 && !strcmp(value, "SD");
+	}
+	ro = read_text(SUITE_SYSDISK "/ro", value, sizeof(value)) > 0 && !strcmp(value, "1");
+	add(r, "block ro ");
+	add(r, ro ? "1" : "0");
+	add(r, "\n");
+	if (read_text("/sys/kernel/debug/mmc0/ios", value, sizeof(value)) > 0) {
+		/* First two lines: clock and actual clock. */
+		add(r, value);
+		add(r, "\n");
+	}
+	return verdict(r, sd && ro ? ST_PASS : ST_FAIL,
+		       sd && ro ? "SD card identified after SCR; disk is read-only"
+			      : "card type or read-only state unexpected");
+}
+
+static int t_protect(struct result *r)
+{
+	int fd;
+
+	if (!storage_present(r))
+		return r->status;
+	/* A read-only disk refuses a write open before any I/O is queued. */
+	fd = open(SUITE_DISK, O_WRONLY | O_CLOEXEC);
+	if (fd >= 0) {
+		close(fd);
+		return verdict(r, ST_FAIL, "write open was ALLOWED (nothing written)");
+	}
+	add(r, "write open errno ");
+	addu(r, (unsigned long)errno);
+	add(r, "\n");
+	return verdict(r, ST_PASS, "write open refused");
+}
+
+static int t_sectors(struct result *r)
+{
+	static const unsigned int lbas[2] = { TF1_LBA, TF1_LBA + 1 };
+	static const char *const want[2] = { "base-lba", "lba+1" };
+	int correct = 0;
+
+	if (!storage_present(r))
+		return r->status;
+	for (unsigned int i = 0; i < 2; i++) {
+		unsigned char digest[32];
+		const char *name;
+
+		add(r, "LBA ");
+		addu(r, lbas[i]);
+		if (hash_region((unsigned long)lbas[i] * 512, 512, 512, digest, r) < 0)
+			return verdict(r, ST_FAIL, "sector read failed");
+		name = classify(digest);
+		add(r, " ");
+		add(r, name);
+		add(r, " sha256 ");
+		addx(r, digest, 8);
+		add(r, "\n");
+		correct += !strcmp(name, want[i]);
+	}
+	return verdict(r, correct == 2 ? ST_PASS : correct ? ST_PARTIAL : ST_FAIL,
+		       correct == 2 ? "both single sectors correct after SCR" : "sector data differs");
+}
+
+static int region(struct result *r, const struct region *g, unsigned long chunk)
+{
+	unsigned char digest[32];
+
+	add(r, g->name);
+	add(r, " @");
+	addu(r, g->offset);
+	add(r, " +");
+	addu(r, g->bytes);
+	add(r, " chunk ");
+	addu(r, chunk);
+	add(r, "\n");
+	if (hash_region(g->offset, g->bytes, chunk, digest, r) < 0)
+		return -1;
+	add(r, "sha256 ");
+	addx(r, digest, 8);
+	add(r, memcmp(digest, g->sha256, 32) ? " MISMATCH\n" : " matches catalogue\n");
+	return memcmp(digest, g->sha256, 32) ? 1 : 0;
+}
+
+static int t_multiblock(struct result *r)
+{
+	int a, b;
+
+	if (!storage_present(r))
+		return r->status;
+	a = region(r, &regions[0], 64 * 1024);
+	b = a < 0 ? -1 : region(r, &regions[1], IO_BYTES);
+	if (a < 0 || b < 0)
+		return verdict(r, ST_FAIL, "multiblock read failed");
+	return verdict(r, !a && !b ? ST_PASS : a && b ? ST_FAIL : ST_PARTIAL,
+		       !a && !b ? "1.7 MiB of multiblock reads match" : "multiblock data differs");
+}
+
+static int t_repeat(struct result *r)
+{
+	int good = 0;
+
+	if (!storage_present(r))
+		return r->status;
+	for (unsigned int i = 0; i < 3; i++) {
+		/* Different request sizes exercise different descriptor chains. */
+		static const unsigned long chunks[3] = { 4096, 32 * 1024, IO_BYTES };
+
+		good += region(r, &regions[0], chunks[i]) == 0;
+	}
+	add(r, "matching passes ");
+	addu(r, (unsigned long)good);
+	add(r, "/3\n");
+	return verdict(r, good == 3 ? ST_PASS : good ? ST_PARTIAL : ST_FAIL,
+		       good == 3 ? "3 repeated 1 MiB reads match" : "repeat reads differ");
+}
+
+/* ---- DMA engine memcpy through dmatest ---- */
+
+#define DMATEST "/sys/module/dmatest/parameters/"
+
+static int t_dma(struct result *r)
+{
+	static const char *const settings[][2] = {
+		{ "iterations", "16" }, { "test_buf_size", "16384" }, { "max_channels", "1" },
+		{ "threads_per_chan", "1" }, { "timeout", "3000" }, { "noverify", "N" },
+		{ "channel", "\n" }, { "run", "1" },
+	};
+	char path[96], line[512], wait[8];
+	int kmsg, found = 0;
+	unsigned long tests = 0, failures = 0;
+
+	if (!exists(DT_DMA))
+		return verdict(r, ST_NA, "profile has no native DMA");
+	if (!exists(BOUND "b0260000.dma-controller/driver"))
+		return verdict(r, ST_FAIL, "DMA controller declared but not bound");
+	kmsg = open("/dev/kmsg", O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+	if (kmsg < 0 || lseek(kmsg, 0, SEEK_END) < 0)
+		return verdict(r, ST_INCONCLUSIVE, "kernel log unavailable");
+	for (unsigned int i = 0; i < sizeof(settings) / sizeof(settings[0]); i++) {
+		strcpy(path, DMATEST);
+		append(path, settings[i][0]);
+		if (write_text(path, settings[i][1]) < 0) {
+			add(r, "cannot set ");
+			add(r, settings[i][0]);
+			add(r, "\n");
+			close(kmsg);
+			return verdict(r, ST_FAIL, "dmatest did not start");
+		}
+	}
+	read_text(DMATEST "wait", wait, sizeof(wait)); /* Blocks until the run ends. */
+	for (;;) {
+		ssize_t n = read(kmsg, line, sizeof(line) - 1);
+		const char *at;
+
+		if (n <= 0)
+			break;
+		line[n] = '\0';
+		if ((at = find(line, "summary ")) != NULL) {
+			const char *body = strchr(line, ';');
+
+			tests = number_after(at + 8);
+			at = find(at, "tests, ");
+			failures = at ? number_after(at + 7) : 1;
+			found = 1;
+			add(r, body ? body + 1 : line);
+		} else if (find(line, "dmatest") || find(line, "dma-owl") || find(line, "-copy")) {
+			const char *body = strchr(line, ';');
+
+			add(r, body ? body + 1 : line);
+		}
+	}
+	close(kmsg);
+	if (!found)
+		return verdict(r, ST_INCONCLUSIVE, "no dmatest summary in the kernel log");
+	return verdict(r, tests == 16 && !failures ? ST_PASS : ST_FAIL,
+		       tests == 16 && !failures ? "16 memcpy transfers verified" : "dmatest reported failures");
+}
+
+/* ---- Clocks through the Common Clock Framework ---- */
+
+static int clk_rate(const char *summary, const char *name, unsigned long *rate, int *enabled)
+{
+	const char *line = find(summary, name);
+	unsigned long fields[5];
+
+	if (!line || line[strlen(name)] != ' ')
+		return -1;
+	line += strlen(name);
+	/* enable_cnt prepare_cnt protect_cnt rate accuracy */
+	for (unsigned int i = 0; i < 5; i++) {
+		while (*line == ' ')
+			line++;
+		if (*line < '0' || *line > '9')
+			return -1;
+		fields[i] = number_after(line);
+		while (*line >= '0' && *line <= '9')
+			line++;
+	}
+	*enabled = fields[0] != 0;
+	*rate = fields[3];
+	return 0;
+}
+
+static int t_clocks(struct result *r)
+{
+	static const struct { const char *name; unsigned long rate; } expect[] = {
+		{ "dev_pll_clk", 600000000 }, /* DEVPLL 0x1164 inherited, as L0-BENCH checks */
+		{ "dev_clk", 600000000 },
+		{ "sd2_clk", 0 }, { "dmac_clk", 0 }, { "i2c1_clk", 100000000 },
+	};
+	static char summary[12288];
+	int fd, total = 0, n, good = 0;
+
+	mkdir("/sys/kernel/debug", 0700);
+	mount("debugfs", "/sys/kernel/debug", "debugfs", 0, "");
+	fd = open("/sys/kernel/debug/clk/clk_summary", O_RDONLY | O_CLOEXEC);
+	if (fd < 0)
+		return verdict(r, exists(DT_CMU) ? ST_FAIL : ST_NA,
+			       exists(DT_CMU) ? "no clk_summary" : "profile has no native CMU");
+	while (total + 1 < (int)sizeof(summary) &&
+	       (n = read(fd, summary + total, sizeof(summary) - 1 - total)) > 0)
+		total += n;
+	close(fd);
+	summary[total] = '\0';
+	for (unsigned int i = 0; i < sizeof(expect) / sizeof(expect[0]); i++) {
+		unsigned long rate;
+		int enabled, ok;
+
+		add(r, expect[i].name);
+		if (clk_rate(summary, expect[i].name, &rate, &enabled) < 0) {
+			add(r, " missing\n");
+			continue;
+		}
+		ok = !expect[i].rate || rate == expect[i].rate;
+		good += ok;
+		add(r, " ");
+		addu(r, rate);
+		add(r, enabled ? " Hz on" : " Hz off");
+		add(r, ok ? "\n" : " UNEXPECTED\n");
+	}
+	return verdict(r, good == 5 ? ST_PASS : good ? ST_PARTIAL : ST_FAIL,
+		       good == 5 ? "native CMU reads the inherited rates" : "clock tree differs");
+}
+
+/* ---- I2C1 and the ATC2603C identity register ---- */
+
+static int t_pmic(struct result *r)
+{
+	unsigned char reg = PMIC_CHIP_VER, value[2] = { 0 };
+	struct i2c_msg msgs[2] = {
+		{ .addr = PMIC_ADDR, .flags = 0, .len = 1, .buf = &reg },
+		{ .addr = PMIC_ADDR, .flags = I2C_M_RD, .len = 2, .buf = value },
+	};
+	struct i2c_rdwr_ioctl_data request = { .msgs = msgs, .nmsgs = 2 };
+	char name[48];
+	unsigned int version;
+	int fd;
+
+	if (!exists(DT_I2C))
+		return verdict(r, ST_NA, "profile has no native I2C");
+	if (read_text("/sys/bus/i2c/devices/i2c-1/name", name, sizeof(name)) < 0)
+		return verdict(r, ST_FAIL, "I2C1 adapter not registered");
+	add(r, "adapter ");
+	add(r, name);
+	add(r, "\n");
+	fd = open("/dev/i2c-1", O_RDWR | O_CLOEXEC);
+	if (fd < 0)
+		return verdict(r, ST_FAIL, "no /dev/i2c-1");
+	/* One register-pointer write and a 2-byte read of CHIP_VER at 0x65. */
+	if (ioctl(fd, I2C_RDWR, &request) != 2) {
+		add(r, "transfer errno ");
+		addu(r, (unsigned long)errno);
+		add(r, "\n");
+		close(fd);
+		return verdict(r, ST_FAIL, "PMIC did not answer at 0x65");
+	}
+	close(fd);
+	version = (unsigned int)value[0] << 8 | value[1];
+	add(r, "CHIP_VER 0x");
+	addx(r, value, 2);
+	add(r, "\n");
+	if (version > 31)
+		return verdict(r, ST_INCONCLUSIVE, "answered; value outside the ATC2603C range");
+	add(r, "revision ");
+	{
+		char letter[2] = { (char)('A' + __builtin_ctz(version + 1)), 0 };
+
+		add(r, letter);
+	}
+	add(r, "\n");
+	return verdict(r, ST_PASS, "ATC2603C identity read over native I2C");
+}
+
+/* ---- Drivers bound and kernel log health ---- */
+
+static int t_drivers(struct result *r)
+{
+	static const char *const paths[][3] = {
+		{ DT_CMU, BOUND "b0160000.clock-controller/driver", "CMU clock/reset" },
+		{ DT_DMA, BOUND "b0260000.dma-controller/driver", "DMA (ATM7039S)" },
+		{ DT_MMC, BOUND "b0238000.mmc/driver", "SD2 / TF1 MMC" },
+		{ DT_I2C, BOUND "b0174000.i2c/driver", "I2C1" },
+		{ "/sys/firmware/devicetree/base/gpio-keys", BOUND "gpio-keys/driver", "Gamepad input" },
+	};
+	unsigned int bound = 0, expected = 0, cpus;
+	char text[16];
+
+	for (unsigned int i = 0; i < sizeof(paths) / sizeof(paths[0]); i++) {
+		int here = exists(paths[i][1]);
+
+		if (!exists(paths[i][0]))
+			continue; /* Not part of this profile. */
+		expected++;
+		bound += here;
+		add(r, paths[i][2]);
+		add(r, here ? " bound\n" : " NOT BOUND\n");
+	}
+	cpus = read_text("/sys/devices/system/cpu/online", text, sizeof(text)) > 0 ? 1 : 0;
+	add(r, "CPUs online ");
+	add(r, cpus ? text : "?");
+	add(r, "\n");
+	return verdict(r, bound == expected ? ST_PASS : bound ? ST_PARTIAL : ST_FAIL,
+		       bound == expected ? "all profile drivers bound" : "a driver did not bind");
+}
+
+static int t_log(struct result *r)
+{
+	char line[512];
+	int fd = open("/dev/kmsg", O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+	unsigned int errors = 0, warnings = 0, shown = 0;
+
+	if (fd < 0)
+		return verdict(r, ST_INCONCLUSIVE, "kernel log unavailable");
+	for (;;) {
+		ssize_t n = read(fd, line, sizeof(line) - 1);
+		unsigned int level;
+		char *body;
+
+		if (n < 0 && errno == EPIPE)
+			continue;
+		if (n <= 0)
+			break;
+		line[n] = '\0';
+		level = (unsigned int)number_after(line) & 7;
+		body = strchr(line, ';');
+		if (level > 4 || !body)
+			continue;
+		if (level <= 3)
+			errors++;
+		else
+			warnings++;
+		if (shown++ < 6) {
+			add(r, level <= 3 ? "E " : "W ");
+			add(r, body + 1);
+		}
+	}
+	close(fd);
+	add(r, "errors ");
+	addu(r, errors);
+	add(r, " warnings ");
+	addu(r, warnings);
+	add(r, "\n");
+	return verdict(r, errors ? ST_PARTIAL : ST_PASS,
+		       errors ? "kernel reported errors; see lines" : "no error-level kernel messages");
+}
+
+/* ---- SMP: CPUs, coherency, IPIs and local timers ---- */
+
+static unsigned int cpus_possible(void)
+{
+	char text[16];
+
+	if (read_text("/sys/devices/system/cpu/possible", text, sizeof(text)) <= 0)
+		return 1;
+	return !strcmp(text, "0") ? 1 : (unsigned int)number_after(text + 2) + 1;
+}
+
+static int smp_profile(struct result *r)
+{
+	if (cpus_possible() > 1)
+		return 1;
+	verdict(r, ST_NA, "CPU0-only profile");
+	return 0;
+}
+
+static int pin(unsigned int cpu)
+{
+	unsigned long mask = 1ul << cpu;
+
+	return (int)my_syscall3(__NR_sched_setaffinity, 0, sizeof(mask), &mask);
+}
+
+static int current_cpu(void)
+{
+	unsigned int cpu = ~0u;
+
+	return my_syscall3(__NR_getcpu, &cpu, NULL, NULL) ? -1 : (int)cpu;
+}
+
+static void *shared_page(unsigned long bytes)
+{
+	void *p = mmap(NULL, bytes, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
+
+	return p == MAP_FAILED ? NULL : p;
+}
+
+/* Starts `count` workers, each pinned to its CPU; returns how many exited 0. */
+static unsigned int workers(unsigned int count, int (*body)(unsigned int, void *), void *arg)
+{
+	pid_t pids[4];
+	unsigned int ok = 0;
+
+	for (unsigned int i = 0; i < count; i++) {
+		pids[i] = fork();
+		if (pids[i] == 0)
+			exit(pin(i) ? 90 : body(i, arg));
+	}
+	for (unsigned int i = 0; i < count; i++) {
+		int status = 0;
+
+		if (pids[i] > 0 && waitpid(pids[i], &status, 0) == pids[i] &&
+		    WIFEXITED(status) && WEXITSTATUS(status) == 0)
+			ok++;
+	}
+	return ok;
+}
+
+static int t_cpus(struct result *r)
+{
+	char text[16];
+	unsigned int possible = cpus_possible();
+
+	if (!smp_profile(r))
+		return r->status;
+	read_text("/sys/devices/system/cpu/online", text, sizeof(text));
+	add(r, "possible ");
+	addu(r, possible);
+	add(r, " online ");
+	add(r, text);
+	add(r, "\n");
+	return verdict(r, !strcmp(text, "0-3") ? ST_PASS : strcmp(text, "0") ? ST_PARTIAL : ST_FAIL,
+		       !strcmp(text, "0-3") ? "four CPUs online" : "not all secondary CPUs started");
+}
+
+static int run_on(unsigned int cpu, void *arg)
+{
+	volatile unsigned int *seen = arg;
+	unsigned int spin = 0;
+
+	for (unsigned int i = 0; i < 2000000; i++)
+		spin += i;
+	seen[cpu] = (unsigned int)current_cpu() + 1;
+	return spin ? 0 : 1;
+}
+
+static int t_percpu(struct result *r)
+{
+	volatile unsigned int *seen;
+	unsigned int good = 0;
+
+	if (!smp_profile(r))
+		return r->status;
+	seen = shared_page(4096);
+	if (!seen)
+		return verdict(r, ST_INCONCLUSIVE, "no shared memory");
+	workers(4, run_on, (void *)seen);
+	for (unsigned int i = 0; i < 4; i++) {
+		add(r, "CPU");
+		addu(r, i);
+		add(r, seen[i] == i + 1 ? " ran its worker\n" : " worker missing\n");
+		good += seen[i] == i + 1;
+	}
+	return verdict(r, good == 4 ? ST_PASS : good > 1 ? ST_PARTIAL : ST_FAIL,
+		       good == 4 ? "a pinned worker ran on every CPU" : "some CPUs did not run work");
+}
+
+enum { RING_ROUNDS = 4000, RING_WORDS = 16, COUNT_ADDS = 100000 };
+
+struct ring {
+	unsigned int token, counter, errors, rounds[4];
+	unsigned int pad[12];
+	unsigned int payload[RING_WORDS];
+};
+
+static unsigned int pattern(unsigned int round, unsigned int cpu, unsigned int word)
+{
+	return (round * 2654435761u) ^ (cpu << 28) ^ (word * 0x9e3779b9u);
+}
+
+/* Token ring: each CPU checks the previous CPU's payload, then writes its own. */
+static int ring_worker(unsigned int cpu, void *arg)
+{
+	struct ring *ring = arg;
+	unsigned int previous = (cpu + 3) % 4;
+	unsigned int deadline;
+
+	for (unsigned int i = 0; i < COUNT_ADDS; i++)
+		__atomic_fetch_add(&ring->counter, 1, __ATOMIC_RELAXED);
+	if (clock_ms(&deadline) < 0)
+		return 2;
+	deadline += 20000;
+	for (unsigned int round = 0; round < RING_ROUNDS; round++) {
+		unsigned int now;
+
+		while (__atomic_load_n(&ring->token, __ATOMIC_ACQUIRE) != round * 4 + cpu) {
+			if (clock_ms(&now) < 0 || (int)(now - deadline) > 0)
+				return 3;
+			sched_yield();
+		}
+		for (unsigned int w = 0; w < RING_WORDS && (round || cpu); w++)
+			if (ring->payload[w] != pattern(cpu ? round : round - 1, previous, w))
+				__atomic_fetch_add(&ring->errors, 1, __ATOMIC_RELAXED);
+		for (unsigned int w = 0; w < RING_WORDS; w++)
+			ring->payload[w] = pattern(round, cpu, w);
+		ring->rounds[cpu]++;
+		__atomic_store_n(&ring->token, round * 4 + cpu + 1, __ATOMIC_RELEASE);
+	}
+	return 0;
+}
+
+static int t_coherency(struct result *r)
+{
+	struct ring *ring;
+	unsigned int ok;
+
+	if (!smp_profile(r))
+		return r->status;
+	ring = shared_page(4096);
+	if (!ring)
+		return verdict(r, ST_INCONCLUSIVE, "no shared memory");
+	ok = workers(4, ring_worker, ring);
+	add(r, "atomic adds ");
+	addu(r, ring->counter);
+	add(r, "/");
+	addu(r, 4ul * COUNT_ADDS);
+	add(r, "\nring handoffs ");
+	addu(r, ring->token);
+	add(r, "/");
+	addu(r, 4ul * RING_ROUNDS);
+	add(r, " payload errors ");
+	addu(r, ring->errors);
+	add(r, "\n");
+	if (ok == 4 && ring->counter == 4 * COUNT_ADDS && ring->token == 4 * RING_ROUNDS && !ring->errors)
+		return verdict(r, ST_PASS, "atomics and cross-CPU handoffs coherent");
+	return verdict(r, ST_FAIL, ok == 4 ? "coherency check failed" : "a worker stalled or failed");
+}
+
+struct irq_counts {
+	unsigned long twd[4], resched[4];
+	int have_twd, have_resched;
+};
+
+static void count_columns(const char *line, unsigned long out[4])
+{
+	const char *p = strchr(line, ':');
+
+	for (unsigned int i = 0; p && i < 4; i++) {
+		p++;
+		out[i] = number_after(p);
+		while (*p == ' ')
+			p++;
+		while (*p >= '0' && *p <= '9')
+			p++;
+		p--;
+	}
+}
+
+static void irq_snapshot(struct irq_counts *c)
+{
+	static char text[8192];
+	char *line;
+	int fd = open("/proc/interrupts", O_RDONLY | O_CLOEXEC), total = 0, n;
+
+	memset(c, 0, sizeof(*c));
+	if (fd < 0)
+		return;
+	while (total + 1 < (int)sizeof(text) && (n = read(fd, text + total, sizeof(text) - 1 - total)) > 0)
+		total += n;
+	close(fd);
+	text[total] = '\0';
+	for (line = text; line && *line; line = strchr(line, '\n') ? strchr(line, '\n') + 1 : NULL) {
+		char *end = strchr(line, '\n');
+
+		if (end)
+			*end = '\0';
+		/* "twd" on the ATM7039S; "arch_timer" on the generic test machine. */
+		if (find(line, "twd") || find(line, "arch_timer")) {
+			count_columns(line, c->twd);
+			c->have_twd = 1;
+		} else if (find(line, "Rescheduling")) {
+			count_columns(line, c->resched);
+			c->have_resched = 1;
+		}
+		if (end)
+			*end = '\n';
+	}
+}
+
+static int t_irqs(struct result *r)
+{
+	struct irq_counts before, after;
+	unsigned int ticking = 0, ipi = 0, until;
+
+	if (!smp_profile(r))
+		return r->status;
+	irq_snapshot(&before);
+	/* Keep every CPU busy for about a second; yields raise rescheduling IPIs. */
+	clock_ms(&until);
+	until += 1000;
+	{
+		struct ring *ring = shared_page(4096);
+
+		if (ring)
+			workers(4, ring_worker, ring);
+	}
+	for (unsigned int now = 0; !clock_ms(&now) && (int)(now - until) < 0;)
+		input_wait(NULL, 0, 50);
+	irq_snapshot(&after);
+	for (unsigned int i = 0; i < 4; i++) {
+		add(r, "CPU");
+		addu(r, i);
+		add(r, " twd +");
+		addu(r, after.twd[i] - before.twd[i]);
+		add(r, " resched ");
+		addu(r, after.resched[i]);
+		add(r, "\n");
+		ticking += after.twd[i] > before.twd[i];
+		ipi += after.resched[i] > 0;
+	}
+	if (!after.have_twd || !after.have_resched)
+		return verdict(r, ST_INCONCLUSIVE, "twd or IPI line missing in /proc/interrupts");
+	return verdict(r, ticking == 4 && ipi == 4 ? ST_PASS : ticking && ipi ? ST_PARTIAL : ST_FAIL,
+		       ticking == 4 && ipi == 4 ? "local timers tick and IPIs arrive on all CPUs"
+						: "a CPU lacks local timer ticks or IPIs");
+}
+
+static void stream_hash(unsigned int seed, unsigned char digest[32])
+{
+	unsigned int block[1024], x = seed * 0x9e3779b9u + 1;
+	struct sha256 s;
+
+	sha256_init(&s);
+	for (unsigned int b = 0; b < 512; b++) {
+		for (unsigned int i = 0; i < 1024; i++) {
+			x ^= x << 13;
+			x ^= x >> 17;
+			x ^= x << 5;
+			block[i] = x;
+		}
+		sha256_add(&s, (const unsigned char *)block, sizeof(block));
+	}
+	sha256_end(&s, digest);
+}
+
+static int compute_worker(unsigned int cpu, void *arg)
+{
+	unsigned char (*digests)[32] = arg;
+
+	stream_hash(cpu + 1, digests[cpu]);
+	return 0;
+}
+
+static int t_compute(struct result *r)
+{
+	unsigned char (*digests)[32], serial[32];
+	unsigned int t0, t1, t2, match = 0;
+
+	if (!smp_profile(r))
+		return r->status;
+	digests = shared_page(4096);
+	if (!digests || clock_ms(&t0) < 0)
+		return verdict(r, ST_INCONCLUSIVE, "no shared memory or clock");
+	workers(4, compute_worker, digests);
+	clock_ms(&t1);
+	pin(0);
+	for (unsigned int i = 0; i < 4; i++) {
+		stream_hash(i + 1, serial);
+		match += !memcmp(serial, digests[i], 32);
+	}
+	clock_ms(&t2);
+	add(r, "4 x 2 MiB SHA-256: parallel ");
+	addu(r, t1 - t0);
+	add(r, " ms, CPU0 alone ");
+	addu(r, t2 - t1);
+	add(r, " ms\nresults matching ");
+	addu(r, match);
+	add(r, "/4\n");
+	return verdict(r, match == 4 ? ST_PASS : ST_FAIL,
+		       match == 4 ? "parallel results equal CPU0 results" : "parallel results differ");
+}
+
+/* ---- The test table ---- */
+
+enum group { G_NONE, G_STORAGE, G_DMA, G_I2C, G_SMP, G_COUNT };
+
+struct test {
+	const char *id, *title;
+	int (*run)(struct result *);
+	enum group group;
+	unsigned int timeout_s;
+	struct result result;
+	unsigned int runs;
+};
+
+static struct test tests[] = {
+	{ .id = "wiring", .title = "Controller wiring (22 pads)", .run = NULL, .group = G_NONE, .timeout_s = 0 },
+	{ .id = "koriki", .title = "Controller (Koriki rule, 17)", .run = NULL, .group = G_NONE, .timeout_s = 0 },
+	{ .id = "drivers", .title = "Drivers bound", .run = t_drivers, .group = G_NONE, .timeout_s = 10 },
+	{ .id = "clocks", .title = "Clock tree (native CMU)", .run = t_clocks, .group = G_NONE, .timeout_s = 10 },
+	{ .id = "dma", .title = "DMA memcpy (dmatest)", .run = t_dma, .group = G_DMA, .timeout_s = 30 },
+	{ .id = "card", .title = "TF1 card after SCR", .run = t_card, .group = G_STORAGE, .timeout_s = 10 },
+	{ .id = "protect", .title = "TF1 write protection", .run = t_protect, .group = G_STORAGE, .timeout_s = 10 },
+	{ .id = "sectors", .title = "TF1 LBA 4097, 4098", .run = t_sectors, .group = G_STORAGE, .timeout_s = 30 },
+	{ .id = "multiblock", .title = "TF1 multiblock 1.7 MiB", .run = t_multiblock, .group = G_STORAGE, .timeout_s = 60 },
+	{ .id = "repeat", .title = "TF1 repeat reads x3", .run = t_repeat, .group = G_STORAGE, .timeout_s = 90 },
+	{ .id = "pmic", .title = "I2C1 PMIC identity", .run = t_pmic, .group = G_I2C, .timeout_s = 10 },
+	{ .id = "cpus", .title = "CPUs online", .run = t_cpus, .group = G_SMP, .timeout_s = 10 },
+	{ .id = "percpu", .title = "Per-CPU execution", .run = t_percpu, .group = G_SMP, .timeout_s = 20 },
+	{ .id = "coherency", .title = "Cross-CPU coherency", .run = t_coherency, .group = G_SMP, .timeout_s = 40 },
+	{ .id = "irqs", .title = "Local timers and IPIs", .run = t_irqs, .group = G_SMP, .timeout_s = 40 },
+	{ .id = "compute", .title = "Parallel computation", .run = t_compute, .group = G_SMP, .timeout_s = 90 },
+	{ .id = "log", .title = "Kernel log errors", .run = t_log, .group = G_NONE, .timeout_s = 10 },
+};
+enum { TEST_COUNT = sizeof(tests) / sizeof(tests[0]) };
+static int group_stalled[G_COUNT];
+
+static void wiring_status(void)
+{
+	unsigned int n = rows_tested();
+	struct result *r = &tests[0].result;
+
+	r->len = 0;
+	r->text[0] = '\0';
+	add(r, "rows tested ");
+	addu(r, n);
+	add(r, "/22, input loss ");
+	addu(r, raw.dropped);
+	add(r, "\n");
+	r->status = !n ? ST_NOT_TESTED : n == ROW_COUNT && !raw.dropped ? ST_PASS : ST_PARTIAL;
+
+	r = &tests[1].result;
+	n = controller_count(diagnostics.verified);
+	r->len = 0;
+	r->text[0] = '\0';
+	add(r, "Koriki rule ");
+	add(r, koriki_names[koriki.choice]);
+	add(r, ", controls tested ");
+	addu(r, n);
+	add(r, "/17\n");
+	r->status = !n ? ST_NOT_TESTED :
+		    n == 17 && (koriki.choice == KORIKI_DROP_A || koriki.choice == KORIKI_DROP_C) ? ST_PASS :
+		    ST_PARTIAL;
+}
+
+static void log_result(const struct test *t)
+{
+	int fd = open("/dev/kmsg", O_WRONLY | O_CLOEXEC);
+	const char *line = t->result.text, *end;
+
+	out("SUITE ");
+	out(t->id);
+	out(" ");
+	out(status_names[t->result.status]);
+	out("\n");
+	for (; *line; line = end + 1) {
+		char record[200] = "<5>SUITE ";
+
+		end = strchr(line, '\n');
+		if (!end)
+			end = line + strlen(line);
+		append(record, t->id);
+		append(record, " ");
+		strncat(record, line, (size_t)(end - line) < 150 ? (size_t)(end - line) : 150);
+		if (fd >= 0)
+			write(fd, record, strlen(record));
+		out(record + 3);
+		out("\n");
+		if (!*end)
+			break;
+	}
+	if (fd >= 0)
+		close(fd);
+}
+
+/* Runs one non-interactive test in a child, bounded by the test's deadline. */
+static void run_test(unsigned int index)
+{
+	struct test *t = &tests[index];
+	struct result *r = &t->result;
+	struct pollfd done;
+	int pipefd[2], got = 0;
+	pid_t pid;
+	unsigned int start, now;
+
+	memset(r, 0, sizeof(*r));
+	t->runs++;
+	if (t->group && group_stalled[t->group]) {
+		verdict(r, ST_NOT_TESTED, "skipped: an earlier request in this group did not return");
+		log_result(t);
+		return;
+	}
+	if (pipe(pipefd) < 0) {
+		verdict(r, ST_INCONCLUSIVE, "no pipe");
+		return;
+	}
+	pid = fork();
+	if (pid == 0) {
+		struct result child = { 0 };
+
+		close(pipefd[0]);
+		t->run(&child);
+		write(pipefd[1], &child, sizeof(child));
+		exit(0);
+	}
+	close(pipefd[1]);
+	done = (struct pollfd){ .fd = pipefd[0], .events = POLLIN };
+	clock_ms(&start);
+	while (pid > 0 && got < (int)sizeof(*r)) {
+		int n;
+
+		clock_ms(&now);
+		if (now - start >= t->timeout_s * 1000u)
+			break;
+		if (input_wait(&done, 1, (int)(t->timeout_s * 1000u - (now - start))) <= 0)
+			continue;
+		n = read(pipefd[0], (char *)r + got, sizeof(*r) - got);
+		if (n <= 0)
+			break;
+		got += n;
+	}
+	close(pipefd[0]);
+	if (got != (int)sizeof(*r)) {
+		memset(r, 0, sizeof(*r));
+		if (pid > 0)
+			kill(pid, SIGKILL);
+		if (t->group)
+			group_stalled[t->group] = 1;
+		verdict(r, ST_INCONCLUSIVE, pid > 0 ? "no answer before the deadline; group disabled"
+						    : "could not start the test");
+	} else {
+		waitpid(pid, NULL, 0);
+	}
+	r->text[sizeof(r->text) - 1] = '\0';
+	log_result(t);
+}
+
+/* ---- Screens ---- */
+
+enum spage { S_HOME, S_LIST, S_DETAIL, S_WIRING, S_KORIKI, S_RESULTS, S_ABOUT, S_EXPORTED };
+static const char *const spage_names[] = {
+	"Home", "Tests", "Details", "Controller wiring", "Controller (Koriki rule)", "Results",
+	"About this build", "Exported",
+};
+static const char *const suite_home[] = {
+	"Tests", "Run all compatible tests", "Repeat failed tests", "Results", "Export results",
+	"About this build",
+};
+enum { SUITE_HOME_ITEMS = 6, LIST_Y = 66, ROW_H = 20 };
+
+struct suite {
+	enum spage page;
+	unsigned int selected, test;
+};
+
+static unsigned int status_color(int status)
+{
+	return status == ST_PASS ? selected_fill : status == ST_NOT_TESTED || status == ST_NA ? muted : unknown;
+}
+
+static void list_draw(unsigned int selected)
+{
+	for (unsigned int i = 0; i < TEST_COUNT; i++) {
+		int y = LIST_Y + ROW_H * (int)i;
+		unsigned int fill = i == selected ? selected_fill : bg;
+
+		screen_rect(20, y, 600, ROW_H - 2, fill);
+		screen_text(28, y + 1, tests[i].title, 2, i == selected ? bg : ink, fill);
+		screen_text(500, y + 5, status_names[tests[i].result.status], 1,
+			    i == selected ? bg : status_color(tests[i].result.status), fill);
+	}
+}
+
+static void text_draw(const char *text, int y, int max_lines)
+{
+	char line[80];
+
+	for (int n = 0; *text && n < max_lines; n++, y += 14) {
+		unsigned int len = 0;
+
+		while (text[len] && text[len] != '\n' && len < sizeof(line) - 1)
+			len++;
+		memcpy(line, text, len);
+		line[len] = '\0';
+		screen_text(27, y, line, 1, ink, bg);
+		text += len;
+		while (*text && *text != '\n')
+			text++;
+		if (*text)
+			text++;
+	}
+}
+
+static void detail_draw(unsigned int index)
+{
+	const struct test *t = &tests[index];
+
+	header("Details");
+	screen_text(27, 70, t->title, 2, ink, bg);
+	screen_text(27, 96, status_names[t->result.status], 2, status_color(t->result.status), bg);
+	screen_text(260, 100, "runs", 1, muted, bg);
+	screen_number(300, 100, t->runs, 1, ink, bg);
+	text_draw(t->result.status == ST_NOT_TESTED && !t->result.len ? "Not run yet." : t->result.text,
+		  124, 21);
+	footer("A Run again    B Back");
+}
+
+static void suite_results_draw(void)
+{
+	unsigned int counts[ST_COUNT] = { 0 };
+
+	header("Results");
+	screen_text(27, 64, ATM_SUITE_PROFILE "  " ATM_BUILD_ID, 1, muted, bg);
+	for (unsigned int i = 0; i < TEST_COUNT; i++) {
+		int y = 80 + 18 * (int)i;
+		const char *first = tests[i].result.text;
+		char summary[44];
+		unsigned int len = 0;
+
+		/* The last line holds the verdict summary. */
+		for (const char *p = first; *p; p++)
+			if (*p == '\n' && p[1])
+				first = p + 1;
+		while (first[len] && first[len] != '\n' && len < sizeof(summary) - 1)
+			len++;
+		memcpy(summary, first, len);
+		summary[len] = '\0';
+		counts[tests[i].result.status]++;
+		screen_text(27, y, tests[i].id, 1, ink, bg);
+		screen_text(123, y, status_names[tests[i].result.status], 1,
+			    status_color(tests[i].result.status), bg);
+		screen_text(235, y, summary, 1, muted, bg);
+	}
+	{
+		int y = 80 + 18 * TEST_COUNT + 4, x = 27;
+
+		for (unsigned int s = 1; s < ST_COUNT; s++) {
+			screen_text(x, y, status_names[s], 1, status_color((int)s), bg);
+			x += 8 * (int)strlen(status_names[s]) + 6;
+			screen_number(x, y, counts[s], 1, ink, bg);
+			x += 34;
+		}
+	}
+	footer("B Back");
+}
+
+static void suite_draw(const struct suite *s)
+{
+	switch (s->page) {
+	case S_HOME:
+		header(ATM_SUITE_PROFILE);
+		menu_draw(suite_home, SUITE_HOME_ITEMS, s->selected);
+		footer("D-pad Move    A Open");
+		break;
+	case S_LIST:
+		header("Tests");
+		list_draw(s->selected);
+		footer("A Run/open  X Details  B Back");
+		break;
+	case S_DETAIL:
+		detail_draw(s->test);
+		break;
+	case S_WIRING:
+		wiring_draw();
+		break;
+	case S_KORIKI:
+		header("Koriki rule");
+		screen_text(430, 23, koriki_names[koriki.choice], 2, selected_fill, shell);
+		controller_draw(&diagnostics, &koriki.stream);
+		break;
+	case S_RESULTS:
+		suite_results_draw();
+		break;
+	case S_EXPORTED:
+		header("Export results");
+		screen_text(27, 90, "Written to the console and the", 2, ink, bg);
+		screen_text(27, 118, "RAM kernel log as SUITE lines.", 2, ink, bg);
+		screen_text(27, 160, "Photograph the Results page too.", 2, muted, bg);
+		footer("B Back");
+		break;
+	case S_ABOUT:
+		header("About this build");
+		screen_text(27, 90, "Original Anbernic RG35XX", 2, ink, bg);
+		screen_text(27, 128, "Linux 6.12  /  Actions ATM7039S", 2, ink, bg);
+		screen_text(27, 166, ATM_SUITE_PROFILE "  /  " ATM_BUILD_ID, 2, muted, bg);
+		screen_text(27, 204, ATM_SUITE_ABOUT1, 2, muted, bg);
+		screen_text(27, 242, ATM_SUITE_ABOUT2, 2, muted, bg);
+		screen_text(27, 280, "Storage is read-only. No card writes.", 2, muted, bg);
+		footer("B Back");
+		break;
+	}
+}
+
+static void suite_report(const struct suite *s)
+{
+	out("UI ");
+	out(spage_names[s->page]);
+	out(" selected=");
+	out_number(s->selected);
+	out("\n");
+}
+
+static void busy(unsigned int index, unsigned int done, unsigned int total)
+{
+	header("Running");
+	screen_text(27, 76, tests[index].title, 2, ink, bg);
+	screen_text(27, 110, "Test", 2, muted, bg);
+	screen_number(100, 110, done + 1, 2, ink, bg);
+	screen_text(150, 110, "of", 2, muted, bg);
+	screen_number(190, 110, total, 2, ink, bg);
+	screen_text(27, 150, "Running. Some tests take a minute.", 2, unknown, bg);
+	footer("Do not press POWER yet");
+	out("SUITE ");
+	out(tests[index].id);
+	out(" running\n");
+}
+
+static int retry_wanted(int status)
+{
+	return status == ST_FAIL || status == ST_PARTIAL || status == ST_INCONCLUSIVE;
+}
+
+/* all: every automatic test; otherwise those whose last result needs another look. */
+static void run_many(int all)
+{
+	unsigned int total = 0, done = 0;
+
+	for (unsigned int i = 0; i < TEST_COUNT; i++)
+		total += tests[i].run && (all || retry_wanted(tests[i].result.status));
+	for (unsigned int i = 0; i < TEST_COUNT; i++) {
+		if (!tests[i].run || !(all || retry_wanted(tests[i].result.status)))
+			continue;
+		busy(i, done++, total);
+		run_test(i);
+	}
+}
+
+static void export_results(void)
+{
+	wiring_status();
+	out("SUITE export " ATM_SUITE_PROFILE " " ATM_BUILD_ID "\n");
+	for (unsigned int i = 0; i < TEST_COUNT; i++)
+		log_result(&tests[i]);
+}
+
+static void suite_press(struct suite *s, const struct raw_frame *before)
+{
+	int key = -1;
+
+	for (unsigned int i = 0; i < ROW_COUNT; i++) {
+		if (raw.current.key[i].presses != before->key[i].presses) {
+			if (key >= 0)
+				return;
+			key = (int)i;
+		}
+	}
+	if (key < 0)
+		return;
+	switch (s->page) {
+	case S_HOME:
+		if (key == INPUT_UP && s->selected)
+			s->selected--;
+		else if (key == INPUT_DOWN && s->selected + 1 < SUITE_HOME_ITEMS)
+			s->selected++;
+		else if (key == INPUT_A) {
+			unsigned int choice = s->selected;
+
+			s->selected = 0;
+			if (choice == 0) {
+				s->page = S_LIST;
+			} else if (choice == 1 || choice == 2) {
+				run_many(choice == 1);
+				wiring_status();
+				s->page = S_RESULTS;
+			} else if (choice == 3) {
+				wiring_status();
+				s->page = S_RESULTS;
+			} else if (choice == 4) {
+				export_results();
+				s->page = S_EXPORTED;
+			} else {
+				s->page = S_ABOUT;
+			}
+		}
+		break;
+	case S_LIST:
+		if (key == INPUT_UP && s->selected)
+			s->selected--;
+		else if (key == INPUT_DOWN && s->selected + 1 < TEST_COUNT)
+			s->selected++;
+		else if (key == INPUT_B) {
+			s->page = S_HOME;
+			s->selected = 0;
+		} else if (key == INPUT_X) {
+			wiring_status();
+			s->test = s->selected;
+			s->page = S_DETAIL;
+		} else if (key == INPUT_A && s->selected == 0) {
+			s->page = S_WIRING;
+			wiring_seen = 0;
+		} else if (key == INPUT_A && s->selected == 1) {
+			s->page = S_KORIKI;
+			diagnostics.seen = 0;
+		} else if (key == INPUT_A) {
+			s->test = s->selected;
+			busy(s->test, 0, 1);
+			run_test(s->test);
+			s->page = S_DETAIL;
+		}
+		break;
+	case S_DETAIL:
+		if (key == INPUT_B) {
+			s->page = S_LIST;
+			s->selected = s->test;
+		} else if (key == INPUT_A && tests[s->test].run) {
+			busy(s->test, 0, 1);
+			run_test(s->test);
+		}
+		break;
+	case S_RESULTS:
+	case S_ABOUT:
+	case S_EXPORTED:
+		if (key == INPUT_B) {
+			s->page = S_HOME;
+			s->selected = 0;
+		}
+		break;
+	default:
+		break;
+	}
+}
+
+static int suite_interactive(const struct suite *s)
+{
+	return s->page == S_WIRING || s->page == S_KORIKI;
+}
+
+/* The L0-BENCH event loop with the suite's pages. */
+static void suite_run(int fd)
+{
+	struct suite s = { 0 };
+	struct pollfd poll_input = { .fd = fd, .events = POLLIN };
+	struct input_event events[32];
+	struct exit_chord chord = { .blocked = 1 };
+	int draining = 0, started = 0;
+
+	for (;;) {
+		int timeout = draining ? 0 : -1, status, size, changed = 0, initialised = 0;
+		struct suite before = s;
+		unsigned int runs_before = 0;
+
+		for (unsigned int i = 0; i < TEST_COUNT; i++)
+			runs_before += tests[i].runs;
+		if (!draining && suite_interactive(&s) && !raw.dropping)
+			timeout = chord_timeout(&chord);
+		status = input_wait(&poll_input, 1, timeout);
+		if (status == 0) {
+			if (draining) {
+				draining = 0;
+			} else if (suite_interactive(&s) && chord_timeout(&chord) == 0) {
+				s.selected = s.page == S_KORIKI;
+				s.page = S_LIST;
+				wiring_status();
+				suite_draw(&s);
+				suite_report(&s);
+				chord = (struct exit_chord){ .blocked = 1 };
+			}
+			continue;
+		}
+		if (status < 0 && errno == EINTR)
+			continue;
+		if (status <= 0 || poll_input.revents & (POLLHUP | POLLERR | POLLNVAL))
+			break;
+		if (!(poll_input.revents & POLLIN))
+			continue;
+		size = read(fd, events, sizeof(events));
+		if (size < 0 && (errno == EAGAIN || errno == EINTR))
+			continue;
+		if (size <= 0 || size % (int)sizeof(events[0]))
+			break;
+		for (unsigned int i = 0; i < (unsigned int)size / sizeof(events[0]); i++) {
+			struct raw_frame old = raw.current;
+			struct input_frame old_selected = koriki.stream.current;
+			int was_dropping = raw.dropping;
+			enum input_action action = raw_update(&raw, &events[i]);
+
+			if (!was_dropping && raw.dropping) {
+				diagnostics.seen = 0;
+				wiring_seen = 0;
+				chord = (struct exit_chord){ .blocked = 1 };
+			}
+			if (action == INPUT_RESYNC) {
+				if (raw_snapshot(fd, &raw) < 0)
+					goto error;
+				controller_sample(0);
+				initialised |= !started;
+				started = 1;
+				draining = 1;
+				changed = 1;
+				break;
+			}
+			if (action == INPUT_FRAME) {
+				unsigned int runs_now = 0;
+
+				if (!started && !raw.dropped)
+					first_sample();
+				controller_sample(started);
+				if (!draining && s.page == S_WIRING && before.page == s.page)
+					wiring_frame(&old);
+				else if (!draining && s.page == S_KORIKI && before.page == s.page)
+					controller_frame(&diagnostics, &old_selected, &koriki.stream.current);
+				if (suite_interactive(&s)) {
+					if (!raw.current.key[INPUT_UP].down || !raw.current.key[INPUT_B].down)
+						chord = (struct exit_chord){ 0 };
+				} else if (started && !draining && before.page == s.page) {
+					suite_press(&s, &old);
+					for (unsigned int t = 0; t < TEST_COUNT; t++)
+						runs_now += tests[t].runs;
+					if (runs_now != runs_before || s.page == S_EXPORTED)
+						draining = 1; /* Ignore navigation queued during a run. */
+				}
+				initialised |= !started;
+				started = 1;
+				changed |= memcmp(&old, &raw.current, sizeof(old)) != 0 ||
+					   memcmp(&old_selected, &koriki.stream.current, sizeof(old_selected)) != 0;
+			}
+			changed |= was_dropping != raw.dropping;
+		}
+		{
+			unsigned int runs_after = 0;
+
+			for (unsigned int i = 0; i < TEST_COUNT; i++)
+				runs_after += tests[i].runs;
+			if (initialised || before.page != s.page || before.selected != s.selected ||
+			    runs_after != runs_before || (changed && suite_interactive(&s)))
+				suite_draw(&s);
+			if (initialised || before.page != s.page || before.selected != s.selected)
+				suite_report(&s);
+		}
+	}
+
+error:
+	ui_error("Input I/O error");
+}
+
+int main(void)
+{
+	int fd;
+
+	mount("devtmpfs", "/dev", "devtmpfs", 0, "");
+	mount("sysfs", "/sys", "sysfs", 0, "");
+	mount("proc", "/proc", "proc", 0, "");
+	mount("debugfs", "/sys/kernel/debug", "debugfs", 0, "");
+	fd = open("/dev/console", O_WRONLY | O_CLOEXEC);
+	if (fd >= 0) {
+		dup2(fd, 1);
+		if (fd != 1)
+			close(fd);
+	}
+	out("\nATM7039S-USERSPACE-OK (CP9) " ATM_SUITE_PROFILE " build " ATM_BUILD_ID "\n");
+	out("NOT approved for physical execution without owner confirmation\n");
+	if (screen_open() < 0) {
+		out(ATM_SUITE_PROFILE " INCOMPLETE (framebuffer or graphic VT unavailable)\n");
+		goto wait_for_power;
+	}
+	fd = find_input();
+	if (fd >= 0) {
+		suite_run(fd);
+		close(fd);
+	} else {
+		ui_error("Controller unavailable");
+	}
+wait_for_power:
+	out("Linux PMIC shutdown disabled. Waiting in low-activity state.\n");
+	out("To exit: hold POWER ~10 s, release at restart.\nLeave recovery alone to power off.\n");
+	for (;;)
+		input_wait(NULL, 0, 60000);
+}

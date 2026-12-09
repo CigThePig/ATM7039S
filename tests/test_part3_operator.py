@@ -121,6 +121,32 @@ class Part3OperatorTool(unittest.TestCase):
         self.assertIn('artifact ZIP SHA-256 does not match', str(e.exception))
         self.assertEqual(self.card_files(), before)
 
+    def test_suite_profiles_each_require_their_own_request_and_exact_zip(self):
+        before = self.card_files()
+        archive = self.tmp / 'ATM7039S-OPENOYSTER-SUITE.zip'
+        archive.write_bytes(b'not the reviewed download')
+        for profile, attr, candidate in (('L0-NATIVE', 'L0_NATIVE_REQUEST', 'native-drivers'),
+                                         ('L0-SMP', 'L0_SMP_REQUEST', 'smp-cores')):
+            self.assertIn(profile, card.PART3_SESSION_PROFILES)
+            with mock.patch.object(card, attr, self.tmp / 'no-request.json'):
+                with self.assertRaises(card.Stop) as e:
+                    card.prepare_part3(self.args(profile, package=str(archive)), raw=b'')
+            self.assertIn(f'No usable {profile} experiment request', str(e.exception))
+            request = self.tmp / f'{profile}.json'
+            request.write_text(json.dumps(dict(status='inactive', profile=profile, candidate=candidate,
+                                               artifact_zip_sha256='0' * 64)))
+            with mock.patch.object(card, attr, request):
+                with self.assertRaises(card.Stop) as e:
+                    card.prepare_part3(self.args(profile, package=str(archive)), raw=b'')
+            self.assertIn('artifact ZIP SHA-256 does not match', str(e.exception))
+            # A request for the other suite profile is never accepted in its place.
+            request.write_text(json.dumps(dict(status='inactive', profile='L0-BENCH', candidate='test-bench',
+                                               artifact_zip_sha256=card.sha256_file(archive))))
+            with mock.patch.object(card, attr, request):
+                with self.assertRaises(card.Stop):
+                    card.prepare_part3(self.args(profile, package=str(archive)), raw=b'')
+        self.assertEqual(self.card_files(), before)
+
     def test_bench_refuses_a_superseded_request_even_for_its_exact_zip(self):
         before = self.card_files()
         archive = self.tmp / 'ATM7039S-L0-BENCH.zip'

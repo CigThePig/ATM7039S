@@ -1,0 +1,394 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+"""Build the OpenOyster suite package: L0-NATIVE and L0-SMP in one ZIP.
+
+Both profiles boot through the physically used L0 recovery stage and boot
+route, run the same suite /init (suite.c) and keep the L0-BENCH 22-row
+controller tree with the Koriki rule.
+
+  L0-NATIVE  CPU0. Upstream owl-s500 CMU (clock + reset), owl-dma and owl-mmc
+             with the ATM7039S adaptations (0004 patch, read-only SD2/TF1),
+             i2c-owl on I2C1 with i2c-dev, dmatest, debugfs.
+  L0-SMP     The PR #15 four-core kernel (0002 patch) and DT. No DMA,
+             storage, I2C or CMU driver, so first-time coherency is isolated.
+
+Generic ARM guest kernels for the same sources are built for the offline
+suite checks (tests/suite_guest.py). They never run on the handheld.
+
+    python linux/part3/native/build_native.py --oracle research/adb/computational/gamepad-v1.json \\
+        --predictions research/adb/computational/evidence/tf1-datapath.json --out build/native
+"""
+import argparse
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import zipfile
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[2]
+BENCH = HERE.parent / "bench"
+sys.path.insert(0, str(BENCH))
+import build_bench as bench  # noqa: E402
+from build import (CONTENTS, GAMEPAD_PATCH, PATCH, PATCH_SHA256, SCREEN_FONT, compile_kernel,  # noqa: E402
+                   compile_tree, configure, enabled_config, fdt, initramfs, lb, legacy_uimage,
+                   linux_artifacts, linux_memory_layout, load, part3_build, require)
+
+PACKAGE = "ATM7039S-OPENOYSTER-SUITE.zip"
+GUIDE = "baremetal/recovery/L0-SUITE-PHYSICAL-TEST-GUIDE.md"
+NATIVE_PATCH = HERE / "0004-linux-atm7039s-owl-dma-mmc.patch"
+NATIVE_TREE = HERE / "atm7039s-rg35xx-l0-native.dts"
+NATIVE_FRAGMENT = HERE / "native.config"
+GUEST_FRAGMENT = HERE / "tests/guest.config"
+SUITE = HERE / "suite.c"
+FIRMWARE = ROOT / "evidence/firmware/koriki-v1.0.json"
+INPUT = HERE.parent / "input"
+PMIC_ADDR, PMIC_CHIP_VER = 0x65, 0xDC  # Koriki #75 I2C1 address; ATC2603C_CHIP_VER (v6.12 atc2603c.h)
+# Any of these enabled would let the bring-up reach hardware or data it must not.
+FORBIDDEN = ("NET", "MODULES", "DEVMEM", "DEVKMEM", "DEVPORT", "USB_SUPPORT", "MTD", "POWER_RESET",
+             "REGULATOR", "MFD_ATC260X", "PINCTRL_S500", "OWL_PM_DOMAINS", "SOUND", "DRM", "SWAP",
+             "BLK_DEV_LOOP", "EXT2_FS", "EXT4_FS", "FAT_FS", "VFAT_FS", "MSDOS_FS", "BTRFS_FS", "F2FS_FS",
+             "SQUASHFS", "ISO9660_FS", "UDF_FS", "EXFAT_FS", "NTFS3_FS", "CPU_FREQ", "PM", "SUSPEND",
+             "ATM7039S_TF1_BENCH", "MMC_SDHCI", "PCI")
+PROFILES = {
+    "L0-NATIVE": dict(
+        candidate="native-drivers", name="OpenOyster native drivers",
+        purpose="Native CMU, DMA, read-only TF1 MMC and I2C1 with the suite UI and 17 controls",
+        experiment="L0-NATIVE-native-storage-dma-i2c", tree=NATIVE_TREE,
+        about=("CPU0, native CMU/DMA/MMC/I2C", "TF1 read-only; PMIC ID read only"),
+        required=("CLK_OWL_S500", "RESET_CONTROLLER", "OWL_DMA", "DMATEST", "MMC_OWL", "MMC_BLOCK",
+                  "I2C_OWL", "I2C_CHARDEV", "DEBUG_FS", "GPIO_RG35XX_DPAD", "KEYBOARD_GPIO_POLLED"),
+        absent=("SMP",),
+        symbols=("owl_mmc_err_reset", "owl_dma_clear_pchan_status", "owl_i2c_probe",
+                 "s500_clk_probe", "dmatest_run_set"),
+        no_symbols=("atm7039s_smp_boot_secondary", "tf1_probe", "write_mem"),
+        strings=(b"actions,atm7039s-mmc", b"actions,atm7039s-dma", b"atm7039s,read-only"),
+        limitations=["Use the verified spare Koriki v1.0 card in TF1. TF2 stays empty.",
+                     "Native SD2 driver: reads only; data writes, erase and protect commands are refused "
+                     "and the disk is read-only.",
+                     "I2C1 reads one PMIC identity register. No PMIC, regulator or charger driver.",
+                     "Clock provider registers rates and reads them; clk_ignore_unused stays on.",
+                     "Use the established POWER-to-recovery procedure."]),
+    "L0-SMP": dict(
+        candidate="smp-cores", name="OpenOyster four-core",
+        purpose="Secondary CPU startup, coherency, IPIs and local timers with the suite UI",
+        experiment="L0-SMP-secondary-cores", tree=bench.SMP_TREE,
+        about=("Four Cortex-A9 cores, SCU, TWD", "No DMA, storage or I2C drivers"),
+        required=("SMP", "HAVE_ARM_SCU", "HAVE_ARM_TWD", "ARM_ERRATA_764369", "GPIO_RG35XX_DPAD",
+                  "KEYBOARD_GPIO_POLLED"),
+        absent=("MMC", "DMADEVICES", "I2C", "BLOCK", "CLK_OWL_S500", "HOTPLUG_CPU", "DEBUG_FS"),
+        symbols=("atm7039s_smp_boot_secondary", "atm7039s_smp_secondary_init", "atm7039s_smp_prepare_cpus",
+                 "secondary_startup"),
+        no_symbols=("owl_mmc_probe", "owl_dma_probe", "owl_i2c_probe", "tf1_probe", "write_mem"),
+        strings=(b"actions,atm7039s-smp",),
+        limitations=["Use the verified spare Koriki v1.0 card in TF1. TF2 stays empty.",
+                     "First boot of CPUs 1-3. No storage, DMA or I2C driver in this kernel.",
+                     "A secondary CPU that never starts leaves CPU0 running the suite.",
+                     "Use the established POWER-to-recovery procedure."]),
+}
+SMP_FRAGMENT = HERE.parent / "smp.config"
+NATIVE_DT_CHANGES = {("property-changed", "/:model"), ("node-added", "/losc"), ("node-added", "/aliases"),
+                     ("node-removed", bench.DT_PATH), ("node-added", "/soc/clock-controller@b0160000"),
+                     ("node-added", "/soc/dma-controller@b0260000"), ("node-added", "/soc/mmc@b0238000"),
+                     ("node-added", "/soc/i2c@b0174000")}
+
+
+def row(data):
+    return dict(size=len(data), sha256=lb.sha256(data))
+
+
+def regions():
+    """The catalogued raw regions the Windows preparation checks on the spare card."""
+    components = {c["id"]: c for c in load(FIRMWARE)["components"]}
+    result = []
+    for key in ("early-region.bin", "u-boot.uimage"):
+        c = components[key]
+        require(c["location"]["kind"] == "disk-region" and c["location"]["size"] == c["size"] and
+                c["location"]["offset"] % 512 == 0 or key == "early-region.bin",
+                f"Unexpected catalogue entry {key}")
+        result.append(dict(name=key, offset=c["location"]["offset"], bytes=c["size"], sha256=c["sha256"]))
+    require(result[0]["offset"] == 4097 * 512, "Loader window no longer starts at the TF1 oracle sector")
+    return result
+
+
+def oracle_header(profile, oracle, digests, spans):
+    about1, about2 = PROFILES[profile]["about"]
+    lines = [f"/* Generated by build_native.py for {profile}. Sources: linux/part3/tf1/oracle.json, */",
+             "/* PR #13 tf1-datapath.json predictions and evidence/firmware/koriki-v1.0.json. */",
+             f'#define ATM_SUITE_ABOUT1 "{about1}"', f'#define ATM_SUITE_ABOUT2 "{about2}"',
+             '#define SUITE_DISK "/dev/mmcblk0"', '#define SUITE_SYSDISK "/sys/block/mmcblk0"',
+             f"#define PMIC_ADDR {PMIC_ADDR:#x}", f"#define PMIC_CHIP_VER {PMIC_CHIP_VER:#x}",
+             f"#define TF1_LBA {oracle['lba']}u",
+             "static const struct { const char *name; unsigned char sha256[32]; } tf1_classes[] = {"]
+    for name, digest in digests.items():
+        lines.append(f'\t{{ "{name}", {{ ' + ", ".join(f"0x{v:02x}" for v in bytes.fromhex(digest)) + " } },")
+    lines += ["};", "struct region { const char *name; unsigned long offset, bytes; unsigned char sha256[32]; };",
+              "static const struct region regions[] = {"]
+    for span in spans:
+        lines.append(f'\t{{ "{span["name"]}", {span["offset"]}ul, {span["bytes"]}ul, {{ ' +
+                     ", ".join(f"0x{v:02x}" for v in bytes.fromhex(span["sha256"])) + " } },")
+    return "\n".join(lines + ["};", ""])
+
+
+def build_suite_init(out, profile, source, kbuild, identity, header):
+    directory = out / f"init-{profile.lower()}"
+    directory.mkdir()
+    (directory / "suite-oracle.h").write_text(header)
+    binary = directory / "init"
+    cflags = lb.load_lock()["init_cflags"]
+    subprocess.run(["clang", *cflags, f'-DATM_BUILD_ID="{identity}"', f'-DATM_SUITE_PROFILE="{profile}"',
+                    "-DATM_GRAPHICAL", "-DATM_INTERACTIVE", "-DATM_GAMEPAD",
+                    "-isystem", source / "tools/include/nolibc", "-isystem", kbuild / "usr/include",
+                    "-isystem", INPUT / "nolibc-compat", "-I", directory, "-o", binary, SUITE], check=True)
+    data = binary.read_bytes()
+    require(b"ATM7039S-USERSPACE-OK" in data and b"NOT approved for physical execution" in data and
+            not any(p in data for p in (b"/dev/mem", b"/dev/atm7039s-tf1", b"/dev/mmcblk0p")),
+            "Suite init device paths differ from the reviewed set")
+    return data
+
+
+def check_kernel(profile, source, kernel):
+    spec = PROFILES[profile]
+    config = kernel / "zip-kernel.config"
+    config.write_bytes(subprocess.check_output([source / "scripts/extract-ikconfig",
+                                                kernel / "arch/arm/boot/zImage"]))
+    cfg = enabled_config(config)
+    missing = [s for s in spec["required"] if f"CONFIG_{s}" not in cfg]
+    present = [s for s in (*FORBIDDEN, *spec["absent"]) if f"CONFIG_{s}" in cfg]
+    require(not missing and not present, f"{profile} config: missing {missing}, forbidden {present}")
+    nm = subprocess.check_output(["llvm-nm", kernel / "vmlinux"], text=True)
+    linked = {line.split()[-1] for line in nm.splitlines()}
+    require(all(s in linked for s in spec["symbols"]) and not any(s in linked for s in spec["no_symbols"]),
+            f"{profile} linked symbols differ from the reviewed set")
+    vmlinux = (kernel / "vmlinux").read_bytes()
+    require(all(s in vmlinux for s in spec["strings"]), f"{profile} lacks a reviewed match string")
+    return dict(config=row(config.read_bytes()), required=spec["required"], absent=[*FORBIDDEN, *spec["absent"]])
+
+
+def check_native_tree(bench_blob, blob):
+    require(not fdt.validate(blob), "Native FDT structure is invalid")
+    diff = fdt.semantic_diff(fdt.parse(bench_blob), fdt.parse(blob))
+    require({(r["change"], r["path"]) for r in diff} == NATIVE_DT_CHANGES, f"Unexpected native DT changes: {diff}")
+    nodes = fdt.parse(blob).nodes
+    mmc, dma, i2c, cmu = (nodes[p] for p in ("/soc/mmc@b0238000", "/soc/dma-controller@b0260000",
+                                              "/soc/i2c@b0174000", "/soc/clock-controller@b0160000"))
+    cmu_phandle, = fdt.cells(cmu["phandle"])
+    dma_phandle, = fdt.cells(dma["phandle"])
+    require(fdt.strings(mmc["compatible"]) == ["actions,atm7039s-mmc", "actions,owl-mmc"] and
+            fdt.cells(mmc["reg"]) == [0xb0238000, 0x38] and fdt.cells(mmc["interrupts"]) == [0, 44, 4] and
+            fdt.cells(mmc["clocks"]) == [cmu_phandle, 31] and fdt.cells(mmc["resets"]) == [cmu_phandle, 9] and
+            fdt.cells(mmc["dmas"]) == [dma_phandle, 4] and fdt.cells(mmc["bus-width"]) == [4] and
+            fdt.cells(mmc["max-frequency"]) == [25000000] and
+            all(p in mmc for p in ("atm7039s,read-only", "non-removable", "no-sdio", "no-mmc")) and
+            not any(p in mmc for p in ("cap-sd-highspeed", "sd-uhs-sdr50", "mmc-ddr-1_8v")),
+            "TF1 MMC node differs from the reviewed read-only configuration")
+    require(fdt.strings(dma["compatible"]) == ["actions,atm7039s-dma"] and
+            fdt.cells(dma["reg"]) == [0xb0260000, 0xd00] and fdt.cells(dma["dma-channels"]) == [12] and
+            fdt.cells(dma["clocks"]) == [cmu_phandle, 57], "DMA node differs from the reviewed resources")
+    require(fdt.cells(i2c["reg"]) == [0xb0174000, 0x4000] and fdt.cells(i2c["interrupts"]) == [0, 26, 4] and
+            fdt.cells(i2c["clocks"]) == [cmu_phandle, 20] and fdt.cells(i2c["clock-frequency"]) == [400000],
+            "I2C1 node differs from the reviewed resources")
+    require(not any(p.startswith("/soc/i2c@b0174000/") for p in nodes), "No I2C client may be bound")
+    return diff
+
+
+def recovery_stage(out):
+    recovery = bench.recovery_module()
+    require(recovery.inventory.main([]) == 0, "Recovery inventory stale")
+    stage_dir = out / "stage"
+    stages, _ = recovery.build_stage(stage_dir, ("L0",))
+    return recovery, stage_dir, stages["L0"]
+
+
+def assemble(out, profile, kernel, kid, pinned, source, dtb, init_id, init, stage_info, patches):
+    recovery, stage_dir, stage = stage_info
+    boot = out / profile / "boot"
+    boot.mkdir(parents=True)
+    (boot / "kernel.dtb").write_bytes(dtb)
+    zimage = (kernel / "arch/arm/boot/zImage").read_bytes()
+    contents = load(CONTENTS)
+    _, gzip = initramfs.build(contents, {"/init": init})
+    ramdisk = legacy_uimage.build(gzip, "ramdisk")
+    cpio_checks, _ = initramfs.check(ramdisk, contents)
+    require(all(r["passed"] for r in cpio_checks), f"initramfs check failed: {cpio_checks}")
+    image, plan = recovery.compose("L0", (stage_dir / "rcv-L0.bin").read_bytes(), stage, zimage, kid,
+                                   name=f"ATM7039S part3 {profile}")
+    bounds = part3_build.composite_layout(
+        plan, linux_memory_layout.zimage_info(zimage),
+        linux_artifacts.decompressor_measurements(kernel / "arch/arm/boot/compressed/vmlinux"),
+        len(gzip), len(dtb) + part3_build.DTB_WINDOW, False)
+    require(bounds["result"] == "PASS", f"{profile} placement failed: {bounds}")
+    for name, data in {"uImage": image, "ramdisk.img": ramdisk, "uEnv.txt": lb.UENV.read_bytes()}.items():
+        (boot / name).write_bytes(data)
+    files = {name: (boot / name).read_bytes() for name in part3_build.BOOT_FILES}
+    require(files["uEnv.txt"] == lb.UENV.read_bytes(), "The package changes the stock boot route")
+    spec = PROFILES[profile]
+    entry = dict(id=profile, built=True, name=spec["name"], purpose=spec["purpose"],
+                 physical_execution="NOT APPROVED", stage_profile="L0", recovery_build=stage["build_id"],
+                 stage_sha256=stage["stage"]["sha256"], composite=plan,
+                 boot_files={n: row(d) for n, d in files.items()},
+                 init=dict(identity=init_id, sha256=lb.sha256(init), size=len(init), objects={}),
+                 kernel=dict(build_identity=kid, zimage_sha256=lb.sha256(zimage),
+                             config_sha256=part3_build.fsha(kernel / ".config"), source=pinned,
+                             patch_sha256=PATCH_SHA256, patch_series_sha256=patches))
+    return entry, files, dict(composite=plan, memory_plan=bounds, initramfs_checks=cpio_checks)
+
+
+def kernel_identity(pinned, kernel, patches):
+    zimage = (kernel / "arch/arm/boot/zImage").read_bytes()
+    return part3_build.short_id("kn-", dict(source=pinned, config=part3_build.fsha(kernel / ".config"),
+                                            patch=patches, zimage=lb.sha256(zimage)))
+
+
+def fragment(out, name, *parts):
+    path = out / f"{name}.fragment"
+    path.write_text("".join(Path(p).read_text() for p in parts))
+    return path
+
+
+def build(args):
+    args.out.mkdir(parents=True, exist_ok=True)
+    require(not any(args.out.iterdir()), "Choose a fresh or empty output directory")
+    marker = args.out / "BUILD-INCOMPLETE"
+    marker.touch()
+    oracle = load(bench.TF1 / "oracle.json")
+    gamepad_oracle = load(args.oracle)
+    digests = bench.classes(oracle, load(args.predictions))
+    spans = regions()
+    lock = lb.load_lock()
+    env = lb.make_env(lock, "atm7039s-suite")
+
+    print("[1/6] Prepare pinned Linux with the input, Koriki GPIO and native DMA/MMC patches", flush=True)
+    source, pinned = bench.prepare_source(args.linux, args.out, oracle, digests)
+    for patch in (PATCH, GAMEPAD_PATCH, bench.KORIKI_PATCH, NATIVE_PATCH):
+        part3_build.run(["git", "-C", source, "apply", "--whitespace=nowarn", patch])
+    base_parts = (lb.FRAGMENT, INPUT / "l0-input.config")
+    native_series = [PATCH_SHA256, *(part3_build.fsha(p) for p in (GAMEPAD_PATCH, bench.KORIKI_PATCH, NATIVE_PATCH))]
+    smp_series = [*native_series, part3_build.fsha(bench.SMP_PATCH)]
+
+    print("[2/6] Compile the L0-NATIVE kernel and its generic guest", flush=True)
+    kernels = {}
+    native_env = {**env, "LOCALVERSION": "-atm7039s-native"}
+    kernel = args.out / "kernel-native"
+    configure(source, kernel, fragment(args.out, "native", *base_parts, NATIVE_FRAGMENT), native_env)
+    compile_kernel(source, kernel, args.jobs, native_env)
+    require(linux_artifacts.inspect(kernel)["result"] == "PASS", "ARM artifact inspection failed")
+    kernels["L0-NATIVE"] = (kernel, native_series, check_kernel("L0-NATIVE", source, kernel))
+    guest = args.out / "kernel-guest-native"
+    configure(source, guest, fragment(args.out, "guest-native", *base_parts, NATIVE_FRAGMENT,
+                                      INPUT / "tests/virt.config", GUEST_FRAGMENT), native_env)
+    compile_kernel(source, guest, args.jobs, native_env)
+
+    print("[3/6] Apply the SMP patch; compile the L0-SMP kernel and its generic guest", flush=True)
+    part3_build.run(["git", "-C", source, "apply", "--whitespace=nowarn", bench.SMP_PATCH])
+    smp_env = {**env, "LOCALVERSION": "-atm7039s-smp"}
+    kernel = args.out / "kernel-smp"
+    configure(source, kernel, fragment(args.out, "smp", *base_parts, SMP_FRAGMENT), smp_env)
+    compile_kernel(source, kernel, args.jobs, smp_env)
+    require(linux_artifacts.inspect(kernel)["result"] == "PASS", "SMP ARM artifact inspection failed")
+    kernels["L0-SMP"] = (kernel, smp_series, check_kernel("L0-SMP", source, kernel))
+    guest = args.out / "kernel-guest-smp"
+    configure(source, guest, fragment(args.out, "guest-smp", *base_parts, SMP_FRAGMENT,
+                                      INPUT / "tests/virt.config", HERE / "tests/guest-smp.config"), smp_env)
+    compile_kernel(source, guest, args.jobs, smp_env)
+
+    print("[4/6] Device trees", flush=True)
+    base_dtb, _ = compile_tree(bench.BASE_TREE, args.out / "baseline.dtb")
+    gamepad_dtb, _ = compile_tree(bench.GAMEPAD_TREE, args.out / "gamepad.dtb")
+    bench_dtb, _ = compile_tree(bench.TREE, args.out / "bench.dtb")
+    bench.check_tree(base_dtb, gamepad_dtb, bench_dtb, gamepad_oracle)
+    trees = {}
+    blob, warnings = compile_tree(NATIVE_TREE, args.out / "native.dtb")
+    trees["L0-NATIVE"] = (blob, check_native_tree(bench_dtb, blob), warnings)
+    blob, warnings = compile_tree(bench.SMP_TREE, args.out / "smp.dtb")
+    smp_diff = fdt.semantic_diff(fdt.parse(bench_dtb), fdt.parse(blob))
+    require({(r["change"], r["path"]) for r in smp_diff} ==
+            {("property-changed", "/:model"), ("property-added", "/cpus:enable-method"),
+             ("node-removed", bench.DT_PATH), ("node-added", "/soc/scu@b0020000"),
+             ("node-added", "/soc/timer@b0020600"), ("node-added", "/soc/smp-control@b0168050"),
+             *(("node-added", f"/cpus/cpu@{i}") for i in range(1, 4))}, f"Unexpected SMP DT changes: {smp_diff}")
+    trees["L0-SMP"] = (blob, smp_diff, warnings)
+
+    print("[5/6] Suite init, recovery stage and boot files", flush=True)
+    stage_info = recovery_stage(args.out)
+    inputs_files = [*lb.IDENTITY_INPUTS, *sorted(HERE.glob("*.py")), SUITE, NATIVE_PATCH, NATIVE_TREE,
+                    NATIVE_FRAGMENT, GUEST_FRAGMENT, BENCH / "init.c", bench.KORIKI_PATCH, bench.TREE,
+                    bench.SMP_TREE, SMP_FRAGMENT, bench.SMP_PATCH, *sorted(INPUT.glob("*.h")),
+                    INPUT / "l0-input.config", bench.GAMEPAD_TREE, PATCH, GAMEPAD_PATCH, CONTENTS,
+                    bench.BASE_TREE, SCREEN_FONT, bench.TF1 / "oracle.json", FIRMWARE]
+    inputs = {part3_build.rel(p): part3_build.fsha(p) for p in inputs_files}
+    inputs["research/adb/computational/gamepad-v1.json"] = part3_build.fsha(args.oracle)
+    inputs["research/adb/computational/evidence/tf1-datapath.json"] = part3_build.fsha(args.predictions)
+    entries, files, checks = [], {}, {}
+    for profile in PROFILES:
+        kernel, series, kernel_checks = kernels[profile]
+        dtb, dt_diff, warnings = trees[profile]
+        kid = kernel_identity(pinned, kernel, series)
+        init_id = part3_build.short_id("os-", dict(kernel=kid, inputs=inputs, dtb=lb.sha256(dtb), profile=profile))
+        init = build_suite_init(args.out, profile, source, kernel, init_id,
+                                oracle_header(profile, oracle, digests, spans))
+        entry, boot, layout = assemble(args.out, profile, kernel, kid, pinned, source, dtb, init_id, init,
+                                       stage_info, series)
+        entries.append(entry)
+        files[profile] = boot
+        checks[profile] = dict(kernel=kernel_checks, dt_delta_from_bench=dt_diff, dt_warnings=warnings, **layout)
+
+    print("[6/6] Package and check the archive", flush=True)
+    revision = lb.git(ROOT, "rev-parse", "HEAD")
+    stage = stage_info[2]
+    identity = part3_build.short_id("p3-suite-", {e["id"]: dict(files=e["boot_files"], init=e["init"]["identity"],
+                                                                 kernel=e["kernel"]["build_identity"])
+                                                  for e in entries})
+    manifest = dict(schema_version=1, id="atm7039s-part3-profiles-build", build_identity=identity,
+                    repository=dict(revision=revision, dirty=bool(lb.git(ROOT, "status", "--porcelain"))),
+                    toolchain={name: lb.tool_identity(name) for name in ("clang", "ld.lld", "dtc", "make")},
+                    recovery=dict(build_identity=stage["build_id"],
+                                  timeout_ms=part3_build.lock()["recovery"]["confirmation_timeout_ms"]),
+                    inputs=inputs, profiles=entries, tf1_classes=digests, regions=spans)
+    (args.out / "profiles.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
+    archive_path = args.out / PACKAGE
+    members = {f"{p}/boot/{n}": d for p, boot in files.items() for n, d in boot.items()}
+    with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        for path, data in members.items():
+            archive.writestr(zipfile.ZipInfo(path), data, compress_type=zipfile.ZIP_DEFLATED)
+        archive.writestr(zipfile.ZipInfo("profiles.json"), (args.out / "profiles.json").read_bytes(),
+                         compress_type=zipfile.ZIP_DEFLATED)
+    with zipfile.ZipFile(archive_path) as archive:
+        require(archive.testzip() is None and json.loads(archive.read("profiles.json")) == manifest and
+                all(archive.read(p) == d for p, d in members.items()), "Invalid suite archive")
+    (args.out / "target-checks.json").write_text(json.dumps(checks, indent=2, sort_keys=True) + "\n")
+    zip_sha = part3_build.fsha(archive_path)
+    for entry in entries:
+        spec = PROFILES[entry["id"]]
+        request = dict(status="inactive", profile=entry["id"], candidate=spec["candidate"],
+                       experiment=spec["experiment"], procedure=GUIDE, source_revision=revision,
+                       package_build=identity, recovery_build=stage["build_id"],
+                       kernel_build=entry["kernel"]["build_identity"], userspace_build=entry["init"]["identity"],
+                       artifact_zip_sha256=zip_sha, boot_files=entry["boot_files"],
+                       limitations=spec["limitations"])
+        name = f"approval-request-{entry['id'].lower()}.json"
+        (args.out / name).write_text(json.dumps(request, indent=2) + "\n")
+    marker.unlink()
+    print(f"{identity} | {zip_sha} | {archive_path}", flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--linux", type=Path, default=lb.DEFAULT_SRC, help="Clean pinned Linux source")
+    parser.add_argument("--oracle", type=Path, required=True, help="PR #13 computational/gamepad-v1.json")
+    parser.add_argument("--predictions", type=Path, required=True,
+                        help="PR #13 computational/evidence/tf1-datapath.json")
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--jobs", type=int, default=min(8, os.cpu_count() or 1))
+    args = parser.parse_args()
+    for name in ("linux", "oracle", "predictions", "out"):
+        setattr(args, name, getattr(args, name).resolve())
+    try:
+        build(args)
+    except (OSError, ValueError, lb.BuildError, part3_build.BuildError, subprocess.CalledProcessError) as error:
+        parser.exit(1, f"Suite build failed: {error}\n")
+
+
+if __name__ == "__main__":
+    main()

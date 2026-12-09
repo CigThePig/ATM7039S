@@ -48,6 +48,21 @@ Dependency edges describe engineering prerequisites, not strict Linux probe orde
 
 The [released component catalogue](firmware-analysis.md) now anchors one original-RG35XX release to real boot/kernel/rootfs bytes. [AFI reconstruction](../docs/afi-handoff.md) narrows the early handoff dependency but does not replace DDR initialization. [Build attempts](build-reproduction.md) reached recorded DTC/compiler blockers, with no completed kernel or U-Boot image. Ten S500 gate/reset fields and a UART divisor disagreement now inform the compatibility audit. No new mainline-support claim is made; Linux v6.12 remains the pinned comparison baseline.
 
+## Native driver status
+
+The [OpenOyster suite](../linux/part3/native/README.md) is the first package that runs upstream Owl drivers on the target. Its status is offline: every row below still needs the owner sessions.
+
+| Subsystem | Driver in the suite | Offline state | Next blocker |
+| --- | --- | --- | --- |
+| Clock / reset | Upstream `owl-s500` CMU (L0-NATIVE) | Builds; DT and linked-symbol checks | Physical rate readback. No rate is changed. |
+| DMA | `owl-dma`, ATM7039S variant | Builds; dmatest wired into the suite | Physical memcpy and SD2 request 4 |
+| TF1 (SD2) | `owl-mmc`, ATM7039S variant, read-only | Builds; generic-guest block-stack tests with a Koriki-image positive control | Physical reads after SCR (the OBS-012 failure) |
+| TF2 (SD0) | None | Not built | Native pinctrl state for pins shared with the UART; GPIO card detect |
+| I²C1 / PMIC ID | `i2c-owl`, i2c-dev, one CHIP_VER read | Builds | Physical read at 0x65. The ATC260x MFD stays off. |
+| SMP | PR #15 enable method (L0-SMP, no DMA or storage) | Four-CPU and two-CPU guest controls behave as designed | First physical secondary start |
+| GPIO / input | Input-only Koriki GPIO, gpio-keys-polled | Physically confirmed in OBS-012 | Pinctrl ownership before a native switch |
+| Audio, display, USB, RTC, watchdog, thermal, ADC, PWM | None | Not started | No upstream S500 drivers; several depend on the PMIC MFD |
+
 ## Related Owl ports
 
 Ivaylo Ivanov’s [ATM7051 branch at `eb6ad3e`](https://github.com/ivoszbg/linux/commit/eb6ad3e20176400523e820167c0e2187a96dcba8) adds eight commits (+212/−11 across 11 files) after upstream [`ee9a43b`](https://github.com/torvalds/linux/commit/ee9a43b7cfe2d8a3520335fea7d8ce71b8cabd9d), a post-tag commit whose Makefile still reads 6.11-rc2. The [exact delta](https://github.com/ivoszbg/linux/compare/ee9a43b7cfe2d8a3520335fea7d8ce71b8cabd9d...eb6ad3e20176400523e820167c0e2187a96dcba8) contains two timer commits, two SIRQ commits, three SPS commits and the CPU enable method. The branch publishes no device tree, pinctrl changes, MMC, DMA, UART, I²C, regulator or graphics modifications. The [X51 report](https://www.reddit.com/r/SBCGaming/comments/1f1o4n2/) supplies useful related-device observations for those subsystems. The inherited framebuffer in the report is consistent with how RG35XX already gets early display output.

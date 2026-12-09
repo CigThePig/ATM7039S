@@ -1,0 +1,424 @@
+ATM7039S (RG35XX) adaptations of the upstream Owl DMA and MMC drivers.
+
+Upstream Linux v6.12 drivers/dma/owl-dma.c and drivers/mmc/host/owl-mmc.c,
+adapted with the behaviour of the RG35XX vendor kernel (owl_hdmac.c,
+gl520x_mmc.c) that Koriki 3.10.37 #75 runs on this board:
+
+  owl-dma, "actions,atm7039s-dma":
+    - descriptors without ACP carry DIS_TYPE1 (bit 0 of the mode/link word);
+    - the first descriptor's mode is written to MODE before START;
+    - INT_STATUS is write-1-to-clear (vendor writes 0x7f);
+    - alignment and secure-access error interrupts are enabled and logged;
+    - no pause/resume: channel offset 0x28 is the ACP attribute here.
+  owl-mmc, "actions,atm7039s-mmc":
+    - data transfers enable the hardware timeout (SD_CTL 0xe4 << 24);
+    - data CRC/timeout status is checked after transfer end, with the vendor
+      error reset (EN/CTL/STATE restored);
+    - high-speed and 4-bit capabilities come from the board DT;
+    - "atm7039s,read-only" refuses data writes, erase, write-protect,
+      lock and program commands and reports the card write-protected;
+    - the SD clock gate is enabled and disabled in balanced pairs.
+
+Other compatibles keep the upstream behaviour.
+
+diff --git a/drivers/dma/owl-dma.c b/drivers/dma/owl-dma.c
+index aa436f9e3..bb93a1c22 100644
+--- a/drivers/dma/owl-dma.c
++++ b/drivers/dma/owl-dma.c
+@@ -109,6 +109,8 @@
+ #define OWL_DMA_INTCTL_FRAME			BIT(2)
+ #define OWL_DMA_INTCTL_HALF_FRAME		BIT(3)
+ #define OWL_DMA_INTCTL_LAST_FRAME		BIT(4)
++#define OWL_DMA_INTCTL_ALIGN_ERR		BIT(5)
++#define OWL_DMA_INTCTL_SECURE_ERR		BIT(6)
+ 
+ /* OWL_DMAX_INT_STATUS Bits */
+ #define OWL_DMA_INTSTAT_BLOCK			BIT(0)
+@@ -116,6 +118,17 @@
+ #define OWL_DMA_INTSTAT_FRAME			BIT(2)
+ #define OWL_DMA_INTSTAT_HALF_FRAME		BIT(3)
+ #define OWL_DMA_INTSTAT_LAST_FRAME		BIT(4)
++#define OWL_DMA_INTSTAT_ERRORS			(BIT(5) | BIT(6))
++#define OWL_DMA_INTSTAT_ALL			GENMASK(6, 0)
++
++/*
++ * ATM7039S (RG35XX) uses the vendor S500 "hdmac" programming: channel
++ * offset 0x28 is the ACP attribute, not PAUSE, descriptors without ACP
++ * carry bit 0 ("DIS_TYPE1") in the mode/link word, the first mode is
++ * written to the channel before start and INT_STATUS is write-1-to-clear.
++ * Koriki 3.10.37 #75 owl_hdmac.c and the RG35XX vendor tree do this.
++ */
++#define OWL_DMA_LLC_DIS_TYPE1			BIT(0)
+ 
+ /* Pack shift and newshift in a single word */
+ #define BIT_FIELD(val, width, shift, newshift)	\
+@@ -154,6 +167,7 @@ enum owl_dmadesc_offsets {
+ enum owl_dma_id {
+ 	S900_DMA,
+ 	S700_DMA,
++	ATM7039S_DMA,
+ };
+ 
+ /**
+@@ -164,6 +178,7 @@ enum owl_dma_id {
+  */
+ struct owl_dma_lli {
+ 	u32			hw[OWL_DMADESC_SIZE];
++	u32			mode;
+ 	dma_addr_t		phys;
+ 	struct list_head	node;
+ };
+@@ -430,12 +445,19 @@ static inline int owl_dma_cfg_lli(struct owl_dma_vchan *vchan,
+ 	lli->hw[OWL_DMADESC_CTRLA] = llc_hw_ctrla(mode,
+ 						  OWL_DMA_LLC_SAV_LOAD_NEXT |
+ 						  OWL_DMA_LLC_DAV_LOAD_NEXT);
++	lli->mode = mode;
+ 
+ 	if (is_cyclic)
+ 		ctrlb = llc_hw_ctrlb(OWL_DMA_INTCTL_BLOCK);
+ 	else
+ 		ctrlb = llc_hw_ctrlb(OWL_DMA_INTCTL_SUPER_BLOCK);
+ 
++	if (od->devid == ATM7039S_DMA) {
++		lli->hw[OWL_DMADESC_CTRLA] |= OWL_DMA_LLC_DIS_TYPE1;
++		ctrlb |= llc_hw_ctrlb(OWL_DMA_INTCTL_ALIGN_ERR |
++				      OWL_DMA_INTCTL_SECURE_ERR);
++	}
++
+ 	lli->hw[OWL_DMADESC_NEXT_LLI] = 0; /* One link list by default */
+ 	lli->hw[OWL_DMADESC_SADDR] = src;
+ 	lli->hw[OWL_DMADESC_DADDR] = dst;
+@@ -497,6 +519,15 @@ static int owl_dma_pchan_busy(struct owl_dma *od, struct owl_dma_pchan *pchan)
+ 	return !(val & (1 << pchan->id));
+ }
+ 
++static void owl_dma_clear_pchan_status(struct owl_dma *od,
++				       struct owl_dma_pchan *pchan)
++{
++	if (od->devid == ATM7039S_DMA)
++		pchan_writel(pchan, OWL_DMAX_INT_STATUS, OWL_DMA_INTSTAT_ALL);
++	else
++		pchan_update(pchan, OWL_DMAX_INT_STATUS, 0xff, false);
++}
++
+ static void owl_dma_terminate_pchan(struct owl_dma *od,
+ 				    struct owl_dma_pchan *pchan)
+ {
+@@ -504,7 +535,7 @@ static void owl_dma_terminate_pchan(struct owl_dma *od,
+ 	u32 irq_pd;
+ 
+ 	pchan_writel(pchan, OWL_DMAX_START, 0);
+-	pchan_update(pchan, OWL_DMAX_INT_STATUS, 0xff, false);
++	owl_dma_clear_pchan_status(od, pchan);
+ 
+ 	spin_lock_irqsave(&od->lock, flags);
+ 	dma_update(od, OWL_DMA_IRQ_EN0, (1 << pchan->id), false);
+@@ -558,14 +589,19 @@ static int owl_dma_start_next_txd(struct owl_dma_vchan *vchan)
+ 	else
+ 		int_ctl = OWL_DMA_INTCTL_SUPER_BLOCK;
+ 
+-	pchan_writel(pchan, OWL_DMAX_MODE, OWL_DMA_MODE_LME);
++	if (od->devid == ATM7039S_DMA) {
++		int_ctl |= OWL_DMA_INTCTL_ALIGN_ERR | OWL_DMA_INTCTL_SECURE_ERR;
++		pchan_writel(pchan, OWL_DMAX_MODE, lli->mode | OWL_DMA_MODE_LME);
++	} else {
++		pchan_writel(pchan, OWL_DMAX_MODE, OWL_DMA_MODE_LME);
++	}
+ 	pchan_writel(pchan, OWL_DMAX_LINKLIST_CTL,
+ 		     OWL_DMA_LLC_SAV_LOAD_NEXT | OWL_DMA_LLC_DAV_LOAD_NEXT);
+ 	pchan_writel(pchan, OWL_DMAX_NEXT_DESCRIPTOR, lli->phys);
+ 	pchan_writel(pchan, OWL_DMAX_INT_CTL, int_ctl);
+ 
+ 	/* Clear IRQ status for this pchan */
+-	pchan_update(pchan, OWL_DMAX_INT_STATUS, 0xff, false);
++	owl_dma_clear_pchan_status(od, pchan);
+ 
+ 	spin_lock_irqsave(&od->lock, flags);
+ 
+@@ -605,7 +641,14 @@ static irqreturn_t owl_dma_interrupt(int irq, void *dev_id)
+ 	/* Clear IRQ status for each pchan */
+ 	for_each_set_bit(i, &pending, od->nr_pchans) {
+ 		pchan = &od->pchans[i];
+-		pchan_update(pchan, OWL_DMAX_INT_STATUS, 0xff, false);
++		if (od->devid == ATM7039S_DMA) {
++			u32 status = pchan_readl(pchan, OWL_DMAX_INT_STATUS);
++
++			if (status & OWL_DMA_INTSTAT_ERRORS)
++				dev_err(od->dma.dev, "pchan %d error status %#x\n",
++					i, status);
++		}
++		owl_dma_clear_pchan_status(od, pchan);
+ 	}
+ 
+ 	/* Clear pending IRQ */
+@@ -627,8 +670,7 @@ static irqreturn_t owl_dma_interrupt(int irq, void *dev_id)
+ 				"global and channel IRQ pending match err\n");
+ 
+ 			/* Clear IRQ status for this pchan */
+-			pchan_update(pchan, OWL_DMAX_INT_STATUS,
+-				     0xff, false);
++			owl_dma_clear_pchan_status(od, pchan);
+ 
+ 			/* Update global IRQ pending */
+ 			pending |= BIT(i);
+@@ -1084,6 +1126,7 @@ static const struct of_device_id owl_dma_match[] = {
+ 	{ .compatible = "actions,s500-dma", .data = (void *)S900_DMA,},
+ 	{ .compatible = "actions,s700-dma", .data = (void *)S700_DMA,},
+ 	{ .compatible = "actions,s900-dma", .data = (void *)S900_DMA,},
++	{ .compatible = "actions,atm7039s-dma", .data = (void *)ATM7039S_DMA,},
+ 	{ /* sentinel */ },
+ };
+ MODULE_DEVICE_TABLE(of, owl_dma_match);
+@@ -1139,8 +1182,11 @@ static int owl_dma_probe(struct platform_device *pdev)
+ 	od->dma.device_prep_slave_sg = owl_dma_prep_slave_sg;
+ 	od->dma.device_prep_dma_cyclic = owl_prep_dma_cyclic;
+ 	od->dma.device_config = owl_dma_config;
+-	od->dma.device_pause = owl_dma_pause;
+-	od->dma.device_resume = owl_dma_resume;
++	/* ATM7039S channel offset 0x28 is the ACP attribute, not PAUSE. */
++	if (od->devid != ATM7039S_DMA) {
++		od->dma.device_pause = owl_dma_pause;
++		od->dma.device_resume = owl_dma_resume;
++	}
+ 	od->dma.device_terminate_all = owl_dma_terminate_all;
+ 	od->dma.src_addr_widths = BIT(DMA_SLAVE_BUSWIDTH_4_BYTES);
+ 	od->dma.dst_addr_widths = BIT(DMA_SLAVE_BUSWIDTH_4_BYTES);
+diff --git a/drivers/mmc/host/owl-mmc.c b/drivers/mmc/host/owl-mmc.c
+index fc08f25c3..df924636c 100644
+--- a/drivers/mmc/host/owl-mmc.c
++++ b/drivers/mmc/host/owl-mmc.c
+@@ -15,9 +15,12 @@
+ #include <linux/dma-mapping.h>
+ #include <linux/interrupt.h>
+ #include <linux/mmc/host.h>
++#include <linux/mmc/mmc.h>
++#include <linux/mmc/sd.h>
+ #include <linux/mmc/slot-gpio.h>
+ #include <linux/mod_devicetable.h>
+ #include <linux/module.h>
++#include <linux/of.h>
+ #include <linux/platform_device.h>
+ #include <linux/reset.h>
+ #include <linux/spinlock.h>
+@@ -95,6 +98,21 @@
+ 
+ #define OWL_CMD_TIMEOUT_MS		30000
+ 
++/*
++ * ATM7039S (RG35XX) differences, from the vendor gl520x_mmc.c that Koriki
++ * 3.10.37 #75 runs on this board:
++ *  - data transfers enable the hardware timeout (SD_CTL bit 31, 0xe4 << 24);
++ *  - after the transfer-end IRQ the data CRC/timeout status is checked and
++ *    the controller is reset with EN/CTL/STATE restored on failure;
++ *  - "atm7039s,read-only" makes the host refuse every data write and the
++ *    erase/protect commands, and reports the card write-protected so the
++ *    block layer exposes a read-only disk. The bring-up never writes cards.
++ */
++#define OWL_SD_CTL_DATA_TOUT		(OWL_SD_CTL_TOUTEN | OWL_SD_CTL_TOUTCNT(0x64))
++#define OWL_SD_DATA_ERRORS		(OWL_SD_STATE_TOUTE | OWL_SD_STATE_CLNR | \
++					 OWL_SD_STATE_WC16ER | OWL_SD_STATE_RC16ER | \
++					 OWL_SD_STATE_CRC7ER)
++
+ struct owl_mmc_host {
+ 	struct device *dev;
+ 	struct reset_control *reset;
+@@ -105,6 +123,10 @@ struct owl_mmc_host {
+ 	int irq;
+ 	u32 clock;
+ 	bool ddr_50;
++	bool atm7039s;
++	bool read_only;
++	bool clk_on;
++	unsigned long refused;
+ 
+ 	enum dma_data_direction dma_dir;
+ 	struct dma_chan *dma;
+@@ -227,7 +249,9 @@ static void owl_mmc_send_cmd(struct owl_mmc_host *owl_host,
+ 	writel(cmd->opcode, owl_host->base + OWL_REG_SD_CMD);
+ 
+ 	/* Set LBE to send clk at the end of last read block */
+-	if (data) {
++	if (data && owl_host->atm7039s) {
++		mode |= OWL_SD_CTL_TS | OWL_SD_CTL_LBE | OWL_SD_CTL_DATA_TOUT;
++	} else if (data) {
+ 		mode |= (OWL_SD_CTL_TS | OWL_SD_CTL_LBE | 0x64000000);
+ 	} else {
+ 		mode &= ~(OWL_SD_CTL_TOUTEN | OWL_SD_CTL_LBE);
+@@ -337,12 +361,64 @@ static int owl_mmc_prepare_data(struct owl_mmc_host *owl_host,
+ 	return 0;
+ }
+ 
++static void owl_mmc_err_reset(struct owl_mmc_host *owl_host)
++{
++	u32 en = readl(owl_host->base + OWL_REG_SD_EN);
++	u32 ctl = readl(owl_host->base + OWL_REG_SD_CTL);
++	u32 state = readl(owl_host->base + OWL_REG_SD_STATE);
++
++	reset_control_assert(owl_host->reset);
++	udelay(20);
++	reset_control_deassert(owl_host->reset);
++	writel(OWL_SD_ENABLE, owl_host->base + OWL_REG_SD_EN);
++	writel(en, owl_host->base + OWL_REG_SD_EN);
++	writel(ctl & ~OWL_SD_CTL_TS, owl_host->base + OWL_REG_SD_CTL);
++	/* Keep TEIE; the W1C status bits clear on this write. */
++	writel(state, owl_host->base + OWL_REG_SD_STATE);
++}
++
++static bool owl_mmc_refuse(struct owl_mmc_host *owl_host, struct mmc_request *mrq)
++{
++	if (!owl_host->read_only)
++		return false;
++	if (mrq->data && (mrq->data->flags & MMC_DATA_WRITE))
++		goto refuse;
++	switch (mrq->cmd->opcode) {
++	case MMC_SET_WRITE_PROT:
++	case MMC_CLR_WRITE_PROT:
++	case SD_ERASE_WR_BLK_START:
++	case SD_ERASE_WR_BLK_END:
++	case MMC_ERASE_GROUP_START:
++	case MMC_ERASE_GROUP_END:
++	case MMC_ERASE:
++	case MMC_PROGRAM_CID:
++	case MMC_PROGRAM_CSD:
++	case MMC_LOCK_UNLOCK:
++		goto refuse;
++	}
++	return false;
++
++refuse:
++	owl_host->refused++;
++	dev_warn_ratelimited(owl_host->dev, "read-only host refused CMD%u (%lu refused)\n",
++			     mrq->cmd->opcode, owl_host->refused);
++	mrq->cmd->error = -EROFS;
++	if (mrq->data)
++		mrq->data->error = -EROFS;
++	return true;
++}
++
+ static void owl_mmc_request(struct mmc_host *mmc, struct mmc_request *mrq)
+ {
+ 	struct owl_mmc_host *owl_host = mmc_priv(mmc);
+ 	struct mmc_data *data = mrq->data;
+ 	int ret;
+ 
++	if (owl_mmc_refuse(owl_host, mrq)) {
++		mmc_request_done(mmc, mrq);
++		return;
++	}
++
+ 	owl_host->mrq = mrq;
+ 	if (mrq->data) {
+ 		ret = owl_mmc_prepare_data(owl_host, data);
+@@ -364,19 +440,41 @@ static void owl_mmc_request(struct mmc_host *mmc, struct mmc_request *mrq)
+ 			dev_err(owl_host->dev, "CMD interrupt timeout\n");
+ 			mrq->cmd->error = -ETIMEDOUT;
+ 			dmaengine_terminate_all(owl_host->dma);
++			if (owl_host->atm7039s)
++				owl_mmc_err_reset(owl_host);
+ 			goto err_out;
+ 		}
+ 
++		if (owl_host->atm7039s) {
++			u32 state = readl(owl_host->base + OWL_REG_SD_STATE);
++
++			if (state & OWL_SD_DATA_ERRORS) {
++				dev_err(owl_host->dev, "CMD%u data error, SD_STATE %#x\n",
++					mrq->cmd->opcode, state);
++				if (state & (OWL_SD_STATE_CLNR | OWL_SD_STATE_CRC7ER))
++					mrq->cmd->error = -EILSEQ;
++				data->error = state & OWL_SD_STATE_TOUTE ? -ETIMEDOUT : -EILSEQ;
++				dmaengine_terminate_all(owl_host->dma);
++				owl_mmc_err_reset(owl_host);
++				goto err_out;
++			}
++		}
++
+ 		if (!wait_for_completion_timeout(&owl_host->dma_complete,
+ 						 5 * HZ)) {
+ 			dev_err(owl_host->dev, "DMA interrupt timeout\n");
+ 			mrq->cmd->error = -ETIMEDOUT;
+ 			dmaengine_terminate_all(owl_host->dma);
++			if (owl_host->atm7039s)
++				owl_mmc_err_reset(owl_host);
+ 			goto err_out;
+ 		}
+ 
+-		if (data->stop)
++		if (data->stop) {
+ 			owl_mmc_send_cmd(owl_host, data->stop, NULL);
++			if (data->stop->error && owl_host->atm7039s)
++				owl_mmc_err_reset(owl_host);
++		}
+ 
+ 		data->bytes_xfered = data->blocks * data->blksz;
+ 	}
+@@ -492,7 +590,8 @@ static void owl_mmc_set_ios(struct mmc_host *mmc, struct mmc_ios *ios)
+ 
+ 		/* Reset the SDC controller to clear all previous states */
+ 		owl_mmc_ctr_reset(owl_host);
+-		clk_prepare_enable(owl_host->clk);
++		if (!owl_host->clk_on && !clk_prepare_enable(owl_host->clk))
++			owl_host->clk_on = true;
+ 		writel(OWL_SD_ENABLE | OWL_SD_EN_RESE,
+ 		       owl_host->base + OWL_REG_SD_EN);
+ 
+@@ -506,7 +605,9 @@ static void owl_mmc_set_ios(struct mmc_host *mmc, struct mmc_ios *ios)
+ 
+ 	case MMC_POWER_OFF:
+ 		dev_dbg(owl_host->dev, "Powering card off\n");
+-		clk_disable_unprepare(owl_host->clk);
++		if (owl_host->clk_on)
++			clk_disable_unprepare(owl_host->clk);
++		owl_host->clk_on = false;
+ 
+ 		return;
+ 
+@@ -552,10 +653,17 @@ static int owl_mmc_start_signal_voltage_switch(struct mmc_host *mmc,
+ 	return 0;
+ }
+ 
++static int owl_mmc_get_ro(struct mmc_host *mmc)
++{
++	struct owl_mmc_host *owl_host = mmc_priv(mmc);
++
++	return owl_host->read_only ? 1 : mmc_gpio_get_ro(mmc);
++}
++
+ static const struct mmc_host_ops owl_mmc_ops = {
+ 	.request	= owl_mmc_request,
+ 	.set_ios	= owl_mmc_set_ios,
+-	.get_ro		= mmc_gpio_get_ro,
++	.get_ro		= owl_mmc_get_ro,
+ 	.get_cd		= mmc_gpio_get_cd,
+ 	.start_signal_voltage_switch = owl_mmc_start_signal_voltage_switch,
+ };
+@@ -577,6 +685,10 @@ static int owl_mmc_probe(struct platform_device *pdev)
+ 	owl_host = mmc_priv(mmc);
+ 	owl_host->dev = &pdev->dev;
+ 	owl_host->mmc = mmc;
++	owl_host->atm7039s = of_device_is_compatible(pdev->dev.of_node,
++						     "actions,atm7039s-mmc");
++	owl_host->read_only = of_property_read_bool(pdev->dev.of_node,
++						    "atm7039s,read-only");
+ 	spin_lock_init(&owl_host->lock);
+ 
+ 	owl_host->base = devm_platform_get_and_ioremap_resource(pdev, 0, &res);
+@@ -608,7 +720,9 @@ static int owl_mmc_probe(struct platform_device *pdev)
+ 	/* 100kHz ~ 52MHz */
+ 	mmc->f_min		= 100000;
+ 	mmc->f_max		= 52000000;
+-	mmc->caps	       |= MMC_CAP_MMC_HIGHSPEED | MMC_CAP_SD_HIGHSPEED |
++	/* ATM7039S: high-speed and bus width come from the board DT. */
++	if (!owl_host->atm7039s)
++		mmc->caps      |= MMC_CAP_MMC_HIGHSPEED | MMC_CAP_SD_HIGHSPEED |
+ 				  MMC_CAP_4_BIT_DATA;
+ 	mmc->caps2		= (MMC_CAP2_BOOTPART_NOACC | MMC_CAP2_NO_SDIO);
+ 	mmc->ocr_avail		= MMC_VDD_32_33 | MMC_VDD_33_34 |
+@@ -681,6 +795,7 @@ static void owl_mmc_remove(struct platform_device *pdev)
+ 
+ static const struct of_device_id owl_mmc_of_match[] = {
+ 	{.compatible = "actions,owl-mmc",},
++	{.compatible = "actions,atm7039s-mmc",},
+ 	{ /* sentinel */ }
+ };
+ MODULE_DEVICE_TABLE(of, owl_mmc_of_match);

@@ -919,6 +919,7 @@
         "linux/part3/dts/*",
         "linux/part3/input/**",
         "linux/part3/bench/**",
+        "linux/part3/native/**",
         "linux/initramfs/part3/*",
         "linux/patches/*",
         "linux/emulation/qemu-vexpress-a9-part3.dts",

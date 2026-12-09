@@ -1,0 +1,83 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/include/ "../bench/atm7039s-rg35xx-l0-bench.dts"
+
+/*
+ * L0-NATIVE: the L0-BENCH tree (22 Koriki rows, Koriki-rule input) without
+ * the TF1 bench node, plus native Linux drivers for the resources the next
+ * session tests:
+ *
+ *   CMU      upstream owl-s500 clock and reset provider (no rate is set at
+ *            registration; clk_ignore_unused stays on the command line)
+ *   DMA      owl-dma, ATM7039S variant: vendor hdmac descriptor/status rules
+ *   TF1      owl-mmc, ATM7039S variant on SD2, DRQ 4, read-only enforced
+ *   I2C1     i2c-owl at the Koriki PMIC bus and rate (400 kHz, divider 16)
+ *
+ * Numbers follow include/dt-bindings/{clock/actions,s500-cmu.h,
+ * reset/actions,s500-reset.h}: CLK_SD2 31, CLK_DMAC 57, CLK_I2C1 20,
+ * RESET_SD2 9. Interrupts: SD2 SPI 44, DMA IRQ_PD0 SPI 57, I2C1 SPI 26
+ * (vendor atm7059a.dtsi, Koriki #75 /proc/interrupts in OBS-001).
+ * TF2 (SD0) stays off: its pins share UART and need a native pinctrl state.
+ */
+/ {
+	model = "Anbernic RG35XX (original, Actions ATM7039S) - OpenOyster native";
+
+	/* Fixed names for the suite: /dev/mmcblk0 and /dev/i2c-1. */
+	aliases {
+		mmc0 = &mmc2;
+		i2c1 = &i2c1;
+	};
+
+	losc: losc {
+		compatible = "fixed-clock";
+		clock-frequency = <32768>;
+		#clock-cells = <0>;
+	};
+};
+
+&{/soc} {
+	/delete-node/ tf1-bench@b0238000;
+
+	cmu: clock-controller@b0160000 {
+		compatible = "actions,s500-cmu";
+		reg = <0xb0160000 0x8000>;
+		clocks = <&hosc>, <&losc>;
+		#clock-cells = <1>;
+		#reset-cells = <1>;
+	};
+
+	dma: dma-controller@b0260000 {
+		compatible = "actions,atm7039s-dma";
+		reg = <0xb0260000 0xd00>;
+		interrupts = <0 57 4>, <0 58 4>, <0 59 4>, <0 60 4>;
+		#dma-cells = <1>;
+		dma-channels = <12>;
+		dma-requests = <32>;
+		clocks = <&cmu 57>;
+	};
+
+	mmc2: mmc@b0238000 {
+		compatible = "actions,atm7039s-mmc", "actions,owl-mmc";
+		reg = <0xb0238000 0x38>;
+		interrupts = <0 44 4>;
+		clocks = <&cmu 31>;
+		resets = <&cmu 9>;
+		dmas = <&dma 4>;
+		dma-names = "mmc";
+		bus-width = <4>;
+		max-frequency = <25000000>;
+		non-removable;
+		no-sdio;
+		no-mmc;
+		atm7039s,read-only;
+	};
+
+	i2c1: i2c@b0174000 {
+		compatible = "actions,s500-i2c";
+		reg = <0xb0174000 0x4000>;
+		interrupts = <0 26 4>;
+		clocks = <&cmu 20>;
+		clock-frequency = <400000>;
+		#address-cells = <1>;
+		#size-cells = <0>;
+	};
+};
