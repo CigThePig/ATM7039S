@@ -1,0 +1,188 @@
+{
+  "schema_version": 1,
+  "id": "atm7039s-part3-suite-guest",
+  "classification": "offline: generic ARM Linux (QEMU virt) with synthetic pins and a QEMU SDHCI card; NOT physical",
+  "command": "python linux/part3/native/tests/suite_guest.py --card <first 8 MiB of the verified Koriki v1.0 image> ...",
+  "card_note": "The Koriki image head was verified against evidence/firmware/koriki-v1.0.json (early-region.bin, u-boot.uimage) before use. No image bytes are committed; guest drives used snapshot=on.",
+  "limits": [
+    "The ATM7039S CMU, DMA, SD2 and I2C1 hardware does not exist in QEMU; those tests report N/A.",
+    "QEMU cannot present a read-only SD card; write protection reports FAIL in the guest by design.",
+    "The SMP guest exercises the suite and generic ARM SMP, not the ATM7039S enable method."
+  ],
+  "package": "p3-suite-364251d70743d",
+  "source": "5a22bd7fb1d1a2677c1f1f85a56f175a4f6c310b",
+  "zip_sha256": "474df479d8247ee75b611291fa5fdfbe44e7e8458dfba7665704f1a12f9a12bd",
+  "scope": "Generic ARM Linux (QEMU virt), packaged suite init and controller DT; synthetic pin levels; QEMU SDHCI card. Not physical.",
+  "kernels": {
+    "native": "8bd24afe88db8d88dc9a211240fcd23899a35ccb4c3324affdc0a6c3cd69a176",
+    "smp": "326132e31a7db2bd41b4a69f6aab2ffe6f575e7caeb133df3f2ec1d6085e1980"
+  },
+  "koriki_positive_control": true,
+  "trials": {
+    "synthetic": {
+      "first_run": {
+        "drivers": "PASS",
+        "clocks": "N/A",
+        "dma": "N/A",
+        "card": "PASS",
+        "protect": "FAIL",
+        "sectors": "FAIL",
+        "multiblock": "FAIL",
+        "repeat": "FAIL",
+        "pmic": "N/A",
+        "cpus": "N/A",
+        "percpu": "N/A",
+        "coherency": "N/A",
+        "irqs": "N/A",
+        "compute": "N/A",
+        "log": "PASS",
+        "wiring": "NOT TESTED",
+        "koriki": "NOT TESTED"
+      },
+      "repeat_failed": [
+        "multiblock",
+        "protect",
+        "repeat",
+        "sectors"
+      ],
+      "exported": true,
+      "single_rerun": "protect",
+      "profile": "L0-NATIVE",
+      "cpus": 1,
+      "card": {
+        "image": "synthetic",
+        "sha256": "d716d157c424b21faec87f88a9e501da8fc9d6c4031ea1bcc3a4bf8111b05a31",
+        "guest_disk": "writable, snapshot=on"
+      }
+    },
+    "koriki": {
+      "first_run": {
+        "drivers": "PASS",
+        "clocks": "N/A",
+        "dma": "N/A",
+        "card": "PASS",
+        "protect": "FAIL",
+        "sectors": "PASS",
+        "multiblock": "PASS",
+        "repeat": "PASS",
+        "pmic": "N/A",
+        "cpus": "N/A",
+        "percpu": "N/A",
+        "coherency": "N/A",
+        "irqs": "N/A",
+        "compute": "N/A",
+        "log": "PASS",
+        "wiring": "NOT TESTED",
+        "koriki": "NOT TESTED"
+      },
+      "repeat_failed": [
+        "protect"
+      ],
+      "exported": true,
+      "single_rerun": "protect",
+      "profile": "L0-NATIVE",
+      "cpus": 1,
+      "card": {
+        "image": "koriki",
+        "sha256": "a32750c77865fd79d0631ba053c39cd6094c9142c207efe44e5dcbb8418a0eae",
+        "guest_disk": "writable, snapshot=on"
+      }
+    },
+    "corrupted": {
+      "first_run": {
+        "drivers": "PASS",
+        "clocks": "N/A",
+        "dma": "N/A",
+        "card": "PASS",
+        "protect": "FAIL",
+        "sectors": "PARTIAL",
+        "multiblock": "PARTIAL",
+        "repeat": "FAIL",
+        "pmic": "N/A",
+        "cpus": "N/A",
+        "percpu": "N/A",
+        "coherency": "N/A",
+        "irqs": "N/A",
+        "compute": "N/A",
+        "log": "PASS",
+        "wiring": "NOT TESTED",
+        "koriki": "NOT TESTED"
+      },
+      "repeat_failed": [
+        "multiblock",
+        "protect",
+        "repeat",
+        "sectors"
+      ],
+      "exported": true,
+      "single_rerun": "protect",
+      "profile": "L0-NATIVE",
+      "cpus": 1,
+      "card": {
+        "image": "corrupted",
+        "sha256": "a86590d5013f06e40899c8af0109087c9dab471ae728b51ae5c0852ad984bd94",
+        "guest_disk": "writable, snapshot=on"
+      }
+    },
+    "smp4": {
+      "first_run": {
+        "drivers": "PASS",
+        "clocks": "N/A",
+        "dma": "N/A",
+        "card": "N/A",
+        "protect": "N/A",
+        "sectors": "N/A",
+        "multiblock": "N/A",
+        "repeat": "N/A",
+        "pmic": "N/A",
+        "cpus": "PASS",
+        "percpu": "PASS",
+        "coherency": "PASS",
+        "irqs": "PASS",
+        "compute": "PASS",
+        "log": "PASS",
+        "wiring": "NOT TESTED",
+        "koriki": "NOT TESTED"
+      },
+      "repeat_failed": [],
+      "exported": true,
+      "single_rerun": "protect",
+      "profile": "L0-SMP",
+      "cpus": 4,
+      "card": null
+    },
+    "smp2": {
+      "first_run": {
+        "drivers": "PASS",
+        "clocks": "N/A",
+        "dma": "N/A",
+        "card": "N/A",
+        "protect": "N/A",
+        "sectors": "N/A",
+        "multiblock": "N/A",
+        "repeat": "N/A",
+        "pmic": "N/A",
+        "cpus": "PARTIAL",
+        "percpu": "PARTIAL",
+        "coherency": "FAIL",
+        "irqs": "PARTIAL",
+        "compute": "FAIL",
+        "log": "PASS",
+        "wiring": "NOT TESTED",
+        "koriki": "NOT TESTED"
+      },
+      "repeat_failed": [
+        "coherency",
+        "compute",
+        "cpus",
+        "irqs",
+        "percpu"
+      ],
+      "exported": true,
+      "single_rerun": "protect",
+      "profile": "L0-SMP",
+      "cpus": 2,
+      "card": null
+    }
+  }
+}
