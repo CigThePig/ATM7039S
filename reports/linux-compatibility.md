@@ -67,7 +67,7 @@ The [OpenOyster suite](../linux/part3/native/README.md) runs upstream Owl driver
 | PMIC core, RTC, ADC | Upstream ATC260x MFD on SIRQ2 (upstream `irq-owl-sirq`), forward-ported read-only ATC2603C RTC and auxiliary ADC (L0-PERIPH) | Builds; config, symbol and DT checks. No QEMU model of the PMIC. | Physical MFD probe, RTC progress and plausible battery, system and die readings |
 | Audio (playback) | Forward-ported vendor I2S0 DAI + owl-dma (request 7) + ATC2603C codec sequence, one ASoC driver (L0-PERIPH). AUDIOPLL only at the vendor's 45.1584/49.152 MHz. | Builds; config, symbol and DT checks. No QEMU model of the I2S block or PMIC. | DMA-paced playback at both rates; the owner reports which speaker-line level is heard |
 | USB device | Forward-ported vendor DWC3 glue sequence (USB3 power domain, `CMU_USBPLL` enables, PHY LDO/bias, analog and USB2 PHY values) under the upstream DWC3 core, peripheral only, serial gadget (L0-PERIPH) | Builds; config, symbol and DT checks. No QEMU model. | A computer enumerates the serial gadget; PLL enable and PHY LDO reference flagged for review |
-| Display | DE/LCD, to forward-port | Planned, after USB | Simplefb remains |
+| Display | Forward-ported vendor DE/LCDC register model adopting the bootloader mode: timing and layer checks against the DT and simplefb, frame-period measurement, bounded scan-out flip (L0-PERIPH) | Builds; config, symbol and DT checks. No QEMU model. | Mode and frame rate match the panel timing; owner sees the colour bars. Cold mode set and DRM not ported |
 
 ## Related Owl ports
 

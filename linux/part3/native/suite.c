@@ -353,6 +353,7 @@ static const char *classify(const unsigned char digest[32])
 #define DT_PMIC DT_I2C "/pmic@65"
 #define DT_AUDIO DT_SOC "audio@b0100000"
 #define DT_USB DT_SOC "usb-glue@b040cd00"
+#define DT_DISPLAY DT_SOC "display@b02e0000"
 #define BOUND "/sys/bus/platform/devices/"
 
 static int storage_present(struct result *r)
@@ -692,6 +693,7 @@ static int t_drivers(struct result *r)
 		{ DT_AUDIO, BOUND "b0100000.audio/driver", "I2S + ATC2603C audio (forward port)" },
 		{ DT_USB, BOUND "b040cd00.usb-glue/driver", "USB glue (forward port)" },
 		{ DT_USB, BOUND "b0400000.usb/driver", "DWC3 core, peripheral" },
+		{ DT_DISPLAY, BOUND "b02e0000.display/driver", "Display DE/LCDC (forward port)" },
 		{ "/sys/firmware/devicetree/base/gpio-keys", BOUND "gpio-keys/driver", "Gamepad input" },
 	};
 	unsigned int bound = 0, expected = 0, cpus;
@@ -1335,6 +1337,54 @@ static int t_usb(struct result *r)
 	return verdict(r, ST_PASS, "a computer enumerated and configured the gadget");
 }
 
+/* ---- Display engine and LCDC (forward port: adopts the bootloader mode) ---- */
+
+#define DISP_DIR BOUND "b02e0000.display/"
+
+/* The number after "key " in text, or -1. */
+static long field(const char *text, const char *key)
+{
+	const char *p = find(text, key);
+
+	return p ? (long)number_after(p + strlen(key)) : -1;
+}
+
+static int t_display(struct result *r)
+{
+	char state[1024];
+	long period, expected;
+	int lcdc, de, measured;
+
+	if (!exists(DT_DISPLAY))
+		return verdict(r, ST_NA, "profile has no display node");
+	if (!exists(DISP_DIR "driver"))
+		return verdict(r, ST_FAIL, "atm7039s-display did not bind");
+	/* Fails (-ETIMEDOUT) unless nine frame commits latch now. */
+	measured = write_text(DISP_DIR "measure", "1") == 0;
+	if (read_text(DISP_DIR "state", state, sizeof(state)) <= 0)
+		return verdict(r, ST_FAIL, "display state unreadable");
+	add(r, state);
+	add(r, "\n");
+	lcdc = find(state, "lcdc match") != NULL;
+	de = find(state, "de match") != NULL;
+	period = field(state, "period_us ");
+	expected = field(state, "expected_us ");
+	if (!measured || period <= 0)
+		return verdict(r, ST_FAIL, "frame commit did not latch: no frame timing");
+	add(r, "frame period ");
+	addu(r, (unsigned long)period);
+	add(r, " us, DT ");
+	addu(r, (unsigned long)expected);
+	add(r, " us\n");
+	/* Within 10 %: 10 * |period - expected| <= expected, no division. */
+	if (expected <= 0 || 10 * (period > expected ? period - expected : expected - period) > expected)
+		return verdict(r, ST_PARTIAL, "frames run, period differs from the DT panel timing");
+	if (!lcdc || !de)
+		return verdict(r, ST_PARTIAL, !lcdc ? "LCDC registers differ from the vendor values for the DT"
+						      : "DE layer differs from the simple-framebuffer");
+	return verdict(r, ST_PASS, "running mode matches the DT; frames at the DT period");
+}
+
 static unsigned int cpus_possible(void)
 {
 	char text[16];
@@ -1660,7 +1710,7 @@ static int t_compute(struct result *r)
 
 /* ---- The test table ---- */
 
-enum group { G_NONE, G_STORAGE, G_DMA, G_I2C, G_SMP, G_PERIPH, G_AUDIO, G_USB, G_COUNT };
+enum group { G_NONE, G_STORAGE, G_DMA, G_I2C, G_SMP, G_PERIPH, G_AUDIO, G_USB, G_DISPLAY, G_COUNT };
 
 struct test {
 	const char *id, *title;
@@ -1691,6 +1741,8 @@ static struct test tests[] = {
 	{ .id = "audio", .title = "Audio playback (I2S, DMA)", .run = t_audio, .group = G_AUDIO, .timeout_s = 30 },
 	{ .id = "speaker", .title = "Speaker check (you answer)", .run = NULL, .group = G_NONE, .timeout_s = 0 },
 	{ .id = "usb", .title = "USB device (to a computer)", .run = t_usb, .group = G_USB, .timeout_s = 10 },
+	{ .id = "display", .title = "Display mode and frame rate", .run = t_display, .group = G_DISPLAY, .timeout_s = 10 },
+	{ .id = "screen", .title = "Screen check (you answer)", .run = NULL, .group = G_NONE, .timeout_s = 0 },
 	{ .id = "cpus", .title = "CPUs online", .run = t_cpus, .group = G_SMP, .timeout_s = 10 },
 	{ .id = "percpu", .title = "Per-CPU execution", .run = t_percpu, .group = G_SMP, .timeout_s = 20 },
 	{ .id = "coherency", .title = "Cross-CPU coherency", .run = t_coherency, .group = G_SMP, .timeout_s = 40 },
@@ -1823,7 +1875,7 @@ static void run_test(unsigned int index)
 
 /* ---- Screens ---- */
 
-enum spage { S_HOME, S_LIST, S_DETAIL, S_WIRING, S_KORIKI, S_RESULTS, S_ABOUT, S_EXPORTED, S_SPEAKER };
+enum spage { S_HOME, S_LIST, S_DETAIL, S_WIRING, S_KORIKI, S_RESULTS, S_ABOUT, S_EXPORTED, S_SPEAKER, S_SCREEN };
 static const char *const spage_names[] = {
 	"Home", "Tests", "Details", "Controller wiring", "Controller (Koriki rule)", "Results",
 	"About this build", "Exported", "Speaker check",
@@ -1832,7 +1884,7 @@ static const char *const suite_home[] = {
 	"Tests", "Run all compatible tests", "Repeat failed tests", "Results", "Export results",
 	"About this build",
 };
-enum { SUITE_HOME_ITEMS = 6, LIST_Y = 66, ROW_H = 20, LIST_ROWS = 18, RESULT_Y = 74, RESULT_H = 13 };
+enum { SUITE_HOME_ITEMS = 6, LIST_Y = 66, ROW_H = 20, LIST_ROWS = 18, RESULT_Y = 70, RESULT_H = 12 };
 _Static_assert(RESULT_Y + RESULT_H * TEST_COUNT + 4 + 8 <= 428, "Results rows overlap the footer");
 
 struct suite {
@@ -1991,6 +2043,68 @@ static void speaker_answer(struct test *t, int key)
 	log_result(t);
 }
 
+/* S_SCREEN page state: the last flip's outcome. */
+static struct {
+	int shown, ok;
+} screen_check;
+
+#define SCREEN_HOLD "4000"
+
+static void screen_draw(void)
+{
+	header("Screen check (you answer)");
+	screen_text(27, 70, "A  Show colour bars for 4 s", 2, ink, bg);
+	screen_text(27, 96, "This screen comes back by itself.", 2, muted, bg);
+	screen_text(27, 132, "Bars", 2, muted, bg);
+	screen_text(130, 132, !screen_check.shown ? "not shown" : screen_check.ok ? "shown, restored" : "FAILED", 2,
+		    screen_check.shown && !screen_check.ok ? unknown : ink, bg);
+	screen_text(27, 170, "Expected, left to right, 8 bars:", 2, ink, bg);
+	screen_text(27, 196, "red green blue white", 2, ink, bg);
+	screen_text(27, 222, "cyan magenta yellow black", 2, ink, bg);
+	screen_text(27, 262, "UP     saw exactly those bars", 2, ink, bg);
+	screen_text(27, 288, "DOWN   saw bars, other colours/order", 2, ink, bg);
+	screen_text(27, 314, "RIGHT  screen did not change", 2, ink, bg);
+	footer("A Show    D-pad Answer    B Back");
+}
+
+/* Flips to the driver's bars, then waits for the in-kernel restore. */
+static int screen_flip(void)
+{
+	char state[1024];
+	int i;
+
+	if (write_text(DISP_DIR "flip", SCREEN_HOLD) != 0)
+		return -1;
+	for (i = 0; i < 60; i++) {
+		msleep(100);
+		if (read_text(DISP_DIR "state", state, sizeof(state)) > 0 && find(state, "flipped 0"))
+			return i >= 30 ? 0 : -1;
+	}
+	write_text(DISP_DIR "flip", "0");
+	return -1;
+}
+
+static void screen_answer(struct test *t, int key)
+{
+	struct result *r = &t->result;
+	char state[1024];
+
+	memset(r, 0, sizeof(*r));
+	t->runs++;
+	add(r, key == INPUT_UP ? "owner saw the 8 bars in order\n"
+	       : key == INPUT_DOWN ? "owner saw bars in other colours or order\n"
+				   : "owner saw no change\n");
+	if (read_text(DISP_DIR "state", state, sizeof(state)) > 0)
+		add(r, state);
+	if (key == INPUT_UP)
+		verdict(r, ST_PASS, "DE scans out a driver-owned buffer; ARGB32 order as the vendor");
+	else if (key == INPUT_DOWN)
+		verdict(r, ST_PARTIAL, "DE scans out the buffer; colour format differs");
+	else
+		verdict(r, ST_FAIL, "layer address change not shown");
+	log_result(t);
+}
+
 static void suite_draw(const struct suite *s)
 {
 	switch (s->page) {
@@ -2020,6 +2134,9 @@ static void suite_draw(const struct suite *s)
 		break;
 	case S_SPEAKER:
 		speaker_draw();
+		break;
+	case S_SCREEN:
+		screen_draw();
 		break;
 	case S_EXPORTED:
 		header("Export results");
@@ -2158,6 +2275,13 @@ static void suite_press(struct suite *s, const struct raw_frame *before)
 				verdict(&tests[s->test].result, ST_NA, "profile has no audio node");
 				log_result(&tests[s->test]);
 			}
+		} else if (key == INPUT_A && !tests[s->selected].run && !strcmp(tests[s->selected].id, "screen")) {
+			s->test = s->selected;
+			s->page = exists(DT_DISPLAY) ? S_SCREEN : S_DETAIL;
+			if (!exists(DT_DISPLAY) && tests[s->test].result.status == ST_NOT_TESTED) {
+				verdict(&tests[s->test].result, ST_NA, "profile has no display node");
+				log_result(&tests[s->test]);
+			}
 		} else if (key == INPUT_A) {
 			s->test = s->selected;
 			busy(s->test, 0, 1);
@@ -2187,6 +2311,20 @@ static void suite_press(struct suite *s, const struct raw_frame *before)
 			tests[s->test].runs++; /* drains keys pressed while the tone played */
 		} else if (key >= INPUT_UP && key <= INPUT_RIGHT && speaker.played[0] && speaker.played[1]) {
 			speaker_answer(&tests[s->test], key);
+			s->page = S_DETAIL;
+		}
+		break;
+	case S_SCREEN:
+		if (key == INPUT_B) {
+			s->page = S_LIST;
+			s->selected = s->test;
+		} else if (key == INPUT_A) {
+			busy(s->test, 0, 1);
+			screen_check.shown = 1;
+			screen_check.ok = screen_flip() == 0;
+			tests[s->test].runs++; /* drains keys pressed while the bars showed */
+		} else if ((key == INPUT_UP || key == INPUT_DOWN || key == INPUT_RIGHT) && screen_check.shown) {
+			screen_answer(&tests[s->test], key);
 			s->page = S_DETAIL;
 		}
 		break;

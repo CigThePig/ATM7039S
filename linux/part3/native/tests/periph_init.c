@@ -81,6 +81,46 @@ static void wdt_close(int fd)
 }
 
 #define BL "/sys/class/backlight/backlight/"
+#define DISP "/sys/bus/platform/devices/6fd50000.display/"
+
+/* Reports each line of the display driver's state with a label. */
+static void display_state(const char *label)
+{
+	char state[800], *line, *end;
+	int fd = open(DISP "state", O_RDONLY | O_CLOEXEC), n = -1;
+
+	if (fd >= 0) {
+		n = read(fd, state, sizeof(state) - 1);
+		close(fd);
+	}
+	state[n > 0 ? n : 0] = '\0';
+	for (line = state; *line; line = end + 1) {
+		for (end = line; *end && *end != '\n'; end++)
+			;
+		if (!*end) {
+			say(label, line);
+			break;
+		}
+		*end = '\0';
+		say(label, line);
+	}
+}
+
+/* The adopted state, then a flip that cannot latch on RAM registers. */
+static void display_steps(void)
+{
+	int fd, ok;
+
+	display_state("display ");
+	fd = open(DISP "flip", O_WRONLY | O_CLOEXEC);
+	ok = fd >= 0 && write(fd, "1000", 4) == 4;
+	if (fd >= 0)
+		close(fd);
+	say("display-flip ", ok ? "accepted" : "refused");
+	display_state("display-after ");
+	say("display-step ", "done");
+	msleep(1500);
+}
 
 /* Sets a brightness, reports it, and holds it while the host reads the registers. */
 static void backlight_step(const char *level)
@@ -103,6 +143,7 @@ int main(void)
 
 	mount("devtmpfs", "/dev", "devtmpfs", 0, "");
 	mount("sysfs", "/sys", "sysfs", 0, "");
+	display_steps();
 	show("bl-max ", BL "max_brightness");
 	show("bl-boot ", BL "brightness");
 	say("backlight-step ", "boot");

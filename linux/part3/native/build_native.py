@@ -16,7 +16,8 @@ controller tree with the Koriki rule.
              and auxiliary ADC (0006 patch), and I2S0 + ATC2603C playback
              forward-ported from the vendor ASoC drivers (0007 patch), and USB
              device mode: the vendor DWC3 glue sequence under the upstream
-             DWC3 core with the serial gadget (0008 patch).
+             DWC3 core with the serial gadget (0008 patch), and the display
+             engine/LCDC adopting the bootloader mode (0009 patch).
   L0-SMP     The PR #15 four-core kernel (0002 patch) and DT. No DMA,
              storage, I2C or CMU driver, so first-time coherency is isolated.
 
@@ -52,6 +53,7 @@ PERIPH_PATCH = HERE / "0005-linux-atm7039s-pwm-tsensor-twd.patch"
 PMIC_PATCH = HERE / "0006-linux-atm7039s-atc2603c-rtc-adc.patch"
 AUDIO_PATCH = HERE / "0007-linux-atm7039s-audio.patch"
 USB_PATCH = HERE / "0008-linux-atm7039s-usb-device.patch"
+DISPLAY_PATCH = HERE / "0009-linux-atm7039s-display.patch"
 PERIPH_TREE = HERE / "atm7039s-rg35xx-l0-periph.dts"
 PERIPH_FRAGMENT = HERE / "periph.config"
 GUEST_FRAGMENT = HERE / "tests/guest.config"
@@ -87,14 +89,14 @@ PROFILES = {
     "L0-PERIPH": dict(
         candidate="forward-ported-peripherals", name="OpenOyster peripherals",
         purpose="Forward-ported PWM backlight, SoC temperature sensor, soft-mode watchdog and read-only PMIC RTC "
-                "and ADC, speaker playback and USB device mode with the suite UI",
+                "and ADC, speaker playback, USB device mode and display checks with the suite UI",
         experiment="L0-PERIPH-pwm-tsensor-watchdog", tree=PERIPH_TREE,
-        about=("CPU0, backlight, TSENSOR, TWD, PMIC, audio, USB", "Soft watchdog: never resets; no card I/O"),
+        about=("CPU0, backlight, TSENSOR, PMIC, audio, USB, display", "Soft watchdog: never resets; no card I/O"),
         required=("CLK_OWL_S500", "PWM_ATM7039S", "BACKLIGHT_PWM", "SENSORS_ATM7039S_TSENSOR",
                   "ATM7039S_TWD_WATCHDOG", "WATCHDOG_SYSFS", "DEBUG_FS", "GPIO_RG35XX_DPAD",
                   "KEYBOARD_GPIO_POLLED", "MFD_ATC260X_I2C", "RTC_DRV_ATC2603C", "ATC2603C_ADC",
                   "SND_SOC_ATM7039S", "SND_SOC_GENERIC_DMAENGINE_PCM", "USB_DWC3_ATM7039S",
-                  "USB_DWC3_GADGET", "USB_G_SERIAL"),
+                  "USB_DWC3_GADGET", "USB_G_SERIAL", "ATM7039S_DISPLAY", "FB_SIMPLE"),
         # The MFD core and ASoC are reviewed for this profile; regulator, power-off and onkey stay off,
         # and no sound driver other than the 0007 playback port is built.
         allowed=("MFD_ATC260X", "SOUND", "USB_SUPPORT"),
@@ -105,12 +107,14 @@ PROFILES = {
         symbols=("atm7039s_pwm_apply", "atm7039s_ts_read", "atm7039s_wdt_start", "pwm_backlight_probe",
                  "s500_clk_probe", "atc260x_device_probe", "atc2603c_rtc_read_time", "atc2603c_adc_read_raw",
                  "owl_sirq_init", "atm7039s_audio_probe", "dmaengine_pcm_open", "atm7039s_dwc3_probe",
-                 "dwc3_gadget_init", "gserial_alloc_line"),
+                 "dwc3_gadget_init", "gserial_alloc_line", "atm_disp_probe",
+                 "of_get_display_timing"),
         no_symbols=("atm7039s_smp_boot_secondary", "owl_mmc_probe", "tf1_probe", "write_mem",
                     "atc260x_regulator_probe", "atc260x_onkey_probe", "atc2603c_rtc_set_time",
                     "owl_pinctrl_probe", "dwc3_host_init", "owl_sps_probe"),
         strings=(b"actions,atm7039s-pwm", b"actions,atm7039s-tsensor", b"actions,atm7039s-twd-wdt",
-                 b"ATM7039S TWD (soft mode)", b"actions,atm7039s-audio", b"actions,atm7039s-dwc3"),
+                 b"ATM7039S TWD (soft mode)", b"actions,atm7039s-audio", b"actions,atm7039s-dwc3",
+                 b"actions,atm7039s-display"),
         limitations=["Use the verified spare Koriki v1.0 card in TF1. TF2 stays empty. No card driver.",
                      "Backlight: PWM0 brightness changes for a few seconds, then returns.",
                      "Watchdog: soft timer mode only. An expiry is counted and logged; it never resets.",
@@ -123,6 +127,9 @@ PROFILES = {
                      "USB: device mode only (serial gadget). The glue powers the USB3 domain and sets the "
                      "vendor's CMU_USBPLL enables and USB PHY LDO reference (flagged for review). VBUS, ID and "
                      "the charger are not changed. Connect the USB port to a computer for the USB test.",
+                     "Display: the bootloader mode is adopted, not set. The screen check flips the scan-out "
+                     "to colour bars for 4 s and the kernel restores it by itself. No display clock, pad, "
+                     "GPIO or power register is written.",
                      "PWM and I2S0 pin mux are inherited from the bootloader. No other PLL change and no "
                      "other voltage or charging change.",
                      "Use the established POWER-to-recovery procedure."]),
@@ -154,7 +161,9 @@ PERIPH_DT_CHANGES = {("property-changed", "/:model"), ("property-removed", "/ali
                      ("node-added", "/soc/watchdog@b0020600"), ("node-added", "/soc/interrupt-controller@b01b0200"),
                      ("node-added", "/soc/i2c@b0174000/pmic@65"),
                      ("node-added", "/soc/audio@b0100000"), ("node-added", "/soc/usb-glue@b040cd00"),
-                     ("node-added", "/soc/usb-glue@b040cd00/usb@b0400000")}
+                     ("node-added", "/soc/usb-glue@b040cd00/usb@b0400000"),
+                     ("node-added", "/soc/display@b02e0000"), ("node-added", "/soc/display@b02e0000/panel-timing"),
+                     ("property-added", "/chosen/framebuffer@fc00000:phandle")}
 
 
 def row(data):
@@ -318,6 +327,19 @@ def check_periph_tree(native_blob, blob):
             fdt.strings(core["maximum-speed"]) == ["high-speed"] and
             not any(p in core or p in glue for p in ("phys", "vbus-supply", "usb-role-switch", "power-domains")),
             "USB nodes differ from the reviewed ones (glue, peripheral-only DWC3, SPI 23, no supplies)")
+    disp, timing = nodes["/soc/display@b02e0000"], nodes["/soc/display@b02e0000/panel-timing"]
+    fb = nodes["/chosen/framebuffer@fc00000"]
+    panel = {"clock-frequency": 20000000, "hactive": 640, "vactive": 480, "hfront-porch": 16, "hback-porch": 20,
+             "hsync-len": 30, "vfront-porch": 15, "vback-porch": 5, "vsync-len": 2, "hsync-active": 0,
+             "vsync-active": 0, "de-active": 1, "pixelclk-active": 0}
+    require(fdt.strings(disp["compatible"]) == ["actions,atm7039s-display"] and
+            fdt.cells(disp["reg"]) == [0xb02e0000, 0x1010, 0xb02a0000, 0x20c] and
+            fdt.strings(disp["reg-names"]) == ["de", "lcdc"] and
+            fdt.cells(disp["actions,framebuffer"]) == fdt.cells(fb["phandle"]) and
+            fdt.cells(fb["reg"]) == [0x0fc00000, 0x0012c000] and fdt.cells(fb["stride"]) == [2560] and
+            all(fdt.cells(timing[k]) == [v] for k, v in panel.items()) and set(timing) <= {*panel, "name"} and
+            not any(p in disp for p in ("clocks", "resets", "power-domains", "pinctrl-0", "interrupts")),
+            "Display node differs from the reviewed one (board DE/LCD0 timing, no clocks, resets or pins)")
     require(not any(p.startswith("/soc/mmc@") for p in nodes), "L0-PERIPH must not describe an MMC host")
     return diff
 
@@ -394,10 +416,10 @@ def build(args):
         part3_build.run(["git", "-C", source, "apply", "--whitespace=nowarn", patch])
     base_parts = (lb.FRAGMENT, INPUT / "l0-input.config")
     native_series = [PATCH_SHA256, *(part3_build.fsha(p) for p in (GAMEPAD_PATCH, bench.KORIKI_PATCH, NATIVE_PATCH))]
-    periph_series = [*native_series, *(part3_build.fsha(p) for p in (PERIPH_PATCH, PMIC_PATCH, AUDIO_PATCH, USB_PATCH))]
+    periph_series = [*native_series, *(part3_build.fsha(p) for p in (PERIPH_PATCH, PMIC_PATCH, AUDIO_PATCH, USB_PATCH, DISPLAY_PATCH))]
     smp_series = [*periph_series, part3_build.fsha(bench.SMP_PATCH)]
 
-    print("[2/6] Compile the L0-NATIVE kernel and its generic guest; apply 0005-0008; compile L0-PERIPH",
+    print("[2/6] Compile the L0-NATIVE kernel and its generic guest; apply 0005-0009; compile L0-PERIPH",
           flush=True)
     kernels = {}
     native_env = {**env, "LOCALVERSION": "-atm7039s-native"}
@@ -410,7 +432,7 @@ def build(args):
     configure(source, guest, fragment(args.out, "guest-native", *base_parts, NATIVE_FRAGMENT,
                                       INPUT / "tests/virt.config", GUEST_FRAGMENT), native_env)
     compile_kernel(source, guest, args.jobs, native_env)
-    for patch in (PERIPH_PATCH, PMIC_PATCH, AUDIO_PATCH, USB_PATCH):
+    for patch in (PERIPH_PATCH, PMIC_PATCH, AUDIO_PATCH, USB_PATCH, DISPLAY_PATCH):
         part3_build.run(["git", "-C", source, "apply", "--whitespace=nowarn", patch])
     periph_env = {**env, "LOCALVERSION": "-atm7039s-periph"}
     kernel = args.out / "kernel-periph"
@@ -455,7 +477,7 @@ def build(args):
     print("[5/6] Suite init, recovery stage and boot files", flush=True)
     stage_info = recovery_stage(args.out)
     inputs_files = [*lb.IDENTITY_INPUTS, *sorted(HERE.glob("*.py")), SUITE, NATIVE_PATCH, NATIVE_TREE,
-                    NATIVE_FRAGMENT, PERIPH_PATCH, PMIC_PATCH, AUDIO_PATCH, USB_PATCH, PERIPH_TREE, PERIPH_FRAGMENT, GUEST_FRAGMENT, BENCH / "init.c", bench.KORIKI_PATCH, bench.TREE,
+                    NATIVE_FRAGMENT, PERIPH_PATCH, PMIC_PATCH, AUDIO_PATCH, USB_PATCH, DISPLAY_PATCH, PERIPH_TREE, PERIPH_FRAGMENT, GUEST_FRAGMENT, BENCH / "init.c", bench.KORIKI_PATCH, bench.TREE,
                     bench.SMP_TREE, SMP_FRAGMENT, bench.SMP_PATCH, *sorted(INPUT.glob("*.h")),
                     INPUT / "l0-input.config", bench.GAMEPAD_TREE, PATCH, GAMEPAD_PATCH, CONTENTS,
                     bench.BASE_TREE, SCREEN_FONT, bench.TF1 / "oracle.json", FIRMWARE]

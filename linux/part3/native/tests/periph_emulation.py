@@ -11,6 +11,14 @@ plus these nodes:
              a 100 MHz clock and ignores watchdog (reset) mode. The driver's
              CMU page (COREPLL, BUSCLK) is reserved RAM preloaded with
              COREPLL 25 and BUSCLK divider 3, so it derives QEMU's 100 MHz.
+  display    the forward-ported DE/LCDC driver with both register blocks on
+             reserved RAM pages, preloaded with the values the vendor
+             lcdchw/de_atm7059 code writes for the board panel and a
+             640x480 ARGB32 layer (computed here). The decode must report
+             both blocks as matching. RAM never clears the frame-commit
+             bit, so no frame period can be measured and a flip must fail
+             safely: the layer address restored, and no other register
+             changed (the host compares both pages after the run).
   CMU, PWM   the upstream S500 CMU and the forward-ported PWM, each on a
              reserved RAM page, with pwm-backlight on PWM0 as in L0-PERIPH.
              RAM keeps what is written, so the host reads CMU_PWM0CLK,
@@ -50,6 +58,14 @@ BASE_DTS = ROOT / "linux/emulation/qemu-vexpress-a9-part3.dts"
 CMU_SIM = 0x6FD3C000  # TWD clock inputs only
 CMU = 0x6FD40000      # upstream S500 CMU, 32 KiB
 PWM = 0x6FD48000      # PWM_CTL0-3
+LCDC = 0x6FD4C000     # LCD0 (0x20c)
+DE = 0x6FD50000       # display engine (0x1010)
+FB = 0x6F000000       # the layer address the "bootloader" left (never accessed)
+SIZE = 479 << 16 | 639
+LCDC_REGS = {0x00: 1 | 2 << 6, 0x04: SIZE, 0x0c: 1 << 13 | 8 << 8 | 0b1110 << 4,
+             0x10: 29 << 20 | 15 << 10 | 19, 0x14: 1 << 20 | 14 << 10 | 4}  # vendor (n-1) fields
+DE_REGS = {0x1000: 3, 0x100: 1 << 28 | 1 << 20, 0x124: SIZE, 0x400: 1, 0x404: SIZE, 0x408: SIZE,
+           0x430: FB, 0x448: 2560 // 8}
 COREPLL, BUSCLK = 25, 2 << 20  # 25 x 12 MHz / (2 + 1) = 100 MHz, QEMU's MPCore timer clock
 CMU_PWM0CLK, CMU_DEVCLKEN1, PWM0_GATE = 0x70, 0xa4, 1 << 23
 OVERLAY = f"""
@@ -66,6 +82,14 @@ OVERLAY = f"""
 		}};
 		pwm-page@{PWM:x} {{
 			reg = <{PWM:#x} 0x1000>;
+			no-map;
+		}};
+		lcdc-page@{LCDC:x} {{
+			reg = <{LCDC:#x} 0x1000>;
+			no-map;
+		}};
+		de-page@{DE:x} {{
+			reg = <{DE:#x} 0x2000>;
 			no-map;
 		}};
 	}};
@@ -104,6 +128,39 @@ OVERLAY = f"""
 		brightness-levels = <0 1024>;
 		num-interpolated-steps = <1024>;
 		default-brightness-level = <400>;
+	}};
+
+	emu_fb: framebuffer@{FB:x} {{
+		compatible = "simple-framebuffer";
+		reg = <{FB:#x} 0x12c000>;
+		width = <640>;
+		height = <480>;
+		stride = <2560>;
+		format = "a8r8g8b8";
+		status = "disabled";
+	}};
+
+	display@{DE:x} {{
+		compatible = "actions,atm7039s-display";
+		reg = <{DE:#x} 0x1010>, <{LCDC:#x} 0x20c>;
+		reg-names = "de", "lcdc";
+		actions,framebuffer = <&emu_fb>;
+
+		panel-timing {{
+			clock-frequency = <20000000>;
+			hactive = <640>;
+			vactive = <480>;
+			hfront-porch = <16>;
+			hback-porch = <20>;
+			hsync-len = <30>;
+			vfront-porch = <15>;
+			vback-porch = <5>;
+			vsync-len = <2>;
+			hsync-active = <0>;
+			vsync-active = <0>;
+			de-active = <1>;
+			pixelclk-active = <0>;
+		}};
 	}};
 
 	watchdog@1e000600 {{
@@ -169,10 +226,13 @@ def run(args):
                "-qmp", f"unix:{sock},server,nowait",
                "-device", f"loader,addr={CMU_SIM:#x},data={COREPLL:#x},data-len=4",
                "-device", f"loader,addr={CMU_SIM + 0x1c:#x},data={BUSCLK:#x},data-len=4"]
+        for base, regs in ((LCDC, LCDC_REGS), (DE, DE_REGS)):
+            for off, val in regs.items():
+                cmd += ["-device", f"loader,addr={base + off:#x},data={val:#x},data-len=4"]
         version = sub.run([args.qemu, "--version"], capture_output=True, text=True).stdout.splitlines()[0]
         with (args.out / "qemu.log").open("w") as log:
             proc = sub.Popen(cmd, stdout=log, stderr=sub.STDOUT)
-            klog, alive, steps = [], False, {}
+            klog, alive, steps, pages = [], False, {}, {}
             try:
                 q = lge.QMP(sock)
                 deadline = time.monotonic() + args.timeout
@@ -185,6 +245,8 @@ def run(args):
                         m = re.search(r"EMU backlight-step (\S+)$", line)
                         if m and m.group(1) not in steps:
                             steps[m.group(1)] = registers(q, work)
+                    if "lcdc" not in pages and any("EMU display-step done" in line for line in klog):
+                        pages = dict(lcdc=q.read(LCDC, 0x20c, work), de=q.read(DE, 0x1010, work))
                     if any("EMU DONE" in line or "Kernel panic" in line for line in klog):
                         time.sleep(2)  # The guest must still be running after DONE: no reset.
                         break
@@ -209,6 +271,17 @@ def run(args):
                          expected=dict(pwm0clk=f"{want[0]:#010x}", ctl0=f"{want[1]:#010x}"),
                          ok=on and regs["pwm0clk"] & 0x13ff == want[0] and regs["ctl0"] == want[1])
     probe = [line for line in klog if "atm7039s-twd-wdt" in line and "soft mode only" in line]
+    disp = [line.split("EMU display ", 1)[1] for line in klog if "EMU display " in line]
+    after = " ".join(line.split("EMU display-after ", 1)[1] for line in klog if "EMU display-after " in line)
+    changed = {}
+    for name, base_regs, length in (("lcdc", LCDC_REGS, 0x20c), ("de", DE_REGS, 0x1010)):
+        data = pages.get(name, b"")
+        for off in range(0, length if data else 0, 4):
+            word = int.from_bytes(data[off:off + 4], "little")
+            if word != base_regs.get(off, 0):
+                changed[f"{name}+{off:#x}"] = f"{word:#010x}"
+    # RAM keeps the frame-commit bit (PATH_CTL bit 29) the driver set; nothing else may differ.
+    expected_changes = {"de+0x100": f"{DE_REGS[0x100] | 1 << 29:#010x}"}
     expiry = [line for line in klog if "soft expiry 1 (no reset: soft mode)" in line]
     checks = {
         "probe at 390625 ticks/s": bool(probe) and "390625 ticks/s" in probe[0],
@@ -220,13 +293,21 @@ def run(args):
         "pings prevent expiry": got.get("expiries-before") == "0" and got.get("expiries-after-pings") == "0",
         "missed ping: one soft expiry": got.get("expiries-after-no-ping") == "1" and len(expiry) == 1,
         "no reset, no panic": alive and "DONE" in got and not any("Kernel panic" in line for line in klog),
+        "display: LCDC decoded as the vendor values for the panel": any(d.startswith("lcdc match ") for d in disp),
+        "display: DE layer decoded as the framebuffer": any(d.startswith("de match ") for d in disp) and
+                                                        any(f"ba0 {FB:#010x} str 0x00000140" in d for d in disp),
+        "display: DT frame period 17.7 ms; none measured without hardware": any(
+            "period_us 0 expected_us 17720 " in d for d in disp),
+        "display: flip refused without a frame commit, layer restored": got.get("display-flip") == "refused" and
+                                                                        "flipped 0 flips 1 restores 1" in after,
+        "display: no register written except the commit bit": bool(pages) and changed == expected_changes,
         "backlight at boot: default 400 on PWM0": bl.get("boot", {}).get("ok", False) and got.get("bl-boot") == "400",
         "backlight 100, 1024, 0 (constant off), 400: CMU and PWM_CTL0 as the vendor": set(bl) == {"boot", "100", "1024", "0", "400"} and
                                                                       all(v["ok"] for v in bl.values()),
     }
     result = dict(classification=CLASSIFICATION, qemu=version, kernel_zimage_sha256=lb.sha256(
         (args.kernel / "arch/arm/boot/zImage").read_bytes()), dtb_sha256=lb.sha256(dtb.read_bytes()),
-        observations=got, probe=probe, backlight=bl, checks=checks, result="PASS" if all(checks.values()) else "FAIL")
+        observations=got, probe=probe, display=dict(state=disp, after=after, changed=changed), backlight=bl, checks=checks, result="PASS" if all(checks.values()) else "FAIL")
     (args.out / "result.json").write_text(json.dumps(result, indent=2) + "\n")
     for name, ok in checks.items():
         print(f"{'PASS' if ok else 'FAIL'}  {name}")

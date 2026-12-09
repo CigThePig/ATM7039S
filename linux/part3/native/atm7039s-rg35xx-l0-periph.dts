@@ -40,6 +40,13 @@
  *              built-in serial gadget. Vendor sequence: USB3 power domain,
  *              CMU_USBPLL enables (|= 0x7f), PHY LDO/bias, analog and USB2
  *              PHY values. VBUS/ID are reported, never forced.
+ *   Display    atm7039s-display (0009-linux-atm7039s-display.patch): the DE
+ *              and LCDC of the board's DE/LCD0 nodes. Adopts the mode the
+ *              bootloader left running (simplefb keeps drawing): checks it
+ *              against the panel timing below and the simple-framebuffer,
+ *              measures the frame period, and on request flips the layer
+ *              to colour bars for at most 10 s with an in-kernel restore.
+ *              No clock, PLL, pad, GPIO or power register is written.
  */
 / {
 	model = "Anbernic RG35XX (original, Actions ATM7039S) - OpenOyster peripherals";
@@ -95,6 +102,39 @@
 	};
 
 	/*
+	 * Display (0009). Board DT: DE 0xb02e0000, LCD0 0xb02a0000 (0x20c),
+	 * RGB 640x480, pixclock 50000 ps, margins left 16 right 20 upper 15
+	 * lower 5, hsync 30, vsync 2, vsync/hsync/dclk inversion 1, lde 0.
+	 * The vendor lcdchw_select_video_timings() takes hfp = left_margin,
+	 * hbp = right_margin, vfp = upper_margin, vbp = lower_margin, so the
+	 * porches below reproduce the vendor register values. The polarity
+	 * flags encode the vendor inversion bits (active 0 = inversion 1);
+	 * they are not measured signal polarities.
+	 */
+	display@b02e0000 {
+		compatible = "actions,atm7039s-display";
+		reg = <0xb02e0000 0x1010>, <0xb02a0000 0x20c>;
+		reg-names = "de", "lcdc";
+		actions,framebuffer = <&framebuffer0>;
+
+		panel-timing {
+			clock-frequency = <20000000>;
+			hactive = <640>;
+			vactive = <480>;
+			hfront-porch = <16>;
+			hback-porch = <20>;
+			hsync-len = <30>;
+			vfront-porch = <15>;
+			vback-porch = <5>;
+			vsync-len = <2>;
+			hsync-active = <0>;
+			vsync-active = <0>;
+			de-active = <1>;
+			pixelclk-active = <0>;
+		};
+	};
+
+	/*
 	 * USB device mode (0008): the glue window of the board's
 	 * atm7059tc-usb node (analog PHY at +0xcd00, USB2 PHY strobes at
 	 * +0xce00), CMU_USBPLL, USB3_P0_CTL and SPS_PG_CTL, the last three
@@ -144,4 +184,9 @@
 		interrupts = <2 4>;
 		phandle = <0x106>;
 	};
+};
+
+/* Fixed phandle: the display node refers to the inherited simple-framebuffer. */
+&framebuffer0 {
+	phandle = <0x107>;
 };
