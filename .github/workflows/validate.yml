@@ -557,6 +557,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
@@ -576,6 +578,14 @@ jobs:
           python linux/part3/native/build_native.py --out build/native \
             --oracle research/adb/computational/gamepad-v1.json \
             --predictions research/adb/computational/evidence/tf1-datapath.json
+      - name: Native DMA containment and linked ARM secondary launch
+        run: |
+          python linux/part3/native/tests/dma_faults.py --linux-src build/native/linux-src
+          python linux/part3/bench/tests/verify_smp.py build/native/kernel-smp/vmlinux
+      - name: Exact package and Windows tools (simulated spare install and restore)
+        env:
+          ATM7039S_SUITE_OUTPUT: build/native
+        run: python -m unittest tests.test_part3_operator.Part3OperatorTool.test_built_suite_installs_and_restores_every_profile
       - name: Generic ARM guest (suite UI, SDHCI storage negative control, L0-PERIPH UI, 4- and 2-CPU SMP)
         run: |
           python linux/part3/native/tests/suite_guest.py \
@@ -595,6 +605,7 @@ jobs:
           retention-days: 90
           path: |
             build/native/ATM7039S-OPENOYSTER-SUITE.zip
+            build/native/ATM7039S-OPENOYSTER-WINDOWS.zip
             build/native/approval-request-l0-native.json
             build/native/approval-request-l0-periph.json
             build/native/approval-request-l0-smp.json

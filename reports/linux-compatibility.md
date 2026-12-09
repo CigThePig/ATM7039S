@@ -54,7 +54,7 @@ The [OpenOyster suite](../linux/part3/native/README.md) runs upstream Owl driver
 
 | Subsystem | Driver in the suite | Offline state | Next blocker |
 | --- | --- | --- | --- |
-| Clock / reset | Upstream `owl-s500` CMU (L0-NATIVE) | Builds; DT and linked-symbol checks | Physical rate readback. No rate is changed. |
+| Clock / reset | Upstream `owl-s500` CMU (L0-NATIVE) | Builds; DT and linked-symbol checks | Physical rate readback and SD2/PWM consumer clock changes. |
 | DMA | `owl-dma`, ATM7039S variant | Builds; dmatest wired into the suite | Physical memcpy and SD2 request 4 |
 | TF1 (SD2) | `owl-mmc`, ATM7039S variant, read-only | Builds; generic-guest block-stack tests with a Koriki-image positive control | Physical reads after SCR (the OBS-012 failure) |
 | TF2 (SD0) | None | Not built | Native pinctrl state for pins shared with the UART; GPIO card detect |
@@ -64,10 +64,10 @@ The [OpenOyster suite](../linux/part3/native/README.md) runs upstream Owl driver
 | PWM / backlight | Forward-ported vendor `pwm-owl` (`pwm-atm7039s`) and upstream `pwm-backlight` (L0-PERIPH) | Builds; vexpress-a9 emulation checks CMU and `PWM_CTL0` against the vendor arithmetic at five levels | Physical brightness change on PWM0 |
 | Thermal | Forward-ported vendor `owl_thermal` as hwmon (`atm7039s-tsensor`), no trips | Builds; not emulated (no model of the ready bit) | Physical conversions and plausibility |
 | Watchdog | Forward-ported vendor `owl_wdt`, soft mode only (`atm7039s_twd_wdt`) | Builds; QEMU Cortex-A9 watchdog model: tick rate, pings, magic close, one soft expiry, no reset | Physical tick rate from COREPLL/BUSCLK |
-| PMIC core, RTC, ADC | Upstream ATC260x MFD on SIRQ2 (upstream `irq-owl-sirq`), forward-ported read-only ATC2603C RTC and auxiliary ADC (L0-PERIPH) | Builds; config, symbol and DT checks. No QEMU model of the PMIC. | Physical MFD probe, RTC progress and plausible battery, system and die readings |
-| Audio (playback) | Forward-ported vendor I2S0 DAI + owl-dma (request 7) + ATC2603C codec sequence, one ASoC driver (L0-PERIPH). AUDIOPLL only at the vendor's 45.1584/49.152 MHz. | Builds; config, symbol and DT checks. No QEMU model of the I2S block or PMIC. | DMA-paced playback at both rates; the owner reports which speaker-line level is heard |
-| USB device | Forward-ported vendor DWC3 glue sequence (USB3 power domain, `CMU_USBPLL` enables, PHY LDO/bias, analog and USB2 PHY values) under the upstream DWC3 core, peripheral only, serial gadget (L0-PERIPH) | Builds; config, symbol and DT checks. No QEMU model. | A computer enumerates the serial gadget; PLL enable and PHY LDO reference flagged for review |
-| Display | Forward-ported vendor DE/LCDC register model adopting the bootloader mode: timing and layer checks against the DT and simplefb, frame-period measurement, bounded scan-out flip (L0-PERIPH) | Builds; config, symbol and DT checks. No QEMU model. | Mode and frame rate match the panel timing; owner sees the colour bars. Cold mode set and DRM not ported |
+| PMIC core, RTC, ADC | ATC2603C diagnostic MFD children in L0-PERIPH | Read-only regmap path; ADC per-channel enable bits follow the ATC2603C data sheet §8.3.1. SIRQ2 stays disabled. | Physical RTC progress and enabled-channel readings |
+| Audio (playback) | Vendor I2S0, owl-dma request 7, ATC2603C | Compiled with target DT node disabled. The v6.12 PLL table already supports both requested rates. | PCM fault reporting and buffer lifetime, codec sequencing, target speaker polarity and clock mux evidence |
+| USB device | Vendor ATM7059A DWC3 glue and upstream serial gadget | Compiled with target DT node disabled. Failed power acknowledgement aborts the sequence. | Target PHY LDO, PLL enables and programming after the actual DWC3 reset, then enumeration |
+| Display | Bootloader DE/LCDC and simplefb, L0-PERIPH | RAM-backed MMIO tests decode the mode and reject a stuck commit. Unconfirmed restoration retains the scan-out allocation. | Real frame timing, colour bars and restoration |
 
 ## Related Owl ports
 

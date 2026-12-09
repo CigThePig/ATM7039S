@@ -24,7 +24,7 @@ dwc3_phy_init(DWC3_MODE_DEVICE), powergate-owl.c):
 
 The ATC2603C charger and VBUS supply are not touched.
 diff --git a/drivers/usb/dwc3/Kconfig b/drivers/usb/dwc3/Kconfig
-index 31078f3d4..05fe80f6f 100644
+index 31078f3d41b88d0e2be63ce9c0b7c92c56a7ef23..05fe80f6f15ea328677a07531b2a7469ad74f5d3 100644
 --- a/drivers/usb/dwc3/Kconfig
 +++ b/drivers/usb/dwc3/Kconfig
 @@ -118,6 +118,14 @@ config USB_DWC3_OF_SIMPLE
@@ -43,7 +43,7 @@ index 31078f3d4..05fe80f6f 100644
  	tristate "STMicroelectronics Platforms"
  	depends on (ARCH_STI || COMPILE_TEST) && OF
 diff --git a/drivers/usb/dwc3/Makefile b/drivers/usb/dwc3/Makefile
-index 124eda252..5a78c66b4 100644
+index 124eda2522d9c1f4caab222ec9770d0deaf655fc..5a78c66b454d5f163ff67bf3656b3d7f9869681d 100644
 --- a/drivers/usb/dwc3/Makefile
 +++ b/drivers/usb/dwc3/Makefile
 @@ -50,6 +50,7 @@ obj-$(CONFIG_USB_DWC3_HAPS)		+= dwc3-haps.o
@@ -56,10 +56,10 @@ index 124eda252..5a78c66b4 100644
  obj-$(CONFIG_USB_DWC3_IMX8MP)		+= dwc3-imx8mp.o
 diff --git a/drivers/usb/dwc3/dwc3-atm7039s.c b/drivers/usb/dwc3/dwc3-atm7039s.c
 new file mode 100644
-index 000000000..b3c2e5651
+index 0000000000000000000000000000000000000000..9955735029876397eb466b4881f3fde39449b314
 --- /dev/null
 +++ b/drivers/usb/dwc3/dwc3-atm7039s.c
-@@ -0,0 +1,257 @@
+@@ -0,0 +1,287 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * DWC3 glue for the original ATM7039S Anbernic RG35XX (board DT
@@ -125,9 +125,8 @@ index 000000000..b3c2e5651
 +	struct device *dev;
 +	void __iomem *phy, *usbpll, *usbecs, *sps;
 +	struct reset_control *reset;
-+	u32 slew;
-+	int powered_here;
-+	int pg_timeout;
++	u32 slew, initial_usbpll, initial_usbecs;
++	bool powered_here;
 +};
 +
 +static void rmw(void __iomem *reg, u32 clr, u32 set)
@@ -190,34 +189,48 @@ index 000000000..b3c2e5651
 +	writel(BIT(14), d->phy + ANA0F);
 +}
 +
-+static void power_on(struct atm7039s_dwc3 *d)
++static int power_on(struct atm7039s_dwc3 *d)
 +{
-+	u32 v;
++	u32 initial = readl(d->sps), v;
++	int ret;
 +
-+	if (readl(d->sps) & SPS_USB3_ACK)
-+		return;
-+	reset_control_assert(d->reset);
++	if (initial & SPS_USB3_ACK)
++		return 0;
++	ret = reset_control_assert(d->reset);
++	if (ret)
++		return ret;
 +	rmw(d->sps, 0, SPS_USB3_PWR);
-+	d->pg_timeout = readl_poll_timeout_atomic(d->sps, v, v & SPS_USB3_ACK, 50, 5000);
++	ret = readl_poll_timeout(d->sps, v, v & SPS_USB3_ACK, 50, 5000);
++	if (ret) {
++		rmw(d->sps, SPS_USB3_PWR, initial & SPS_USB3_PWR);
++		return ret; /* Keep reset asserted, without accessing the PHY. */
++	}
 +	udelay(10);
-+	reset_control_deassert(d->reset);
-+	d->powered_here = 1;
++	d->powered_here = !(initial & SPS_USB3_PWR);
++	return 0;
 +}
 +
 +/* dwc3-actions.c dwc3_clk_init(), IC_ATM7059A */
-+static void clk_init(struct atm7039s_dwc3 *d)
++static int clk_init(struct atm7039s_dwc3 *d)
 +{
++	int ret;
++
 +	rmw(d->usbpll, 0, USBPLL_EN);
 +	udelay(1000);
-+	reset_control_assert(d->reset);
++	ret = reset_control_assert(d->reset);
++	if (ret)
++		return ret;
 +	udelay(100);
-+	reset_control_deassert(d->reset);
++	ret = reset_control_deassert(d->reset);
++	if (ret)
++		return ret;
 +	udelay(100);
 +	rmw(d->phy + DEBUG_LDO, 0, DEBUG_LDO_BIAS);
-+	rmw(d->usbecs, 0, P0_PLLLDOEN | FIELD_PREP(P0_LDOVREFSEL, 3));
++	rmw(d->usbecs, P0_LDOVREFSEL, P0_PLLLDOEN | FIELD_PREP(P0_LDOVREFSEL, 3));
 +	udelay(100);
 +	rmw(d->usbecs, P0_DPPUEN | P0_DMPUEN, 0);
 +	udelay(1000);
++	return 0;
 +}
 +
 +static ssize_t state_show(struct device *dev, struct device_attribute *attr, char *buf)
@@ -226,9 +239,9 @@ index 000000000..b3c2e5651
 +	u32 e = readl(d->usbecs);
 +
 +	return sysfs_emit(buf,
-+		"sps_pg_ctl %#x powered_here %d pg_timeout %d\nusbpll %#x usb3_p0_ctl %#x\n"
++		"sps_pg_ctl %#x powered_here %d\nusbpll %#x usb3_p0_ctl %#x\n"
 +		"vbus %d bvalid %d id %d softvbus_en %d softid_en %d\nana0f %#x debug_ldo %#x\n",
-+		readl(d->sps), d->powered_here, d->pg_timeout, readl(d->usbpll), e,
++		readl(d->sps), d->powered_here, readl(d->usbpll), e,
 +		!!(e & P0_VBUS), !!(e & P0_BVALID), !!(e & P0_ID), !!(e & P0_SOFTVBUSEN),
 +		!!(e & P0_SOFTIDEN), readl(d->phy + ANA0F), readl(d->phy + DEBUG_LDO));
 +}
@@ -273,24 +286,41 @@ index 000000000..b3c2e5651
 +		d->slew = 2;
 +	platform_set_drvdata(pdev, d);
 +
-+	power_on(d);
-+	clk_init(d);
++	d->initial_usbpll = readl(d->usbpll);
++	d->initial_usbecs = readl(d->usbecs);
++	ret = power_on(d);
++	if (ret)
++		return dev_err_probe(dev, ret, "USB power domain did not acknowledge\n");
++	ret = clk_init(d);
++	if (ret)
++		goto cleanup;
 +	analog_init(d);
 +
 +	ret = of_platform_populate(dev->of_node, NULL, NULL, dev);
 +	if (ret)
-+		return dev_err_probe(dev, ret, "DWC3 core did not populate\n");
++		goto cleanup;
 +
-+	/* The core's DCTL.CSFTRST has run: the vendor order from here. */
++	/* This still needs a DWC3 reset/PHY lifecycle integration before use. */
 +	analog_init(d);
 +	phy_init_device(d, 0);
 +	phy_init_device(d, 1);
 +
 +	dev_info(dev, "USB3 domain %s, USBPLL %#x, P0_CTL %#x (VBUS %d, BVALID %d, ID %d)\n",
-+		 d->powered_here ? (d->pg_timeout ? "ack timeout" : "powered") : "already on",
++		 d->powered_here ? "powered here" : "already requested",
 +		 readl(d->usbpll), readl(d->usbecs), !!(readl(d->usbecs) & P0_VBUS),
 +		 !!(readl(d->usbecs) & P0_BVALID), !!(readl(d->usbecs) & P0_ID));
 +	return 0;
++
++cleanup:
++	of_platform_depopulate(dev);
++	if (!reset_control_assert(d->reset)) {
++		rmw(d->usbpll, USBPLL_EN, d->initial_usbpll & USBPLL_EN);
++		rmw(d->usbecs, P0_PLLLDOEN | P0_LDOVREFSEL | P0_DPPUEN | P0_DMPUEN,
++		    d->initial_usbecs & (P0_PLLLDOEN | P0_LDOVREFSEL | P0_DPPUEN | P0_DMPUEN));
++		if (d->powered_here)
++			rmw(d->sps, SPS_USB3_PWR, 0);
++	}
++	return dev_err_probe(dev, ret, "USB glue initialization failed\n");
 +}
 +
 +static void atm7039s_dwc3_remove(struct platform_device *pdev)

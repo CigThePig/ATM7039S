@@ -2,13 +2,15 @@ diff --git a/arch/arm/mach-actions/platsmp.c b/arch/arm/mach-actions/platsmp.c
 index 7b208e9..7009224 100644
 --- a/arch/arm/mach-actions/platsmp.c
 +++ b/arch/arm/mach-actions/platsmp.c
-@@ -11,4 +11,5 @@
+@@ -11,5 +11,7 @@
   */
 
 +#include <linux/completion.h>
++#include <linux/panic.h>
  #include <linux/delay.h>
  #include <linux/io.h>
-@@ -153,2 +154,171 @@ static const struct smp_operations s500_smp_ops __initconst = {
+ #include <linux/of.h>
+@@ -153,2 +155,177 @@ static const struct smp_operations s500_smp_ops __initconst = {
  };
  CPU_METHOD_OF_DECLARE(s500_smp, "actions,s500-smp", &s500_smp_ops);
 +
@@ -118,8 +120,15 @@ index 7b208e9..7009224 100644
 +	if (!ret)
 +		return 0;
 +
++	/*
++	 * The core might have sampled the ROM mailbox already. Returning lets
++	 * ARM clear secondary_data while that core could still be reading it.
++	 * Stop this experimental boot with the startup data intact.
++	 */
++	panic("ATM7039S SMP: CPU%u did not acknowledge startup; recover with POWER", cpu);
++
 +failed:
-+	/* A later core must not reuse ARM secondary_data after a failed launch. */
++	/* Do not try another core after a failed power or mailbox prerequisite. */
 +	atm7039s_smp_ready = false;
 +	pr_err("ATM7039S SMP: CPU%u startup failed (%d)\n", cpu, ret);
 +	return ret;

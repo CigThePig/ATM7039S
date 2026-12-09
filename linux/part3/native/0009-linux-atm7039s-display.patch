@@ -24,7 +24,7 @@ Only DE_OVL_BA0 of the enabled layer and the FCR bit are written. No
 clock, PLL, pad, GPIO, power or LCDC register is written.
 
 diff --git a/drivers/video/Kconfig b/drivers/video/Kconfig
-index 44c9ef143..37c3d4c8c 100644
+index 44c9ef1435a2d2413d3a65abfe9c2165fb26a4c5..37c3d4c8cc83b06a5b6da8fd507ef345198600ff 100644
 --- a/drivers/video/Kconfig
 +++ b/drivers/video/Kconfig
 @@ -58,6 +58,18 @@ config VIDEOMODE_HELPERS
@@ -47,7 +47,7 @@ index 44c9ef143..37c3d4c8c 100644
  
  if VT
 diff --git a/drivers/video/Makefile b/drivers/video/Makefile
-index ffbac4387..17fd5f56c 100644
+index ffbac4387c670b7403690dd21dcc9cf633debb42..17fd5f56cd37ca967bb54b86cf29458616192476 100644
 --- a/drivers/video/Makefile
 +++ b/drivers/video/Makefile
 @@ -6,6 +6,7 @@ obj-$(CONFIG_STI_CORE)            += sticore.o
@@ -60,10 +60,10 @@ index ffbac4387..17fd5f56c 100644
  screen_info-$(CONFIG_PCI)         += screen_info_pci.o
 diff --git a/drivers/video/atm7039s-display.c b/drivers/video/atm7039s-display.c
 new file mode 100644
-index 000000000..f37a9a464
+index 0000000000000000000000000000000000000000..fcd80e4a077f2e985bd8aa84ddb0bee03e84f510
 --- /dev/null
 +++ b/drivers/video/atm7039s-display.c
-@@ -0,0 +1,468 @@
+@@ -0,0 +1,494 @@
 +// SPDX-License-Identifier: GPL-2.0-or-later
 +/*
 + * ATM7039S (RG35XX) display engine and LCD controller.
@@ -223,14 +223,21 @@ index 000000000..f37a9a464
 +	return ret;
 +}
 +
-+static void restore_locked(struct atm_disp *d)
++static int restore_locked(struct atm_disp *d)
 +{
++	int ret;
++
 +	if (!d->flipped)
-+		return;
++		return 0;
 +	writel(d->saved_ba0, d->de + DE_OVL_BA0(d->layer));
-+	fcr_latch(d, &d->last_latch_us);
++	ret = fcr_latch(d, &d->last_latch_us);
++	if (ret) {
++		dev_err(d->dev, "display restore unconfirmed; keeping scan-out buffer\n");
++		return ret;
++	}
 +	d->flipped = false;
 +	d->restores++;
++	return 0;
 +}
 +
 +static void restore_work(struct work_struct *w)
@@ -263,6 +270,7 @@ index 000000000..f37a9a464
 +	ktime_t t0;
 +	int i, ret;
 +
++	d->period_us = 0;
 +	ret = fcr_latch(d, NULL);	/* align with a frame start */
 +	if (ret)
 +		return ret;
@@ -370,24 +378,40 @@ index 000000000..f37a9a464
 +	if (ms > HOLD_MS_MAX)
 +		return -ERANGE;
 +	if (!ms) {
-+		cancel_delayed_work_sync(&d->restore);
 +		mutex_lock(&d->lock);
-+		restore_locked(d);
++		cancel_delayed_work(&d->restore);
++		ret = restore_locked(d);
 +		mutex_unlock(&d->lock);
-+		return len;
++		return ret ? ret : len;
 +	}
 +
 +	mutex_lock(&d->lock);
-+	if (!d->bars || d->layer < 0 || d->flipped) {
-+		ret = d->flipped ? -EBUSY : -ENODEV;
++	if (d->flipped || work_busy(&d->restore.work)) {
++		ret = -EBUSY;
 +		goto out;
 +	}
-+	/* Only flip a layer that still scans out the adopted framebuffer. */
-+	if (readl(d->de + DE_OVL_BA0(d->layer)) != (u32)d->fb_base ||
-+	    !(readl(d->de + DE_PATH_CTL) & PATH_LAYER(d->layer))) {
++	if (!d->bars || d->layer < 0) {
++		ret = -ENODEV;
++		goto out;
++	}
++	/* Require the exact inherited pixel geometry before exposing our buffer. */
++	if (!(readl(d->lcdc + LCDC_CTL) & BIT(0)) ||
++	    !(readl(d->de + DE_PATH_CTL) & PATH_ENABLE) ||
++	    (readl(d->de + DE_MMU_EN) & BIT(d->layer)) ||
++	    FIELD_GET(OVL_FMT, readl(d->de + DE_OVL_CFG(d->layer))) != OVL_FMT_ARGB32 ||
++	    readl(d->de + DE_OVL_ISIZE(d->layer)) !=
++			size_val(d->dt.hactive.typ, d->dt.vactive.typ) ||
++	    readl(d->de + DE_OVL_STR(d->layer)) != d->fb_stride / 8 ||
++	    readl(d->de + DE_OVL_BA0(d->layer)) != (u32)d->fb_base ||
++	    find_layer(d) != d->layer) {
 +		ret = -ESTALE;
 +		goto out;
 +	}
++	/* A stuck commit must be detected before changing the scan-out address. */
++	ret = fcr_latch(d, NULL);
++	if (ret)
++		goto out;
++
 +	d->saved_ba0 = (u32)d->fb_base;
 +	d->hold_ms = ms;
 +	writel((u32)d->bars_dma, d->de + DE_OVL_BA0(d->layer));
@@ -428,6 +452,10 @@ index 000000000..f37a9a464
 +	of_node_put(np);
 +	if (ret)
 +		return ret;
++	if (res.start > U32_MAX || !IS_ALIGNED(res.start, 8) ||
++	    d->dt.hactive.typ != 640 || d->dt.vactive.typ != 480 ||
++	    d->fb_stride != 2560 || resource_size(&res) < 480 * 2560)
++		return -EINVAL;
 +	d->fb_base = res.start;
 +	return 0;
 +}
@@ -486,15 +514,11 @@ index 000000000..f37a9a464
 +		d->bars_len = (size_t)d->fb_stride * d->dt.vactive.typ;
 +		ret = dma_set_mask_and_coherent(dev, DMA_BIT_MASK(32));
 +		if (!ret)
-+			d->bars = dmam_alloc_coherent(dev, d->bars_len, &d->bars_dma, GFP_KERNEL);
++			d->bars = dma_alloc_coherent(dev, d->bars_len, &d->bars_dma, GFP_KERNEL);
 +		if (d->bars)
 +			fill_bars(d, d->dt.hactive.typ, d->dt.vactive.typ);
 +		else
 +			dev_warn(dev, "no %zu-byte test buffer; flip disabled\n", d->bars_len);
-+		mutex_lock(&d->lock);
-+		if (measure_period(d))
-+			dev_warn(dev, "frame commit did not latch\n");
-+		mutex_unlock(&d->lock);
 +	}
 +	platform_set_drvdata(pdev, d);
 +	dev_info(dev, "layer %d at 0x%08x, frame %u us (DT %u us)\n", d->layer,
@@ -509,7 +533,8 @@ index 000000000..f37a9a464
 +
 +	cancel_delayed_work_sync(&d->restore);
 +	mutex_lock(&d->lock);
-+	restore_locked(d);
++	if (!restore_locked(d) && d->bars)
++		dma_free_coherent(d->dev, d->bars_len, d->bars, d->bars_dma);
 +	mutex_unlock(&d->lock);
 +}
 +
@@ -524,6 +549,7 @@ index 000000000..f37a9a464
 +	.remove = atm_disp_remove,
 +	.driver = {
 +		.name = "atm7039s-display",
++		.suppress_bind_attrs = true,
 +		.of_match_table = atm_disp_of_match,
 +		.dev_groups = atm_disp_groups,
 +	},

@@ -79,6 +79,7 @@ struct result {
 	int status;
 	unsigned int len;
 	char text[TEXT_BYTES];
+	int uncertain;
 };
 
 static void add(struct result *r, const char *s)
@@ -355,6 +356,27 @@ static const char *classify(const unsigned char digest[32])
 #define DT_USB DT_SOC "usb-glue@b040cd00"
 #define DT_DISPLAY DT_SOC "display@b02e0000"
 #define BOUND "/sys/bus/platform/devices/"
+#define DMA_STATE BOUND "b0260000.dma-controller/containment"
+
+static int dt_available(const char *node)
+{
+	char path[160], state[16];
+
+	if (!exists(node))
+		return 0;
+	strcpy(path, node);
+	append(path, "/status");
+	return read_text(path, state, sizeof(state)) <= 0 ||
+	       !strcmp(state, "okay") || !strcmp(state, "ok");
+}
+
+static int dma_unconfirmed(void)
+{
+	char state[32];
+
+	return read_text(DMA_STATE, state, sizeof(state)) > 0 &&
+	       !strcmp(state, "unconfirmed");
+}
 
 static int storage_present(struct result *r)
 {
@@ -369,7 +391,7 @@ static int t_card(struct result *r)
 {
 	static const char *const files[] = { "type", "name", "scr", "csd", "date", "oemid" };
 	char path[64], value[96];
-	int sd = 0;
+	int sd = 0, scr = 0;
 
 	if (!storage_present(r))
 		return r->status;
@@ -383,13 +405,21 @@ static int t_card(struct result *r)
 		add(r, value);
 		add(r, "\n");
 		sd |= i == 0 && !strcmp(value, "SD");
+		if (!strcmp(files[i], "scr") && strlen(value) == 16) {
+			scr = strcmp(value, "0000000000000000") && strcmp(value, "ffffffffffffffff");
+			for (unsigned int j = 0; j < 16; j++)
+				scr &= strchr("0123456789abcdef", value[j]) != NULL;
+		}
 	}
 	if (read_text("/sys/kernel/debug/mmc0/ios", value, sizeof(value)) > 0) {
 		/* First two lines: clock and actual clock. */
 		add(r, value);
 		add(r, "\n");
 	}
-	return verdict(r, sd ? ST_PASS : ST_FAIL, sd ? "SD card identified after SCR" : "card type unexpected");
+	if (!sd)
+		return verdict(r, ST_FAIL, "card type unexpected");
+	return verdict(r, scr ? ST_PASS : ST_PARTIAL,
+		       scr ? "SD card identified and SCR is present" : "SD identified; SCR unavailable or invalid");
 }
 
 static int t_protect(struct result *r)
@@ -412,7 +442,7 @@ static int t_protect(struct result *r)
 		add(r, "\n");
 	}
 	return verdict(r, ro && fd < 0 ? ST_PASS : ST_FAIL,
-		       ro && fd < 0 ? "disk read-only; write open refused" : "disk is writable");
+		       ro && fd < 0 ? "disk read-only; write open refused" : "disk read-only check failed");
 }
 
 static int t_sectors(struct result *r)
@@ -516,8 +546,12 @@ static int t_dma(struct result *r)
 	if (!exists(BOUND "b0260000.dma-controller/driver"))
 		return verdict(r, ST_FAIL, "DMA controller declared but not bound");
 	kmsg = open("/dev/kmsg", O_RDONLY | O_NONBLOCK | O_CLOEXEC);
-	if (kmsg < 0 || lseek(kmsg, 0, SEEK_END) < 0)
+	if (kmsg < 0)
 		return verdict(r, ST_INCONCLUSIVE, "kernel log unavailable");
+	if (lseek(kmsg, 0, SEEK_END) < 0) {
+		close(kmsg);
+		return verdict(r, ST_INCONCLUSIVE, "kernel log unavailable");
+	}
 	for (unsigned int i = 0; i < sizeof(settings) / sizeof(settings[0]); i++) {
 		strcpy(path, DMATEST);
 		append(path, settings[i][0]);
@@ -529,7 +563,11 @@ static int t_dma(struct result *r)
 			return verdict(r, ST_FAIL, "dmatest did not start");
 		}
 	}
-	read_text(DMATEST "wait", wait, sizeof(wait)); /* Blocks until the run ends. */
+	if (read_text(DMATEST "wait", wait, sizeof(wait)) <= 0) {
+		close(kmsg);
+		r->uncertain = 1;
+		return verdict(r, ST_INCONCLUSIVE, "could not confirm dmatest exited");
+	}
 	for (;;) {
 		ssize_t n = read(kmsg, line, sizeof(line) - 1);
 		const char *at;
@@ -552,8 +590,12 @@ static int t_dma(struct result *r)
 		}
 	}
 	close(kmsg);
+	if (dma_unconfirmed()) {
+		r->uncertain = 1;
+		return verdict(r, ST_INCONCLUSIVE, "DMA did not go idle; recover before more DMA tests");
+	}
 	if (!found)
-		return verdict(r, ST_INCONCLUSIVE, "no dmatest summary in the kernel log");
+		return verdict(r, ST_INCONCLUSIVE, "dmatest exited; no summary in the kernel log");
 	return verdict(r, tests == 16 && !failures ? ST_PASS : ST_FAIL,
 		       tests == 16 && !failures ? "16 memcpy transfers verified" : "dmatest reported failures");
 }
@@ -639,8 +681,8 @@ static int t_pmic(struct result *r)
 	unsigned int version;
 	int fd;
 
-	if (!exists(DT_I2C))
-		return verdict(r, ST_NA, "profile has no native I2C");
+	if (!exists(DT_I2C) || dt_available(DT_PMIC))
+		return verdict(r, ST_NA, "raw PMIC revision read is for L0-NATIVE");
 	if (read_text("/sys/bus/i2c/devices/i2c-1/name", name, sizeof(name)) < 0)
 		return verdict(r, ST_FAIL, "I2C1 adapter not registered");
 	add(r, "adapter ");
@@ -671,7 +713,7 @@ static int t_pmic(struct result *r)
 		add(r, letter);
 	}
 	add(r, "\n");
-	return verdict(r, ST_PASS, "ATC2603C identity read over native I2C");
+	return verdict(r, ST_PASS, "PMIC revision read over native I2C");
 }
 
 /* ---- Drivers bound and kernel log health ---- */
@@ -702,7 +744,7 @@ static int t_drivers(struct result *r)
 	for (unsigned int i = 0; i < sizeof(paths) / sizeof(paths[0]); i++) {
 		int here = exists(paths[i][1]);
 
-		if (!exists(paths[i][0]))
+		if (!dt_available(paths[i][0]))
 			continue; /* Not part of this profile. */
 		expected++;
 		bound += here;
@@ -788,7 +830,7 @@ static int t_backlight(struct result *r)
 {
 	static const unsigned int levels[] = { 100, 1024 };
 	static const char *const level_text[] = { "100", "1024" };
-	char value[16], saved[16];
+	char value[16], saved[16], restored[16];
 	unsigned int good = 0;
 	unsigned long max;
 
@@ -830,7 +872,10 @@ static int t_backlight(struct result *r)
 		add(r, "\n");
 		good += period == 50000 && 50 * (got > want ? got - want : want - got) <= period * max;
 	}
-	write_text(BL "brightness", saved);
+	if (write_text(BL "brightness", saved) < 0 ||
+	    read_text(BL "actual_brightness", restored, sizeof(restored)) <= 0 ||
+	    strcmp(restored, saved))
+		return verdict(r, ST_FAIL, "previous brightness could not be confirmed");
 	add(r, "restored ");
 	add(r, saved);
 	add(r, "\nLook: the screen dims, goes bright, then returns.\n");
@@ -1098,7 +1143,7 @@ static int t_adc(struct result *r)
 		}
 	}
 	if (!read)
-		return verdict(r, ST_FAIL, "no ADC channel could be read");
+		return verdict(r, ST_INCONCLUSIVE, "no valid samples; ADC channel enables may be incomplete");
 	if (plausible == sizeof(chans) / sizeof(chans[0]))
 		return verdict(r, ST_PASS, "battery, system and die values plausible");
 	return verdict(r, ST_PARTIAL, "some channels out of range (disabled channel or calibration)");
@@ -1227,8 +1272,8 @@ static int t_audio(struct result *r)
 	const char *why, *p;
 	int good = 0, failed = 0, setup_ok;
 
-	if (!exists(DT_AUDIO))
-		return verdict(r, ST_NA, "profile has no audio node");
+	if (!dt_available(DT_AUDIO))
+		return verdict(r, ST_NA, "audio is inactive in this profile");
 	if (read_text(AUDIO_STATE, state, sizeof(state)) <= 0)
 		return verdict(r, ST_FAIL, "atm7039s-audio did not bind");
 	add(r, state);
@@ -1308,8 +1353,8 @@ static int t_usb(struct result *r)
 	static const char hello[] = "OpenOyster RG35XX USB serial OK\r\n";
 	int fd;
 
-	if (!exists(DT_USB))
-		return verdict(r, ST_NA, "profile has no USB node");
+	if (!dt_available(DT_USB))
+		return verdict(r, ST_NA, "USB is inactive in this profile");
 	if (read_text(USB_GLUE_STATE, state, sizeof(state)) <= 0)
 		return verdict(r, ST_FAIL, "atm7039s-dwc3 glue did not bind");
 	add(r, state);
@@ -1325,7 +1370,7 @@ static int t_usb(struct result *r)
 		add(r, fn);
 		add(r, "\n");
 	}
-	if (!find(udc, "configured"))
+	if (strcmp(udc, "configured"))
 		return verdict(r, ST_PARTIAL, "controller up; connect USB to a computer, run again");
 	fd = open("/dev/ttyGS0", O_WRONLY | O_NONBLOCK | O_NOCTTY | O_CLOEXEC);
 	if (fd >= 0) {
@@ -1710,7 +1755,7 @@ static int t_compute(struct result *r)
 
 /* ---- The test table ---- */
 
-enum group { G_NONE, G_STORAGE, G_DMA, G_I2C, G_SMP, G_PERIPH, G_AUDIO, G_USB, G_DISPLAY, G_COUNT };
+enum group { G_NONE, G_STORAGE, G_DMA, G_I2C, G_SMP, G_BACKLIGHT, G_THERMAL, G_WATCHDOG, G_AUDIO, G_USB, G_DISPLAY, G_COUNT };
 
 struct test {
 	const char *id, *title;
@@ -1733,9 +1778,9 @@ static struct test tests[] = {
 	{ .id = "multiblock", .title = "TF1 multiblock 1.7 MiB", .run = t_multiblock, .group = G_STORAGE, .timeout_s = 60 },
 	{ .id = "repeat", .title = "TF1 repeat reads x3", .run = t_repeat, .group = G_STORAGE, .timeout_s = 90 },
 	{ .id = "pmic", .title = "I2C1 PMIC identity", .run = t_pmic, .group = G_I2C, .timeout_s = 10 },
-	{ .id = "backlight", .title = "Backlight via PWM0", .run = t_backlight, .group = G_PERIPH, .timeout_s = 15 },
-	{ .id = "thermal", .title = "SoC temperature", .run = t_thermal, .group = G_PERIPH, .timeout_s = 10 },
-	{ .id = "watchdog", .title = "Watchdog (soft, no reset)", .run = t_watchdog, .group = G_PERIPH, .timeout_s = 20 },
+	{ .id = "backlight", .title = "Backlight via PWM0", .run = t_backlight, .group = G_BACKLIGHT, .timeout_s = 15 },
+	{ .id = "thermal", .title = "SoC temperature", .run = t_thermal, .group = G_THERMAL, .timeout_s = 10 },
+	{ .id = "watchdog", .title = "Watchdog (soft, no reset)", .run = t_watchdog, .group = G_WATCHDOG, .timeout_s = 20 },
 	{ .id = "rtc", .title = "PMIC real-time clock", .run = t_rtc, .group = G_I2C, .timeout_s = 10 },
 	{ .id = "adc", .title = "PMIC voltages (ADC)", .run = t_adc, .group = G_I2C, .timeout_s = 10 },
 	{ .id = "audio", .title = "Audio playback (I2S, DMA)", .run = t_audio, .group = G_AUDIO, .timeout_s = 30 },
@@ -1752,6 +1797,18 @@ static struct test tests[] = {
 };
 enum { TEST_COUNT = sizeof(tests) / sizeof(tests[0]) };
 static int group_stalled[G_COUNT];
+static int dma_stalled;
+
+static int dma_group(enum group group)
+{
+	return group == G_DMA || group == G_STORAGE || group == G_AUDIO;
+}
+
+static void reap_tests(void)
+{
+	while (waitpid(-1, NULL, WNOHANG) > 0)
+		;
+}
 
 static void wiring_status(void)
 {
@@ -1823,8 +1880,14 @@ static void run_test(unsigned int index)
 
 	memset(r, 0, sizeof(*r));
 	t->runs++;
+	reap_tests();
+	if (dma_group(t->group) && (dma_stalled || dma_unconfirmed())) {
+		verdict(r, ST_NOT_TESTED, "DMA state uncertain; recover before another DMA workload");
+		log_result(t);
+		return;
+	}
 	if (t->group && group_stalled[t->group]) {
-		verdict(r, ST_NOT_TESTED, "skipped: an earlier request in this group did not return");
+		verdict(r, ST_NOT_TESTED, "earlier kernel request may still be running; recover before retry");
 		log_result(t);
 		return;
 	}
@@ -1837,10 +1900,14 @@ static void run_test(unsigned int index)
 		struct result child = { 0 };
 
 		close(pipefd[0]);
+		if (setpgid(0, 0) < 0)
+			exit(1);
 		t->run(&child);
 		write(pipefd[1], &child, sizeof(child));
 		exit(0);
 	}
+	if (pid > 0)
+		setpgid(pid, pid);
 	close(pipefd[1]);
 	done = (struct pollfd){ .fd = pipefd[0], .events = POLLIN };
 	clock_ms(&start);
@@ -1860,15 +1927,20 @@ static void run_test(unsigned int index)
 	close(pipefd[0]);
 	if (got != (int)sizeof(*r)) {
 		memset(r, 0, sizeof(*r));
-		if (pid > 0)
+		if (pid > 0) {
+			kill(-pid, SIGKILL);
 			kill(pid, SIGKILL);
-		if (t->group)
-			group_stalled[t->group] = 1;
-		verdict(r, ST_INCONCLUSIVE, pid > 0 ? "no answer before the deadline; group disabled"
-						    : "could not start the test");
-	} else {
-		waitpid(pid, NULL, 0);
+			if (t->group)
+				group_stalled[t->group] = 1;
+			if (dma_group(t->group))
+				dma_stalled = 1;
+		}
+		verdict(r, ST_INCONCLUSIVE, pid > 0 ? "no result; kernel request may still be running"
+					    : "could not start the test");
+	} else if (r->uncertain && dma_group(t->group)) {
+		dma_stalled = 1;
 	}
+	reap_tests();
 	r->text[sizeof(r->text) - 1] = '\0';
 	log_result(t);
 }
@@ -1878,7 +1950,7 @@ static void run_test(unsigned int index)
 enum spage { S_HOME, S_LIST, S_DETAIL, S_WIRING, S_KORIKI, S_RESULTS, S_ABOUT, S_EXPORTED, S_SPEAKER, S_SCREEN };
 static const char *const spage_names[] = {
 	"Home", "Tests", "Details", "Controller wiring", "Controller (Koriki rule)", "Results",
-	"About this build", "Exported", "Speaker check",
+	"About this build", "Exported", "Speaker check", "Screen check",
 };
 static const char *const suite_home[] = {
 	"Tests", "Run all compatible tests", "Repeat failed tests", "Results", "Export results",
@@ -2270,9 +2342,9 @@ static void suite_press(struct suite *s, const struct raw_frame *before)
 			diagnostics.seen = 0;
 		} else if (key == INPUT_A && !tests[s->selected].run && !strcmp(tests[s->selected].id, "speaker")) {
 			s->test = s->selected;
-			s->page = exists(DT_AUDIO) ? S_SPEAKER : S_DETAIL;
-			if (!exists(DT_AUDIO) && tests[s->test].result.status == ST_NOT_TESTED) {
-				verdict(&tests[s->test].result, ST_NA, "profile has no audio node");
+			s->page = dt_available(DT_AUDIO) ? S_SPEAKER : S_DETAIL;
+			if (!dt_available(DT_AUDIO) && tests[s->test].result.status == ST_NOT_TESTED) {
+				verdict(&tests[s->test].result, ST_NA, "audio is inactive in this profile");
 				log_result(&tests[s->test]);
 			}
 		} else if (key == INPUT_A && !tests[s->selected].run && !strcmp(tests[s->selected].id, "screen")) {
@@ -2309,7 +2381,7 @@ static void suite_press(struct suite *s, const struct raw_frame *before)
 			speaker.played[line] = 1;
 			speaker.ok[line] = audio_tone(line, line ? 27 : 73) == 0;
 			tests[s->test].runs++; /* drains keys pressed while the tone played */
-		} else if (key >= INPUT_UP && key <= INPUT_RIGHT && speaker.played[0] && speaker.played[1]) {
+		} else if (key >= INPUT_UP && key <= INPUT_RIGHT && speaker.ok[0] && speaker.ok[1]) {
 			speaker_answer(&tests[s->test], key);
 			s->page = S_DETAIL;
 		}
@@ -2322,8 +2394,15 @@ static void suite_press(struct suite *s, const struct raw_frame *before)
 			busy(s->test, 0, 1);
 			screen_check.shown = 1;
 			screen_check.ok = screen_flip() == 0;
+			if (!screen_check.ok) {
+				struct test *t = &tests[s->test];
+
+				memset(&t->result, 0, sizeof(t->result));
+				verdict(&t->result, ST_INCONCLUSIVE, "flip or restoration could not be confirmed");
+				log_result(t);
+			}
 			tests[s->test].runs++; /* drains keys pressed while the bars showed */
-		} else if ((key == INPUT_UP || key == INPUT_DOWN || key == INPUT_RIGHT) && screen_check.shown) {
+		} else if ((key == INPUT_UP || key == INPUT_DOWN || key == INPUT_RIGHT) && screen_check.ok) {
 			screen_answer(&tests[s->test], key);
 			s->page = S_DETAIL;
 		}
@@ -2356,10 +2435,11 @@ static void suite_run(int fd)
 	int draining = 0, started = 0;
 
 	for (;;) {
-		int timeout = draining ? 0 : -1, status, size, changed = 0, initialised = 0;
+		int timeout = draining ? 0 : 250, status, size, changed = 0, initialised = 0;
 		struct suite before = s;
 		unsigned int runs_before = 0;
 
+		reap_tests();
 		for (unsigned int i = 0; i < TEST_COUNT; i++)
 			runs_before += tests[i].runs;
 		if (!draining && suite_interactive(&s) && !raw.dropping)

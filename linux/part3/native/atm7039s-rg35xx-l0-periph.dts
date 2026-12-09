@@ -20,26 +20,10 @@
  *              driver reads COREPLL at offset 0, which is CMU 0xb0160000.
  *              The board DT also has this node disabled, so the vendor driver
  *              never ran on this board.
- *   SIRQ       upstream irq-owl-sirq (identical to the board's owl-sirq node:
- *              0xb01b0200, SPI 13/14/15). The vendor driver also set a pad
- *              pull on the line; upstream does not.
- *   PMIC       upstream ATC260x MFD at I2C1 0x65 on SIRQ2, level high, as in
- *              the board DT, with the read-only RTC and auxiliary ADC of
- *              0006-linux-atm7039s-atc2603c-rtc-adc.patch. Its probe makes the
- *              vendor core's three writes: interrupt-block reset, INTS_MSK 0,
- *              EXTIRQ pad enable. Regulator, power-off and onkey drivers stay
- *              disabled.
- *   Audio      atm7039s-audio (0007-linux-atm7039s-audio.patch): I2S0 + owl-dma
- *              playback and the ATC2603C audio block, vendor sequence for
- *              this board's non-direct earphone drive. AUDIOPLL takes only
- *              the vendor's 45158400 or 49152000 Hz. The I2S0 pad mux is
- *              read, not set. The speaker amplifier line (GPIO 40) is a raw
- *              control because the vendor sources disagree on its polarity.
- *   USB        dwc3-atm7039s glue (0008-linux-atm7039s-usb-device.patch) and the
- *              upstream DWC3 core in peripheral mode at high speed, with the
- *              built-in serial gadget. Vendor sequence: USB3 power domain,
- *              CMU_USBPLL enables (|= 0x7f), PHY LDO/bias, analog and USB2
- *              PHY values. VBUS/ID are reported, never forced.
+ *   PMIC       ATC2603C at I2C1 0x65. Read-only RTC and ADC are the only
+ *              children. SIRQ2 is reserved and left disabled.
+ *   Audio/USB  Experimental resource descriptions are kept disabled
+ *              until the DMA PCM and USB PHY/power sequences are reviewed.
  *   Display    atm7039s-display (0009-linux-atm7039s-display.patch): the DE
  *              and LCDC of the board's DE/LCD0 nodes. Adopts the mode the
  *              bootloader left running (simplefb keeps drawing): checks it
@@ -91,6 +75,7 @@
 	 */
 	audio@b0100000 {
 		compatible = "actions,atm7039s-audio";
+		status = "disabled"; /* PCM fault handling and analog power sequence unresolved. */
 		reg = <0xb0100000 0x34>, <0xb01b0000 0x44>;
 		reg-names = "i2s", "gpio-mfp";
 		clocks = <&cmu 48>, <&cmu 47>, <&cmu 9>;
@@ -143,6 +128,7 @@
 	 */
 	usb-glue@b040cd00 {
 		compatible = "actions,atm7039s-dwc3";
+		status = "disabled"; /* No USB PLL/PHY programming in this package. */
 		reg = <0xb040cd00 0x120>, <0xb0160080 0x4>, <0xb0168080 0x4>, <0xb01b0100 0x4>;
 		reg-names = "phy", "usbpll", "usbecs", "sps";
 		resets = <&cmu 37>;
@@ -162,6 +148,7 @@
 
 	sirq: interrupt-controller@b01b0200 {
 		compatible = "actions,s500-sirq";
+		status = "disabled"; /* Read-only PMIC children do not need SIRQ2. */
 		reg = <0xb01b0200 0x4>;
 		interrupt-controller;
 		#interrupt-cells = <2>;
@@ -180,8 +167,7 @@
 	pmic: pmic@65 {
 		compatible = "actions,atc2603c";
 		reg = <0x65>;
-		interrupt-parent = <&sirq>;
-		interrupts = <2 4>;
+		actions,diagnostics-only;
 		phandle = <0x106>;
 	};
 };

@@ -1,5 +1,5 @@
 {
-  "status": "inactive",
+  "status": "superseded",
   "profile": "L0-NATIVE",
   "candidate": "native-drivers",
   "experiment": "L0-NATIVE-native-storage-dma-i2c",

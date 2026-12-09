@@ -1,13 +1,9 @@
 ATM7039S (RG35XX) forward ports of vendor peripheral drivers, part 2:
 the ATC2603C PMIC RTC and auxiliary ADC, read only.
 
-Both are new cells of the upstream ATC260x MFD (atc260x-core.c,
-atc260x-i2c.c), whose probe makes the same three writes as the vendor
-core that Koriki runs at every boot: PMIC interrupt-block reset
-(CMU_DEVRST INTS), INTS_MSK = 0 and the EXTIRQ pad enable. The PMIC
-interrupt is SIRQ2 through the upstream irq-owl-sirq. The upstream
-regulator, power-off and onkey cells are created but their drivers stay
-disabled in the kernel config.
+The RG35XX diagnostics-only parent validates the configured ATC2603C
+revision before it creates just the RTC and ADC cells. It never resets
+or enables the PMIC interrupt block and leaves SIRQ2 unbound.
 
   rtc-atc2603c, cell "atc2603c-rtc" (vendor drivers/rtc/rtc-atc260x.c):
     - vendor register layout and century rule (below 19: from 2011);
@@ -23,7 +19,7 @@ disabled in the kernel config.
       calibration, are not included.
 
 diff --git a/drivers/iio/adc/Kconfig b/drivers/iio/adc/Kconfig
-index 6c4e74420..06277ea48 100644
+index 6c4e74420fd25b9c9624b4a393bd436444d335d5..06277ea48aac1c9b1507777f103c436ed63bba14 100644
 --- a/drivers/iio/adc/Kconfig
 +++ b/drivers/iio/adc/Kconfig
 @@ -412,6 +412,14 @@ config ASPEED_ADC
@@ -42,7 +38,7 @@ index 6c4e74420..06277ea48 100644
  	tristate "Atmel AT91 ADC"
  	depends on ARCH_AT91 || COMPILE_TEST
 diff --git a/drivers/iio/adc/Makefile b/drivers/iio/adc/Makefile
-index 7b91cd98c..aee60918f 100644
+index 7b91cd98c0e0bda1b9a89ef369756dea51706227..aee60918f0e1c71fd2ab41d7fa4d06ea41e53138 100644
 --- a/drivers/iio/adc/Makefile
 +++ b/drivers/iio/adc/Makefile
 @@ -38,6 +38,7 @@ obj-$(CONFIG_AD799X) += ad799x.o
@@ -55,10 +51,10 @@ index 7b91cd98c..aee60918f 100644
  obj-$(CONFIG_AXP20X_ADC) += axp20x_adc.o
 diff --git a/drivers/iio/adc/atc2603c-adc.c b/drivers/iio/adc/atc2603c-adc.c
 new file mode 100644
-index 000000000..2d311d94b
+index 0000000000000000000000000000000000000000..6ee015788b0364c229153c93f46d45dff4a2b029
 --- /dev/null
 +++ b/drivers/iio/adc/atc2603c-adc.c
-@@ -0,0 +1,151 @@
+@@ -0,0 +1,156 @@
 +// SPDX-License-Identifier: GPL-2.0-or-later
 +/*
 + * ATC2603C PMIC auxiliary ADC, read only.
@@ -75,7 +71,7 @@ index 000000000..2d311d94b
 + *
 + * The vendor init enables every channel by writing AUXADC_CTL0 = 0xffff and
 + * changes AUXADC_CTL1. This port never writes: it reports AUXADC_CTL0 as
-+ * found (sysfs "enables") and reads whatever the PMIC is converting. The
++ * found (sysfs "enables") and only reads enabled channels. The
 + * current channels need the vendor's revision-dependent calibration
 + * procedure and are not included.
 + */
@@ -88,20 +84,20 @@ index 000000000..2d311d94b
 +#include <linux/regmap.h>
 +
 +struct atc2603c_adc_chan {
-+	unsigned int reg, mult, shift;
++	unsigned int reg, mult, shift, enable;
 +	int offset;
 +};
 +
-+/* Indexed by the IIO channel number below. */
++/* Indexed by the IIO channel number. Enable bits: ATC2603C data sheet §8.3.1. */
 +static const struct atc2603c_adc_chan atc2603c_adc_chans[] = {
-+	{ ATC2603C_PMU_BATVADC, 375, 6, 0 },
-+	{ ATC2603C_PMU_VBUSVADC, 1875, 8, 0 },
-+	{ ATC2603C_PMU_SYSPWRADC, 1875, 8, 0 },
-+	{ ATC2603C_PMU_WALLVADC, 1875, 8, 0 },
-+	{ ATC2603C_PMU_SVCCADC, 375, 6, 0 },
-+	{ ATC2603C_PMU_IREFADC, 375, 7, 0 },
-+	{ ATC2603C_PMU_BAKBATADC, 375, 7, 0 },
-+	{ ATC2603C_PMU_ICTEMPADC, 399155, 11, -14899 - 30000 },
++	{ ATC2603C_PMU_BATVADC, 375, 6, BIT(7), 0 },
++	{ ATC2603C_PMU_VBUSVADC, 1875, 8, BIT(11), 0 },
++	{ ATC2603C_PMU_SYSPWRADC, 1875, 8, BIT(9), 0 },
++	{ ATC2603C_PMU_WALLVADC, 1875, 8, BIT(10), 0 },
++	{ ATC2603C_PMU_SVCCADC, 375, 6, BIT(0), 0 },
++	{ ATC2603C_PMU_IREFADC, 375, 7, BIT(0), 0 },
++	{ ATC2603C_PMU_BAKBATADC, 375, 7, BIT(8), 0 },
++	{ ATC2603C_PMU_ICTEMPADC, 399155, 11, BIT(6), -44899 },
 +};
 +
 +#define ATC_VOLT(idx, name) {						\
@@ -134,9 +130,14 @@ index 000000000..2d311d94b
 +{
 +	struct atc2603c_adc *adc = iio_priv(indio);
 +	const struct atc2603c_adc_chan *c = &atc2603c_adc_chans[chan->channel];
-+	unsigned int raw;
++	unsigned int raw, enables;
 +	int ret;
 +
++	ret = regmap_read(adc->regmap, ATC2603C_PMU_AUXADC_CTL0, &enables);
++	if (ret)
++		return ret;
++	if (!(enables & c->enable))
++		return -ENODATA;
 +	ret = regmap_read(adc->regmap, c->reg, &raw);
 +	if (ret)
 +		return ret;
@@ -211,21 +212,77 @@ index 000000000..2d311d94b
 +MODULE_LICENSE("GPL");
 +MODULE_ALIAS("platform:atc2603c-adc");
 diff --git a/drivers/mfd/atc260x-core.c b/drivers/mfd/atc260x-core.c
-index 6b6d5f1b9..8c7faa42b 100644
+index 6b6d5f1b9d76b44cb0337ed2e2aaf2692fdb8d48..26d0c9fb4f06b9333de0b1cfeaa8535205a9bd8b 100644
 --- a/drivers/mfd/atc260x-core.c
 +++ b/drivers/mfd/atc260x-core.c
-@@ -120,6 +120,9 @@ static const struct resource atc2609a_onkey_resources[] = {
+@@ -12,6 +12,7 @@
+ #include <linux/module.h>
+ #include <linux/of.h>
+ #include <linux/regmap.h>
++#include <linux/property.h>
+ 
+ #define ATC260X_CHIP_REV_MAX	31
+ 
+@@ -119,6 +120,11 @@ static const struct resource atc2609a_onkey_resources[] = {
+ 	DEFINE_RES_IRQ(ATC2609A_IRQ_ONOFF),
  };
  
- static const struct mfd_cell atc2603c_mfd_cells[] = {
-+	/* Read-only forward ports of the vendor RTC and auxiliary ADC. */
++static const struct mfd_cell atc2603c_diagnostic_cells[] = {
 +	{ .name = "atc2603c-rtc" },
 +	{ .name = "atc2603c-adc" },
++};
++
+ static const struct mfd_cell atc2603c_mfd_cells[] = {
  	{ .name = "atc260x-regulator" },
  	{ .name = "atc260x-pwrc" },
- 	{
+@@ -257,15 +263,15 @@ int atc260x_device_probe(struct atc260x *atc260x)
+ 	struct device *dev = atc260x->dev;
+ 	unsigned int chip_rev;
+ 	int ret;
++	bool diagnostics = device_property_read_bool(dev, "actions,diagnostics-only");
+ 
+-	if (!atc260x->irq) {
++	if (diagnostics && atc260x->ic_type != ATC2603C)
++		return -EINVAL;
++	if (!diagnostics && !atc260x->irq) {
+ 		dev_err(dev, "No interrupt support\n");
+ 		return -EINVAL;
+ 	}
+ 
+-	/* Initialize the hardware */
+-	atc260x_dev_init(atc260x);
+-
+ 	ret = regmap_read(atc260x->regmap, atc260x->rev_reg, &chip_rev);
+ 	if (ret) {
+ 		dev_err(dev, "Failed to get chip revision\n");
+@@ -277,6 +283,13 @@ int atc260x_device_probe(struct atc260x *atc260x)
+ 		return -EINVAL;
+ 	}
+ 
++	if (diagnostics)
++		return devm_mfd_add_devices(dev, PLATFORM_DEVID_NONE,
++					   atc2603c_diagnostic_cells,
++					   ARRAY_SIZE(atc2603c_diagnostic_cells),
++					   NULL, 0, NULL);
++
++	atc260x_dev_init(atc260x);
+ 	atc260x->ic_ver = __ffs(chip_rev + 1U);
+ 
+ 	dev_info(dev, "Detected chip type %s rev.%c\n",
+@@ -292,10 +305,8 @@ int atc260x_device_probe(struct atc260x *atc260x)
+ 	ret = devm_mfd_add_devices(dev, PLATFORM_DEVID_NONE,
+ 				   atc260x->cells, atc260x->nr_cells, NULL, 0,
+ 				   regmap_irq_get_domain(atc260x->irq_data));
+-	if (ret) {
++	if (ret)
+ 		dev_err(dev, "Failed to add child devices: %d\n", ret);
+-		regmap_del_irq_chip(atc260x->irq, atc260x->irq_data);
+-	}
+ 
+ 	return ret;
+ }
 diff --git a/drivers/rtc/Kconfig b/drivers/rtc/Kconfig
-index 66eb11222..cbca641fd 100644
+index 66eb1122248b652acc126787c219efa370c8f88d..cbca641fd14d843f6e65ade073e8c94b4b141270 100644
 --- a/drivers/rtc/Kconfig
 +++ b/drivers/rtc/Kconfig
 @@ -1317,6 +1317,13 @@ config RTC_DRV_PCF50633
@@ -243,7 +300,7 @@ index 66eb11222..cbca641fd 100644
  	tristate "ST-Ericsson AB8500 RTC"
  	depends on AB8500_CORE
 diff --git a/drivers/rtc/Makefile b/drivers/rtc/Makefile
-index f62340ecc..d22673cd9 100644
+index f62340ecc5348dafe7ff47514e105af93e7c8bf4..d22673cd9e63fefba9c0e2ec9f792845d69de4c0 100644
 --- a/drivers/rtc/Makefile
 +++ b/drivers/rtc/Makefile
 @@ -21,6 +21,7 @@ obj-$(CONFIG_RTC_LIB_KUNIT_TEST)	+= lib_test.o
@@ -256,10 +313,10 @@ index f62340ecc..d22673cd9 100644
  obj-$(CONFIG_RTC_DRV_ABEOZ9)	+= rtc-ab-eoz9.o
 diff --git a/drivers/rtc/rtc-atc2603c.c b/drivers/rtc/rtc-atc2603c.c
 new file mode 100644
-index 000000000..09d324f85
+index 0000000000000000000000000000000000000000..2dfc7b0c9ea7bd909a8e7be78ab89655a332ebe6
 --- /dev/null
 +++ b/drivers/rtc/rtc-atc2603c.c
-@@ -0,0 +1,129 @@
+@@ -0,0 +1,133 @@
 +// SPDX-License-Identifier: GPL-2.0-or-later
 +/*
 + * ATC2603C PMIC real-time clock, read only.
@@ -321,13 +378,17 @@ index 000000000..09d324f85
 +	tm->tm_min = (ms >> 6) & 0x3f;
 +	tm->tm_hour = h & 0x1f;
 +	tm->tm_wday = (dc >> 7) & 0x7;
++	if (tm->tm_wday > 6)
++		return -EINVAL;
 +	tm->tm_mday = ymd & 0x1f;
 +	tm->tm_mon = ((ymd >> 5) & 0xf) - 1;
 +	if ((dc & 0x7f) < 19)
 +		tm->tm_year = ((ymd >> 9) & 0x7f) + RTC_DEFAULT_START_YEAR - 1900;
 +	else
 +		tm->tm_year = ((ymd >> 9) & 0x7f) + (dc & 0x7f) * 100 - 1900;
-+	return 0;
++	if (((ymd >> 9) & 0x7f) > 99)
++		return -EINVAL;
++	return rtc_valid_tm(tm);
 +}
 +
 +static const struct rtc_class_ops atc2603c_rtc_ops = {

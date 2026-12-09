@@ -1,5 +1,5 @@
 {
-  "status": "inactive",
+  "status": "superseded",
   "profile": "L0-SMP",
   "candidate": "smp-cores",
   "experiment": "L0-SMP-secondary-cores",

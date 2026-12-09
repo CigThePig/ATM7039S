@@ -28,6 +28,7 @@ suite checks (tests/suite_guest.py). They never run on the handheld.
         --predictions research/adb/computational/evidence/tf1-datapath.json --out build/native
 """
 import argparse
+import io
 import json
 import os
 from pathlib import Path
@@ -45,6 +46,7 @@ from build import (CONTENTS, GAMEPAD_PATCH, PATCH, PATCH_SHA256, SCREEN_FONT, co
                    linux_artifacts, linux_memory_layout, load, part3_build, require)
 
 PACKAGE = "ATM7039S-OPENOYSTER-SUITE.zip"
+WINDOWS_TOOLS = "ATM7039S-OPENOYSTER-WINDOWS.zip"
 GUIDE = "baremetal/recovery/L0-SUITE-PHYSICAL-TEST-GUIDE.md"
 NATIVE_PATCH = HERE / "0004-linux-atm7039s-owl-dma-mmc.patch"
 NATIVE_TREE = HERE / "atm7039s-rg35xx-l0-native.dts"
@@ -76,7 +78,7 @@ PROFILES = {
         required=("CLK_OWL_S500", "RESET_CONTROLLER", "OWL_DMA", "DMATEST", "MMC_OWL", "MMC_BLOCK",
                   "I2C_OWL", "I2C_CHARDEV", "DEBUG_FS", "GPIO_RG35XX_DPAD", "KEYBOARD_GPIO_POLLED"),
         absent=("SMP",),
-        symbols=("owl_mmc_err_reset", "owl_dma_clear_pchan_status", "owl_i2c_probe",
+        symbols=("owl_mmc_request", "atm7039s_dma_interrupt", "owl_i2c_probe",
                  "s500_clk_probe", "dmatest_run_set"),
         no_symbols=("atm7039s_smp_boot_secondary", "tf1_probe", "write_mem"),
         strings=(b"actions,atm7039s-mmc", b"actions,atm7039s-dma", b"atm7039s,read-only"),
@@ -84,14 +86,16 @@ PROFILES = {
                      "Native SD2 driver: reads only; data writes, erase and protect commands are refused "
                      "and the disk is read-only.",
                      "I2C1 reads one PMIC identity register. No PMIC, regulator or charger driver.",
-                     "Clock provider registers rates and reads them; clk_ignore_unused stays on.",
+                     "The clock provider preserves unused gates. SD2 sets its identification and data rates.",
+                     "TF1 card discovery runs automatically. If DMA idle cannot be confirmed, the suite "
+                     "suppresses storage and DMA tests until recovery.",
                      "Use the established POWER-to-recovery procedure."]),
     "L0-PERIPH": dict(
         candidate="forward-ported-peripherals", name="OpenOyster peripherals",
         purpose="Forward-ported PWM backlight, SoC temperature sensor, soft-mode watchdog and read-only PMIC RTC "
-                "and ADC, speaker playback, USB device mode and display checks with the suite UI",
+                "and ADC, plus display checks with the suite UI",
         experiment="L0-PERIPH-pwm-tsensor-watchdog", tree=PERIPH_TREE,
-        about=("CPU0, backlight, TSENSOR, PMIC, audio, USB, display", "Soft watchdog: never resets; no card I/O"),
+        about=("CPU0, backlight, TSENSOR, PMIC, display", "Soft watchdog: never resets; no card I/O"),
         required=("CLK_OWL_S500", "PWM_ATM7039S", "BACKLIGHT_PWM", "SENSORS_ATM7039S_TSENSOR",
                   "ATM7039S_TWD_WATCHDOG", "WATCHDOG_SYSFS", "DEBUG_FS", "GPIO_RG35XX_DPAD",
                   "KEYBOARD_GPIO_POLLED", "MFD_ATC260X_I2C", "RTC_DRV_ATC2603C", "ATC2603C_ADC",
@@ -119,19 +123,13 @@ PROFILES = {
                      "Backlight: PWM0 brightness changes for a few seconds, then returns.",
                      "Watchdog: soft timer mode only. An expiry is counted and logged; it never resets.",
                      "Temperature sensor: read only, no thermal action or trip.",
-                     "PMIC: the MFD probe makes the vendor core's three interrupt-setup writes. RTC and ADC are "
-                     "read only. No regulator, power-off, onkey or charger driver.",
-                     "Audio: playback only. The probe runs the vendor ATC2603C power-up and anti-pop ramp; "
-                     "AUDIOPLL takes only the vendor's 45158400 or 49152000 Hz (flagged for review). Speaker "
-                     "tones are short and moderate; unplug earphones for the speaker check.",
-                     "USB: device mode only (serial gadget). The glue powers the USB3 domain and sets the "
-                     "vendor's CMU_USBPLL enables and USB PHY LDO reference (flagged for review). VBUS, ID and "
-                     "the charger are not changed. Connect the USB port to a computer for the USB test.",
+                     "PMIC: read-only RTC and ADC through the ATC2603C MFD. SIRQ2, regulator, "
+                     "power-off, onkey and charging controls are inactive.",
+                     "Audio and USB are disabled in the target DT.",
                      "Display: the bootloader mode is adopted, not set. The screen check flips the scan-out "
                      "to colour bars for 4 s and the kernel restores it by itself. No display clock, pad, "
                      "GPIO or power register is written.",
-                     "PWM and I2S0 pin mux are inherited from the bootloader. No other PLL change and no "
-                     "other voltage or charging change.",
+                     "PWM pin mux is inherited from the bootloader.",
                      "Use the established POWER-to-recovery procedure."]),
     "L0-SMP": dict(
         candidate="smp-cores", name="OpenOyster four-core",
@@ -147,7 +145,7 @@ PROFILES = {
         strings=(b"actions,atm7039s-smp",),
         limitations=["Use the verified spare Koriki v1.0 card in TF1. TF2 stays empty.",
                      "First boot of CPUs 1-3. No storage, DMA or I2C driver in this kernel.",
-                     "A secondary CPU that never starts leaves CPU0 running the suite.",
+                     "If an armed CPU does not acknowledge entry, the boot halts. Recover with POWER.",
                      "Use the established POWER-to-recovery procedure."]),
 }
 SMP_FRAGMENT = HERE.parent / "smp.config"
@@ -177,7 +175,7 @@ def regions():
     for key in ("early-region.bin", "u-boot.uimage"):
         c = components[key]
         require(c["location"]["kind"] == "disk-region" and c["location"]["size"] == c["size"] and
-                c["location"]["offset"] % 512 == 0 or key == "early-region.bin",
+                c["location"]["offset"] % 512 == 0,
                 f"Unexpected catalogue entry {key}")
         result.append(dict(name=key, offset=c["location"]["offset"], bytes=c["size"], sha256=c["sha256"]))
     require(result[0]["offset"] == 4097 * 512, "Loader window no longer starts at the TF1 oracle sector")
@@ -297,17 +295,19 @@ def check_periph_tree(native_blob, blob):
             fdt.cells(wdt["reg"]) == [0xb0020600, 0x40, 0xb0160000, 0x20] and
             fdt.cells(wdt["interrupts"]) == [1, 14, 0x104], "Watchdog node differs from the reviewed resources")
     sirq, pmic = nodes["/soc/interrupt-controller@b01b0200"], nodes["/soc/i2c@b0174000/pmic@65"]
-    sirq_phandle, = fdt.cells(sirq["phandle"])
     require(fdt.strings(sirq["compatible"]) == ["actions,s500-sirq"] and
+            fdt.strings(sirq["status"]) == ["disabled"] and
             fdt.cells(sirq["reg"]) == [0xb01b0200, 0x4] and
             fdt.cells(sirq["interrupts"]) == [0, 13, 4, 0, 14, 4, 0, 15, 4], "SIRQ node differs from the board DT")
     require(fdt.strings(pmic["compatible"]) == ["actions,atc2603c"] and fdt.cells(pmic["reg"]) == [PMIC_ADDR] and
-            fdt.cells(pmic["interrupt-parent"]) == [sirq_phandle] and fdt.cells(pmic["interrupts"]) == [2, 4] and
+            "actions,diagnostics-only" in pmic and
+            not any(p in pmic for p in ("interrupts", "interrupt-parent", "interrupts-extended")) and
             not any(p.startswith("/soc/i2c@b0174000/pmic@65/") for p in nodes),
-            "PMIC node differs from the reviewed one (SIRQ2, level high, no regulator subnodes)")
+            "PMIC must remain diagnostics-only without IRQ or regulator subnodes")
     audio = nodes["/soc/audio@b0100000"]
     dma_phandle, = fdt.cells(nodes["/soc/dma-controller@b0260000"]["phandle"])
-    require(fdt.strings(audio["compatible"]) == ["actions,atm7039s-audio"] and
+    require(fdt.strings(audio["status"]) == ["disabled"] and
+            fdt.strings(audio["compatible"]) == ["actions,atm7039s-audio"] and
             fdt.cells(audio["reg"]) == [0xb0100000, 0x34, 0xb01b0000, 0x44] and
             fdt.cells(audio["clocks"]) == [cmu_phandle, 48, cmu_phandle, 47, cmu_phandle, 9] and
             fdt.strings(audio["clock-names"]) == ["i2stx", "i2srx", "pll"] and
@@ -317,7 +317,8 @@ def check_periph_tree(native_blob, blob):
             not any(p in audio for p in ("pinctrl-0", "assigned-clocks", "assigned-clock-rates")),
             "Audio node differs from the reviewed resources (I2S0, DRQ 7, no pinctrl, no assigned rates)")
     glue, core = nodes["/soc/usb-glue@b040cd00"], nodes["/soc/usb-glue@b040cd00/usb@b0400000"]
-    require(fdt.strings(glue["compatible"]) == ["actions,atm7039s-dwc3"] and
+    require(fdt.strings(glue["status"]) == ["disabled"] and
+            fdt.strings(glue["compatible"]) == ["actions,atm7039s-dwc3"] and
             fdt.cells(glue["reg"]) == [0xb040cd00, 0x120, 0xb0160080, 0x4, 0xb0168080, 0x4, 0xb01b0100, 0x4] and
             fdt.strings(glue["reg-names"]) == ["phy", "usbpll", "usbecs", "sps"] and
             fdt.cells(glue["resets"]) == [cmu_phandle, 37] and
@@ -396,6 +397,24 @@ def fragment(out, name, *parts):
     path = out / f"{name}.fragment"
     path.write_text("".join(Path(p).read_text() for p in parts))
     return path
+
+
+def package_windows_tools(out, revision):
+    """Bundle the checked-out operator code and exact requests for this build."""
+    requests = {f"baremetal/recovery/{name}": (out / name).read_bytes()
+                for name in (f"approval-request-{profile.lower()}.json" for profile in PROFILES)}
+    tracked = subprocess.check_output(["git", "-C", ROOT, "archive", "--format=zip", revision])
+    with zipfile.ZipFile(io.BytesIO(tracked)) as source, zipfile.ZipFile(
+            out / WINDOWS_TOOLS, "w", compression=zipfile.ZIP_DEFLATED) as target:
+        for member in source.infolist():
+            if not member.is_dir() and member.filename not in requests:
+                target.writestr(member, source.read(member))
+        for name, data in requests.items():
+            target.writestr(name, data)
+    with zipfile.ZipFile(out / WINDOWS_TOOLS) as target:
+        require(target.testzip() is None and "ATM7039S-BareMetal.cmd" in target.namelist() and
+                all(target.read(name) == data for name, data in requests.items()),
+                "Windows tools or exact suite requests are missing from the operator ZIP")
 
 
 def build(args):
@@ -519,7 +538,8 @@ def build(args):
         archive.writestr(zipfile.ZipInfo("profiles.json"), (args.out / "profiles.json").read_bytes(),
                          compress_type=zipfile.ZIP_DEFLATED)
     with zipfile.ZipFile(archive_path) as archive:
-        require(archive.testzip() is None and json.loads(archive.read("profiles.json")) == manifest and
+        require(archive.testzip() is None and sorted(archive.namelist()) == sorted([*members, "profiles.json"]) and
+                json.loads(archive.read("profiles.json")) == manifest and
                 all(archive.read(p) == d for p, d in members.items()), "Invalid suite archive")
     (args.out / "target-checks.json").write_text(json.dumps(checks, indent=2, sort_keys=True) + "\n")
     zip_sha = part3_build.fsha(archive_path)
@@ -533,6 +553,7 @@ def build(args):
                        limitations=spec["limitations"])
         name = f"approval-request-{entry['id'].lower()}.json"
         (args.out / name).write_text(json.dumps(request, indent=2) + "\n")
+    package_windows_tools(args.out, revision)
     marker.unlink()
     print(f"{identity} | {zip_sha} | {archive_path}", flush=True)
 

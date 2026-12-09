@@ -298,8 +298,8 @@ def run(args):
                                                         any(f"ba0 {FB:#010x} str 0x00000140" in d for d in disp),
         "display: DT frame period 17.7 ms; none measured without hardware": any(
             "period_us 0 expected_us 17720 " in d for d in disp),
-        "display: flip refused without a frame commit, layer restored": got.get("display-flip") == "refused" and
-                                                                        "flipped 0 flips 1 restores 1" in after,
+        "display: commit timeout never changes the scan-out address": got.get("display-flip") == "refused" and
+                                                                    "flipped 0 flips 0 restores 0 latch_timeouts 1" in after,
         "display: no register written except the commit bit": bool(pages) and changed == expected_changes,
         "backlight at boot: default 400 on PWM0": bl.get("boot", {}).get("ok", False) and got.get("bl-boot") == "400",
         "backlight 100, 1024, 0 (constant off), 400: CMU and PWM_CTL0 as the vendor": set(bl) == {"boot", "100", "1024", "0", "400"} and

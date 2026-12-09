@@ -33,6 +33,7 @@ class Launch:
                        **{MAILBOX + offset: 0 for offset in range(0, 24, 4)}}
         self.writes, self.ipis = [], []
         self.debug_completions = 0
+        self.panics = 0
         self.power_ack, self.secondary_ack = True, True
         for reg in (MAILBOX, SPS, CORECTL, DEVRST1):
             self.map(reg, 4)
@@ -40,7 +41,7 @@ class Launch:
             self.cpu.hook_add(UC_HOOK_MEM_READ, self.read_mmio, begin=page, end=page + 4095)
             self.cpu.hook_add(UC_HOOK_MEM_WRITE, self.write_mmio, begin=page, end=page + 4095)
         for name in ("__loop_const_udelay", "arch_smp_send_reschedule", "_printk", "complete",
-                     "wait_for_completion_timeout"):
+                     "wait_for_completion_timeout", "panic"):
             address = self.symbols[name]
             self.cpu.hook_add(UC_HOOK_CODE, self.stub, name, begin=address, end=address)
         for name, value in (("atm7039s_boot", MAILBOX), ("atm7039s_sps", SPS),
@@ -84,6 +85,10 @@ class Launch:
             ret = int(self.secondary_ack)
         elif name == "complete":
             self.debug_completions += 1
+        elif name == "panic":
+            self.panics += 1
+            cpu.reg_write(UC_ARM_REG_PC, STOP)
+            return
         cpu.reg_write(UC_ARM_REG_R0, ret)
         cpu.reg_write(UC_ARM_REG_PC, cpu.reg_read(UC_ARM_REG_LR))
 
@@ -128,8 +133,9 @@ def verify(vmlinux):
 
     dev = Launch(vmlinux)
     dev.secondary_ack = False
-    assert dev.boot(1) == -110 and dev.writes[-4:] == dev.expected_mailbox(1)
-    assert dev.boot(2) == -19 and dev.ipis == [1]
+    dev.boot(1)
+    assert dev.panics == 1 and dev.writes[-4:] == dev.expected_mailbox(1)
+    assert dev.ipis == [1]
     dev.call("atm7039s_smp_secondary_init", 1)
     assert dev.debug_completions == 0
 
@@ -145,7 +151,7 @@ def verify(vmlinux):
 
     return dict(scope="linked ARM CPU launch code with synthetic MMIO and IPI/completion stubs",
                 passed=["three CPU mailboxes and ordered CMU/SPS operations", "SPS acknowledgement timeout",
-                        "secondary-entry timeout and mailbox cleanup", "busy mailbox refusal",
+                        "secondary-entry timeout halts before ARM reclaims startup data", "busy mailbox refusal",
                         "completion only from the expected CPU"])
 
 
