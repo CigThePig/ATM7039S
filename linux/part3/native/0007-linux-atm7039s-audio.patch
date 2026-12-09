@@ -1,0 +1,678 @@
+ATM7039S (RG35XX) forward ports of vendor peripheral drivers, part 3:
+speaker and earphone playback (sound/soc/actions/atm7039s-audio.c).
+
+Forward port of the Actions 3.10 vendor ASoC drivers (dai-owl.c,
+pcm-owl.c, link-owl.c, atc2603c-codec/atc2603c-audio-codec.c) as one
+platform driver: I2S0 CPU DAI, generic dmaengine PCM on owl-dma request 7
+(vendor I2S_T), and the ATC2603C audio block programmed through the
+upstream atc260x MFD regmap (found through an "actions,pmic" phandle).
+
+  - Playback only: 2 channels, S32_LE, 44.1 and 48 kHz.
+  - AUDIOPLL only takes the two vendor rates (45158400 and 49152000 Hz);
+    I2S TX/RX are 256 fs, as in the vendor driver.
+  - PMIC writes are the vendor probe sequence for this board's
+    "earphone_output_mode = 1" (non-direct drive): audio block reset and
+    SCLK enable (CMU_DEVRST bits 4 and 10), PAD_EN |= 0x73, PMU_BDG_CTL
+    bit 6 set and bit 5 clear (the reference trim, bits 4:0, is never
+    written), the DAC/PA power-up and the CPU-fed anti-pop ramp. Every FIFO
+    write has a 2 ms timeout so a stopped I2S clock cannot hang probe.
+  - The I2S0 pad mux (MFP_CTL0 bits 5:1, function 0) is reported, not set.
+  - The speaker amplifier line (GPIO 40) is exposed raw as the "Speaker
+    Enable Line" control, starting at the vendor link default (0): the
+    vendor codec and link drivers disagree on its polarity. GPIO 28
+    (earphone detect) is read-only. Neither is used by another driver in
+    this kernel; the gamepad GPIO driver excludes bank B.
+  - Microphone/ADC, earphone interrupt and ADC-keypad detection are not
+    ported.
+  - sysfs "state" reports the pad mux, PA power-up result, FIFO words
+    written, PLL and I2S rates, I2S and PMIC audio registers and both lines.
+diff --git a/sound/soc/Kconfig b/sound/soc/Kconfig
+index e87bd15a8..201a60c3f 100644
+--- a/sound/soc/Kconfig
++++ b/sound/soc/Kconfig
+@@ -85,6 +85,7 @@ config SND_SOC_ACPI
+ 	tristate
+ 
+ # All the supported SoCs
++source "sound/soc/actions/Kconfig"
+ source "sound/soc/adi/Kconfig"
+ source "sound/soc/amd/Kconfig"
+ source "sound/soc/apple/Kconfig"
+diff --git a/sound/soc/Makefile b/sound/soc/Makefile
+index 775bb38c2..d3e63af86 100644
+--- a/sound/soc/Makefile
++++ b/sound/soc/Makefile
+@@ -39,6 +39,7 @@ obj-$(CONFIG_SND_SOC)	+= snd-soc-core.o
+ obj-$(CONFIG_SND_SOC)	+= codecs/
+ obj-$(CONFIG_SND_SOC)	+= generic/
+ obj-$(CONFIG_SND_SOC)	+= apple/
++obj-$(CONFIG_SND_SOC)	+= actions/
+ obj-$(CONFIG_SND_SOC)	+= adi/
+ obj-$(CONFIG_SND_SOC)	+= amd/
+ obj-$(CONFIG_SND_SOC)	+= atmel/
+diff --git a/sound/soc/actions/Kconfig b/sound/soc/actions/Kconfig
+new file mode 100644
+index 000000000..7f3a0624a
+--- /dev/null
++++ b/sound/soc/actions/Kconfig
+@@ -0,0 +1,10 @@
++# SPDX-License-Identifier: GPL-2.0-only
++config SND_SOC_ATM7039S
++	tristate "ATM7039S RG35XX I2S + ATC2603C playback"
++	depends on (ARCH_ACTIONS || COMPILE_TEST) && OF && I2C
++	depends on MFD_ATC260X
++	select SND_SOC_GENERIC_DMAENGINE_PCM
++	help
++	  Playback on the original Anbernic RG35XX: the ATM7039S I2S0
++	  transmitter fed by owl-dma and the ATC2603C PMIC audio block,
++	  forward-ported from the Actions 3.10 vendor drivers.
+diff --git a/sound/soc/actions/Makefile b/sound/soc/actions/Makefile
+new file mode 100644
+index 000000000..e53be8d52
+--- /dev/null
++++ b/sound/soc/actions/Makefile
+@@ -0,0 +1 @@
++obj-$(CONFIG_SND_SOC_ATM7039S) += atm7039s-audio.o
+diff --git a/sound/soc/actions/atm7039s-audio.c b/sound/soc/actions/atm7039s-audio.c
+new file mode 100644
+index 000000000..b731a84e1
+--- /dev/null
++++ b/sound/soc/actions/atm7039s-audio.c
+@@ -0,0 +1,597 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++/*
++ * Playback for the original ATM7039S Anbernic RG35XX: the SoC I2S0
++ * transmitter, fed by owl-dma (request 7, I2S_T), and the audio block of
++ * the ATC2603C PMIC, reached through the atc260x MFD regmap.
++ *
++ * Forward port of the Actions 3.10 vendor drivers
++ * (sound/soc/atc260x/dai-owl.c, pcm-owl.c, link-owl.c and
++ * atc2603c-codec/atc2603c-audio-codec.c). Register values and their order
++ * are the vendor's, for the board's "earphone_output_mode = 1" (non-direct
++ * drive) configuration:
++ *
++ *  - AUDIOPLL is only ever set to the two vendor rates, 45158400 Hz
++ *    (44.1 kHz family) and 49152000 Hz (48 kHz family); I2S TX/RX clocks
++ *    are 256 fs.
++ *  - PMIC: audio block reset and SCLK enable (CMU_DEVRST bits 4, 10),
++ *    PAD_EN |= 0x73, PMU_BDG_CTL bit 6 set / bit 5 clear (bits 4:0, the
++ *    reference trim, are never touched) and the DAC/PA sequence of the
++ *    vendor pa_up() including its CPU-fed anti-pop ramp.
++ *  - Microphone, ADC, earphone IRQ and ADC-keypad detection are not ported.
++ *
++ * The speaker amplifier enable (SoC GPIO 40, bank B bit 8) and the
++ * earphone detect line (GPIO 28, bank A bit 28) are not managed by any
++ * other driver in this kernel: bank B is excluded from the gamepad GPIO
++ * driver and bank A is only read. Their registers are mapped without a
++ * region request because the gamepad driver owns the block. The vendor
++ * sources disagree on which speaker level enables the amplifier, so the
++ * line is exposed raw ("Speaker Enable Line"), starting at the vendor
++ * link-driver default (0).
++ *
++ * The I2S0 pads are not muxed here: I2S0 is function 0 in all three
++ * MFP_CTL0 fields (bits 5:1). The state is reported, never changed.
++ */
++#include <linux/bitfield.h>
++#include <linux/clk.h>
++#include <linux/delay.h>
++#include <linux/i2c.h>
++#include <linux/io.h>
++#include <linux/iopoll.h>
++#include <linux/mfd/atc260x/atc2603c.h>
++#include <linux/module.h>
++#include <linux/of.h>
++#include <linux/platform_device.h>
++#include <linux/regmap.h>
++#include <linux/reset.h>
++#include <sound/dmaengine_pcm.h>
++#include <sound/pcm_params.h>
++#include <sound/soc.h>
++
++#define I2S_CTL			0x00
++#define I2S_FIFOCTL		0x04
++#define I2STX_DAT		0x08
++
++#define I2S_CTL_EN		GENMASK(1, 0)	/* TX, RX enable */
++#define I2S_CTL_TXCH		GENMASK(6, 4)	/* 0: 2.0 channel */
++#define I2S_CTL_RXCH		GENMASK(9, 8)
++#define I2S_CTL_RXCLKSEL	BIT(10)
++#define I2S_CTL_MODE		GENMASK(12, 11)	/* vendor writes 01 */
++
++#define I2S_FIFOCTL_RUN		(GENMASK(10, 9) | GENMASK(1, 0))
++#define I2S_FIFOCTL_PAUP	0x160b		/* vendor pa_up() value */
++#define I2S_FIFOCTL_TXFULL	BIT(8)
++
++/* GPIO/MFP block at 0xb01b0000 */
++#define GPIO_ADAT		0x08
++#define GPIO_BOUTEN		0x0c
++#define GPIO_BDAT		0x14
++#define MFP_CTL0		0x40
++#define MFP_CTL0_I2S0		GENMASK(5, 1)
++#define SPEAKER_BIT		BIT(8)		/* GPIOB8 = GPIO 40 */
++#define EARPHONE_BIT		BIT(28)		/* GPIOA28 = GPIO 28 */
++
++/* ATC2603C audio registers (vendor atc2603c-audio-codec.c names) */
++#define AUDIOINOUT_CTL		ATC2603C_AUDIOINOUT_CTL
++#define DAC_DIGITALCTL		(ATC2603C_AUDIOINOUT_CTL + 0x2)
++#define DAC_VOLUMECTL0		(ATC2603C_AUDIOINOUT_CTL + 0x3)
++#define DAC_ANALOG0		(ATC2603C_AUDIOINOUT_CTL + 0x4)
++#define DAC_ANALOG1		(ATC2603C_AUDIOINOUT_CTL + 0x5)
++#define DAC_ANALOG2		(ATC2603C_AUDIOINOUT_CTL + 0x6)
++#define DAC_ANALOG3		(ATC2603C_AUDIOINOUT_CTL + 0x7)
++
++#define DAC_ANALOG1_VOLUME	GENMASK(5, 0)
++#define DAC_ANALOG1_PASW	BIT(6)
++#define DAC_ANALOG1_PLAY	BIT(10)		/* 1: DAC FL/FR not muted */
++
++#define ANTIPOP_HIGH_WORDS	900
++#define FIFO_TIMEOUT_US		2000
++
++struct atm7039s_audio {
++	struct device *dev;
++	void __iomem *i2s;
++	void __iomem *gpio;
++	struct regmap *pmic;
++	struct clk *tx, *rx, *pll;
++	struct snd_dmaengine_dai_dma_data playback_dma;
++	struct snd_soc_card card;
++	struct snd_soc_dai_link link;
++	struct snd_soc_dai_link_component dlc[2];
++	spinlock_t gpio_lock;
++	u32 mfp_ctl0;
++	u32 antipop_words;
++	int paup;
++	unsigned int rate;
++};
++
++static struct atm7039s_audio *card_priv(struct snd_soc_card *card)
++{
++	return snd_soc_card_get_drvdata(card);
++}
++
++static void i2s_update(struct atm7039s_audio *a, u32 reg, u32 clr, u32 set)
++{
++	writel((readl(a->i2s + reg) & ~clr) | set, a->i2s + reg);
++}
++
++static int i2s_push(struct atm7039s_audio *a, u32 word)
++{
++	u32 v;
++	int ret;
++
++	ret = readl_poll_timeout(a->i2s + I2S_FIFOCTL, v,
++				 !(v & I2S_FIFOCTL_TXFULL), 0, FIFO_TIMEOUT_US);
++	if (ret)
++		return ret;
++	writel(word, a->i2s + I2STX_DAT);
++	if (!(++a->antipop_words & 1023))
++		cond_resched();
++	return 0;
++}
++
++/* vendor ramp_undirect(0x80000000, 0x7ffffe00), unsigned arithmetic kept */
++static int i2s_ramp(struct atm7039s_audio *a)
++{
++	u32 begv = 0x80000000, endv = 0x7ffffe00;
++	int ret;
++
++	while (endv < begv) {
++		ret = i2s_push(a, endv);
++		if (ret)
++			return ret;
++		endv -= 0x15600;
++	}
++	while (begv <= endv) {
++		ret = i2s_push(a, endv);
++		if (ret)
++			return ret;
++		endv -= 0x15600;
++	}
++	return 0;
++}
++
++/* dai-owl.c atm7059_dai_mode_set(), O_MODE_I2S */
++static void i2s_start(struct atm7039s_audio *a)
++{
++	i2s_update(a, I2S_CTL, I2S_CTL_EN, 0);
++	i2s_update(a, I2S_FIFOCTL, I2S_FIFOCTL_RUN, 0);
++	i2s_update(a, I2S_FIFOCTL, 0, I2S_FIFOCTL_RUN);
++	i2s_update(a, I2S_CTL, I2S_CTL_MODE, FIELD_PREP(I2S_CTL_MODE, 1));
++	i2s_update(a, I2S_CTL, 0, I2S_CTL_RXCLKSEL);
++	i2s_update(a, I2S_CTL, 0, I2S_CTL_EN);
++	i2s_update(a, I2S_CTL, I2S_CTL_RXCH | I2S_CTL_TXCH, 0);
++}
++
++static void i2s_stop(struct atm7039s_audio *a)
++{
++	i2s_update(a, I2S_CTL, I2S_CTL_EN, 0);
++	i2s_update(a, I2S_FIFOCTL, I2S_FIFOCTL_RUN, 0);
++}
++
++static int set_rates(struct atm7039s_audio *a, unsigned int rate)
++{
++	unsigned long pll = (rate % 8000) ? 45158400 : 49152000;
++	int ret;
++
++	ret = clk_set_rate(a->pll, pll);
++	if (ret)
++		return ret;
++	ret = clk_set_rate(a->tx, rate * 256);
++	if (!ret)
++		ret = clk_set_rate(a->rx, rate * 256);
++	if (ret)
++		return ret;
++	if (clk_get_rate(a->pll) != pll || clk_get_rate(a->tx) != rate * 256)
++		return -EINVAL;
++	a->rate = rate;
++	return 0;
++}
++
++/* atc2603c-audio-codec.c pa_up(), direct_drive_disable != 0 */
++static int pa_up(struct atm7039s_audio *a)
++{
++	struct regmap *m = a->pmic;
++	int ret;
++
++	ret = set_rates(a, 44100);	/* snd_antipop_i2s_clk_set() */
++	if (ret)
++		return ret;
++	i2s_update(a, I2S_FIFOCTL, 0, I2S_FIFOCTL_PAUP);
++	i2s_update(a, I2S_CTL, 0, 0xc03);
++	regmap_write(m, DAC_VOLUMECTL0, 0xbebe);
++	regmap_write(m, DAC_ANALOG0, 0);
++	regmap_write(m, DAC_ANALOG1, 0);
++	regmap_write(m, DAC_ANALOG2, 0);
++	regmap_write(m, DAC_ANALOG3, 0);
++	i2s_update(a, I2S_CTL, I2S_CTL_TXCH, 0);
++
++	regmap_update_bits(m, AUDIOINOUT_CTL, BIT(1), BIT(1));
++	regmap_update_bits(m, AUDIOINOUT_CTL, 0x3 << 5, 0x1 << 5);
++	regmap_update_bits(m, DAC_DIGITALCTL, 0x3, 0x3);
++
++	regmap_write(m, DAC_ANALOG0, 0x26b3);
++	regmap_write(m, DAC_ANALOG2, 0x03);
++	regmap_update_bits(m, DAC_ANALOG1, BIT(15) | BIT(14) | DAC_ANALOG1_PLAY |
++			   DAC_ANALOG1_VOLUME, 0);
++	regmap_write(m, DAC_ANALOG3, 0x4b7);
++	regmap_write(m, DAC_ANALOG3, 0x6b7);
++	i2s_update(a, I2S_CTL, I2S_CTL_MODE, FIELD_PREP(I2S_CTL_MODE, 1));
++
++	msleep(50);
++	for (a->antipop_words = 0; a->antipop_words < ANTIPOP_HIGH_WORDS;) {
++		ret = i2s_push(a, 0x7fffffff);
++		if (ret)
++			return ret;
++	}
++	mdelay(20);
++	regmap_update_bits(m, DAC_ANALOG2, BIT(9), BIT(9));
++	mdelay(50);
++	ret = i2s_ramp(a);
++	if (ret)
++		return ret;
++	msleep(300);
++
++	regmap_update_bits(m, DAC_ANALOG3, BIT(3), BIT(3));
++	regmap_update_bits(m, DAC_ANALOG3, BIT(9), 0);
++	regmap_update_bits(m, DAC_ANALOG1, DAC_ANALOG1_PLAY, 0);
++	regmap_update_bits(m, DAC_ANALOG1, DAC_ANALOG1_VOLUME, 0x3f);
++	regmap_update_bits(m, DAC_ANALOG2, BIT(9), 0);
++	msleep(20);
++	return 0;
++}
++
++/* atc2603c_probe(): reenable_audio_block() and atc2603c_pa_up_all() */
++static int codec_init(struct atm7039s_audio *a)
++{
++	struct regmap *m = a->pmic;
++	int ret;
++
++	regmap_update_bits(m, ATC2603C_CMU_DEVRST, ATC2603C_CMU_DEVRST_AUDIO, 0);
++	regmap_update_bits(m, ATC2603C_CMU_DEVRST, BIT(10), BIT(10));
++	regmap_update_bits(m, ATC2603C_CMU_DEVRST, ATC2603C_CMU_DEVRST_AUDIO,
++			   ATC2603C_CMU_DEVRST_AUDIO);
++
++	if (!(readl(a->i2s + I2S_CTL) & I2S_CTL_EN)) {
++		regmap_update_bits(m, DAC_ANALOG1, DAC_ANALOG1_PLAY, 0);
++		i2s_start(a);
++		i2s_update(a, I2S_CTL, I2S_CTL_RXCH | (0x3 << 4), 0);
++	}
++
++	regmap_update_bits(m, ATC2603C_PAD_EN, 0x73, 0x73);
++	regmap_update_bits(m, AUDIOINOUT_CTL, 0x122, 0);
++	regmap_update_bits(m, AUDIOINOUT_CTL, 0x20, 0x20);
++	regmap_update_bits(m, ATC2603C_PMU_BDG_CTL, BIT(6), BIT(6));
++	regmap_update_bits(m, ATC2603C_PMU_BDG_CTL, BIT(5), 0);
++
++	ret = pa_up(a);
++
++	/* classd_flag */
++	regmap_update_bits(m, DAC_ANALOG3, BIT(10), BIT(10));
++	regmap_update_bits(m, DAC_ANALOG2, BIT(15), BIT(15));
++	regmap_update_bits(m, DAC_ANALOG3, BIT(13), BIT(13));
++
++	regmap_update_bits(m, DAC_ANALOG1, DAC_ANALOG1_PLAY, 0);
++	regmap_update_bits(m, AUDIOINOUT_CTL, BIT(1), 0);
++	regmap_update_bits(m, DAC_ANALOG1, DAC_ANALOG1_PASW, DAC_ANALOG1_PASW);
++	regmap_update_bits(m, DAC_DIGITALCTL, 0x3 << 4, 0x2 << 4);
++	regmap_update_bits(m, DAC_ANALOG1, DAC_ANALOG1_VOLUME, 40);
++	regmap_write(m, DAC_VOLUMECTL0, 0xb5b5);
++	i2s_stop(a);
++
++	/* atc2603c_probe() tail */
++	regmap_update_bits(m, AUDIOINOUT_CTL, BIT(2) | BIT(3), 0);
++	return ret;
++}
++
++static void speaker_set(struct atm7039s_audio *a, bool level)
++{
++	unsigned long flags;
++	u32 v;
++
++	spin_lock_irqsave(&a->gpio_lock, flags);
++	v = readl(a->gpio + GPIO_BDAT);
++	writel(level ? v | SPEAKER_BIT : v & ~SPEAKER_BIT, a->gpio + GPIO_BDAT);
++	writel(readl(a->gpio + GPIO_BOUTEN) | SPEAKER_BIT, a->gpio + GPIO_BOUTEN);
++	spin_unlock_irqrestore(&a->gpio_lock, flags);
++}
++
++static bool speaker_get(struct atm7039s_audio *a)
++{
++	return readl(a->gpio + GPIO_BDAT) & SPEAKER_BIT;
++}
++
++static int spk_get(struct snd_kcontrol *kc, struct snd_ctl_elem_value *uc)
++{
++	struct atm7039s_audio *a = card_priv(snd_soc_kcontrol_component(kc)->card);
++
++	uc->value.integer.value[0] = speaker_get(a);
++	return 0;
++}
++
++static int spk_put(struct snd_kcontrol *kc, struct snd_ctl_elem_value *uc)
++{
++	struct atm7039s_audio *a = card_priv(snd_soc_kcontrol_component(kc)->card);
++	bool level = uc->value.integer.value[0];
++
++	if (level == speaker_get(a))
++		return 0;
++	speaker_set(a, level);
++	return 1;
++}
++
++static int jack_get(struct snd_kcontrol *kc, struct snd_ctl_elem_value *uc)
++{
++	struct atm7039s_audio *a = card_priv(snd_soc_kcontrol_component(kc)->card);
++
++	uc->value.integer.value[0] = !!(readl(a->gpio + GPIO_ADAT) & EARPHONE_BIT);
++	return 0;
++}
++
++static const struct snd_kcontrol_new atm7039s_controls[] = {
++	SOC_DOUBLE("DAC Playback Volume", DAC_VOLUMECTL0, 0, 8, 0xbe, 0),
++	SOC_SINGLE("PA Playback Volume", DAC_ANALOG1, 0, 0x3f, 0),
++	SOC_SINGLE_BOOL_EXT("Speaker Enable Line", 0, spk_get, spk_put),
++	{
++		.iface = SNDRV_CTL_ELEM_IFACE_CARD,
++		.name = "Earphone Detect Line",
++		.access = SNDRV_CTL_ELEM_ACCESS_READ |
++			  SNDRV_CTL_ELEM_ACCESS_VOLATILE,
++		.info = snd_ctl_boolean_mono_info,
++		.get = jack_get,
++	},
++};
++
++static int atm7039s_hw_params(struct snd_pcm_substream *ss,
++			      struct snd_pcm_hw_params *params,
++			      struct snd_soc_dai *dai)
++{
++	struct atm7039s_audio *a = card_priv(dai->component->card);
++	int ret;
++
++	ret = set_rates(a, params_rate(params));
++	if (ret)
++		return ret;
++	/* atc2603c_audio_hw_params(), playback */
++	regmap_update_bits(a->pmic, AUDIOINOUT_CTL, 0x3 << 5, 0x1 << 5);
++	regmap_update_bits(a->pmic, AUDIOINOUT_CTL, BIT(1), BIT(1));
++	regmap_update_bits(a->pmic, DAC_ANALOG1, DAC_ANALOG1_PLAY, 0);
++	regmap_update_bits(a->pmic, DAC_ANALOG3, 0x3, 0x3);
++	i2s_start(a);
++	return 0;
++}
++
++static int atm7039s_hw_free(struct snd_pcm_substream *ss,
++			    struct snd_soc_dai *dai)
++{
++	struct atm7039s_audio *a = card_priv(dai->component->card);
++
++	regmap_update_bits(a->pmic, AUDIOINOUT_CTL, BIT(1), 0);
++	i2s_stop(a);
++	return 0;
++}
++
++static int atm7039s_mute(struct snd_soc_dai *dai, int mute, int stream)
++{
++	struct atm7039s_audio *a = card_priv(dai->component->card);
++
++	return regmap_update_bits(a->pmic, DAC_ANALOG1, DAC_ANALOG1_PLAY,
++				  mute ? 0 : DAC_ANALOG1_PLAY);
++}
++
++static int atm7039s_dai_probe(struct snd_soc_dai *dai)
++{
++	struct atm7039s_audio *a = card_priv(dai->component->card);
++
++	snd_soc_dai_init_dma_data(dai, &a->playback_dma, NULL);
++	return 0;
++}
++
++static const struct snd_soc_dai_ops atm7039s_dai_ops = {
++	.probe = atm7039s_dai_probe,
++	.hw_params = atm7039s_hw_params,
++	.hw_free = atm7039s_hw_free,
++	.mute_stream = atm7039s_mute,
++	.no_capture_mute = 1,
++};
++
++static struct snd_soc_dai_driver atm7039s_dai = {
++	.name = "atm7039s-i2s",
++	.playback = {
++		.stream_name = "Playback",
++		.channels_min = 2,
++		.channels_max = 2,
++		.rates = SNDRV_PCM_RATE_44100 | SNDRV_PCM_RATE_48000,
++		.formats = SNDRV_PCM_FMTBIT_S32_LE,
++	},
++	.ops = &atm7039s_dai_ops,
++};
++
++static int atm7039s_component_probe(struct snd_soc_component *c)
++{
++	struct atm7039s_audio *a = card_priv(c->card);
++
++	snd_soc_component_init_regmap(c, a->pmic);
++	return 0;
++}
++
++static const struct snd_soc_component_driver atm7039s_component = {
++	.name = "atm7039s-audio",
++	.probe = atm7039s_component_probe,
++	.controls = atm7039s_controls,
++	.num_controls = ARRAY_SIZE(atm7039s_controls),
++	.legacy_dai_naming = 1,
++};
++
++static ssize_t state_show(struct device *dev, struct device_attribute *attr,
++			  char *buf)
++{
++	struct snd_soc_card *card = dev_get_drvdata(dev);
++	struct atm7039s_audio *a = card_priv(card);
++	unsigned int devrst = 0, a1 = 0, a3 = 0, io = 0;
++
++	regmap_read(a->pmic, ATC2603C_CMU_DEVRST, &devrst);
++	regmap_read(a->pmic, AUDIOINOUT_CTL, &io);
++	regmap_read(a->pmic, DAC_ANALOG1, &a1);
++	regmap_read(a->pmic, DAC_ANALOG3, &a3);
++	return sysfs_emit(buf,
++		"mfp_ctl0 %#x i2s0_pads %s\npaup %d antipop_words %u\n"
++		"pll %lu i2stx %lu rate %u\ni2s_ctl %#x fifoctl %#x\n"
++		"pmic_devrst %#x audioinout %#x dac_analog1 %#x dac_analog3 %#x\n"
++		"speaker_line %d earphone_line %d\n",
++		a->mfp_ctl0, (a->mfp_ctl0 & MFP_CTL0_I2S0) ? "other" : "i2s0",
++		a->paup, a->antipop_words, clk_get_rate(a->pll),
++		clk_get_rate(a->tx), a->rate, readl(a->i2s + I2S_CTL),
++		readl(a->i2s + I2S_FIFOCTL), devrst, io, a1, a3,
++		speaker_get(a), !!(readl(a->gpio + GPIO_ADAT) & EARPHONE_BIT));
++}
++static DEVICE_ATTR_RO(state);
++
++static struct attribute *atm7039s_attrs[] = {
++	&dev_attr_state.attr,
++	NULL
++};
++ATTRIBUTE_GROUPS(atm7039s);
++
++static int atm7039s_audio_probe(struct platform_device *pdev)
++{
++	struct device *dev = &pdev->dev;
++	struct atm7039s_audio *a;
++	struct device_node *np;
++	struct i2c_client *pmic;
++	struct reset_control *rst;
++	struct resource *res;
++	int ret;
++
++	a = devm_kzalloc(dev, sizeof(*a), GFP_KERNEL);
++	if (!a)
++		return -ENOMEM;
++	a->dev = dev;
++	spin_lock_init(&a->gpio_lock);
++
++	a->i2s = devm_platform_get_and_ioremap_resource(pdev, 0, &res);
++	if (IS_ERR(a->i2s))
++		return PTR_ERR(a->i2s);
++	a->playback_dma.addr = res->start + I2STX_DAT;
++	a->playback_dma.addr_width = DMA_SLAVE_BUSWIDTH_4_BYTES;
++	a->playback_dma.maxburst = 1;
++
++	/* Shared with the gamepad GPIO driver: map, do not request. */
++	res = platform_get_resource(pdev, IORESOURCE_MEM, 1);
++	if (!res || res->start != 0xb01b0000 || resource_size(res) < 0x44)
++		return dev_err_probe(dev, -EINVAL, "unexpected GPIO/MFP resource\n");
++	a->gpio = devm_ioremap(dev, res->start, resource_size(res));
++	if (!a->gpio)
++		return -ENOMEM;
++	a->mfp_ctl0 = readl(a->gpio + MFP_CTL0);
++	if (a->mfp_ctl0 & MFP_CTL0_I2S0)
++		dev_warn(dev, "I2S0 pads not on I2S0 (MFP_CTL0 %#x); not changed\n",
++			 a->mfp_ctl0);
++
++	np = of_parse_phandle(dev->of_node, "actions,pmic", 0);
++	if (!np)
++		return dev_err_probe(dev, -EINVAL, "no actions,pmic\n");
++	pmic = of_find_i2c_device_by_node(np);
++	of_node_put(np);
++	if (!pmic)
++		return -EPROBE_DEFER;
++	if (!pmic->dev.driver) {
++		put_device(&pmic->dev);
++		return -EPROBE_DEFER;
++	}
++	a->pmic = dev_get_regmap(&pmic->dev, NULL);
++	put_device(&pmic->dev);
++	if (!a->pmic)
++		return dev_err_probe(dev, -ENODEV, "PMIC has no regmap\n");
++
++	a->tx = devm_clk_get_enabled(dev, "i2stx");
++	if (IS_ERR(a->tx))
++		return PTR_ERR(a->tx);
++	a->rx = devm_clk_get_enabled(dev, "i2srx");
++	if (IS_ERR(a->rx))
++		return PTR_ERR(a->rx);
++	a->pll = devm_clk_get(dev, "pll");
++	if (IS_ERR(a->pll))
++		return PTR_ERR(a->pll);
++	rst = devm_reset_control_get_optional_exclusive(dev, NULL);
++	if (IS_ERR(rst))
++		return PTR_ERR(rst);
++	ret = reset_control_deassert(rst);
++	if (ret)
++		return ret;
++
++	/* vendor link-owl.c: the amplifier line starts at !active (0) */
++	speaker_set(a, false);
++	a->paup = codec_init(a);
++	if (a->paup)
++		dev_warn(dev, "PA power-up stopped after %u FIFO words: %d\n",
++			 a->antipop_words, a->paup);
++
++	ret = devm_snd_soc_register_component(dev, &atm7039s_component,
++					      &atm7039s_dai, 1);
++	if (ret)
++		return ret;
++	ret = devm_snd_dmaengine_pcm_register(dev, NULL, 0);
++	if (ret)
++		return dev_err_probe(dev, ret, "no DMA\n");
++
++	a->dlc[0].dai_name = atm7039s_dai.name;
++	a->dlc[1].name = dev_name(dev);
++	a->link.name = "ATC2603C";
++	a->link.stream_name = "Playback";
++	a->link.cpus = &a->dlc[0];
++	a->link.num_cpus = 1;
++	a->link.codecs = &snd_soc_dummy_dlc;
++	a->link.num_codecs = 1;
++	a->link.platforms = &a->dlc[1];
++	a->link.num_platforms = 1;
++	a->link.dai_fmt = SND_SOC_DAIFMT_I2S | SND_SOC_DAIFMT_NB_NF |
++			  SND_SOC_DAIFMT_CBC_CFC;
++	a->link.playback_only = 1;
++	a->card.name = "RG35XX";
++	a->card.owner = THIS_MODULE;
++	a->card.dev = dev;
++	a->card.dai_link = &a->link;
++	a->card.num_links = 1;
++	snd_soc_card_set_drvdata(&a->card, a);
++	ret = devm_snd_soc_register_card(dev, &a->card);
++	if (ret)
++		return ret;
++
++	dev_info(dev, "I2S0 pads %s, PA up %d (%u FIFO words), PLL %lu Hz\n",
++		 (a->mfp_ctl0 & MFP_CTL0_I2S0) ? "other" : "i2s0", a->paup,
++		 a->antipop_words, clk_get_rate(a->pll));
++	return 0;
++}
++
++static void atm7039s_audio_shutdown(struct platform_device *pdev)
++{
++	struct snd_soc_card *card = platform_get_drvdata(pdev);
++
++	/* vendor atc2603c_platform_shutdown() drives the line to "active" (1);
++	 * keep the documented link default instead and only stop the PA. */
++	if (card && card_priv(card)) {
++		struct atm7039s_audio *a = card_priv(card);
++
++		regmap_update_bits(a->pmic, DAC_ANALOG1, DAC_ANALOG1_PLAY, 0);
++		i2s_stop(a);
++	}
++}
++
++static const struct of_device_id atm7039s_audio_match[] = {
++	{ .compatible = "actions,atm7039s-audio" },
++	{ }
++};
++MODULE_DEVICE_TABLE(of, atm7039s_audio_match);
++
++static struct platform_driver atm7039s_audio_driver = {
++	.probe = atm7039s_audio_probe,
++	.shutdown = atm7039s_audio_shutdown,
++	.driver = {
++		.name = "atm7039s-audio",
++		.of_match_table = atm7039s_audio_match,
++		.dev_groups = atm7039s_groups,
++	},
++};
++module_platform_driver(atm7039s_audio_driver);
++
++MODULE_DESCRIPTION("ATM7039S RG35XX I2S + ATC2603C playback");
++MODULE_LICENSE("GPL");

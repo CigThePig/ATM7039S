@@ -65,7 +65,8 @@ The [OpenOyster suite](../linux/part3/native/README.md) runs upstream Owl driver
 | Thermal | Forward-ported vendor `owl_thermal` as hwmon (`atm7039s-tsensor`), no trips | Builds; not emulated (no model of the ready bit) | Physical conversions and plausibility |
 | Watchdog | Forward-ported vendor `owl_wdt`, soft mode only (`atm7039s_twd_wdt`) | Builds; QEMU Cortex-A9 watchdog model: tick rate, pings, magic close, one soft expiry, no reset | Physical tick rate from COREPLL/BUSCLK |
 | PMIC core, RTC, ADC | Upstream ATC260x MFD on SIRQ2 (upstream `irq-owl-sirq`), forward-ported read-only ATC2603C RTC and auxiliary ADC (L0-PERIPH) | Builds; config, symbol and DT checks. No QEMU model of the PMIC. | Physical MFD probe, RTC progress and plausible battery, system and die readings |
-| Audio, USB, display | Vendor I2S/codec, DWC3 glue/PHY and DE/LCD, to forward-port | Planned, after the PMIC | Codec and PHY rails depend on the PMIC; the USB PLL needs review |
+| Audio (playback) | Forward-ported vendor I2S0 DAI + owl-dma (request 7) + ATC2603C codec sequence, one ASoC driver (L0-PERIPH). AUDIOPLL only at the vendor's 45.1584/49.152 MHz. | Builds; config, symbol and DT checks. No QEMU model of the I2S block or PMIC. | DMA-paced playback at both rates; the owner reports which speaker-line level is heard |
+| USB, display | DWC3 glue/PHY and DE/LCD, to forward-port | Planned, after audio | The USB PLL and PHY rails need review |
 
 ## Related Owl ports
 

@@ -59,6 +59,7 @@ static int bench_main(void);
 #include <linux/i2c.h>
 #include <linux/i2c-dev.h>
 #include <linux/watchdog.h>
+#include <sound/asound.h>
 #include "suite-oracle.h"
 
 #ifndef O_DIRECT
@@ -350,6 +351,7 @@ static const char *classify(const unsigned char digest[32])
 #define DT_WDT DT_SOC "watchdog@b0020600"
 #define DT_BL "/sys/firmware/devicetree/base/backlight"
 #define DT_PMIC DT_I2C "/pmic@65"
+#define DT_AUDIO DT_SOC "audio@b0100000"
 #define BOUND "/sys/bus/platform/devices/"
 
 static int storage_present(struct result *r)
@@ -686,6 +688,7 @@ static int t_drivers(struct result *r)
 		{ DT_PMIC, "/sys/bus/i2c/devices/1-0065/driver", "ATC2603C MFD" },
 		{ DT_PMIC, BOUND "atc2603c-rtc/driver", "PMIC RTC (forward port)" },
 		{ DT_PMIC, BOUND "atc2603c-adc/driver", "PMIC ADC (forward port)" },
+		{ DT_AUDIO, BOUND "b0100000.audio/driver", "I2S + ATC2603C audio (forward port)" },
 		{ "/sys/firmware/devicetree/base/gpio-keys", BOUND "gpio-keys/driver", "Gamepad input" },
 	};
 	unsigned int bound = 0, expected = 0, cpus;
@@ -1098,6 +1101,197 @@ static int t_adc(struct result *r)
 
 /* ---- SMP: CPUs, coherency, IPIs and local timers ---- */
 
+/* ---- Audio (forward port: I2S0 + owl-dma + ATC2603C) ---- */
+
+#define AUDIO_STATE BOUND "b0100000.audio/state"
+#define AUDIO_PCM "/dev/snd/pcmC0D0p"
+#define AUDIO_CTL "/dev/snd/controlC0"
+#define AUDIO_AMP 0x10000000 /* -18 dBFS square wave */
+
+static int audio_ctl(const char *name, long value)
+{
+	struct snd_ctl_elem_value v;
+	int fd = open(AUDIO_CTL, O_RDWR | O_CLOEXEC), ret;
+
+	if (fd < 0)
+		return -1;
+	memset(&v, 0, sizeof(v));
+	v.id.iface = SNDRV_CTL_ELEM_IFACE_MIXER;
+	for (unsigned int i = 0; name[i] && i < sizeof(v.id.name) - 1; i++)
+		v.id.name[i] = (unsigned char)name[i];
+	v.value.integer.value[0] = value;
+	ret = ioctl(fd, SNDRV_CTL_IOCTL_ELEM_WRITE, &v);
+	close(fd);
+	return ret;
+}
+
+static void hw_mask(struct snd_pcm_hw_params *p, int param, unsigned int bit)
+{
+	struct snd_mask *m = &p->masks[param - SNDRV_PCM_HW_PARAM_FIRST_MASK];
+
+	memset(m, 0, sizeof(*m));
+	m->bits[bit >> 5] = 1u << (bit & 31);
+}
+
+static void hw_value(struct snd_pcm_hw_params *p, int param, unsigned int value)
+{
+	struct snd_interval *i = &p->intervals[param - SNDRV_PCM_HW_PARAM_FIRST_INTERVAL];
+
+	i->min = i->max = value;
+	i->openmin = i->openmax = 0;
+	i->integer = 1;
+}
+
+/*
+ * Blocking playback of a square wave through the ALSA PCM ioctls, then
+ * DRAIN. A stopped DMA makes the kernel's 10 s write timeout return EIO.
+ * Returns 0 and the wall time from the first write to the end of DRAIN.
+ */
+static int audio_play(unsigned int rate, unsigned int half, unsigned int frames,
+		      unsigned int *ms, const char **why)
+{
+	static int buf[2 * 1024];
+	struct snd_pcm_hw_params p;
+	unsigned int sent = 0, phase = 0, start, end;
+	int fd = open(AUDIO_PCM, O_RDWR | O_CLOEXEC), ret = -1;
+
+	*why = "open " AUDIO_PCM;
+	if (fd < 0)
+		return -1;
+	memset(&p, 0, sizeof(p));
+	memset(p.masks, 0xff, sizeof(p.masks));
+	for (unsigned int i = 0; i < sizeof(p.intervals) / sizeof(p.intervals[0]); i++)
+		p.intervals[i].max = ~0u;
+	p.rmask = ~0u;
+	hw_mask(&p, SNDRV_PCM_HW_PARAM_ACCESS, SNDRV_PCM_ACCESS_RW_INTERLEAVED);
+	hw_mask(&p, SNDRV_PCM_HW_PARAM_FORMAT, SNDRV_PCM_FORMAT_S32_LE);
+	hw_mask(&p, SNDRV_PCM_HW_PARAM_SUBFORMAT, SNDRV_PCM_SUBFORMAT_STD);
+	hw_value(&p, SNDRV_PCM_HW_PARAM_CHANNELS, 2);
+	hw_value(&p, SNDRV_PCM_HW_PARAM_RATE, rate);
+	hw_value(&p, SNDRV_PCM_HW_PARAM_PERIOD_SIZE, 1024);
+	hw_value(&p, SNDRV_PCM_HW_PARAM_PERIODS, 4);
+	*why = "hw_params refused";
+	if (ioctl(fd, SNDRV_PCM_IOCTL_HW_PARAMS, &p) < 0)
+		goto out;
+	*why = "prepare failed";
+	if (ioctl(fd, SNDRV_PCM_IOCTL_PREPARE, 0) < 0)
+		goto out;
+	clock_ms(&start);
+	while (sent < frames) {
+		struct snd_xferi x = { 0 };
+		unsigned int n = frames - sent < 1024 ? frames - sent : 1024;
+
+		for (unsigned int i = 0; i < n; i++) {
+			buf[2 * i] = buf[2 * i + 1] = phase < half ? AUDIO_AMP : -AUDIO_AMP;
+			if (++phase == 2 * half)
+				phase = 0;
+		}
+		x.buf = buf;
+		x.frames = n;
+		*why = "write failed (DMA did not consume the buffer)";
+		if (ioctl(fd, SNDRV_PCM_IOCTL_WRITEI_FRAMES, &x) < 0 || x.result <= 0)
+			goto out;
+		sent += (unsigned int)x.result;
+	}
+	*why = "drain failed";
+	if (ioctl(fd, SNDRV_PCM_IOCTL_DRAIN, 0) < 0)
+		goto out;
+	clock_ms(&end);
+	*ms = end - start;
+	ret = 0;
+out:
+	close(fd);
+	return ret;
+}
+
+/* ms of wall time within 15 % of frames at rate (no division). */
+static int audio_on_time(unsigned int ms, unsigned int rate, unsigned int frames)
+{
+	unsigned int took = ms * rate; /* ms x Hz = frames x 1000 */
+
+	return took >= frames * 850u && took <= frames * 1150u;
+}
+
+static int t_audio(struct result *r)
+{
+	static const struct { unsigned int rate, half, frames; const char *name; } runs[] = {
+		{ 48000, 55, 96000, "48 kHz, 2 s" },
+		{ 44100, 25, 44100, "44.1 kHz, 1 s" },
+	};
+	char state[400];
+	const char *why, *p;
+	int good = 0, failed = 0, setup_ok;
+
+	if (!exists(DT_AUDIO))
+		return verdict(r, ST_NA, "profile has no audio node");
+	if (read_text(AUDIO_STATE, state, sizeof(state)) <= 0)
+		return verdict(r, ST_FAIL, "atm7039s-audio did not bind");
+	add(r, state);
+	p = find(state, "paup ");
+	setup_ok = find(state, "i2s0_pads i2s0") && p && p[5] == '0' && p[6] == ' ';
+	if (!exists(AUDIO_PCM))
+		return verdict(r, ST_FAIL, "no ALSA playback device");
+	/* The vendor link driver's amplifier-on value; the speaker test asks. */
+	audio_ctl("Speaker Enable Line", 1);
+	for (unsigned int i = 0; i < sizeof(runs) / sizeof(runs[0]); i++) {
+		unsigned int ms = 0;
+
+		add(r, runs[i].name);
+		if (audio_play(runs[i].rate, runs[i].half, runs[i].frames, &ms, &why) < 0) {
+			add(r, ": ");
+			add(r, why);
+			add(r, "\n");
+			failed++;
+			continue;
+		}
+		add(r, " played in ");
+		addu(r, ms);
+		add(r, " ms\n");
+		good += audio_on_time(ms, runs[i].rate, runs[i].frames);
+	}
+	audio_ctl("Speaker Enable Line", 0);
+	if (failed)
+		return verdict(r, ST_FAIL, "playback did not complete");
+	if (good != 2)
+		return verdict(r, ST_PARTIAL, "playback rate differs from the sample rate");
+	return verdict(r, setup_ok ? ST_PASS : ST_PARTIAL,
+		       setup_ok ? "DMA paced both rates; hearing: Speaker page"
+				: "paced, but pad mux or PA power-up differs");
+}
+
+/* Owner-answered speaker page: plays in a child bounded to 10 s. */
+static int audio_tone(int line, unsigned int half)
+{
+	unsigned int start, now;
+	int status = -1;
+	pid_t pid = fork();
+
+	if (pid == 0) {
+		unsigned int ms;
+		const char *why;
+		int ok;
+
+		audio_ctl("Speaker Enable Line", line);
+		ok = audio_play(48000, half, 72000, &ms, &why) == 0;
+		audio_ctl("Speaker Enable Line", 0);
+		exit(ok ? 0 : 1);
+	}
+	if (pid < 0)
+		return -1;
+	clock_ms(&start);
+	for (;;) {
+		if (waitpid(pid, &status, WNOHANG) == pid)
+			return WIFEXITED(status) && !WEXITSTATUS(status) ? 0 : -1;
+		clock_ms(&now);
+		if (now - start > 10000) {
+			kill(pid, SIGKILL);
+			waitpid(pid, NULL, 0);
+			return -1;
+		}
+		input_wait(NULL, 0, 50);
+	}
+}
+
 static unsigned int cpus_possible(void)
 {
 	char text[16];
@@ -1423,7 +1617,7 @@ static int t_compute(struct result *r)
 
 /* ---- The test table ---- */
 
-enum group { G_NONE, G_STORAGE, G_DMA, G_I2C, G_SMP, G_PERIPH, G_COUNT };
+enum group { G_NONE, G_STORAGE, G_DMA, G_I2C, G_SMP, G_PERIPH, G_AUDIO, G_COUNT };
 
 struct test {
 	const char *id, *title;
@@ -1451,6 +1645,8 @@ static struct test tests[] = {
 	{ .id = "watchdog", .title = "Watchdog (soft, no reset)", .run = t_watchdog, .group = G_PERIPH, .timeout_s = 20 },
 	{ .id = "rtc", .title = "PMIC real-time clock", .run = t_rtc, .group = G_I2C, .timeout_s = 10 },
 	{ .id = "adc", .title = "PMIC voltages (ADC)", .run = t_adc, .group = G_I2C, .timeout_s = 10 },
+	{ .id = "audio", .title = "Audio playback (I2S, DMA)", .run = t_audio, .group = G_AUDIO, .timeout_s = 30 },
+	{ .id = "speaker", .title = "Speaker check (you answer)", .run = NULL, .group = G_NONE, .timeout_s = 0 },
 	{ .id = "cpus", .title = "CPUs online", .run = t_cpus, .group = G_SMP, .timeout_s = 10 },
 	{ .id = "percpu", .title = "Per-CPU execution", .run = t_percpu, .group = G_SMP, .timeout_s = 20 },
 	{ .id = "coherency", .title = "Cross-CPU coherency", .run = t_coherency, .group = G_SMP, .timeout_s = 40 },
@@ -1583,16 +1779,16 @@ static void run_test(unsigned int index)
 
 /* ---- Screens ---- */
 
-enum spage { S_HOME, S_LIST, S_DETAIL, S_WIRING, S_KORIKI, S_RESULTS, S_ABOUT, S_EXPORTED };
+enum spage { S_HOME, S_LIST, S_DETAIL, S_WIRING, S_KORIKI, S_RESULTS, S_ABOUT, S_EXPORTED, S_SPEAKER };
 static const char *const spage_names[] = {
 	"Home", "Tests", "Details", "Controller wiring", "Controller (Koriki rule)", "Results",
-	"About this build", "Exported",
+	"About this build", "Exported", "Speaker check",
 };
 static const char *const suite_home[] = {
 	"Tests", "Run all compatible tests", "Repeat failed tests", "Results", "Export results",
 	"About this build",
 };
-enum { SUITE_HOME_ITEMS = 6, LIST_Y = 66, ROW_H = 20, LIST_ROWS = 18, RESULT_Y = 76, RESULT_H = 15 };
+enum { SUITE_HOME_ITEMS = 6, LIST_Y = 66, ROW_H = 20, LIST_ROWS = 18, RESULT_Y = 76, RESULT_H = 14 };
 _Static_assert(RESULT_Y + RESULT_H * TEST_COUNT + 4 + 8 <= 428, "Results rows overlap the footer");
 
 struct suite {
@@ -1694,6 +1890,63 @@ static void suite_results_draw(void)
 	footer("B Back");
 }
 
+/* S_SPEAKER page state: which tones played, and whether each finished. */
+static struct {
+	int played[2], ok[2];
+} speaker;
+
+static void speaker_draw(void)
+{
+	header("Speaker check (you answer)");
+	screen_text(27, 70, "A  Play tone 1: LOW pitch, speaker line 0", 2, ink, bg);
+	screen_text(27, 98, "X  Play tone 2: HIGH pitch, speaker line 1", 2, ink, bg);
+	screen_text(27, 132, "Tone 1", 2, muted, bg);
+	screen_text(130, 132, !speaker.played[0] ? "not played" : speaker.ok[0] ? "played" : "FAILED", 2,
+		    speaker.played[0] && !speaker.ok[0] ? unknown : ink, bg);
+	screen_text(27, 158, "Tone 2", 2, muted, bg);
+	screen_text(130, 158, !speaker.played[1] ? "not played" : speaker.ok[1] ? "played" : "FAILED", 2,
+		    speaker.played[1] && !speaker.ok[1] ? unknown : ink, bg);
+	screen_text(27, 200, "Play both, then answer from the speaker:", 2, ink, bg);
+	screen_text(27, 228, "UP     heard only tone 1 (low)", 2, ink, bg);
+	screen_text(27, 254, "DOWN   heard only tone 2 (high)", 2, ink, bg);
+	screen_text(27, 280, "LEFT   heard both", 2, ink, bg);
+	screen_text(27, 306, "RIGHT  heard neither", 2, ink, bg);
+	screen_text(27, 340, "Unplug earphones. Volume is moderate.", 2, muted, bg);
+	footer("A/X Play    D-pad Answer    B Back");
+}
+
+/* Sets the speaker test result from the owner's answer (INPUT_UP .. INPUT_RIGHT). */
+static void speaker_answer(struct test *t, int key)
+{
+	static const char *const heard[] = {
+		"owner heard only tone 1 (line 0)\n", "owner heard only tone 2 (line 1)\n",
+		"owner heard both tones\n", "owner heard neither tone\n",
+	};
+	struct result *r = &t->result;
+	char state[400];
+
+	memset(r, 0, sizeof(*r));
+	t->runs++;
+	add(r, heard[key - INPUT_UP]);
+	if (read_text(AUDIO_STATE, state, sizeof(state)) > 0) {
+		const char *line = find(state, "earphone_line ");
+
+		if (line) {
+			add(r, "earphone detect line ");
+			add(r, line[14] == '1' ? "1\n" : "0\n");
+		}
+	}
+	if (key == INPUT_UP)
+		verdict(r, ST_PASS, "speaker plays; amplifier on at line level 0");
+	else if (key == INPUT_DOWN)
+		verdict(r, ST_PASS, "speaker plays; amplifier on at line level 1");
+	else if (key == INPUT_LEFT)
+		verdict(r, ST_PARTIAL, "speaker plays; line 40 does not switch it");
+	else
+		verdict(r, ST_FAIL, "no sound from the speaker");
+	log_result(t);
+}
+
 static void suite_draw(const struct suite *s)
 {
 	switch (s->page) {
@@ -1720,6 +1973,9 @@ static void suite_draw(const struct suite *s)
 		break;
 	case S_RESULTS:
 		suite_results_draw();
+		break;
+	case S_SPEAKER:
+		speaker_draw();
 		break;
 	case S_EXPORTED:
 		header("Export results");
@@ -1851,6 +2107,13 @@ static void suite_press(struct suite *s, const struct raw_frame *before)
 		} else if (key == INPUT_A && s->selected == 1) {
 			s->page = S_KORIKI;
 			diagnostics.seen = 0;
+		} else if (key == INPUT_A && !tests[s->selected].run && !strcmp(tests[s->selected].id, "speaker")) {
+			s->test = s->selected;
+			s->page = exists(DT_AUDIO) ? S_SPEAKER : S_DETAIL;
+			if (!exists(DT_AUDIO) && tests[s->test].result.status == ST_NOT_TESTED) {
+				verdict(&tests[s->test].result, ST_NA, "profile has no audio node");
+				log_result(&tests[s->test]);
+			}
 		} else if (key == INPUT_A) {
 			s->test = s->selected;
 			busy(s->test, 0, 1);
@@ -1865,6 +2128,22 @@ static void suite_press(struct suite *s, const struct raw_frame *before)
 		} else if (key == INPUT_A && tests[s->test].run) {
 			busy(s->test, 0, 1);
 			run_test(s->test);
+		}
+		break;
+	case S_SPEAKER:
+		if (key == INPUT_B) {
+			s->page = S_LIST;
+			s->selected = s->test;
+		} else if (key == INPUT_A || key == INPUT_X) {
+			int line = key == INPUT_X;
+
+			busy(s->test, 0, 1);
+			speaker.played[line] = 1;
+			speaker.ok[line] = audio_tone(line, line ? 27 : 73) == 0;
+			tests[s->test].runs++; /* drains keys pressed while the tone played */
+		} else if (key >= INPUT_UP && key <= INPUT_RIGHT && speaker.played[0] && speaker.played[1]) {
+			speaker_answer(&tests[s->test], key);
+			s->page = S_DETAIL;
 		}
 		break;
 	case S_RESULTS:

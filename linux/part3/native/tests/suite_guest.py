@@ -57,15 +57,17 @@ import part3_build  # noqa: E402
 from part3_build import BOOT_FILES  # noqa: E402
 
 IDS = ("wiring", "koriki", "drivers", "clocks", "dma", "card", "protect", "sectors", "multiblock",
-       "repeat", "pmic", "backlight", "thermal", "watchdog", "rtc", "adc", "cpus", "percpu", "coherency", "irqs", "compute", "log")
+       "repeat", "pmic", "backlight", "thermal", "watchdog", "rtc", "adc", "audio", "speaker", "cpus", "percpu", "coherency", "irqs", "compute", "log")
 STATUSES = ("NOT TESTED", "PASS", "FAIL", "PARTIAL", "INCONCLUSIVE", "N/A")
 RESULT = re.compile(r"^SUITE (\w+) (NOT TESTED|PASS|FAIL|PARTIAL|INCONCLUSIVE|N/A)\r?$", re.M)
 PASS_INK = 0xff9fe5d8
 NATIVE_ONLY = dict(clocks="N/A", dma="N/A", pmic="N/A", backlight="N/A", thermal="N/A", watchdog="N/A",
-                   rtc="N/A", adc="N/A")
+                   rtc="N/A", adc="N/A", audio="N/A")
 SMP_NA = {k: "N/A" for k in ("cpus", "percpu", "coherency", "irqs", "compute")}
 STORAGE_NA = {k: "N/A" for k in ("card", "protect", "sectors", "multiblock", "repeat")}
-UNTOUCHED = dict(wiring="NOT TESTED", koriki="NOT TESTED", drivers="PASS")
+# Owner-operated pages: "Run all" never runs them.
+OWNER_ONLY = ("wiring", "koriki", "speaker")
+UNTOUCHED = dict(wiring="NOT TESTED", koriki="NOT TESTED", speaker="NOT TESTED", drivers="PASS")
 # Verdicts each run must produce from "Run all compatible tests". log may be PASS or PARTIAL
 # (the generic guest's own probe messages), so it is checked separately.
 EXPECTED = {
@@ -229,8 +231,8 @@ def trial(guest, pins, idle, name, font):
     d.key("down", "Home", 1)
     run = d.key("a", "Results", 0, timeout=400)
     first = results(run)
-    require(set(first) == set(IDS) - {"wiring", "koriki"}, f"{name}: tests run {sorted(first)}")
-    first.update(wiring="NOT TESTED", koriki="NOT TESTED")
+    require(set(first) == set(IDS) - set(OWNER_ONLY), f"{name}: tests run {sorted(first)}")
+    first.update({k: "NOT TESTED" for k in OWNER_ONLY})
     expected = EXPECTED[name]
     differ = {k: (first[k], v) for k, v in expected.items() if first[k] != v}
     require(not differ, f"{name}: verdicts differ (got, expected): {differ}")
@@ -238,7 +240,7 @@ def trial(guest, pins, idle, name, font):
     # The Results page draws each verdict in its status colour.
     for index, test in enumerate(IDS):
         if first[test] == "PASS":
-            shown = screen_text(guest, font, 123, 76 + 15 * index, 4, 1, PASS_INK)
+            shown = screen_text(guest, font, 123, 76 + 14 * index, 4, 1, PASS_INK)
             require(shown == "PASS", f"{name}: Results row {test} shows {shown!r}")
     d.key("b", "Home", 0)
 

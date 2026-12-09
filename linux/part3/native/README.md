@@ -5,7 +5,7 @@ L0-BENCH answered OBS-012 with a purpose-built SD2 driver. This package moves th
 | Profile | Kernel | Purpose |
 | --- | --- | --- |
 | **L0-NATIVE** | CPU0, plus upstream owl-s500 CMU (clock/reset), owl-dma and owl-mmc with the ATM7039S adaptations, i2c-owl, dmatest | Native TF1 reads through the MMC/block stack after SCR, DMA memcpy, clock tree and the PMIC identity |
-| **L0-PERIPH** | CPU0, the L0-NATIVE kernel without MMC or block layer, plus the forward-ported vendor PWM, temperature sensor and soft-mode TWD watchdog, upstream pwm-backlight, and the upstream ATC260x MFD on SIRQ2 with the forward-ported read-only RTC and auxiliary ADC | Backlight brightness through PWM0, SoC temperature, watchdog timing and a soft expiry that never resets, PMIC clock and voltages. The card is not accessed. |
+| **L0-PERIPH** | CPU0, the L0-NATIVE kernel without MMC or block layer, plus the forward-ported vendor PWM, temperature sensor and soft-mode TWD watchdog, upstream pwm-backlight, and the upstream ATC260x MFD on SIRQ2 with the forward-ported read-only RTC and auxiliary ADC, and forward-ported I2S0 + ATC2603C playback | Backlight brightness through PWM0, SoC temperature, watchdog timing and a soft expiry that never resets, PMIC clock and voltages, DMA-paced playback and the speaker (owner answers). The card is not accessed. |
 | **L0-SMP** | The PR #15 four-core kernel and DT, without DMA, storage, I2C or CMU drivers | First secondary-CPU start, coherency, IPIs and local timers, isolated from new DMA |
 
 L0-BENCH stays unchanged as the diagnostic fallback (`p3-bench-082c5828237d8`).
@@ -36,6 +36,8 @@ Each test prints `SUITE <id> <STATUS>` and its detail lines to the console and t
 | PMIC real-time clock | PERIPH | The ATC2603C RTC reads a date after 2010 and advances 2–3 s in 2.2 s. A stopped or unset RTC is INCONCLUSIVE or PARTIAL. | sysfs `rtc0` |
 | PMIC voltages (ADC) | PERIPH | BATV 3.0–4.4 V, SYSPWRV 3.0–5.6 V, SVCC 2.5–3.7 V, VBUSV and WALLV 0–5.6 V, die temperature −20 to 100 °C. `AUXADC_CTL0/1` are shown as found. | IIO |
 | Watchdog (soft, no reset) | PERIPH | 2–3 s left one second after a 4 s start, and exactly one counted soft expiry after a missed ping | `/dev/watchdog0`, sysfs |
+| Audio playback (I2S, DMA) | PERIPH | A 2 s tone at 48 kHz and a 1 s tone at 44.1 kHz (S32_LE stereo) finish within 15 % of their length, so DMA and the I2S clock run at the sample rate. The driver must report I2S0 pads and a completed PA power-up; otherwise PARTIAL. The speaker line is 1 while it plays. | ALSA PCM and control ioctls, sysfs `state` |
+| Speaker check (you answer) | PERIPH | Owner-operated: A plays a low tone with the speaker line at 0, X a high tone with it at 1. The answer (UP only low, DOWN only high, LEFT both, RIGHT neither) records which level turns the amplifier on. One tone heard: PASS; both: PARTIAL; neither: FAIL. | ALSA, owner |
 | CPUs online | SMP | `0-3` online | sysfs |
 | Per-CPU execution | SMP | A pinned worker ran on each CPU | `sched_setaffinity`, `getcpu` |
 | Cross-CPU coherency | SMP | 400,000 atomic adds and 16,000 ring handoffs with payload checks, no errors | shared memory |
@@ -72,6 +74,15 @@ These blocks have no upstream Linux driver. [`0005-linux-atm7039s-pwm-tsensor-tw
 
 The [peripheral tree](atm7039s-rg35xx-l0-periph.dts) is the native tree without the MMC node, plus these nodes, the SIRQ controller and the PMIC. [`periph.config`](periph.config) turns MMC, the block layer and the thermal framework off and keeps `WATCHDOG_NOWAYOUT` off.
 
+### Audio (0007)
+
+[`0007-linux-atm7039s-audio.patch`](0007-linux-atm7039s-audio.patch) ports the vendor ASoC drivers (`dai-owl.c`, `pcm-owl.c`, `link-owl.c`, `atc2603c-audio-codec.c`) as one platform driver, `actions,atm7039s-audio`. It has no upstream equivalent.
+
+- **I2S0 and DMA**. CPU DAI at `0xb0100000` with the vendor `I2S_CTL`/`I2S_FIFOCTL` values. The generic dmaengine PCM uses owl-dma request 7 (the vendor `I2S_T`) in cyclic mode. Playback only: stereo, S32_LE, 44.1 and 48 kHz.
+- **Clocks**. The upstream CMU's `i2stx`/`i2srx` clocks at 256 fs. **AUDIOPLL is set**, but only to the vendor's two values, 45,158,400 Hz and 49,152,000 Hz (one bit, `CMU_AUDIOPLL` bit 0). It is the only PLL rate these profiles set, and it is flagged for owner review in the session guide.
+- **ATC2603C codec**. The vendor probe sequence for this board (`earphone_output_mode = 1`, non-direct drive), sent through the upstream MFD regmap: audio-block reset and SCLK enable (`CMU_DEVRST` bits 4 and 10), `PAD_EN |= 0x73`, `PMU_BDG_CTL` bit 6 set and bit 5 clear (the reference trim in bits 4:0 is never written), then the DAC/PA power-up with its CPU-fed anti-pop ramp. Each FIFO write waits at most 2 ms, so a stopped I2S clock ends the sequence instead of hanging the probe. Volume controls: DAC digital (`0..0xbe`) and PA (`0..63`). Microphone, ADC, earphone interrupt and ADC-key detection are not ported.
+- **Pads and lines**. I2S0 is function 0 in `MFP_CTL0` bits 5:1; the driver reports that field and never changes it. The speaker amplifier enable is GPIO 40 (GPIOB8). The vendor codec and link drivers disagree on its polarity, so it is a raw control (`Speaker Enable Line`) that starts at the vendor link default (0); the speaker check asks the owner. GPIO 28 (earphone detect) is only read. The gamepad GPIO driver excludes bank B and owns the region, so the audio driver maps it without requesting it.
+
 ## Not in these profiles
 
 | Area | State | Blocker |
@@ -80,14 +91,15 @@ The [peripheral tree](atm7039s-rg35xx-l0-periph.dts) is the native tree without 
 | Pinctrl, GPIO, SIRQ | Gamepad keeps its input-only driver | Upstream `pinctrl-s500` claims the same GPIO block. A switch needs an equivalent gamepad tree first. |
 | ATC2603C regulators, charger, onkey, power-off | Off (MFD core, RTC and ADC in L0-PERIPH) | Regulators need a reviewed table in which every rail is always-on with no voltage range, so Linux can never switch or retune one. The charger and power-off are outside the repository rules. |
 | RTC writes, alarm; ADC channel enables, currents | Off | Setting the time, the alarm (which can power the board on), the vendor oscillator setup and the ADC enables are PMIC writes left for a later reviewed step. |
-| Audio, USB device, display | Forward port planned, in that order | Vendor I2S and ATC2603C codec, then the DWC3 glue and USB PHY (the USB PLL needs review), then the display engine and LCD controller as a DRM driver. Simplefb remains the display until then. |
+| Audio capture, earphone switching | Off | Microphone/ADC path, earphone interrupt and automatic speaker/earphone switching are not ported; the lines are reported. |
+| USB device, display | Forward port planned, in that order | The DWC3 glue and USB PHY (the USB PLL needs review), then the display engine and LCD controller as a DRM driver. Simplefb remains the display until then. |
 | CPU frequency, voltage | Off | Out of scope until performance work, per repository rules. |
 
 ## Verification (offline; nothing here is physical)
 
 - **Build checks** ([`build_native.py`](build_native.py)). Required and forbidden options for each profile, linked symbols and match strings, the exact DT delta from L0-BENCH, the read-only MMC node, the initramfs and the composite layout.
 - **Generic ARM guest** ([`tests/suite_guest.py`](tests/suite_guest.py)). QEMU runs the packaged init and controller tree on generic kernels built from the same patched sources. It drives the menu with synthetic pins: run all, repeat failed (only failed tests run again), export, details, a single rerun and an interactive page. Storage tests read a QEMU SD card through SDHCI and the same block stack. A synthetic card must fail the catalogue checks. With `--card`, the verified Koriki image head must pass every data check, and a copy with one changed byte in LBA 4098 must fail them as designed. QEMU cannot present a read-only SD card, so write protection must FAIL in the guest; the target driver's read-only path needs the handheld. Guest drives use `snapshot=on`. The SMP profile runs on four CPUs and on two as a negative control. The CMU, DMA, SD2 and I2C1 hardware does not exist in QEMU, so those tests report N/A there. The L0-PERIPH init runs in the guest too, where its new tests must report N/A.
-- **Not emulated**: the PMIC. No QEMU model of the ATC2603C exists. Its MFD, RTC and ADC paths are checked by the build (config, linked symbols, DT) only.
+- **Not emulated**: the PMIC and the I2S block. No QEMU model of either exists. The MFD, RTC, ADC and audio paths are checked by the build (config, linked symbols, DT resources) only, and the audio test reports N/A in the guest.
 - **Peripheral emulation** ([`tests/periph_emulation.py`](tests/periph_emulation.py)). The packaged L0-PERIPH zImage boots on QEMU vexpress-a9. QEMU's Cortex-A9 private watchdog drives the forward-ported watchdog. The upstream CMU and the forward-ported PWM run on reserved RAM pages, with pwm-backlight on top. The host reads `CMU_PWM0CLK`, `CMU_DEVCLKEN1` and `PWM_CTL0` after each brightness step (boot 400, then 100, 1024, 0 and 400) and compares them with the vendor arithmetic, computed independently in the script. The watchdog must derive QEMU's 100 MHz from the simulated CMU page and stay alive while pinged. A missed ping must give exactly one soft expiry, 2 s after the last ping, with no reset or panic. This found and fixed the 0 % duty case. The temperature sensor is not emulated, because plain RAM cannot raise its ready bit. QEMU ignores watchdog reset mode, and the driver never sets it.
 - **Operator CLI** (`tests/test_part3_operator.py`). Each suite profile requires its own inactive request and the exact ZIP.
 
