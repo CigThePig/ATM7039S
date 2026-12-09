@@ -2,7 +2,7 @@
 
 > **Historical.** This guide belongs to the image `r3-4fab1e8c876d1` (uImage `49f113eb…`), which was run on 2026-12-02 (OBS-005: the first no-input control stopped at `SYS_CTL3 write/verify failed`). Do **not** use it for new tests. The current guide is [PHYSICAL-TEST-GUIDE.md](PHYSICAL-TEST-GUIDE.md).
 
-**For the project owner only.** This image is **not approved** until you approve it yourself (step P4). Background: [investigation report](../../reports/pr12-physical-recovery-confirmation-investigation.md).
+**For the project owner only.** This image is **not approved** until you approve it yourself (step P4). Background: [investigation report](../../reports/physical-recovery-confirmation-investigation.md).
 
 ## What is different from the image you tested
 

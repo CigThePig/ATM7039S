@@ -193,7 +193,7 @@ ATM_FIRMWARE_DIR=FW ATM_SOURCES_DIR=SRC python -m unittest tests.test_contract_s
 
 ## 17. PR #9 closeout
 
-Started from `9fcaa49a8e291d6a33eb007f3eb7f60b7bdc05dc` with Git 2.56.1, Python 3.12.14, Unicorn 2.1.4, Capstone 5.0.6, Z3 4.15.4.0 and 7-Zip 25.01 with the RAR codec. The five expanded images match the whole-image SHA-256 values in the acquisition manifest. Stock loader regions came from those verified files. [Input layout and commands](pr9-research-progress.md#reproduce-the-closeout)
+Started from `9fcaa49a8e291d6a33eb007f3eb7f60b7bdc05dc` with Git 2.56.1, Python 3.12.14, Unicorn 2.1.4, Capstone 5.0.6, Z3 4.15.4.0 and 7-Zip 25.01 with the RAR codec. The five expanded images match the whole-image SHA-256 values in the acquisition manifest. Stock loader regions came from those verified files. [Input layout and commands](sd2-boot-research-handoff.md#reproduce-the-closeout)
 
 The selector matrix passed in a fresh process but returned `UC_ERR_NOMEM` when run after the ordered replay in the combined test process. The matrix now collects Unicorn hook cycles between cases, following the full SD2 caller replay's cleanup pattern. The same combined suite exercised the change.
 

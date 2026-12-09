@@ -10,7 +10,7 @@ from tools import runtime_capture
 
 
 ROOT = Path(__file__).resolve().parents[1]
-RESEARCH = ROOT / "adb_research"
+RESEARCH = ROOT / "research" / "adb"
 
 
 class DirectResearchDocs(unittest.TestCase):
@@ -119,6 +119,24 @@ class PredictiveVerification(unittest.TestCase):
         result = tf1.oracle_adversarial()
         self.assertTrue(result["only byte 0 written (SCR 0x00, sector 0x00)"]["passes_all_pre_digest_checks"])
         self.assertFalse(result["all zero payloads"]["passes_all_pre_digest_checks"])
+
+    def test_tf1_register_filter_reads_the_finished_trace(self):
+        tf1 = _computational("tf1_datapath")
+        state = tf1.SD + 0x08
+        records = [tf1.STORE.pack(0x8000, 0x1000, 4, 0),
+                   tf1.STORE.pack(0x8004, state - 4, 8, 0),
+                   tf1.STORE.pack(0x8008, state + 3, 1, 0x81),
+                   tf1.STORE.pack(0x800c, state + 4, 4, 17)]
+        with tempfile.TemporaryDirectory() as tmp:
+            trace = Path(tmp) / "writes.bin"
+            trace.write_bytes(b"".join(records))
+            report = tf1.summarize_write_trace(trace, (0xb0000000, 0xb0400000),
+                                               {"checkpoint": "command-loop-entry", "sha256": "test"})
+        self.assertEqual(report["write_events"], 4)
+        self.assertEqual(report["mmio_write_events"], 3)
+        self.assertEqual(report["control_write_events"]["SD_CMD"], 1)
+        self.assertEqual([row["event"] for row in report["registers"][hex(state)]["writes"]], [2, 3])
+        self.assertEqual(report["registers"][hex(tf1.DMA + 0x28)]["writes"], [])
 
     def test_committed_retrospective_evidence(self):
         gamepad = json.loads((COMPUTATIONAL / "evidence/gamepad-layouts.json").read_text(encoding="utf-8"))

@@ -4,7 +4,7 @@
  "status": "PR #12 Part 1 kernel access policy, retained for L0 and L0-DEV. Derived from pinned Linux, vendor source and OBS-003. OBS-007 subsequently observed the CPU0, timer IRQ and inherited display path. Dedicated userspace and recovery operations have separate bounds.",
  "principle": "Linux may write only to hardware it must own to run (CPU, GIC, one timer block) and to RAM it owns. Every other block keeps the state the original boot chain left. Enforcement is structural: the device tree describes no other block and the kernel configuration builds no driver for it (tools/linux_dt_check.py, tools/linux_kconfig_check.py).",
  "experimental_userspace": {
-  "L0": "Part 7 CP11 is an explicitly scoped operation under linux/initramfs/part3/linux-measurements.json and reports/pr12-part7-verification.md.",
+  "L0": "Part 7 CP11 is an explicitly scoped operation under linux/initramfs/part3/linux-measurements.json and reports/l0-shutdown-diagnostic-verification.md.",
   "L0-DEV": "Linux retains the fixed virtual-filesystem observations and inherited framebuffer mapping. No direct register, PMIC, I2C or Linux power-off path is built into /init. The separate L0 recovery stage retains its current policy.",
   "L1": "Review the exact instrumented image, including userspace policy and recovery, for the early-boot question.",
   "L2": "Bulk live register observations remain deferred. Review the exact implementation, ownership, power and clock prerequisites and access semantics for each proposed active subset."

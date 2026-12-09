@@ -19,11 +19,12 @@ All tools read ordinary files. They do not open block devices, mount images, exe
 | `research.py firmware component output.json` | Ordinary file | SHA-256, length, MBR entries/bounds, embedded FDT candidates, legacy uImage CRC/load metadata and ELF identities |
 | `research.py compare left.json right.json diff.json` | Two tree outputs | Byte-normalized property differences; ignores ordering/line/DTB-offset metadata |
 | `compare_layouts.py left.json right.json output.json` | Two tree outputs | Numeric base matches with sizes/IRQ differences preserved; no compatibility assertion |
-| `research.py validate` | Repository ledgers and canonical data | Schema, source IDs, duplicates, confidence checks; overlap/alias warnings |
+| `research.py validate` | Repository ledgers and canonical data | Schema, source IDs, duplicates, confidence checks, observation records against their files and the OBS index, relation targets, broken Markdown links and anchors (`kq/lint.py`); overlap/alias, pending-pre-test and uncited-observation warnings |
 | `research.py generate [--check]` | Canonical hardware JSON | Register Markdown, CSV, candidate C header; `--check` fails on stale outputs |
 | `audit_sources.py inputs` | Retrieved input files | Checks file hashes/sizes and evidence path/line bounds |
 | `fetch_sources.py inputs` | Pinned manifest + public URLs | Downloads exact input files; aborts on size/hash mismatch; does not execute them |
 | `build_dataset.py inputs` | Pinned source checkouts or manifest-verified files | Rebuilds source-derived tree/register/artifact datasets and generated reference |
+| `python tools/kq …` | This checkout | Find evidence and identify the relevant regression tests. [Knowledge query](#knowledge-query) |
 | `render_catalogue.py` | Source/findings JSON | Human-readable evidence indexes |
 | `render_html.py` | Maintained Markdown | Local `site/` HTML; no deployment/publication |
 | `uboot_analysis.py evidence FW` / `check FW` / `sources SRC` | Five pinned RG35XX images or pinned U-Boot source files | [Startup, relocation and memory evidence](../reports/uboot-static-reconstruction.md#reproduction) |
@@ -46,6 +47,19 @@ DTS support deliberately excludes unexpanded includes, macros, overlays and phan
 The constant extractor is not a C preprocessor. It handles literal arithmetic, references, shifts, bitwise expressions, `BIT` and `GENMASK`; function-like macro definitions, complex expressions and unresolved conditions remain unresolved. It reports source definitions across branches, not necessarily the active compiled configuration. Never treat an unrelated definition containing `BASE` as target silicon evidence.
 
 The firmware scanner checks structure, not trust. ELF results validate identity only. GPT, filesystem extraction, decompression, new FIT/uImage formats and code decompilation are not implemented. It does not reconstruct function behavior from magic bytes. The present artifact database contains standalone components, not a complete firmware image.
+
+## Knowledge query
+
+| Command | Use |
+| --- | --- |
+| `python tools/kq show OBS-012 BOOT-022 SD2_STATE` | Find exact observation and finding IDs, register names and addresses. `STATUS` lines link to outcomes and newer evidence. |
+| `python tools/kq find "question" --budget 4000` | Find ranked sections and follow their cited records. Path hints describe file location. Confirm claims in the cited evidence. |
+| `python tools/kq json FILE --at KEY` | Outline a large JSON file or extract the relevant key, index or record ID. |
+| `python tools/kq context PATH` | Find the owning validation component, downstream tests and documents that cite a path. |
+| `python tools/kq build` / `status --fetch` / `handoff` | Save the local index, refresh upstream status or summarize changes. Queries rebuild in memory if the git-ignored `.kq/` index is missing or stale. |
+| `python tools/kq lint --ledgers` | Check links, observation records and their relations. Pending pre-test records without an outcome or successor and observations without citations produce warnings. |
+
+Use `git grep -n -i usb -- evidence research docs` alongside queries about USB, OTG or the ADB gadget.
 
 ## Rebuild the source-derived database
 

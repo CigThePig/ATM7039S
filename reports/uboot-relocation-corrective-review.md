@@ -1,6 +1,6 @@
 # U-Boot relocation: corrective review and revalidation
 
-This review independently checked the defects reported against the PR #10 relocation and runtime work at revision `7e53319a88f7ea672cf312f66ce7565ae7009d28`, corrected those that were confirmed and regenerated the evidence. No commits had been added after the reviewed revision. All work used the five pinned images, public source files, Unicorn/Capstone and synthetic fixtures; no hardware was involved. [Evidence](../evidence/firmware/uboot-relocation.json) · [Relocation report](uboot-relocation-reconstruction.md) · [Handoff](pr10-research-progress.md#corrective-review-of-part-3)
+This review independently checked the defects reported against the PR #10 relocation and runtime work at revision `7e53319a88f7ea672cf312f66ce7565ae7009d28`, corrected those that were confirmed and regenerated the evidence. No commits had been added after the reviewed revision. All work used the five pinned images, public source files, Unicorn/Capstone and synthetic fixtures; no hardware was involved. [Evidence](../evidence/firmware/uboot-relocation.json) · [Relocation report](uboot-relocation-reconstruction.md) · [Handoff](uboot-research-handoff.md#corrective-review-of-part-3)
 
 ## Baseline
 
@@ -111,9 +111,9 @@ Reproduction runs:
 
 - **Generation 1.** 51 results were executed by the final implementation, assembled through a resumed cache: 47 cache hits from a fresh write-mode run with the same fingerprint, plus 4 freshly executed. This run is not counted as a fresh reproduction.
 - **Generation 2.** `check --jobs 3` with no cache reads. All 51 were executed afresh and reproduced the committed file byte for byte (74 minutes).
-- **Generation 3 (deferred).** The opt-in full-regeneration test was stopped by a 2-hour session limit before it completed. It is deferred to the PR #10 closeout and not counted ([deferred verification](pr10-research-progress.md#deferred-verification)).
+- **Generation 3 (deferred).** The opt-in full-regeneration test was stopped by a 2-hour session limit before it completed. It is deferred to the PR #10 closeout and not counted ([deferred verification](uboot-research-handoff.md#deferred-verification)).
 
-Commands and per-configuration test totals are in [the handoff](pr10-research-progress.md#corrective-review-of-part-3).
+Commands and per-configuration test totals are in [the handoff](uboot-research-handoff.md#corrective-review-of-part-3).
 
 ## Remaining limitations
 

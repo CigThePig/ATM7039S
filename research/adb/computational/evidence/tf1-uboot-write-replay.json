@@ -1,0 +1,45 @@
+{
+  "image_sha256": "d5bd300740884d80faee2fd3ae70d91f86e6a316610c56efc0e1f7545539d6ae",
+  "release": "koriki-v1.0",
+  "scenario": "sd2-reference",
+  "scope": "All Unicorn guest memory-write hook events from first U-Boot instruction to checkpoint I; excludes preceding loader stages, host writes including modeled DMA, and execution after I",
+  "stop": {
+    "checkpoint": "command-loop-entry",
+    "sha256": "8f0259c6f8fe0e15258a4aac5f1f807b0b6376fdc6a75826ba64f614690de716"
+  },
+  "trace_format": "packed little-endian <IIBQ: runtime PC, address, width in bytes, value",
+  "trace_sha256": "79699a5feadbca71f66f57e06139d17dacd8d35f130af92408d5e1476cbd3948",
+  "write_events": 13962660,
+  "mmio_write_events": 15271,
+  "mmio_aperture": {
+    "start": "0xb0000000",
+    "end_exclusive": "0xb0400000"
+  },
+  "control_write_events": {
+    "SD_CMD": 47,
+    "SD_CTL": 50,
+    "DMA0 START": 48
+  },
+  "registers": {
+    "0xb0238008": {
+      "name": "SD_STATE",
+      "writes": []
+    },
+    "0xb0260140": {
+      "name": "DMA0 INT_CTL",
+      "writes": []
+    },
+    "0xb0260128": {
+      "name": "DMA0 offset 0x28",
+      "writes": []
+    },
+    "0xb026011c": {
+      "name": "DMA0 source stride",
+      "writes": []
+    },
+    "0xb0260120": {
+      "name": "DMA0 destination stride",
+      "writes": []
+    }
+  }
+}

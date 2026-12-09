@@ -8,7 +8,7 @@ Original 2022–2023 Actions ATM7039S Anbernic RG35XX, same owner-operated unit 
 
 - Experiment: `PR12-P4-B-L0-first-physical-Linux`; artifact source `6de7576e3c8b5ccffa17294cb0b3e995878f93a2`; operator repository `5ba1279ccfedbe8e4b6c50a826850f6c8c0c42ac`.
 - Package `p3-66fd95f3f73d0`; recovery `r3-96e78a2cbcf8a`, diagnostics `rcv-diag-2`; kernel `l2-2fcc3f8ea0bac`; userspace `i3-afdaf22d24dc8` (artifact identity, not separately visible in supplied frames).
-- [Exact CI artifact](https://github.com/CigThePig/ATM7039S/actions/runs/46942735534/artifacts/15643293796), [eight passing CI jobs](https://github.com/CigThePig/ATM7039S/actions/runs/46942735534), [pre-test readiness review](../../../reports/pr12-l0-final-execution-readiness.md).
+- [Exact CI artifact](https://github.com/CigThePig/ATM7039S/actions/runs/46942735534/artifacts/15643293796), [eight passing CI jobs](https://github.com/CigThePig/ATM7039S/actions/runs/46942735534), [pre-test readiness review](../../../reports/l0-first-boot-readiness.md).
 - Artifact ZIP expected SHA-256 per [inactive request](../../recovery/approval-request-l0.json): `93b49c92a38003cbeea11610098090763c1f12100f06a28d834b2182b2785277`. The physical record independently reconciles host logs and backup bytes, not a new download/audit of the CI ZIP.
 - Local owner approval dated 2026-12-03 recorded in preparation log for exact L0 hashes. Repository approvals remain empty; this historic approval does not authorize another execution, L1 or L2.
 

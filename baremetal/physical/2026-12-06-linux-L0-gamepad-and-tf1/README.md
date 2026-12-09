@@ -26,7 +26,7 @@ Package `p3-tf1-937fad1fdd24d`, ZIP SHA-256 `45527fe5ba2755bf7aa04afd9c543c8321e
 - Photographed log: SDHC/SDXC discovery (RCA=0001); CMD51 SD2 IRQ and DMA0 complete; SCR 8 bytes; CMD17 LBA 4097 started; CMD17 SD2 IRQ and DMA0 complete. The buffer-change and surrounding-poison checks passed for both transfers; the SCR passed its limited structural check.
 - Final result: `TF1 RESULT FAIL sector SHA-256 CMD17 (-74)` (EBADMSG). Linux reached `ATM7039S-USERSPACE-OK | L0-TF1 itf1-cceb3dbcace35`.
 - The Windows preparation log shows the card's LBA 4097 matched `0b74b6090bb166c54c903ee43bb162059f69ac7c0e657b212803c86834a39ee6` immediately before installation, with distinct adjacent sectors. The handheld digest differs.
-- No raw sector payload was captured. DMA completion is not proof of correct payload or coherency. PR #13's [retrospective](../../../adb_research/computational/retrospective.md) later fitted the photographed digest; that fit is retrospective, not a validated mechanism.
+- No raw sector payload was captured. DMA completion is not proof of correct payload or coherency. PR #13's [retrospective](../../../research/adb/computational/retrospective.md) later fitted the photographed digest; that fit is retrospective, not a validated mechanism.
 
 | Outcome | Result |
 | --- | --- |

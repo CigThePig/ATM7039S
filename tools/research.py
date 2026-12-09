@@ -257,6 +257,10 @@ def validate(root):
     errors.extend(validate_binary_evidence(root))
     from validate_observations import validate as validate_observations
     errors.extend(validate_observations(root))
+    from kq.lint import check as knowledge_lint
+    lint=knowledge_lint(root)
+    errors.extend(f"{i['check']}: {i['where']}: {i['message']}" for i in lint['errors'])
+    warnings.extend(f"{i['check']}: {i['where']}: {i['message']}" for i in lint['warnings'])
     ids=set();seen={}
     for block in model['blocks']:
         if block['id'] in ids:errors.append('duplicate block '+block['id'])

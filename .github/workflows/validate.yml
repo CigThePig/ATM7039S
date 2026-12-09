@@ -425,7 +425,7 @@ jobs:
           - profile: L0-INPUT-GFX
             flags: --graphical
           - profile: L0-GAMEPAD
-            flags: --gamepad-oracle build/research/adb_research/computational/gamepad-v1.json
+            flags: --gamepad-oracle build/pinned-oracles/adb_research/computational/gamepad-v1.json
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -445,11 +445,12 @@ jobs:
           path: build/cache/linux-src
           key: linux-src-adc218676eef25575469234709c2d87185ca223a
       - run: python tools/linux_build.py fetch
+      # The historical oracle tree keeps its path at this SHA.
       - uses: actions/checkout@v4
         if: matrix.profile == 'L0-GAMEPAD'
         with:
           ref: b1c7b3ca6b2421dad3b4333f1069b4c6b9c68f05
-          path: build/research
+          path: build/pinned-oracles
           sparse-checkout: adb_research/computational
       - run: python linux/part3/input/build.py --out build/l0-input ${{ matrix.flags }}
       - name: Linked ARM GPIO and input fixtures
@@ -466,7 +467,7 @@ jobs:
         run: |
           python linux/part3/input/tests/gamepad_guest.py \
             --zip build/l0-input/ATM7039S-L0-GAMEPAD.zip \
-            --oracle build/research/adb_research/computational/gamepad-v1.json \
+            --oracle build/pinned-oracles/adb_research/computational/gamepad-v1.json \
             --baseline-dtb build/l0-input/baseline.dtb \
             --kernel build/l0-input/kernel-guest/arch/arm/boot/zImage \
             --out build/l0-input/controller-guest
@@ -510,23 +511,23 @@ jobs:
           path: build/cache/linux-src
           key: linux-src-adc218676eef25575469234709c2d87185ca223a
       - run: python tools/linux_build.py fetch
-      # PR #13 oracles: the 22-row controller table and the pre-registered SD predictions.
+      # Pinned evidence: the 22-row controller table and the pre-registered SD predictions.
       - uses: actions/checkout@v4
         with:
           ref: ac13dfafe2018405b3ac3515f432033eeeea917e
-          path: build/research
+          path: build/pinned-oracles
           sparse-checkout: adb_research/computational
       - run: |
           python linux/part3/bench/build_bench.py --out build/l0-bench \
-            --oracle build/research/adb_research/computational/gamepad-v1.json \
-            --predictions build/research/adb_research/computational/evidence/tf1-datapath.json
-      - name: ARM Koriki rule against PR #13 selecting_events and SD menu state
-        run: python linux/part3/bench/tests/koriki_rule.py --build build/l0-bench --pr13 build/research/adb_research/computational --out build/l0-bench/koriki-rule.json
+            --oracle build/pinned-oracles/adb_research/computational/gamepad-v1.json \
+            --predictions build/pinned-oracles/adb_research/computational/evidence/tf1-datapath.json
+      - name: ARM Koriki rule against the pinned model and SD menu state
+        run: python linux/part3/bench/tests/koriki_rule.py --build build/l0-bench --oracle-dir build/pinned-oracles/adb_research/computational --out build/l0-bench/koriki-rule.json
       - name: Generic ARM guest (wiring, Koriki rule, absent SD device)
         run: |
           python linux/part3/bench/tests/bench_guest.py \
             --zip build/l0-bench/ATM7039S-L0-BENCH.zip \
-            --oracle build/research/adb_research/computational/gamepad-v1.json \
+            --oracle build/pinned-oracles/adb_research/computational/gamepad-v1.json \
             --kernel build/l0-bench/kernel-guest/arch/arm/boot/zImage \
             --out build/l0-bench/guest
       - uses: actions/upload-artifact@v4

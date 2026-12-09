@@ -397,7 +397,7 @@ def _dtb():
 
 def run(image, elf, sc, snapshots=None, timeout_s=TIMEOUT_S, stop_at_handoff=True):
     from unicorn import (Uc, UcError, UC_ARCH_ARM, UC_MODE_ARM, UC_HOOK_CODE, UC_HOOK_MEM_READ, UC_HOOK_MEM_WRITE,
-                         UC_HOOK_MEM_INVALID, UC_PROT_ALL, UC_PROT_READ, UC_PROT_WRITE)
+                         UC_HOOK_MEM_INVALID, UC_PROT_ALL, UC_PROT_READ, UC_PROT_WRITE, UC_QUERY_TIMEOUT)
     from unicorn import arm_const as A
     doc = rinv.document()
     ms = doc['measurements']
@@ -630,25 +630,21 @@ def run(image, elf, sc, snapshots=None, timeout_s=TIMEOUT_S, stop_at_handoff=Tru
         uc.hook_add(UC_HOOK_MEM_WRITE, on_write, begin=lo, end=hi - 1)
     uc.hook_add(UC_HOOK_MEM_INVALID, on_invalid)
     d2.restore_entry_registers(uc, A, sc)
-    t_start = time.monotonic()
+    t_start = time.perf_counter()
     error = None
-    pc = 0x8000
-    deadline = t_start + timeout_s
-    while True:
-        remaining = int((deadline - time.monotonic()) * 1e6)
-        if remaining <= 0:
-            error = f'wall-clock timeout after {timeout_s} s'
-            break
+    timeout_us = int(timeout_s * 1e6)
+    timeout_error = f'wall-clock timeout after {timeout_s} s'
+    if timeout_us <= 0:
+        error = timeout_error  # Unicorn treats zero as an unlimited run.
+    else:
         try:
-            uc.emu_start(pc, 0xffffffff, timeout=remaining)
+            uc.emu_start(0x8000, 0xffffffff, timeout=timeout_us)
         except UcError as ex:
             error = str(ex)
-        if st['violations'] or st['outcome'] or error:
-            break
-        new_pc = uc.reg_read(A.UC_ARM_REG_PC)
-        if new_pc == pc:
-            break
-        pc = new_pc
+        if not (st['violations'] or st['outcome'] or error):
+            # Every explicit stop records a result. Use Unicorn's timer status regardless of PC movement.
+            pc = uc.reg_read(A.UC_ARM_REG_PC)
+            error = timeout_error if uc.query(UC_QUERY_TIMEOUT) else f'unexpected emulator stop at {pc:#x}'
     payload_intact = None
     if payload_addr:
         payload_intact = bytes(uc.mem_read(payload_addr, payload_size)) == body[payload_off:payload_off + payload_size]
@@ -663,7 +659,7 @@ def run(image, elf, sc, snapshots=None, timeout_s=TIMEOUT_S, stop_at_handoff=Tru
                i2c_writes=len(st['i2c_writes']), pmic_writes=[e for e in pmic.log if e[0].startswith('w')],
                pmic_transfers=len(i2c.transfers), key_samples=len(pmic.key_reads), vbar_writes=st['vbar'],
                handoff=st['handoff'], payload_address=payload_addr, payload_intact=payload_intact,
-               powered_off=pmic.powered_off, screens=len(st['screens']), wall_s=round(time.monotonic() - t_start, 1),
+               powered_off=pmic.powered_off, screens=len(st['screens']), wall_s=round(time.perf_counter() - t_start, 1),
                image=dict(sha256=hashlib.sha256(image).hexdigest(), name=hdr['name']), diagnostics=diag,
                key_reads=pmic.key_reads, pokes=poke_done, termination=term, screen=screen,
                term_reads=pmic.term_reads, i2c_aborted=i2c.aborted, stale_cecb_hits=i2c.stale_hits)

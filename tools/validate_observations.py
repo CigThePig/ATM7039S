@@ -16,6 +16,7 @@ SCHEMAS = {
     'evidence/contradictions.json': 'evidence/schemas/contradictions.schema.json',
     'evidence/observations.json': 'evidence/schemas/observations.schema.json',
     'evidence/predictions.json': 'evidence/schemas/predictions.schema.json',
+    'evidence/relations.json': 'evidence/schemas/relations.schema.json',
 }
 
 
@@ -85,6 +86,96 @@ def capture_version_errors(root):
     return errors
 
 
+def heading_slugs(text):
+    """GitHub-style anchors for the Markdown headings in text."""
+    slugs = set()
+    for line in text.splitlines():
+        m = re.match(r'#{1,6}\s+(.*)', line)
+        if m:
+            slug = re.sub(r'[^\w\- ]', '', m.group(1).strip().lower()).replace(' ', '-')
+            slugs.add(slug)
+    return slugs
+
+
+def physical_record_errors(root, o):
+    """A physical-record observation must point at an existing record that names it, and every
+    artifact hash it cites must appear verbatim in the file it names as the source."""
+    errors = []
+    cap = o['capture']
+    path, _, anchor = cap['record'].partition('#')
+    record = root / path
+    if not record.exists():
+        return [f"{o['id']}: physical record {path} missing"]
+    text = record.read_text(encoding='utf-8')
+    if o['id'] not in text:
+        errors.append(f"{o['id']}: physical record {path} does not name {o['id']}")
+    if anchor and anchor not in heading_slugs(text):
+        errors.append(f"{o['id']}: no heading #{anchor} in {path}")
+    hashes = set()
+    for a in cap['artifacts']:
+        source = root / a['source']
+        if not source.exists():
+            errors.append(f"{o['id']}: artifact source {a['source']} missing")
+        elif a['sha256'] not in source.read_text(encoding='utf-8'):
+            errors.append(f"{o['id']}: {a['role']} hash does not appear in {a['source']}")
+        hashes.add(a['sha256'])
+    if o['procedure']['tool_sha256'] not in hashes:
+        errors.append(f"{o['id']}: procedure.tool_sha256 is not one of the cited artifacts")
+    return errors
+
+
+def index_coverage_errors(root, observations):
+    """Every OBS id in the physical observation index must have a ledger record, and vice versa."""
+    index = root / 'evidence/observations/README.md'
+    if not index.exists():
+        return []
+    listed = set(re.findall(r'^\| \[(OBS-\d{3})\]', index.read_text(encoding='utf-8'), re.M))
+    ledger = {o['id'] for o in observations}
+    errors = [f"{x}: listed in evidence/observations/README.md but missing from evidence/observations.json" for x in sorted(listed - ledger)]
+    errors += [f"{x}: in evidence/observations.json but not listed in evidence/observations/README.md" for x in sorted(ledger - listed)]
+    return errors
+
+
+def resolve_reference(root, ref, known_ids):
+    """True if ref is a known ledger ID or an existing repository path (with an optional
+    #heading-anchor for Markdown or #/json/pointer for JSON)."""
+    if ref in known_ids:
+        return True
+    path, _, frag = ref.partition('#')
+    target = root / path
+    if not path or not target.is_file():
+        return False
+    if not frag:
+        return True
+    if frag.startswith('/'):
+        node = json.loads(target.read_text(encoding='utf-8'))
+        for part in frag[1:].split('/'):
+            if isinstance(node, list) and part.isdigit() and int(part) < len(node):
+                node = node[int(part)]
+            elif isinstance(node, dict) and part in node:
+                node = node[part]
+            else:
+                return False
+        return True
+    return frag in heading_slugs(target.read_text(encoding='utf-8'))
+
+
+def relation_errors(root, known_ids):
+    errors, seen = [], set()
+    for r in load(root, 'evidence/relations.json'):
+        if r['id'] in seen:
+            errors.append('duplicate relation ' + r['id'])
+        seen.add(r['id'])
+        for ref in [r['subject']] + r['objects']:
+            if not resolve_reference(root, ref, known_ids):
+                errors.append(f"{r['id']}: cannot resolve {ref}")
+        if ('outcome' in r) != (r['relation'] == 'has-outcome'):
+            errors.append(f"{r['id']}: outcome is required for has-outcome relations and only for them")
+        if r['relation'] == 'has-outcome' and not any(x.startswith('OBS-') for x in r['objects']):
+            errors.append(f"{r['id']}: has-outcome must name the observation that tested the subject")
+    return errors
+
+
 def cross_reference_errors(root):
     errors = []
     findings = load(root, 'evidence/findings.json')
@@ -105,6 +196,10 @@ def cross_reference_errors(root):
             errors.append(f"{o['id']}: boot_kernel {fw['boot_kernel']} is not a component of that image")
         if o['procedure']['tool'] == 'device/capture.sh' and o['procedure']['tool_sha256'] not in tools:
             errors.append(f"{o['id']}: capture tool hash is not a known device/capture.sh version")
+        if o.get('record_kind') == 'physical-record':
+            errors += physical_record_errors(root, o)
+            obs[o['id']] = None
+            continue
         summary_path = root / o['capture']['summary']
         summary = None
         if not summary_path.exists():
@@ -137,10 +232,13 @@ def cross_reference_errors(root):
             if e['observation'] not in f.get('observations', []):
                 errors.append(f"{f['id']}: evidence observation {e['observation']} not listed in observations")
             summary = obs.get(e['observation'])
+            if 'item' in e and e['observation'] in obs and summary is None:
+                errors.append(f"{f['id']}: {e['observation']} is a physical record without capture items; cite it without 'item'")
             if summary and 'item' in e:
                 ok = {x['id'] for x in summary['capture']['files'] if x['status'] == 'ok'}
                 if e['item'] not in ok:
                     errors.append(f"{f['id']}: capture item {e['item']} absent from {e['observation']}")
+    errors += index_coverage_errors(root, observations)
     cids = {c['id'] for c in contradictions}
     allowlist = {line.split('|', 1)[0] for line in script_allowlist((root / 'device/capture.sh').read_text(encoding='utf-8'))}
     seen = set()
@@ -162,6 +260,7 @@ def cross_reference_errors(root):
         if 'insufficient' not in classes:
             errors.append(f"{p['id']}: no outcome for missing information")
     errors += [f"evaluator {x} has no prediction record" for x in EVALUATORS if x not in seen]
+    known = fids | cids | set(obs)
     for c in contradictions:
         for fid in c['findings']:
             if fid not in fids:
@@ -169,6 +268,7 @@ def cross_reference_errors(root):
         for oid in c.get('observations', []):
             if oid not in obs:
                 errors.append(f"{c['id']}: unknown observation {oid}")
+    errors += relation_errors(root, known)
     return errors
 
 

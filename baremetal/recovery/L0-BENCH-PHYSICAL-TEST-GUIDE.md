@@ -1,6 +1,6 @@
 # OpenOyster test bench (L0-BENCH)
 
-Use the Windows tools from the `modern-linux-bringup` checkout containing this guide. Extract the GitHub artifact, then keep the inner **ATM7039S-L0-BENCH.zip** intact. One boot records which pads respond to the five shared controls, how many controls work with the Koriki rule and which SD read digests match the predictions. The controller pages remain available after an SD failure. [Exact CI artifact](https://github.com/CigThePig/ATM7039S/actions/runs/47898237255/artifacts/16096545425) · [Handheld trial PR](https://github.com/CigThePig/ATM7039S/pull/12) · [Research PR](https://github.com/CigThePig/ATM7039S/pull/13)
+Use the Windows tools from [the matching checkout](https://github.com/CigThePig/ATM7039S/archive/d0acecfee13637c1a3f1b2f9b70aa6fa57628a0a.zip). Extract the GitHub artifact, then keep the inner **ATM7039S-L0-BENCH.zip** intact. One boot records which pads respond to the five shared controls, how many controls work with the Koriki rule and which SD read digests match the predictions. The controller pages remain available after an SD failure. [Exact CI artifact](https://github.com/CigThePig/ATM7039S/actions/runs/47898237255/artifacts/16096545425) · [Handheld trial PR](https://github.com/CigThePig/ATM7039S/pull/12) · [Research PR](https://github.com/CigThePig/ATM7039S/pull/13)
 
 1. **Prepare the spare.** Restore any previous test first. Use the verified spare Koriki v1.0 card and cancel any Windows format prompts. Leave the package zipped in Downloads. From the matching tools folder in Command Prompt, run:
 

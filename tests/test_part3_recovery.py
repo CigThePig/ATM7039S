@@ -124,6 +124,20 @@ class RecoveryExecutionTests(unittest.TestCase):
         self.assertIsNone(res['handoff'])
         self.assertEqual([w[1] for w in res['pmic_writes']], [0, 3, 1])
 
+    def test_wall_clock_timeout_with_stationary_pc(self):
+        import legacy_uimage
+
+        body = legacy_uimage.payload_of(self.images['R'][0])
+        # Replace the first instruction with an ARM branch to itself.
+        image = legacy_uimage.build(struct.pack('<I', 0xeafffffe) + body[4:], 'kernel')
+        for timeout_s in (0, 0.005):
+            with self.subTest(timeout_s=timeout_s):
+                res, _, _ = self.e.run(image, self.tmp / 'rcv-R.elf', self.e.scenario(profile='R'),
+                                       timeout_s=timeout_s)
+                self.assertIsNone(res['outcome'])
+                self.assertEqual(res['violations'], [])
+                self.assertEqual(res['error'], f'wall-clock timeout after {timeout_s} s')
+
     # ------------------------------------------------------------------ composite image
     def test_composite_layout(self):
         img, lay = self.images['L0']

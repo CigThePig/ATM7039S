@@ -15,7 +15,7 @@ The installer checks the exact archive and profile against the trusted request. 
 
 ## Windows preparation
 
-Use the launcher from the [current PR branch](https://github.com/CigThePig/ATM7039S/archive/refs/heads/modern-linux-bringup.zip). Preserve your old `baremetal\card-data` directory and copy it into this checkout if needed. Confirm the original ATM7039S RG35XX is powered off and use only its spare Koriki v1.0 card. If an experiment is installed, first use `ATM7039S-BareMetal.cmd restore`; check all four original boot files and raw-region PASS rows. Cancel any Windows format prompt. Keep USB disconnected during the handheld trial.
+Use the launcher from the [matching Windows checkout](https://github.com/CigThePig/ATM7039S/archive/7711e83a8a84aa01f7ef981e9f98d51403427cf6.zip). Preserve your old `baremetal\card-data` directory and copy it into this checkout if needed. Confirm the original ATM7039S RG35XX is powered off and use only its spare Koriki v1.0 card. If an experiment is installed, first use `ATM7039S-BareMetal.cmd restore`; check all four original boot files and raw-region PASS rows. Cancel any Windows format prompt. Keep USB disconnected during the handheld trial.
 
 Save the intact CI ZIP as `ATM7039S-L0-DEV.zip` in Downloads. From Command Prompt in the repository:
 

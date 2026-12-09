@@ -3,7 +3,7 @@ r3-4fab1e8c876d1) - the rcv-diag-2 diagnostic revision.
 
 Isolated emulation of the stage's own instructions with DECLARED fault models (baremetal/recovery/emulate.py
 KeyPmic/TermI2c1 `term_faults`). Every fault scenario is a synthetic hypothesis for software verification, not a
-reproduction of the physical mechanism (reports/pr12-intermittent-pmic-shutdown-investigation.md). Needs clang
+reproduction of the physical mechanism (reports/intermittent-pmic-shutdown-investigation.md). Needs clang
 18/lld/llvm, unicorn, capstone, pyelftools; the tested-image tests also need the Git history
 (ATM7039S_REQUIRE_HISTORY=1 turns a missing history into a failure)."""
 import hashlib

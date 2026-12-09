@@ -10,7 +10,7 @@ for s in sources:lines.append('| '+s['id']+' | ['+s['id']+']('+s['url']+') | `'+
 lines+=['','## Examined files','','| Source | File | SHA-256 | Bytes |','|---|---|---|---|']
 for f in files:lines.append('| '+f['source']+' | ['+f['path']+']('+f['view_url']+') | `'+f['sha256']+'` | '+str(f['size'])+' |')
 (ROOT/'evidence/catalogue.md').write_text('\n'.join(lines)+'\n')
-lines=['# Findings ledger','','Confidence applies to the exact claim and scope. A verified source observation is not hardware validation. All findings in this edition are unvalidated on the physical target. See `findings.json` for structured records and `contradictions.json` for unresolved conflicts.']
+lines=['# Findings ledger','','Confidence applies to the exact claim and scope. A verified source observation is not hardware validation. Findings with validation `hardware-observation` cite records in `observations.json` (owner-operated, single unit); none is marked `hardware_validated`. Outcome, resolution and supersession links are in `relations.json`. See `findings.json` for structured records and `contradictions.json` for unresolved conflicts.']
 for f in json.loads((ROOT/'evidence/findings.json').read_text()):
  lines+=['', '## '+f['id'],'',f['claim'],'', '**Confidence:** '+f['confidence']+' · **Scope:** '+f['scope']+' · **Validation:** '+f['validation'],'','Evidence:']
  for e in f['evidence']:

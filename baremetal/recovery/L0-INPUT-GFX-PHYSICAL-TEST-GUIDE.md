@@ -2,7 +2,7 @@
 
 Use the [original L0-INPUT trial](L0-INPUT-PHYSICAL-TEST-GUIDE.md) first. It gives you a control for the same buttons and POWER exit. Restore the spare card before installing the graphical build.
 
-[Exact graphical download](https://github.com/CigThePig/ATM7039S/actions/runs/47573738045/artifacts/15955556869) · [Windows checkout](https://github.com/CigThePig/ATM7039S/archive/refs/heads/modern-linux-bringup.zip) · [Archive and boot-file hashes](approval-request-l0-input-gfx.json) · [Offline evidence](../../linux/part3/input/graphical-verification.md)
+[Exact graphical download](https://github.com/CigThePig/ATM7039S/actions/runs/47573738045/artifacts/15955556869) · [Windows checkout](https://github.com/CigThePig/ATM7039S/archive/e76f40d6c9b497c99ce52dac1730b7ef5b677c91.zip) · [Archive and boot-file hashes](approval-request-l0-input-gfx.json) · [Offline evidence](../../linux/part3/input/graphical-verification.md)
 
 | Identity | Expected |
 | --- | --- |

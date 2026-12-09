@@ -1,6 +1,6 @@
 # U-Boot runtime continuation corrections (Part 3B)
 
-Starting revision `ab56c35cfb674d0078217f5d6ee259991ffb258e`; PR #9 merge baseline `9b5c34b3e2526c7729d6a2ee9cabced5e400f3a3`. The work is software emulation, public source and synthetic fixtures only, with no hardware interaction. Companion reports: [performance baseline](research-performance-baseline.md), [workflow optimization](research-workflow-optimization.md) and the [handoff](pr10-research-progress.md#part-3b-research-efficiency-validation-architecture-and-runtime-corrections).
+Starting revision `ab56c35cfb674d0078217f5d6ee259991ffb258e`; PR #9 merge baseline `9b5c34b3e2526c7729d6a2ee9cabced5e400f3a3`. The work is software emulation, public source and synthetic fixtures only, with no hardware interaction. Companion reports: [performance baseline](research-performance-baseline.md), [workflow optimization](research-workflow-optimization.md) and the [handoff](uboot-research-handoff.md#part-3b-research-efficiency-validation-architecture-and-runtime-corrections).
 
 ## 1. Continuation-policy enforcement
 
@@ -192,7 +192,7 @@ In both cases the block's instructions do not execute. For terminal-stopped cont
 
 - **Equivalence.** The full campaign on the final implementation `84164c4` executed all 51 experiments afresh: all reproduced, and the reassembled relocation evidence is byte-identical.
 - **Tests.** Every firmware-backed relocation test passes, including the two G→H equivalence tests, the I continuation and the process-branching test. That last test exposed a `MAP_SHARED` defect in the new page backing, now fixed and pinned by a firmware-free test.
-- **Details.** See the [handoff](pr10-research-progress.md#part-3b-research-efficiency-validation-architecture-and-runtime-corrections) for the validation tables.
+- **Details.** See the [handoff](uboot-research-handoff.md#part-3b-research-efficiency-validation-architecture-and-runtime-corrections) for the validation tables.
 
 ## 7. Remaining limitations
 

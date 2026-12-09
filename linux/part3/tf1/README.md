@@ -12,7 +12,9 @@ The [oracle](oracle.json) is the first sector of the already catalogued Koriki e
 
 Stock MMIO replay establishes which instructions configured the channel and clock. Its SD and DMA behavior is modeled. In particular, its DMA model is insensitive to BSEL and cannot establish PIO behavior or verify modern Linux IRQ delivery, DMA coherency or the new controller state at handoff. The physical test establishes those only for this board, this card and this single low-rate transaction path.
 
-## Verified package
+## Physical result and verified package
+
+The [single-sector trial (OBS-011)](../../../baremetal/physical/2026-12-06-linux-L0-gamepad-and-tf1/README.md#obs-011-tf1-read-only-sd-card-read) passed discovery, SD2 IRQ and DMA completion, and failed the CMD17 sector digest. [L0-BENCH (OBS-012)](../../../baremetal/physical/2026-12-07-linux-L0-bench/README.md) subsequently recorded a correct read without SCR and corrupted reads after SCR.
 
 The exact package is `p3-tf1-937fad1fdd24d` from source `6f5f2ff1fed627e7650e48d8fdfae382af0678e2`. The saved and retrieved ZIP matched SHA-256 `45527fe5ba2755bf7aa04afd9c543c8321eabbe229537068393c22558e3f38ea`. [Archive and boot-file hashes](../../../baremetal/recovery/approval-request-l0-tf1.json) · [Source CI](https://github.com/CigThePig/ATM7039S/actions/runs/47672864427)
 
