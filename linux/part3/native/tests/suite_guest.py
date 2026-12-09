@@ -8,12 +8,17 @@ The ATM7039S CMU, DMA, SD2 and I2C1 hardware does not exist in QEMU, so those
 tests must report N/A here. The storage tests read QEMU's SD card through the
 generic SDHCI driver and the same block layer:
 
-  synthetic   8 MiB synthetic card, read-only. Card and write protection pass;
-              the catalogue and sector checks must FAIL (negative control).
+  synthetic   8 MiB synthetic card. The card is identified; the catalogue and
+              sector checks must FAIL (negative control).
   koriki      optional --card: the first 8 MiB of the verified Koriki v1.0
-              image, read-only. Every storage test must PASS (positive control).
-  corrupted   optional --card: a writable copy with one byte changed in LBA
-              4098. Card, protection and data checks must each fail as designed.
+              image. Every data check must PASS (positive control).
+  corrupted   optional --card: a copy with one byte changed in LBA 4098.
+              The sector, multiblock and repeat checks fail as designed.
+
+QEMU cannot present a read-only SD card, so every guest disk is writable and
+the protection test must FAIL here: it detects a writable disk. Drives use
+snapshot=on, so no image file is modified. The read-only path of the target
+driver needs the handheld.
   smp4/smp2   the L0-SMP init on a 4-CPU guest, and a 2-CPU negative control.
 
 No result here is physical.
@@ -59,11 +64,11 @@ UNTOUCHED = dict(wiring="NOT TESTED", koriki="NOT TESTED", drivers="PASS")
 # Verdicts each run must produce from "Run all compatible tests". log may be PASS or PARTIAL
 # (the generic guest's own probe messages), so it is checked separately.
 EXPECTED = {
-    "synthetic": {**UNTOUCHED, **NATIVE_ONLY, **SMP_NA, "card": "PASS", "protect": "PASS",
+    "synthetic": {**UNTOUCHED, **NATIVE_ONLY, **SMP_NA, "card": "PASS", "protect": "FAIL",
                   "sectors": "FAIL", "multiblock": "FAIL", "repeat": "FAIL"},
-    "koriki": {**UNTOUCHED, **NATIVE_ONLY, **SMP_NA, "card": "PASS", "protect": "PASS",
+    "koriki": {**UNTOUCHED, **NATIVE_ONLY, **SMP_NA, "card": "PASS", "protect": "FAIL",
                "sectors": "PASS", "multiblock": "PASS", "repeat": "PASS"},
-    "corrupted": {**UNTOUCHED, **NATIVE_ONLY, **SMP_NA, "card": "FAIL", "protect": "FAIL",
+    "corrupted": {**UNTOUCHED, **NATIVE_ONLY, **SMP_NA, "card": "PASS", "protect": "FAIL",
                   "sectors": "PARTIAL", "multiblock": "PARTIAL", "repeat": "FAIL"},
     "smp4": {**UNTOUCHED, **NATIVE_ONLY, **STORAGE_NA, "cpus": "PASS", "percpu": "PASS",
              "coherency": "PASS", "irqs": "PASS", "compute": "PASS"},
@@ -105,7 +110,7 @@ def corrupted_card(source, path):
 
 
 @contextmanager
-def boot(args, profile, entry, files, ramdisk, rows, directory, kernel, cpus=1, card=None, readonly=True):
+def boot(args, profile, entry, files, ramdisk, rows, directory, kernel, cpus=1, card=None):
     directory.mkdir()
     source_dt = directory / "packaged.dtb"
     source_dt.write_bytes(files["kernel.dtb"])
@@ -128,7 +133,7 @@ def boot(args, profile, entry, files, ramdisk, rows, directory, kernel, cpus=1, 
                "-append", "console=ttyAMA0 loglevel=6 panic=-1 mem=256M"]
     if card is not None:
         command += ["-device", "sdhci-pci", "-drive",
-                    f"if=none,id=card,format=raw,file={card}" + (",readonly=on" if readonly else ""),
+                    f"if=none,id=card,format=raw,snapshot=on,file={card}",
                     "-device", "sd-card,drive=card"]
     mask = [sum(1 << gpio % 32 for gpio in rows if gpio // 32 == bank) for bank in range(4)]
     idle = [word | 0x80000001 for word in mask]
@@ -276,25 +281,24 @@ def run(args):
     pins, _ = wiring(oracle, "primary")
     font = display_font()
     trials = {}
-    plans = [("synthetic", "L0-NATIVE", args.native_kernel, 1, args.out / "synthetic.img", True)]
+    plans = [("synthetic", "L0-NATIVE", args.native_kernel, 1, args.out / "synthetic.img")]
     if args.card:
         koriki = args.out / "koriki.img"
         shutil.copyfile(args.card, koriki)
         with koriki.open("r+b") as stream:
             stream.truncate(CARD_BYTES)
-        plans += [("koriki", "L0-NATIVE", args.native_kernel, 1, koriki, True),
-                  ("corrupted", "L0-NATIVE", args.native_kernel, 1, args.out / "corrupted.img", False)]
+        plans += [("koriki", "L0-NATIVE", args.native_kernel, 1, koriki),
+                  ("corrupted", "L0-NATIVE", args.native_kernel, 1, args.out / "corrupted.img")]
         corrupted_card(koriki, args.out / "corrupted.img")
-    plans += [("smp4", "L0-SMP", args.smp_kernel, 4, None, True),
-              ("smp2", "L0-SMP", args.smp_kernel, 2, None, True)]
+    plans += [("smp4", "L0-SMP", args.smp_kernel, 4, None),
+              ("smp2", "L0-SMP", args.smp_kernel, 2, None)]
     synthetic_card(args.out / "synthetic.img")
-    for name, profile, kernel, cpus, card, readonly in plans:
+    for name, profile, kernel, cpus, card in plans:
         entry, files, ramdisk = profiles[profile]
-        with boot(args, profile, entry, files, ramdisk, rows, args.out / name, kernel, cpus, card,
-                  readonly) as (guest, idle):
+        with boot(args, profile, entry, files, ramdisk, rows, args.out / name, kernel, cpus, card) as (guest, idle):
             trials[name] = trial(guest, pins, idle, name, font)
             trials[name].update(profile=profile, cpus=cpus, card=None if card is None else dict(
-                image=name, sha256=part3_build.fsha(card), readonly=readonly))
+                image=name, sha256=part3_build.fsha(card), guest_disk="writable, snapshot=on"))
         print(f"{name}: {trials[name]['first_run']}", flush=True)
     for name in ("synthetic", "koriki", "corrupted"):
         path = args.out / f"{name}.img"

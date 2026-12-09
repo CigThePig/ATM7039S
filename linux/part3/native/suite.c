@@ -359,7 +359,7 @@ static int t_card(struct result *r)
 {
 	static const char *const files[] = { "type", "name", "scr", "csd", "date", "oemid" };
 	char path[64], value[96];
-	int sd = 0, ro;
+	int sd = 0;
 
 	if (!storage_present(r))
 		return r->status;
@@ -374,36 +374,35 @@ static int t_card(struct result *r)
 		add(r, "\n");
 		sd |= i == 0 && !strcmp(value, "SD");
 	}
-	ro = read_text(SUITE_SYSDISK "/ro", value, sizeof(value)) > 0 && !strcmp(value, "1");
-	add(r, "block ro ");
-	add(r, ro ? "1" : "0");
-	add(r, "\n");
 	if (read_text("/sys/kernel/debug/mmc0/ios", value, sizeof(value)) > 0) {
 		/* First two lines: clock and actual clock. */
 		add(r, value);
 		add(r, "\n");
 	}
-	return verdict(r, sd && ro ? ST_PASS : ST_FAIL,
-		       sd && ro ? "SD card identified after SCR; disk is read-only"
-			      : "card type or read-only state unexpected");
+	return verdict(r, sd ? ST_PASS : ST_FAIL, sd ? "SD card identified after SCR" : "card type unexpected");
 }
 
 static int t_protect(struct result *r)
 {
-	int fd;
+	char value[8];
+	int fd, ro;
 
 	if (!storage_present(r))
 		return r->status;
-	/* A read-only disk refuses a write open before any I/O is queued. */
+	ro = read_text(SUITE_SYSDISK "/ro", value, sizeof(value)) > 0 && !strcmp(value, "1");
+	add(r, ro ? "block ro 1\n" : "block ro 0\n");
+	/* A read-only disk refuses a write open before any I/O is queued. Nothing is written. */
 	fd = open(SUITE_DISK, O_WRONLY | O_CLOEXEC);
 	if (fd >= 0) {
 		close(fd);
-		return verdict(r, ST_FAIL, "write open was ALLOWED (nothing written)");
+		add(r, "write open ALLOWED (closed; nothing written)\n");
+	} else {
+		add(r, "write open errno ");
+		addu(r, (unsigned long)errno);
+		add(r, "\n");
 	}
-	add(r, "write open errno ");
-	addu(r, (unsigned long)errno);
-	add(r, "\n");
-	return verdict(r, ST_PASS, "write open refused");
+	return verdict(r, ro && fd < 0 ? ST_PASS : ST_FAIL,
+		       ro && fd < 0 ? "disk read-only; write open refused" : "disk is writable");
 }
 
 static int t_sectors(struct result *r)

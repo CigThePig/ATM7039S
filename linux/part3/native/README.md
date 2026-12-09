@@ -20,8 +20,8 @@ Each test prints `SUITE <id> <STATUS>` and its detail lines to the console and t
 | Drivers bound | both | Every driver the tree declares is bound | sysfs |
 | Clock tree | NATIVE | `dev_pll` and `dev_clk` 600 MHz, `i2c1_clk` 100 MHz, SD2 and DMAC clocks registered | debugfs `clk_summary` |
 | DMA memcpy | NATIVE | 16 dmatest memcpy transfers (16 KiB) verified, 0 failures | dmatest |
-| TF1 card after SCR | NATIVE | Card identified as SD (CID, CSD and SCR read) and the disk is read-only | sysfs, `mmc0/ios` |
-| TF1 write protection | NATIVE | `open(O_WRONLY)` refused; nothing is written either way | block device |
+| TF1 card after SCR | NATIVE | Card identified as SD (CID, CSD and SCR read) | sysfs, `mmc0/ios` |
+| TF1 write protection | NATIVE | Disk reported read-only and `open(O_WRONLY)` refused; nothing is written either way | block device |
 | TF1 LBA 4097, 4098 | NATIVE | Both sectors equal the Koriki image after SCR, the OBS-012 failure point | `O_DIRECT` reads |
 | TF1 multiblock | NATIVE | The 1,048,064-byte loader window and 726,396-byte U-Boot image equal the catalogue | `O_DIRECT`, 64 KiB and 256 KiB requests |
 | TF1 repeat reads | NATIVE | The loader window matches three times, at 4 KiB, 32 KiB and 256 KiB request sizes | `O_DIRECT` |
@@ -59,7 +59,7 @@ The [native tree](atm7039s-rg35xx-l0-native.dts) is the L0-BENCH tree without th
 ## Verification (offline; nothing here is physical)
 
 - **Build checks** ([`build_native.py`](build_native.py)). Required and forbidden options for each profile, linked symbols and match strings, the exact DT delta from L0-BENCH, the read-only MMC node, the initramfs and the composite layout.
-- **Generic ARM guest** ([`tests/suite_guest.py`](tests/suite_guest.py)). QEMU runs the packaged init and controller tree on generic kernels built from the same patched sources. It drives the menu with synthetic pins: run all, repeat failed (only failed tests run again), export, details, a single rerun and an interactive page. Storage tests read a QEMU SD card through SDHCI and the same block stack. A synthetic read-only card must fail the catalogue checks. With `--card`, the verified Koriki image head must pass every storage test, and a writable copy with one changed byte must fail card, protection and data checks. The SMP profile runs on four CPUs and on two as a negative control. The CMU, DMA, SD2 and I2C1 hardware does not exist in QEMU, so those tests report N/A there.
+- **Generic ARM guest** ([`tests/suite_guest.py`](tests/suite_guest.py)). QEMU runs the packaged init and controller tree on generic kernels built from the same patched sources. It drives the menu with synthetic pins: run all, repeat failed (only failed tests run again), export, details, a single rerun and an interactive page. Storage tests read a QEMU SD card through SDHCI and the same block stack. A synthetic card must fail the catalogue checks. With `--card`, the verified Koriki image head must pass every data check, and a copy with one changed byte in LBA 4098 must fail them as designed. QEMU cannot present a read-only SD card, so write protection must FAIL in the guest; the target driver's read-only path needs the handheld. Guest drives use `snapshot=on`. The SMP profile runs on four CPUs and on two as a negative control. The CMU, DMA, SD2 and I2C1 hardware does not exist in QEMU, so those tests report N/A there.
 - **Operator CLI** (`tests/test_part3_operator.py`). Each suite profile requires its own inactive request and the exact ZIP.
 
 ## Reproduction
