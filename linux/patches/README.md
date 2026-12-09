@@ -5,5 +5,8 @@ The Part 2 reference image set (`l2-2fcc3f8ea0bac`, profile B and the embedded k
 | Patch | Used by | Purpose | Pinned in |
 |---|---|---|---|
 | [0001-atm7039s-boot-checkpoints.patch](0001-atm7039s-boot-checkpoints.patch) | profiles L1 and L2 only (`CONFIG_ATM7039S_BOOT_CHECKPOINTS=y`, `linux/part3/l1-kernel.config`) | boot checkpoint markers CP4-CP7 on the framebuffer and CRC-protected slots in the A7DR record; inert without the `atm7039s,boot-checkpoints` DT node | `linux/part3/lock.json` (SHA-256) |
+| [0002-atm7039s-smp.patch](0002-atm7039s-smp.patch) | `linux/part3/bench/build_bench.py --with-smp` | Four-core candidate with a dedicated ATM7039S CPU enable method and the v6.12 SPS helper available in a PM-off kernel | `linux/build-lock.json` pins upstream v6.12; [SMP config](../part3/smp.config) and [DT](../part3/dts/atm7039s-rg35xx-smp.dts) |
 
 The patch is applied by `tools/part3_build.py` to a separate clone of the pinned source; the Part 2 checkout stays clean. Review notes and validation: [reports/recovery-and-instrumented-linux.md](../../reports/recovery-and-instrumented-linux.md) §9.
+
+The opt-in SMP build adds the SCU and Cortex-A9 private timer. The existing Owl timer supplies the calibration reference. ARMv7 Linux provides cache setup, secondary entry and GIC IPIs. The private timer, cross-core cache coherency and inherited ROM wait loop require on-device confirmation. The optional build emits a kernel and DT for offline development and leaves the tested CPU0 package and recovery route available. See the [source comparison](../../reports/linux-compatibility.md#related-owl-ports).

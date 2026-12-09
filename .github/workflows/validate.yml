@@ -511,23 +511,19 @@ jobs:
           path: build/cache/linux-src
           key: linux-src-adc218676eef25575469234709c2d87185ca223a
       - run: python tools/linux_build.py fetch
-      # Pinned evidence: the 22-row controller table and the pre-registered SD predictions.
-      - uses: actions/checkout@v4
-        with:
-          ref: ac13dfafe2018405b3ac3515f432033eeeea917e
-          path: build/pinned-oracles
-          sparse-checkout: adb_research/computational
       - run: |
-          python linux/part3/bench/build_bench.py --out build/l0-bench \
-            --oracle build/pinned-oracles/adb_research/computational/gamepad-v1.json \
-            --predictions build/pinned-oracles/adb_research/computational/evidence/tf1-datapath.json
+          python linux/part3/bench/build_bench.py --out build/l0-bench --with-smp \
+            --oracle research/adb/computational/gamepad-v1.json \
+            --predictions research/adb/computational/evidence/tf1-datapath.json
       - name: ARM Koriki rule against the pinned model and SD menu state
-        run: python linux/part3/bench/tests/koriki_rule.py --build build/l0-bench --oracle-dir build/pinned-oracles/adb_research/computational --out build/l0-bench/koriki-rule.json
+        run: python linux/part3/bench/tests/koriki_rule.py --build build/l0-bench --oracle-dir research/adb/computational --out build/l0-bench/koriki-rule.json
+      - name: Linked ARM SMP startup, synthetic MMIO
+        run: python linux/part3/bench/tests/verify_smp.py build/l0-bench/kernel-smp/vmlinux --out build/l0-bench/smp-linked.json
       - name: Generic ARM guest (wiring, Koriki rule, absent SD device)
         run: |
           python linux/part3/bench/tests/bench_guest.py \
             --zip build/l0-bench/ATM7039S-L0-BENCH.zip \
-            --oracle build/pinned-oracles/adb_research/computational/gamepad-v1.json \
+            --oracle research/adb/computational/gamepad-v1.json \
             --kernel build/l0-bench/kernel-guest/arch/arm/boot/zImage \
             --out build/l0-bench/guest
       - uses: actions/upload-artifact@v4
@@ -544,3 +540,13 @@ jobs:
             build/l0-bench/koriki-rule.json
             build/l0-bench/guest/result.json
             build/l0-bench/guest/*/serial.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: atm7039s-smp-offline
+          if-no-files-found: error
+          retention-days: 90
+          path: |
+            build/l0-bench/kernel-smp/arch/arm/boot/zImage
+            build/l0-bench/smp.dtb
+            build/l0-bench/smp-checks.json
+            build/l0-bench/smp-linked.json

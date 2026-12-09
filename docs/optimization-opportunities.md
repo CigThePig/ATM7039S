@@ -183,22 +183,22 @@ Field values:
 ### OPT-014 SMP
 
 * **Existing behaviour.** Four Cortex-A9 r4p1 cores are online in the vendor kernel, although its DT lists two CPU nodes; the core count comes from the SCU.
-* **Proposed improvement.** A modern DT with four CPUs and an upstream-supported SMP enable method (S500 `actions,s500-smp`).
+* **Proposed improvement.** A four-CPU DT and the ATM7039S enable method derived from Koriki and upstream S500. The ATM7051 mailbox layout differs. The candidate reuses the early SPS helper and standard ARM SMP. [Source comparison](../reports/linux-compatibility.md#related-owl-ports)
 * **Benefit.** Performance.
 * **Evidence.** OBS-001; v3-additional-analysis.
 * **Risk.** Secondary-core start addresses and the power sequence must match the ATM7039S.
 * **Dependencies.** Modern kernel boot on one core first.
 * **Measurement.** `/proc/cpuinfo`; benchmarks.
-* **Priority / status.** Medium / ready for investigation in PR #11 after single-core boot.
+* **Priority / status.** Medium / offline candidate cross-built. CPU startup, local timers and cache coherency await physical confirmation.
 
 ### OPT-015 SD controller performance
 
-* **Existing behaviour.** The emulation models immediate DMA. Physical bus width, clock and UHS capability are not established.
+* **Existing behaviour.** OBS-012 verified one low-rate DMA sector before SCR. The storage bench now exercises consecutive and multi-block reads with the original U-Boot transfer geometry. Higher-speed operation awaits a qualified read path.
 * **Proposed improvement.** Upstream `owl-mmc` with a verified clock and bus width.
 * **Benefit.** Load times.
 * **Evidence.** [linux-compatibility](../reports/linux-compatibility.md).
 * **Risk.** Data corruption on a misconfigured controller (spare cards only).
-* **Dependencies.** Clock driver.
+* **Dependencies.** Verify the CPU0 read path, DMA descriptor and IRQ behavior, then qualify native clock and pinctrl ownership.
 * **Measurement.** Sequential and random read throughput.
 * **Priority / status.** Medium / deferred.
 

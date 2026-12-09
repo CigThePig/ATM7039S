@@ -1,14 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /*
  * Read-only SD2 test bench for the original RG35XX only (L0-BENCH).
- * Derived from the L0-TF1 one-shot diagnostic: the register-level command,
- * DMA and cleanup paths are unchanged. Probe performs no SD register I/O.
- * One-byte writes to /dev/atm7039s-tf1 run N, D, then S once per boot:
- *   N  discovery, then CMD17 (no ACMD51 before the block read)
- *   D  discovery, ACMD51, CMD17 (the December 6 sequence)
- *   S  discovery, ACMD51, CMD17, CMD17 (a second read right after it)
- * Each digest is classified against the pinned sector and the PR #13
- * pre-registered predictions. Any failure disables further runs until reboot.
+ * Probe performs no SD register I/O. Requests run N, D, then M once per boot:
+ *   N  two CMD17 reads of adjacent sectors after discovery, without SCR
+ *   D  ACMD51, CMD17 (the OBS-012 comparison)
+ *   M  two sectors in one CMD18, then CMD12 and CMD13, without SCR
+ * Each sector is verified against its own digest from the pinned image.
+ * A transport failure disables further runs until reboot.
  * This driver never registers an MMC host or block device.
  */
 #include <crypto/sha2.h>
@@ -75,13 +73,15 @@
 #define SD2_CLK_MASK           (BIT(9) | BIT(8) | GENMASK(4, 0))
 #define SD2_ID_DIVIDER         0x10c
 #define SCR_BYTES              8
+#define MULTI_BLOCKS           2
 #define COMMAND_US             150000
 #define DATA_MS                400
 #define TF1_RESULT_BYTES       768
 
 enum tf1_step {
 	GO_IDLE, SEND_IF_COND, APP_CMD, SEND_OP_COND, SEND_CID, SEND_RCA,
-	SEND_CSD, SELECT_CARD, SEND_STATUS, SEND_SCR, READ_SECTOR,
+	SEND_CSD, SELECT_CARD, SEND_STATUS, SEND_SCR, READ_SECTOR, READ_MULTIPLE,
+	STOP_TRANSMISSION,
 };
 
 struct tf1_cmd {
@@ -102,6 +102,8 @@ static const struct tf1_cmd commands[] = {
 	[SEND_STATUS]  = { .opcode = 13, .mode = 1, .r1 = true },
 	[SEND_SCR]     = { .opcode = 51, .mode = 4, .r1 = true, .bytes = SCR_BYTES },
 	[READ_SECTOR]  = { .opcode = 17, .mode = 4, .r1 = true, .bytes = TF1_SECTOR_BYTES },
+	[READ_MULTIPLE] = { .opcode = 18, .mode = 4, .r1 = true, .bytes = TF1_SECTOR_BYTES },
+	[STOP_TRANSMISSION] = { .opcode = 12, .mode = 3, .r1 = true },
 };
 
 /* R1 error fields plus SWITCH_ERROR/AKE_SEQ_ERROR. */
@@ -125,6 +127,7 @@ struct tf1 {
 	struct mutex lock;
 	int irq;
 	bool disabled;
+	bool multi_open;
 	unsigned int runs;
 	size_t used;
 	char result[TF1_RESULT_BYTES];
@@ -146,7 +149,7 @@ static irqreturn_t tf1_irq(int irq, void *arg)
 	return IRQ_HANDLED;
 }
 
-static int tf1_dma_arm(struct tf1 *t, unsigned int bytes, u8 poison)
+static int tf1_dma_arm(struct tf1 *t, unsigned int blocks, unsigned int block_size, u8 poison)
 {
 	if (readl(t->dma + DMA_START) & 1)
 		return -EBUSY;
@@ -160,14 +163,14 @@ static int tf1_dma_arm(struct tf1 *t, unsigned int bytes, u8 poison)
 	writel(DMA_SD2_TO_DDR, t->dma + DMA_MODE);
 	writel(SD2_FIFO, t->dma + DMA_SRC);
 	writel(lower_32_bits(t->bus), t->dma + DMA_DST);
-	/* Exact raw register order from the shipped U-Boot and OBS-003. */
-	writel(1, t->dma + DMA_FRAME_LEN);
-	writel(bytes, t->dma + DMA_FRAME_CNT);
+	/* The shipped U-Boot's CMD17/CMD18 replay writes blocks then block size. */
+	writel(blocks, t->dma + DMA_FRAME_LEN);
+	writel(block_size, t->dma + DMA_FRAME_CNT);
 	if (readl(t->dma + DMA_MODE) != DMA_SD2_TO_DDR ||
 	    readl(t->dma + DMA_SRC) != SD2_FIFO ||
 	    readl(t->dma + DMA_DST) != t->bus ||
-	    readl(t->dma + DMA_FRAME_LEN) != 1 ||
-	    readl(t->dma + DMA_FRAME_CNT) != bytes ||
+	    readl(t->dma + DMA_FRAME_LEN) != blocks ||
+	    readl(t->dma + DMA_FRAME_CNT) != block_size ||
 	    readl(t->dma + DMA_INT_CTL) || readl(t->dma + DMA_REG_28) ||
 	    readl(t->dma + DMA_SRC_STRIDE) || readl(t->dma + DMA_DST_STRIDE))
 		return -EIO;
@@ -179,7 +182,8 @@ static int tf1_dma_arm(struct tf1 *t, unsigned int bytes, u8 poison)
 static int tf1_command(struct tf1 *t, enum tf1_step step, u32 arg, u32 *response)
 {
 	const struct tf1_cmd *cmd = &commands[step];
-	unsigned int bytes = cmd->bytes;
+	unsigned int blocks = step == READ_MULTIPLE ? MULTI_BLOCKS : 1;
+	unsigned int bytes = cmd->bytes * blocks;
 	u8 poison = step == SEND_SCR ? POISON_SCR : POISON_SECTOR;
 	u32 flags = SD_ERRORS, ctl, rsp_hi, result;
 	int ret;
@@ -199,10 +203,11 @@ static int tf1_command(struct tf1 *t, enum tf1_step step, u32 arg, u32 *response
 		t->stage = "DMA arm";
 		reinit_completion(&t->irq_done);
 		writel(SD_ENABLE | SD_BSEL, t->sd + SD_EN);
-		writel(1, t->sd + SD_BLK_NUM);
-		writel(bytes, t->sd + SD_BLK_SIZE);
-		writel(bytes, t->sd + SD_BUF_SIZE);
-		ret = tf1_dma_arm(t, bytes, poison);
+		writel(blocks, t->sd + SD_BLK_NUM);
+		writel(cmd->bytes, t->sd + SD_BLK_SIZE);
+		/* Owl MMC caps the buffer at one sector even for a larger transfer. */
+		writel(min(bytes, TF1_SECTOR_BYTES), t->sd + SD_BUF_SIZE);
+		ret = tf1_dma_arm(t, blocks, cmd->bytes, poison);
 		if (ret)
 			return ret;
 		t->status = 0;
@@ -211,6 +216,8 @@ static int tf1_command(struct tf1 *t, enum tf1_step step, u32 arg, u32 *response
 	}
 
 	t->stage = bytes ? "SD2 data IRQ" : "card command";
+	if (step == READ_MULTIPLE)
+		t->multi_open = true;
 	writel(ctl, t->sd + SD_CTL);
 	if (bytes && !wait_for_completion_timeout(&t->irq_done, msecs_to_jiffies(DATA_MS)))
 		return -ETIMEDOUT;
@@ -229,7 +236,7 @@ static int tf1_command(struct tf1 *t, enum tf1_step step, u32 arg, u32 *response
 			return -EPROTO;
 		if (cmd->r1 && (result & SD_R1_ERRORS))
 			return -EPROTO;
-		if (step == SELECT_CARD &&
+		if ((step == SELECT_CARD || step == STOP_TRANSMISSION) &&
 		    readl_poll_timeout(t->sd + SD_STATE, ctl, ctl & SD_DAT0, 100, COMMAND_US))
 			return -ETIMEDOUT;
 		if (response)
@@ -329,11 +336,11 @@ static void tf1_note(struct tf1 *t, const char *fmt, ...)
 }
 
 /* The STATE register around one data transfer, as PR #13 recommends. */
-static int tf1_transfer(struct tf1 *t, u32 rca, enum tf1_step step, const char *label)
+static int tf1_transfer(struct tf1 *t, u32 arg, enum tf1_step step, const char *label)
 {
 	u32 before = readl(t->sd + SD_STATE);
-	int ret = step == SEND_SCR ? tf1_app(t, rca, SEND_SCR, NULL) :
-		  tf1_command(t, step, TF1_LBA, NULL);
+	int ret = step == SEND_SCR ? tf1_app(t, arg, SEND_SCR, NULL) :
+		  tf1_command(t, step, arg, NULL);
 
 	tf1_note(t, "%s state=%08x>%08x\n", label, before, readl(t->sd + SD_STATE));
 	return ret;
@@ -355,12 +362,46 @@ static int tf1_scr(struct tf1 *t, u32 rca)
 	return 0;
 }
 
-static const char *tf1_class(const u8 *digest)
+static const char *tf1_class(const u8 *digest, unsigned int index)
 {
+	if (!memcmp(digest, tf1_classes[index].sha256, SHA256_DIGEST_SIZE))
+		return "correct";
 	for (unsigned int i = 0; i < ARRAY_SIZE(tf1_classes); i++)
 		if (!memcmp(digest, tf1_classes[i].sha256, SHA256_DIGEST_SIZE))
 			return tf1_classes[i].name;
 	return "unmatched";
+}
+
+static void tf1_report_sector(struct tf1 *t, unsigned int index, const u8 *data)
+{
+	u8 digest[SHA256_DIGEST_SIZE];
+	const char *classification;
+
+	sha256(data, TF1_SECTOR_BYTES, digest);
+	classification = tf1_class(digest, index);
+	tf1_note(t, "read%u class=%s sha256=%32phN\n", index + 1, classification, digest);
+	pr_notice("TF1 LBA %u %s %16phN\n", TF1_LBA + index, classification, digest);
+}
+
+static int tf1_read_multiple(struct tf1 *t, u32 rca)
+{
+	u32 status;
+	int ret;
+
+	ret = tf1_transfer(t, TF1_LBA, READ_MULTIPLE, "multi");
+	if (ret)
+		return ret;
+	ret = tf1_command(t, STOP_TRANSMISSION, 0, NULL);
+	if (ret)
+		return ret;
+	ret = tf1_command(t, SEND_STATUS, rca, &status);
+	if (ret || !mmc_ready_for_data(status))
+		return ret ?: -EPROTO;
+	t->multi_open = false;
+	tf1_note(t, "stop status=%08x\n", status);
+	for (unsigned int i = 0; i < MULTI_BLOCKS; i++)
+		tf1_report_sector(t, i, t->buffer + i * TF1_SECTOR_BYTES);
+	return 0;
 }
 
 static int tf1_map_resources(struct tf1 *t, struct platform_device *pdev)
@@ -423,8 +464,8 @@ static int tf1_cleanup(struct tf1 *t)
 	if (ret)
 		dev_err(t->dev, "TF1: DMA0 stop unconfirmed, buffer stays reserved\n");
 
-	/* A stuck SD transaction is isolated by holding only SD2 in reset. */
-	if (readl(t->sd + SD_CTL) & SD_TS) {
+	/* Isolate a stuck transfer or an unconfirmed CMD18 stop until reboot. */
+	if (t->multi_open || (readl(t->sd + SD_CTL) & SD_TS)) {
 		writel(readl(t->gates + 8) & ~SD2_RESET_N, t->gates + 8);
 		if (readl(t->gates + 8) & SD2_RESET_N) {
 			dev_err(t->dev, "TF1: SD2 reset unconfirmed, retaining identification divider\n");
@@ -440,8 +481,7 @@ static int tf1_cleanup(struct tf1 *t)
 /* One variant from an SD2 reset. Called with bench.lock held. */
 static noinline int tf1_run(struct tf1 *t, char variant)
 {
-	unsigned int reads = variant == 'S' ? 2 : 1;
-	u8 digest[SHA256_DIGEST_SIZE];
+	unsigned int reads = variant == 'N' ? 2 : 1;
 	u32 divider, reset, rca = 0;
 	int ret, cleanup_ret, i;
 	bool touched = false;
@@ -475,20 +515,19 @@ static noinline int tf1_run(struct tf1 *t, char variant)
 	writel(SD_TEI, t->sd + SD_STATE);
 	enable_irq(t->irq);
 	ret = tf1_discover(t, &rca);
-	if (!ret && variant != 'N')
+	if (!ret && variant == 'D')
 		ret = tf1_scr(t, rca);
-	for (i = 0; !ret && i < reads; i++) {
+	if (!ret && variant == 'M')
+		ret = tf1_read_multiple(t, rca);
+	for (i = 0; !ret && variant != 'M' && i < reads; i++) {
 		char label[8] = "read1";
 
 		label[4] = '1' + i;
 		t->stage = "CMD17";
-		ret = tf1_transfer(t, rca, READ_SECTOR, label);
+		ret = tf1_transfer(t, TF1_LBA + i, READ_SECTOR, label);
 		if (ret)
 			break;
-		t->stage = "sector SHA-256";
-		sha256(t->buffer, TF1_SECTOR_BYTES, digest);
-		tf1_note(t, "%s class=%s sha256=%32phN\n", label, tf1_class(digest), digest);
-		pr_notice("TF1 %c %s %s %16phN\n", variant, label, tf1_class(digest), digest);
+		tf1_report_sector(t, i, t->buffer);
 	}
 	disable_irq(t->irq);
 
@@ -519,7 +558,7 @@ report:
 
 static ssize_t tf1_write(struct file *file, const char __user *buf, size_t len, loff_t *ppos)
 {
-	static const char variants[] = "NDS";
+	static const char variants[] = "NDM";
 	char variant;
 	ssize_t ret = 1;
 
@@ -527,7 +566,7 @@ static ssize_t tf1_write(struct file *file, const char __user *buf, size_t len, 
 		return -EINVAL;
 	if (copy_from_user(&variant, buf, 1))
 		return -EFAULT;
-	if (variant != 'N' && variant != 'D' && variant != 'S')
+	if (variant != 'N' && variant != 'D' && variant != 'M')
 		return -EINVAL;
 	mutex_lock(&bench.lock);
 	if (bench.disabled)
