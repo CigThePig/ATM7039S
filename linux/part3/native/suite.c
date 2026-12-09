@@ -24,6 +24,8 @@
 #pragma clang diagnostic ignored "-Wunused-variable"
 #pragma clang diagnostic ignored "-Wunused-const-variable"
 #define main bench_main
+/* Internal linkage: the bench page logic, and its SD bench path, is not linked. */
+static int bench_main(void);
 #define ui bench_ui
 #define page bench_page
 #define ui_draw bench_ui_draw
