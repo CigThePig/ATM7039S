@@ -11,7 +11,9 @@ controller tree with the Koriki rule.
              i2c-owl on I2C1 with i2c-dev, dmatest, debugfs.
   L0-PERIPH  CPU0. The L0-NATIVE kernel without MMC or block layer, plus the
              forward-ported vendor PWM, temperature sensor and soft-mode TWD
-             watchdog (0005 patch) and upstream pwm-backlight on PWM0.
+             watchdog (0005 patch), upstream pwm-backlight on PWM0, and the
+             upstream ATC260x MFD on SIRQ2 with the read-only ATC2603C RTC
+             and auxiliary ADC (0006 patch).
   L0-SMP     The PR #15 four-core kernel (0002 patch) and DT. No DMA,
              storage, I2C or CMU driver, so first-time coherency is isolated.
 
@@ -44,6 +46,7 @@ NATIVE_PATCH = HERE / "0004-linux-atm7039s-owl-dma-mmc.patch"
 NATIVE_TREE = HERE / "atm7039s-rg35xx-l0-native.dts"
 NATIVE_FRAGMENT = HERE / "native.config"
 PERIPH_PATCH = HERE / "0005-linux-atm7039s-pwm-tsensor-twd.patch"
+PMIC_PATCH = HERE / "0006-linux-atm7039s-atc2603c-rtc-adc.patch"
 PERIPH_TREE = HERE / "atm7039s-rg35xx-l0-periph.dts"
 PERIPH_FRAGMENT = HERE / "periph.config"
 GUEST_FRAGMENT = HERE / "tests/guest.config"
@@ -78,22 +81,30 @@ PROFILES = {
                      "Use the established POWER-to-recovery procedure."]),
     "L0-PERIPH": dict(
         candidate="forward-ported-peripherals", name="OpenOyster peripherals",
-        purpose="Forward-ported PWM backlight, SoC temperature sensor and soft-mode watchdog with the suite UI",
+        purpose="Forward-ported PWM backlight, SoC temperature sensor, soft-mode watchdog and read-only PMIC RTC "
+                "and ADC with the suite UI",
         experiment="L0-PERIPH-pwm-tsensor-watchdog", tree=PERIPH_TREE,
-        about=("CPU0, PWM backlight, TSENSOR, TWD", "Soft watchdog: never resets; no card I/O"),
+        about=("CPU0, PWM backlight, TSENSOR, TWD, PMIC RTC/ADC", "Soft watchdog: never resets; no card I/O"),
         required=("CLK_OWL_S500", "PWM_ATM7039S", "BACKLIGHT_PWM", "SENSORS_ATM7039S_TSENSOR",
                   "ATM7039S_TWD_WATCHDOG", "WATCHDOG_SYSFS", "DEBUG_FS", "GPIO_RG35XX_DPAD",
-                  "KEYBOARD_GPIO_POLLED"),
-        absent=("SMP", "MMC", "BLOCK", "THERMAL", "WATCHDOG_NOWAYOUT", "WATCHDOG_HANDLE_BOOT_ENABLED"),
+                  "KEYBOARD_GPIO_POLLED", "MFD_ATC260X_I2C", "RTC_DRV_ATC2603C", "ATC2603C_ADC"),
+        # The MFD core is reviewed for this profile; its regulator, power-off and onkey children stay off.
+        allowed=("MFD_ATC260X",),
+        absent=("SMP", "MMC", "BLOCK", "THERMAL", "WATCHDOG_NOWAYOUT", "WATCHDOG_HANDLE_BOOT_ENABLED",
+                "INPUT_ATC260X_ONKEY", "REGULATOR_ATC260X", "POWER_RESET_ATC260X", "CHARGER_MANAGER"),
         symbols=("atm7039s_pwm_apply", "atm7039s_ts_read", "atm7039s_wdt_start", "pwm_backlight_probe",
-                 "s500_clk_probe"),
-        no_symbols=("atm7039s_smp_boot_secondary", "owl_mmc_probe", "tf1_probe", "write_mem"),
+                 "s500_clk_probe", "atc260x_device_probe", "atc2603c_rtc_read_time", "atc2603c_adc_read_raw",
+                 "owl_sirq_init"),
+        no_symbols=("atm7039s_smp_boot_secondary", "owl_mmc_probe", "tf1_probe", "write_mem",
+                    "atc260x_regulator_probe", "atc260x_onkey_probe", "atc2603c_rtc_set_time"),
         strings=(b"actions,atm7039s-pwm", b"actions,atm7039s-tsensor", b"actions,atm7039s-twd-wdt",
                  b"ATM7039S TWD (soft mode)"),
         limitations=["Use the verified spare Koriki v1.0 card in TF1. TF2 stays empty. No card driver.",
                      "Backlight: PWM0 brightness changes for a few seconds, then returns.",
                      "Watchdog: soft timer mode only. An expiry is counted and logged; it never resets.",
                      "Temperature sensor: read only, no thermal action or trip.",
+                     "PMIC: the MFD probe makes the vendor core's three interrupt-setup writes. RTC and ADC are "
+                     "read only. No regulator, power-off, onkey or charger driver.",
                      "PWM pin mux is inherited from the bootloader. No PLL, voltage or charging change.",
                      "Use the established POWER-to-recovery procedure."]),
     "L0-SMP": dict(
@@ -121,7 +132,8 @@ NATIVE_DT_CHANGES = {("property-changed", "/:model"), ("node-added", "/losc"), (
 PERIPH_DT_CHANGES = {("property-changed", "/:model"), ("property-removed", "/aliases:mmc0"),
                      ("node-removed", "/soc/mmc@b0238000"), ("node-added", "/backlight"),
                      ("node-added", "/soc/pwm@b01b0050"), ("node-added", "/soc/tsensor@b01b00e8"),
-                     ("node-added", "/soc/watchdog@b0020600")}
+                     ("node-added", "/soc/watchdog@b0020600"), ("node-added", "/soc/interrupt-controller@b01b0200"),
+                     ("node-added", "/soc/i2c@b0174000/pmic@65")}
 
 
 def row(data):
@@ -185,7 +197,8 @@ def check_kernel(profile, source, kernel):
                                                 kernel / "arch/arm/boot/zImage"]))
     cfg = enabled_config(config)
     missing = [s for s in spec["required"] if f"CONFIG_{s}" not in cfg]
-    present = [s for s in (*FORBIDDEN, *spec["absent"]) if f"CONFIG_{s}" in cfg]
+    forbidden = [s for s in FORBIDDEN if s not in spec.get("allowed", ())]
+    present = [s for s in (*forbidden, *spec["absent"]) if f"CONFIG_{s}" in cfg]
     require(not missing and not present, f"{profile} config: missing {missing}, forbidden {present}")
     nm = subprocess.check_output(["llvm-nm", kernel / "vmlinux"], text=True)
     linked = {line.split()[-1] for line in nm.splitlines()}
@@ -193,7 +206,7 @@ def check_kernel(profile, source, kernel):
             f"{profile} linked symbols differ from the reviewed set")
     vmlinux = (kernel / "vmlinux").read_bytes()
     require(all(s in vmlinux for s in spec["strings"]), f"{profile} lacks a reviewed match string")
-    return dict(config=row(config.read_bytes()), required=spec["required"], absent=[*FORBIDDEN, *spec["absent"]])
+    return dict(config=row(config.read_bytes()), required=spec["required"], absent=[*forbidden, *spec["absent"]])
 
 
 def check_native_tree(bench_blob, blob):
@@ -253,6 +266,15 @@ def check_periph_tree(native_blob, blob):
     require(fdt.strings(wdt["compatible"]) == ["actions,atm7039s-twd-wdt"] and
             fdt.cells(wdt["reg"]) == [0xb0020600, 0x40, 0xb0160000, 0x20] and
             fdt.cells(wdt["interrupts"]) == [1, 14, 0x104], "Watchdog node differs from the reviewed resources")
+    sirq, pmic = nodes["/soc/interrupt-controller@b01b0200"], nodes["/soc/i2c@b0174000/pmic@65"]
+    sirq_phandle, = fdt.cells(sirq["phandle"])
+    require(fdt.strings(sirq["compatible"]) == ["actions,s500-sirq"] and
+            fdt.cells(sirq["reg"]) == [0xb01b0200, 0x4] and
+            fdt.cells(sirq["interrupts"]) == [0, 13, 4, 0, 14, 4, 0, 15, 4], "SIRQ node differs from the board DT")
+    require(fdt.strings(pmic["compatible"]) == ["actions,atc2603c"] and fdt.cells(pmic["reg"]) == [PMIC_ADDR] and
+            fdt.cells(pmic["interrupt-parent"]) == [sirq_phandle] and fdt.cells(pmic["interrupts"]) == [2, 4] and
+            not any(p.startswith("/soc/i2c@b0174000/pmic@65/") for p in nodes),
+            "PMIC node differs from the reviewed one (SIRQ2, level high, no regulator subnodes)")
     require(not any(p.startswith("/soc/mmc@") for p in nodes), "L0-PERIPH must not describe an MMC host")
     return diff
 
@@ -329,10 +351,10 @@ def build(args):
         part3_build.run(["git", "-C", source, "apply", "--whitespace=nowarn", patch])
     base_parts = (lb.FRAGMENT, INPUT / "l0-input.config")
     native_series = [PATCH_SHA256, *(part3_build.fsha(p) for p in (GAMEPAD_PATCH, bench.KORIKI_PATCH, NATIVE_PATCH))]
-    periph_series = [*native_series, part3_build.fsha(PERIPH_PATCH)]
+    periph_series = [*native_series, part3_build.fsha(PERIPH_PATCH), part3_build.fsha(PMIC_PATCH)]
     smp_series = [*periph_series, part3_build.fsha(bench.SMP_PATCH)]
 
-    print("[2/6] Compile the L0-NATIVE kernel and its generic guest; apply the 0005 patch; compile L0-PERIPH",
+    print("[2/6] Compile the L0-NATIVE kernel and its generic guest; apply 0005 and 0006; compile L0-PERIPH",
           flush=True)
     kernels = {}
     native_env = {**env, "LOCALVERSION": "-atm7039s-native"}
@@ -345,7 +367,8 @@ def build(args):
     configure(source, guest, fragment(args.out, "guest-native", *base_parts, NATIVE_FRAGMENT,
                                       INPUT / "tests/virt.config", GUEST_FRAGMENT), native_env)
     compile_kernel(source, guest, args.jobs, native_env)
-    part3_build.run(["git", "-C", source, "apply", "--whitespace=nowarn", PERIPH_PATCH])
+    for patch in (PERIPH_PATCH, PMIC_PATCH):
+        part3_build.run(["git", "-C", source, "apply", "--whitespace=nowarn", patch])
     periph_env = {**env, "LOCALVERSION": "-atm7039s-periph"}
     kernel = args.out / "kernel-periph"
     configure(source, kernel, fragment(args.out, "periph", *base_parts, NATIVE_FRAGMENT, PERIPH_FRAGMENT), periph_env)
@@ -389,7 +412,7 @@ def build(args):
     print("[5/6] Suite init, recovery stage and boot files", flush=True)
     stage_info = recovery_stage(args.out)
     inputs_files = [*lb.IDENTITY_INPUTS, *sorted(HERE.glob("*.py")), SUITE, NATIVE_PATCH, NATIVE_TREE,
-                    NATIVE_FRAGMENT, PERIPH_PATCH, PERIPH_TREE, PERIPH_FRAGMENT, GUEST_FRAGMENT, BENCH / "init.c", bench.KORIKI_PATCH, bench.TREE,
+                    NATIVE_FRAGMENT, PERIPH_PATCH, PMIC_PATCH, PERIPH_TREE, PERIPH_FRAGMENT, GUEST_FRAGMENT, BENCH / "init.c", bench.KORIKI_PATCH, bench.TREE,
                     bench.SMP_TREE, SMP_FRAGMENT, bench.SMP_PATCH, *sorted(INPUT.glob("*.h")),
                     INPUT / "l0-input.config", bench.GAMEPAD_TREE, PATCH, GAMEPAD_PATCH, CONTENTS,
                     bench.BASE_TREE, SCREEN_FONT, bench.TF1 / "oracle.json", FIRMWARE]

@@ -58,13 +58,13 @@ The [OpenOyster suite](../linux/part3/native/README.md) runs upstream Owl driver
 | DMA | `owl-dma`, ATM7039S variant | Builds; dmatest wired into the suite | Physical memcpy and SD2 request 4 |
 | TF1 (SD2) | `owl-mmc`, ATM7039S variant, read-only | Builds; generic-guest block-stack tests with a Koriki-image positive control | Physical reads after SCR (the OBS-012 failure) |
 | TF2 (SD0) | None | Not built | Native pinctrl state for pins shared with the UART; GPIO card detect |
-| I²C1 / PMIC ID | `i2c-owl`, i2c-dev, one CHIP_VER read | Builds | Physical read at 0x65. The ATC260x MFD stays off. |
+| I²C1 / PMIC ID | `i2c-owl`, i2c-dev, one CHIP_VER read (L0-NATIVE) | Builds | Physical read at 0x65. L0-NATIVE keeps the ATC260x MFD off; L0-PERIPH binds it. |
 | SMP | PR #15 enable method (L0-SMP, no DMA or storage) | Four-CPU and two-CPU guest controls behave as designed | First physical secondary start |
 | GPIO / input | Input-only Koriki GPIO, gpio-keys-polled | Physically confirmed in OBS-012 | Pinctrl ownership before a native switch |
 | PWM / backlight | Forward-ported vendor `pwm-owl` (`pwm-atm7039s`) and upstream `pwm-backlight` (L0-PERIPH) | Builds; vexpress-a9 emulation checks CMU and `PWM_CTL0` against the vendor arithmetic at five levels | Physical brightness change on PWM0 |
 | Thermal | Forward-ported vendor `owl_thermal` as hwmon (`atm7039s-tsensor`), no trips | Builds; not emulated (no model of the ready bit) | Physical conversions and plausibility |
 | Watchdog | Forward-ported vendor `owl_wdt`, soft mode only (`atm7039s_twd_wdt`) | Builds; QEMU Cortex-A9 watchdog model: tick rate, pings, magic close, one soft expiry, no reset | Physical tick rate from COREPLL/BUSCLK |
-| RTC, ADC | Vendor ATC2603C RTC and AUXADC, to forward-port onto the upstream ATC260x MFD | In progress | S500 SIRQ for the PMIC interrupt; MFD probe without regulator, onkey, poweroff or charger children |
+| PMIC core, RTC, ADC | Upstream ATC260x MFD on SIRQ2 (upstream `irq-owl-sirq`), forward-ported read-only ATC2603C RTC and auxiliary ADC (L0-PERIPH) | Builds; config, symbol and DT checks. No QEMU model of the PMIC. | Physical MFD probe, RTC progress and plausible battery, system and die readings |
 | Audio, USB, display | Vendor I2S/codec, DWC3 glue/PHY and DE/LCD, to forward-port | Planned, after the PMIC | Codec and PHY rails depend on the PMIC; the USB PLL needs review |
 
 ## Related Owl ports

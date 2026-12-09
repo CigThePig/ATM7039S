@@ -349,6 +349,7 @@ static const char *classify(const unsigned char digest[32])
 #define DT_TS DT_SOC "tsensor@b01b00e8"
 #define DT_WDT DT_SOC "watchdog@b0020600"
 #define DT_BL "/sys/firmware/devicetree/base/backlight"
+#define DT_PMIC DT_I2C "/pmic@65"
 #define BOUND "/sys/bus/platform/devices/"
 
 static int storage_present(struct result *r)
@@ -682,6 +683,9 @@ static int t_drivers(struct result *r)
 		{ DT_BL, BOUND "backlight/driver", "PWM backlight" },
 		{ DT_TS, BOUND "b01b00e8.tsensor/driver", "Temperature sensor (forward port)" },
 		{ DT_WDT, BOUND "b0020600.watchdog/driver", "TWD watchdog, soft (forward port)" },
+		{ DT_PMIC, "/sys/bus/i2c/devices/1-0065/driver", "ATC2603C MFD" },
+		{ DT_PMIC, BOUND "atc2603c-rtc/driver", "PMIC RTC (forward port)" },
+		{ DT_PMIC, BOUND "atc2603c-adc/driver", "PMIC ADC (forward port)" },
 		{ "/sys/firmware/devicetree/base/gpio-keys", BOUND "gpio-keys/driver", "Gamepad input" },
 	};
 	unsigned int bound = 0, expected = 0, cpus;
@@ -964,6 +968,132 @@ static int t_watchdog(struct result *r)
 	return verdict(r, steps == 2 ? ST_PASS : steps ? ST_PARTIAL : ST_FAIL,
 		       steps == 2 ? "timer rate and soft expiry as expected; no reset"
 				  : "watchdog timing or expiry differs");
+}
+
+/* ---- ATC2603C PMIC: MFD core, RTC and auxiliary ADC (read only) ---- */
+
+#define RTC "/sys/class/rtc/rtc0/"
+
+static int t_rtc(struct result *r)
+{
+	char name[32], first[24], second[24], value[32];
+	unsigned long t0, t1;
+
+	if (!exists(DT_PMIC))
+		return verdict(r, ST_NA, "profile has no native PMIC");
+	if (read_text(RTC "name", name, sizeof(name)) <= 0)
+		return verdict(r, ST_FAIL, "no RTC device");
+	add(r, name);
+	add(r, "\n");
+	if (read_text(RTC "rtc_ctl", value, sizeof(value)) > 0) {
+		add(r, "RTC_CTL ");
+		add(r, value);
+		add(r, "\n");
+	}
+	if (read_text(RTC "since_epoch", first, sizeof(first)) <= 0) {
+		add(r, "read errno ");
+		addu(r, (unsigned long)errno);
+		add(r, "\n");
+		return verdict(r, ST_INCONCLUSIVE, "RTC registered; no valid time (not running or unset)");
+	}
+	if (read_text(RTC "date", value, sizeof(value)) > 0) {
+		add(r, value);
+		add(r, " ");
+	}
+	if (read_text(RTC "time", value, sizeof(value)) > 0)
+		add(r, value);
+	add(r, "\n");
+	msleep(2200);
+	if (read_text(RTC "since_epoch", second, sizeof(second)) <= 0)
+		return verdict(r, ST_PARTIAL, "second read failed");
+	t0 = number_after(first);
+	t1 = number_after(second);
+	add(r, "epoch ");
+	add(r, first);
+	add(r, " -> ");
+	add(r, second);
+	add(r, "\n");
+	if (t1 < t0 + 2 || t1 > t0 + 3)
+		return verdict(r, ST_FAIL, "RTC did not advance about 2 s in 2.2 s");
+	return verdict(r, t0 > 1262304000ul ? ST_PASS : ST_PARTIAL,
+		       t0 > 1262304000ul ? "PMIC RTC reads and advances" : "advances; date before 2010 (unset)");
+}
+
+static int iio_find(const char *name, char *dir, unsigned int size)
+{
+	char path[64], got[32];
+
+	for (unsigned int i = 0; i < 8; i++) {
+		char index[2] = { (char)('0' + i), 0 };
+
+		strcpy(path, "/sys/bus/iio/devices/iio:device");
+		append(path, index);
+		append(path, "/");
+		strcpy(got, "");
+		{
+			char file[80];
+
+			strcpy(file, path);
+			append(file, "name");
+			if (read_text(file, got, sizeof(got)) > 0 && !strcmp(got, name) && strlen(path) < size) {
+				strcpy(dir, path);
+				return 0;
+			}
+		}
+	}
+	return -1;
+}
+
+static int t_adc(struct result *r)
+{
+	static const struct { const char *file, *label; long low, high; } chans[] = {
+		{ "in_voltage0_batv_input", "BATV mV", 3000, 4400 },
+		{ "in_voltage2_syspwrv_input", "SYSPWRV mV", 3000, 5600 },
+		{ "in_voltage4_svcc_input", "SVCC mV", 2500, 3700 },
+		{ "in_voltage1_vbusv_input", "VBUSV mV", 0, 5600 },
+		{ "in_voltage3_wallv_input", "WALLV mV", 0, 5600 },
+		{ "in_temp7_ictemp_input", "ICTEMP mC", -20000, 100000 },
+	};
+	char dir[48], path[96], value[24];
+	unsigned int read = 0, plausible = 0;
+
+	if (!exists(DT_PMIC))
+		return verdict(r, ST_NA, "profile has no native PMIC");
+	if (iio_find("atc2603c-adc", dir, sizeof(dir)) < 0)
+		return verdict(r, ST_FAIL, "no atc2603c-adc IIO device");
+	strcpy(path, dir);
+	append(path, "enables");
+	if (read_text(path, value, sizeof(value)) > 0) {
+		add(r, "AUXADC_CTL0/1 ");
+		add(r, value);
+		add(r, "\n");
+	}
+	for (unsigned int i = 0; i < sizeof(chans) / sizeof(chans[0]); i++) {
+		long v;
+
+		strcpy(path, dir);
+		append(path, chans[i].file);
+		add(r, chans[i].label);
+		if (read_text(path, value, sizeof(value)) <= 0) {
+			add(r, " read failed\n");
+			continue;
+		}
+		read++;
+		v = value[0] == '-' ? -(long)number_after(value + 1) : (long)number_after(value);
+		add(r, " ");
+		add(r, value);
+		if (v >= chans[i].low && v <= chans[i].high) {
+			plausible++;
+			add(r, "\n");
+		} else {
+			add(r, " OUT OF RANGE\n");
+		}
+	}
+	if (!read)
+		return verdict(r, ST_FAIL, "no ADC channel could be read");
+	if (plausible == sizeof(chans) / sizeof(chans[0]))
+		return verdict(r, ST_PASS, "battery, system and die values plausible");
+	return verdict(r, ST_PARTIAL, "some channels out of range (disabled channel or calibration)");
 }
 
 /* ---- SMP: CPUs, coherency, IPIs and local timers ---- */
@@ -1319,6 +1449,8 @@ static struct test tests[] = {
 	{ .id = "backlight", .title = "Backlight via PWM0", .run = t_backlight, .group = G_PERIPH, .timeout_s = 15 },
 	{ .id = "thermal", .title = "SoC temperature", .run = t_thermal, .group = G_PERIPH, .timeout_s = 10 },
 	{ .id = "watchdog", .title = "Watchdog (soft, no reset)", .run = t_watchdog, .group = G_PERIPH, .timeout_s = 20 },
+	{ .id = "rtc", .title = "PMIC real-time clock", .run = t_rtc, .group = G_I2C, .timeout_s = 10 },
+	{ .id = "adc", .title = "PMIC voltages (ADC)", .run = t_adc, .group = G_I2C, .timeout_s = 10 },
 	{ .id = "cpus", .title = "CPUs online", .run = t_cpus, .group = G_SMP, .timeout_s = 10 },
 	{ .id = "percpu", .title = "Per-CPU execution", .run = t_percpu, .group = G_SMP, .timeout_s = 20 },
 	{ .id = "coherency", .title = "Cross-CPU coherency", .run = t_coherency, .group = G_SMP, .timeout_s = 40 },
@@ -1460,7 +1592,7 @@ static const char *const suite_home[] = {
 	"Tests", "Run all compatible tests", "Repeat failed tests", "Results", "Export results",
 	"About this build",
 };
-enum { SUITE_HOME_ITEMS = 6, LIST_Y = 66, ROW_H = 20, LIST_ROWS = 18, RESULT_Y = 76, RESULT_H = 16 };
+enum { SUITE_HOME_ITEMS = 6, LIST_Y = 66, ROW_H = 20, LIST_ROWS = 18, RESULT_Y = 76, RESULT_H = 15 };
 _Static_assert(RESULT_Y + RESULT_H * TEST_COUNT + 4 + 8 <= 428, "Results rows overlap the footer");
 
 struct suite {

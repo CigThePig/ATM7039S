@@ -20,6 +20,15 @@
  *              driver reads COREPLL at offset 0, which is CMU 0xb0160000.
  *              The board DT also has this node disabled, so the vendor driver
  *              never ran on this board.
+ *   SIRQ       upstream irq-owl-sirq (identical to the board's owl-sirq node:
+ *              0xb01b0200, SPI 13/14/15). The vendor driver also set a pad
+ *              pull on the line; upstream does not.
+ *   PMIC       upstream ATC260x MFD at I2C1 0x65 on SIRQ2, level high, as in
+ *              the board DT, with the read-only RTC and auxiliary ADC of
+ *              0006-linux-atm7039s-atc2603c-rtc-adc.patch. Its probe makes the
+ *              vendor core's three writes: interrupt-block reset, INTS_MSK 0,
+ *              EXTIRQ pad enable. Regulator, power-off and onkey drivers stay
+ *              disabled.
  */
 / {
 	model = "Anbernic RG35XX (original, Actions ATM7039S) - OpenOyster peripherals";
@@ -55,9 +64,27 @@
 		reg = <0xb01b00e8 0x8>;
 	};
 
+	sirq: interrupt-controller@b01b0200 {
+		compatible = "actions,s500-sirq";
+		reg = <0xb01b0200 0x4>;
+		interrupt-controller;
+		#interrupt-cells = <2>;
+		interrupts = <0 13 4>, <0 14 4>, <0 15 4>;
+		phandle = <0x105>;
+	};
+
 	watchdog@b0020600 {
 		compatible = "actions,atm7039s-twd-wdt";
 		reg = <0xb0020600 0x40>, <0xb0160000 0x20>;
 		interrupts = <1 14 0x104>;
+	};
+};
+
+&i2c1 {
+	pmic@65 {
+		compatible = "actions,atc2603c";
+		reg = <0x65>;
+		interrupt-parent = <&sirq>;
+		interrupts = <2 4>;
 	};
 };

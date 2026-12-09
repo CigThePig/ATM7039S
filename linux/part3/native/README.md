@@ -5,7 +5,7 @@ L0-BENCH answered OBS-012 with a purpose-built SD2 driver. This package moves th
 | Profile | Kernel | Purpose |
 | --- | --- | --- |
 | **L0-NATIVE** | CPU0, plus upstream owl-s500 CMU (clock/reset), owl-dma and owl-mmc with the ATM7039S adaptations, i2c-owl, dmatest | Native TF1 reads through the MMC/block stack after SCR, DMA memcpy, clock tree and the PMIC identity |
-| **L0-PERIPH** | CPU0, the L0-NATIVE kernel without MMC or block layer, plus the forward-ported vendor PWM, temperature sensor and soft-mode TWD watchdog, and upstream pwm-backlight | Backlight brightness through PWM0, SoC temperature, watchdog timing and a soft expiry that never resets. The card is not accessed. |
+| **L0-PERIPH** | CPU0, the L0-NATIVE kernel without MMC or block layer, plus the forward-ported vendor PWM, temperature sensor and soft-mode TWD watchdog, upstream pwm-backlight, and the upstream ATC260x MFD on SIRQ2 with the forward-ported read-only RTC and auxiliary ADC | Backlight brightness through PWM0, SoC temperature, watchdog timing and a soft expiry that never resets, PMIC clock and voltages. The card is not accessed. |
 | **L0-SMP** | The PR #15 four-core kernel and DT, without DMA, storage, I2C or CMU drivers | First secondary-CPU start, coherency, IPIs and local timers, isolated from new DMA |
 
 L0-BENCH stays unchanged as the diagnostic fallback (`p3-bench-082c5828237d8`).
@@ -33,6 +33,8 @@ Each test prints `SUITE <id> <STATUS>` and its detail lines to the console and t
 | I2C1 PMIC identity | NATIVE | One `I2C_RDWR` to 0x65 returns ATC2603C `CHIP_VER` (0xDC) in range | i2c-dev |
 | Backlight via PWM0 | PERIPH | Brightness 100 then 1024 reach PWM0 at 20 kHz within 2 %; the original level is restored. The owner confirms the screen dims and brightens. | sysfs backlight, debugfs `pwm` |
 | SoC temperature | PERIPH | Three conversions between 0 and 100 °C, within 5 °C of each other | hwmon `temp1_input` |
+| PMIC real-time clock | PERIPH | The ATC2603C RTC reads a date after 2010 and advances 2–3 s in 2.2 s. A stopped or unset RTC is INCONCLUSIVE or PARTIAL. | sysfs `rtc0` |
+| PMIC voltages (ADC) | PERIPH | BATV 3.0–4.4 V, SYSPWRV 3.0–5.6 V, SVCC 2.5–3.7 V, VBUSV and WALLV 0–5.6 V, die temperature −20 to 100 °C. `AUXADC_CTL0/1` are shown as found. | IIO |
 | Watchdog (soft, no reset) | PERIPH | 2–3 s left one second after a 4 s start, and exactly one counted soft expiry after a missed ping | `/dev/watchdog0`, sysfs |
 | CPUs online | SMP | `0-3` online | sysfs |
 | Per-CPU execution | SMP | A pinned worker ran on each CPU | `sched_setaffinity`, `getcpu` |
@@ -62,7 +64,13 @@ These blocks have no upstream Linux driver. [`0005-linux-atm7039s-pwm-tsensor-tw
 - **Temperature sensor** (`actions,atm7039s-tsensor`, from `owl_thermal.c`). hwmon only. It uses the vendor 11-bit sequence, takes five conversions, averages the middle three and applies the vendor formula. The ready poll is bounded to 10 ms. No thermal zone, trip point or cooling action is registered.
 - **Watchdog** (`actions,atm7039s-twd-wdt`, from `owl_wdt.c`). The Cortex-A9 private watchdog in soft (timer) mode only. Watchdog (reset) mode is never set: an expiry is logged, counted in `soft_expiries` and stops the timer. The tick rate is read from `CMU_COREPLL` and `CMU_BUSCLK` and never changed. All register access runs on CPU0, because the block is banked per CPU. A watchdog found running at probe is left alone. The board DT names the timer block (`0xb0168000`) as the clock region, but the vendor driver reads `COREPLL` at offset 0, which is the CMU (`0xb0160000`). That node is disabled in the board DT, so the vendor driver never ran on this board.
 
-The [peripheral tree](atm7039s-rg35xx-l0-periph.dts) is the native tree without the MMC node, plus these four nodes. [`periph.config`](periph.config) turns MMC, the block layer and the thermal framework off and keeps `WATCHDOG_NOWAYOUT` off.
+[`0006-linux-atm7039s-atc2603c-rtc-adc.patch`](0006-linux-atm7039s-atc2603c-rtc-adc.patch) adds two cells to the upstream ATC260x MFD:
+
+- **PMIC core**. The upstream `atc260x-i2c` MFD binds at I2C1 `0x65` with its interrupt on SIRQ2, level high, through the upstream `irq-owl-sirq`. Both match the board DT. Its probe writes three registers: the interrupt-block reset (`CMU_DEVRST` bit 2), `INTS_MSK = 0` and the EXTIRQ pad enable. The vendor core that Koriki runs at every boot makes the same three writes. The upstream regulator, power-off and onkey cells are created, but their drivers are off, so no regulator is touched and the POWER button behaves as before. The vendor SIRQ driver also configured a pad pull on the line; upstream does not.
+- **RTC** (cell `atc2603c-rtc`, from `rtc-atc260x.c`). It uses the vendor layout and century rule and repeats each read until the seconds register is stable. It has no `set_time`, alarm or oscillator setup, so it never writes the PMIC. `rtc_ctl` shows `RTC_CTL`.
+- **Auxiliary ADC** (cell `atc2603c-adc`, from `atc260x-auxadc.c`). IIO raw and processed values for BATV, VBUSV, SYSPWRV, WALLV, SVCC, IREF, BAKBATV and the die temperature, with the vendor conversions. The vendor enabled every channel by writing `AUXADC_CTL0`; this port never writes and reports both control registers as found. Current channels need the vendor's revision-dependent calibration and are left out.
+
+The [peripheral tree](atm7039s-rg35xx-l0-periph.dts) is the native tree without the MMC node, plus these nodes, the SIRQ controller and the PMIC. [`periph.config`](periph.config) turns MMC, the block layer and the thermal framework off and keeps `WATCHDOG_NOWAYOUT` off.
 
 ## Not in these profiles
 
@@ -70,8 +78,8 @@ The [peripheral tree](atm7039s-rg35xx-l0-periph.dts) is the native tree without 
 | --- | --- | --- |
 | TF2 (SD0) | Not enabled | Pins shared with the UART and card detect on a GPIO; needs a native pinctrl state that does not disturb the gamepad driver. |
 | Pinctrl, GPIO, SIRQ | Gamepad keeps its input-only driver | Upstream `pinctrl-s500` claims the same GPIO block. A switch needs an equivalent gamepad tree first. |
-| ATC2603C PMIC, regulators | Identity read only | The upstream MFD probe programs the interrupt block. Regulator control needs a reviewed constraint table. |
-| ATC2603C RTC and auxiliary ADC | Forward port next | Vendor `atc260x` RTC and AUXADC drivers onto the upstream ATC260x MFD core, without regulator, onkey, poweroff or charger children. Needs the S500 SIRQ for the PMIC interrupt. |
+| ATC2603C regulators, charger, onkey, power-off | Off (MFD core, RTC and ADC in L0-PERIPH) | Regulators need a reviewed table in which every rail is always-on with no voltage range, so Linux can never switch or retune one. The charger and power-off are outside the repository rules. |
+| RTC writes, alarm; ADC channel enables, currents | Off | Setting the time, the alarm (which can power the board on), the vendor oscillator setup and the ADC enables are PMIC writes left for a later reviewed step. |
 | Audio, USB device, display | Forward port planned, in that order | Vendor I2S and ATC2603C codec, then the DWC3 glue and USB PHY (the USB PLL needs review), then the display engine and LCD controller as a DRM driver. Simplefb remains the display until then. |
 | CPU frequency, voltage | Off | Out of scope until performance work, per repository rules. |
 
@@ -79,6 +87,7 @@ The [peripheral tree](atm7039s-rg35xx-l0-periph.dts) is the native tree without 
 
 - **Build checks** ([`build_native.py`](build_native.py)). Required and forbidden options for each profile, linked symbols and match strings, the exact DT delta from L0-BENCH, the read-only MMC node, the initramfs and the composite layout.
 - **Generic ARM guest** ([`tests/suite_guest.py`](tests/suite_guest.py)). QEMU runs the packaged init and controller tree on generic kernels built from the same patched sources. It drives the menu with synthetic pins: run all, repeat failed (only failed tests run again), export, details, a single rerun and an interactive page. Storage tests read a QEMU SD card through SDHCI and the same block stack. A synthetic card must fail the catalogue checks. With `--card`, the verified Koriki image head must pass every data check, and a copy with one changed byte in LBA 4098 must fail them as designed. QEMU cannot present a read-only SD card, so write protection must FAIL in the guest; the target driver's read-only path needs the handheld. Guest drives use `snapshot=on`. The SMP profile runs on four CPUs and on two as a negative control. The CMU, DMA, SD2 and I2C1 hardware does not exist in QEMU, so those tests report N/A there. The L0-PERIPH init runs in the guest too, where its new tests must report N/A.
+- **Not emulated**: the PMIC. No QEMU model of the ATC2603C exists. Its MFD, RTC and ADC paths are checked by the build (config, linked symbols, DT) only.
 - **Peripheral emulation** ([`tests/periph_emulation.py`](tests/periph_emulation.py)). The packaged L0-PERIPH zImage boots on QEMU vexpress-a9. QEMU's Cortex-A9 private watchdog drives the forward-ported watchdog. The upstream CMU and the forward-ported PWM run on reserved RAM pages, with pwm-backlight on top. The host reads `CMU_PWM0CLK`, `CMU_DEVCLKEN1` and `PWM_CTL0` after each brightness step (boot 400, then 100, 1024, 0 and 400) and compares them with the vendor arithmetic, computed independently in the script. The watchdog must derive QEMU's 100 MHz from the simulated CMU page and stay alive while pinged. A missed ping must give exactly one soft expiry, 2 s after the last ping, with no reset or panic. This found and fixed the 0 % duty case. The temperature sensor is not emulated, because plain RAM cannot raise its ready bit. QEMU ignores watchdog reset mode, and the driver never sets it.
 - **Operator CLI** (`tests/test_part3_operator.py`). Each suite profile requires its own inactive request and the exact ZIP.
 
