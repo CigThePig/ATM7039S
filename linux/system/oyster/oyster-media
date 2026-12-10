@@ -36,9 +36,25 @@ state() { [ -r "$AUDIO/state" ] && cat "$AUDIO/state"; }
 field() { state | tr ' ' '\n' | grep -A1 -x "$1" | tail -1; }
 substatus() { cat /proc/asound/card0/pcm0p/sub0/status 2>/dev/null | head -1; }
 
+# bounded SECONDS COMMAND...: COMMAND interrupted (SIGINT) after SECONDS. The initramfs BusyBox
+# has no timeout applet, so a watchdog subshell does it.
+bounded() {
+	limit=$1
+	shift
+	"$@" &
+	child=$!
+	( sleep "$limit"; kill -TERM $child 2>/dev/null ) &
+	watchdog=$!
+	wait $child
+	rc=$?
+	kill $watchdog 2>/dev/null
+	wait $watchdog 2>/dev/null
+	return $rc
+}
+
 play() { # play NAME FILE SECONDS
 	t0=$(centis)
-	timeout -s INT $(($3 + 6)) aplay -q -D plughw:0,0 "$2" 2>/tmp/aplay.err
+	bounded $(($3 + 6)) aplay -q -D plughw:0,0 "$2" 2>/tmp/aplay.err
 	rc=$?
 	dt=$(( $(centis) - t0 ))
 	want=$(($3 * 100))
@@ -80,7 +96,7 @@ audio() {
 	driver && say clocks-44k1 INFO "pll $(field pll) i2stx $(field i2stx) rate $(field rate)"
 	n=0
 	for i in 1 2 3; do
-		timeout -s INT 10 aplay -q -D plughw:0,0 /tmp/t48.wav 2>/dev/null && n=$((n + 1))
+		bounded 10 aplay -q -D plughw:0,0 /tmp/t48.wav 2>/dev/null && n=$((n + 1))
 	done
 	[ $n -eq 3 ] && result repeat PASS "3/3 back-to-back plays" || result repeat FAIL "$n/3 back-to-back plays"
 	oyster-tone /tmp/long.wav 48000 8 330 -30 >/dev/null
@@ -90,7 +106,7 @@ audio() {
 	before=$(substatus)
 	running=1
 	driver && running=$(field running)
-	kill -INT $pid 2>/dev/null
+	kill -TERM $pid 2>/dev/null
 	wait $pid 2>/dev/null
 	sleep 1
 	if [ "$before" = "state: RUNNING" ] && [ "$running" = 1 ] && [ "$(substatus)" = closed ] && \

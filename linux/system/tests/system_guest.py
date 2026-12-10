@@ -85,6 +85,9 @@ def ext4_image(path, mib, tree, label):
 MEDIA_CONTROL = """#!/bin/sh
 # Generic-emulation media control (never on the handheld): ES1370 card, guest framebuffer.
 export OYSTER_MEDIA_CARD=ENS1370
+# musl sleeps through the time32 syscalls when the value fits (CONFIG_COMPAT_32BIT_TIME).
+t0=$(cut -d' ' -f1 /proc/uptime | tr -d .); sleep 2; t1=$(cut -d' ' -f1 /proc/uptime | tr -d .)
+echo "MEDIACTL sleep 2 took $((t1 - t0))0 ms"
 oyster-media audio speaker
 echo "MEDIACTL audio rc $?"
 OYSTER_FB=/dev/fb0 oyster-media game ltris > /tmp/game.log 2>&1 &
@@ -92,7 +95,7 @@ sleep 10
 pid=$(pidof ltris)
 grep -q "PADKEYS ready" /tmp/game.log && echo "MEDIACTL padkeys ready"
 [ -n "$pid" ] && grep -q "OpenOyster pad keyboard" /proc/bus/input/devices && echo "MEDIACTL game alive $pid"
-pkill -TERM ltris; sleep 2; pkill -KILL ltris oyster-padkeys 2>/dev/null; wait
+pkill -TERM ltris; sleep 2; pkill -KILL ltris; pkill -KILL oyster-padkeys; wait
 grep -q "OpenOyster pad keyboard" /proc/bus/input/devices || echo "MEDIACTL uinput removed"
 oyster-fbflip /dev/fb0 30 | sed 's/^/MEDIACTL /'
 echo "MEDIACTL DONE"
@@ -449,6 +452,8 @@ def trial_media(d, directory):
     for name in ("card", "wav-48k", "wav-44k1", "repeat", "interrupt", "after-interrupt"):
         require(lines.get(name) == "PASS", f"media {name}: {lines.get(name)} in {out}")
     require(lines.get("pa-up") == "N/A" and lines.get("shutdown") == "N/A", f"driver checks not N/A: {out}")
+    slept = [int(m) for m in re.findall(r"MEDIACTL sleep 2 took (\d+) ms", "\n".join(out))]
+    require(slept and 1900 <= slept[0] <= 4000, f"shell sleep 2: {slept} ms (time32 syscalls?)")
     for needle in ("MEDIACTL padkeys ready", "MEDIACTL game alive", "MEDIACTL uinput removed",
                    "MEDIACTL FBFLIP RESULT FAIL not a double-buffered 32 bpp framebuffer"):
         require(any(line.startswith(needle) for line in out), f"media control lacks {needle!r}: {out}")
