@@ -1,6 +1,6 @@
 # OpenOyster native-driver suite
 
-The [owner guide](../../../baremetal/recovery/L0-SUITE-PHYSICAL-TEST-GUIDE.md) covers preparation, testing and restoration. The exact build and paired Windows tools are listed on [PR #15](https://github.com/CigThePig/ATM7039S/pull/15). The three profiles use the L0 recovery route and the established Koriki controller rule.
+The [owner guide](../../../baremetal/recovery/L0-SUITE-PHYSICAL-TEST-GUIDE.md) covers preparation, testing and restoration. The tested build and paired Windows tools are listed on [PR #15](https://github.com/CigThePig/ATM7039S/pull/15). [Physical results OBS-013–015](../../../baremetal/physical/2026-12-09-openoyster-suite/README.md) supersede the pending hardware status: native PASS; peripheral RTC FAIL, timing PARTIAL, manual scanout PASS; SMP secondary startup FAIL. Preserve the exact tested code and treat remaining issues as separate follow-up work. The three profiles use the L0 recovery route and the established Koriki controller rule.
 
 | Profile | Hardware exercised | Isolation |
 | --- | --- | --- |
