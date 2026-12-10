@@ -4,13 +4,13 @@ L0-SYSTEM is the first integrated OpenOyster candidate. It combines the drivers 
 
 L0-NATIVE, L0-PERIPH and L0-SMP stay separate, isolated profiles. In Part 1 their boot files matched the OBS-013–015 hashes byte for byte. Part 2 changes them on purpose: the suite (`suite.c`) gains BLOCKED results, wrapping, a fixed title bar, RTC enumeration and JSON export, so every suite `ramdisk.img` is new; L0-PERIPH gains `CONFIG_RTC_INTF_SYSFS` (OBS-014); L0-SMP gains the 0003 startup fix (OBS-015). The L0-NATIVE kernel is still byte-identical. The OBS-013–015 packages remain the physical reference (hashes in `evidence/observations.json`); the rebuilt ones need new approval requests.
 
-[L0-USB](usb/README.md) is L0-SYSTEM plus USB device mode and the read-only `oyster-link` diagnostics link.
+[L0-USB](usb/README.md) is L0-SYSTEM plus USB device mode and the read-only `oyster-link` diagnostics link. [L0-MEDIA](media/README.md) is L0-SYSTEM plus audio playback, a page-flip framebuffer and SDL 1.2 workloads (Part 3).
 
 ## Composition
 
 | Layer | Content |
 | --- | --- |
-| Kernel | Linux v6.12 (pinned), patches 0004–0009 without SMP, `system.config` merged after base + input + native + periph. Adds block/MMC, MSDOS/EFI partitions, VFAT, ext4, squashfs, read-only loop, tracefs. Off: SMP, sound, USB, network, swap, regulators, power-off, onkey, `/dev/mem`, TF1 bench. |
+| Kernel | Linux v6.12 (pinned), patches 0004–0009 without SMP, `system.config` merged after base + input + native + periph. Adds block/MMC, MSDOS/EFI partitions, VFAT, ext4, squashfs, read-only loop, tracefs. Part 3 adds `COMPAT_32BIT_TIME`: musl uses the 32-bit time syscalls whenever a value fits, so without it `sleep`, `usleep()`, SDL delays and short timed waits returned ENOSYS immediately (found by the L0-MEDIA guest trial). Off: SMP, sound, USB, network, swap, regulators, power-off, onkey, `/dev/mem`, TF1 bench. |
 | DT | `atm7039s-rg35xx-l0-system.dts` = L0-PERIPH + the L0-NATIVE `mmc2` node (identical, `atm7039s,read-only`), audio and USB glue deleted, PMIC without IRQ, SIRQ disabled. `build_system.py` checks the exact diff from PERIPH and reviews overlapping register windows and shared IRQs. Only two overlaps are allowed: the gamepad clock-gate read and the TWD CMU reads. |
 | Userspace | Buildroot 2026.02.3 LTS (`userspace-lock.json`), musl, GCC 14, Cortex-A9 NEON/VFPv3 EABIhf Thumb-2, `BR2_REPRODUCIBLE`. BusyBox has no mkfs, fdisk, swap, devmem or I²C write applets. `build_userspace.py` checks the ABI of every ELF. |
 | Initramfs | `initramfs.json` selects init, BusyBox, musl, launcher, storage tool, evtest, strace, util-linux readers, dumpe2fs, fsck.fat (check only), CPU/memory benchmarks and the existing suite. Write-capable tools are forbidden and checked. Budget: 12 MiB compressed (24 MiB INITRD window). |
@@ -38,7 +38,7 @@ The read-only host property and `BLKROSET` are the safety boundary. Writes would
 
 QEMU (8.2, TCG) sometimes leaves the idle guest asleep during the O_DIRECT read benchmark: no console output, timers and sdhci-pci completions are not delivered, and a single host-side event (a monitor or qtest query) resumes it, after which the benchmark finishes normally. This was reproduced locally in about one run in six and was the cause of a CI failure on the first Part 2 run. The harness now sends a read-only qtest query after 5 s of console silence (`Guest.wait(kick=...)`), counted as `emulator_wakeup_queries` in the result. A genuinely hung guest still fails, and every marker keeps its timeout.
 
-QEMU does not model the owl-mmc host, CMU, DMA or the panel. The guest establishes userspace and policy behaviour, not driver behaviour on the target. Known physical issues: RTC FAIL (OBS-014) has a software cause, the missing RTC sysfs interface, fixed in `periph.config` (Part 2) and not yet re-tested; display timing PARTIAL (OBS-014) is open; SMP FAIL (OBS-015) is addressed only in the separate L0-SMP profile (0003), not yet re-tested.
+QEMU does not model the owl-mmc host, CMU, DMA or the panel. The guest establishes userspace and policy behaviour, not driver behaviour on the target. Known physical issues: RTC FAIL (OBS-014) has a software cause, the missing RTC sysfs interface, fixed in `periph.config` (Part 2) and not yet re-tested; display timing PARTIAL (OBS-014) is explained offline in Part 3 (wrong DT pixel clock, see [native README](../part3/native/README.md)), not yet re-tested; SMP FAIL (OBS-015) is addressed only in the separate L0-SMP profile (0003), not yet re-tested.
 
 ## Limitations
 
@@ -46,7 +46,7 @@ QEMU does not model the owl-mmc host, CMU, DMA or the panel. The guest establish
 - `card.py` installs the boot files but does not yet copy `openoyster/` card content. Copy it manually to a spare card for now.
 - `oyster-koriki` (runs the Koriki glibc BusyBox through its own loader) needs the real Koriki image and is not exercised offline.
 - In switch-root mode the initramfs suite and reference manifest are not visible (devfs has neither).
-- SDL2 is deferred: there is no DRM/KMS or fbdev-accelerated path. The launcher draws to `/dev/fb0` directly.
+- SDL2 is deferred: there is no DRM/KMS or fbdev-accelerated path. The launcher draws to `/dev/fb0` directly. SDL 1.2 (fbcon) runs in L0-MEDIA.
 - Userspace headers are 6.12.91 against a 6.12.0 kernel. Only the stable ABI is used.
 - Two clean userspace builds have not yet been compared. `BR2_REPRODUCIBLE` is set, and the kernel, DT and package steps are deterministic given the userspace outputs.
 - The Buildroot tarball is checked by SHA-256 (from its `.sign` file). The PGP signature is not checked.
