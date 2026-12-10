@@ -43,6 +43,24 @@ def system_module():
     return _SYSTEM_MODULE[0]
 
 
+_USB_MODULE = []
+
+
+def usb_module():
+    """build_usb with its own, configured copy of build_system (configure() rebinds module globals)."""
+    if not _USB_MODULE:
+        saved_path = list(sys.path)
+        with mock.patch.dict(sys.modules):
+            for name in ('build', 'build_bench', 'build_native', 'build_system', 'build_usb', 'inventory'):
+                sys.modules.pop(name, None)
+            sys.path.insert(0, str(SYSTEM / 'usb'))
+            import build_usb
+            build_usb.configure()
+            _USB_MODULE.append(build_usb)
+        sys.path[:] = saved_path
+    return _USB_MODULE[0]
+
+
 def config(path):
     return dict(line.split('=', 1) for line in path.read_text().splitlines() if line.startswith('CONFIG_'))
 
@@ -179,6 +197,45 @@ class ResourceReview(unittest.TestCase):
         self.assertTrue(any(o['reviewed'] is None and 'audio' in o['a'] + o['b'] for o in review['overlaps']))
 
 
+class UsbPolicy(unittest.TestCase):
+    def test_fragment_is_device_mode_serial_only(self):
+        c = config(SYSTEM / 'usb/usb.config')
+        for name in ('USB_SUPPORT', 'USB_GADGET', 'USB_DWC3', 'USB_DWC3_GADGET', 'USB_DWC3_ATM7039S', 'GENERIC_PHY',
+                     'USB_G_SERIAL'):
+            self.assertEqual(c.get(f'CONFIG_{name}'), 'y', name)
+        for name in ('USB', 'USB_DWC3_OF_SIMPLE', 'USB_ROLE_SWITCH', 'TYPEC'):
+            self.assertEqual(c.get(f'CONFIG_{name}'), 'n', name)
+        self.assertFalse([k for k in c if 'NET' in k or 'MASS_STORAGE' in k or 'ETH' in k or 'HOST' in k])
+
+    def test_link_server_has_no_command_execution(self):
+        source = (SYSTEM / 'usb/oyster-link.c').read_text()
+        for word in ('execve', 'fork(', 'system(', '"/bin/sh"', 'O_WRONLY | O_CREAT', 'unlink(', '/dev/mem'):
+            self.assertNotIn(word, source)
+        self.assertIn('static const char *const roots[] = { "/proc/", "/sys/", "/run/", "/tmp/", "/etc/" };', source)
+
+
+@unittest.skipUnless(shutil.which('dtc') and shutil.which('cpp'), 'needs dtc')
+class UsbTree(unittest.TestCase):
+    def test_usb_tree_adds_only_the_reviewed_nodes(self):
+        usb = usb_module()
+        tmp = Path(tempfile.mkdtemp(prefix='usb-dt-'))
+        self.addCleanup(shutil.rmtree, tmp)
+        native = usb.bs.native
+        blobs = [usb.bs.compile_tree(t, tmp / f'{i}.dtb')[0] for i, t in enumerate((native.NATIVE_TREE,
+                                                                                    native.PERIPH_TREE))]
+        blob, _ = usb.bs.compile_tree(usb.bs.TREE, tmp / 'usb.dtb')
+        diff, review = usb.check_tree(*blobs, blob)
+        self.assertEqual(review['result'], 'PASS')
+        self.assertEqual({(r['change'], r['path']) for r in diff['from_system']}, usb.DT_CHANGES_FROM_SYSTEM)
+        # Negative controls: the core without the glue PHY, and the core in OTG mode.
+        for name, change in (('nophy', '/delete-property/ phys;'), ('otg', 'dr_mode = "otg";')):
+            bad = tmp / f'{name}.dts'
+            bad.write_text(f'/include/ "{usb.bs.TREE}"\n&{{/soc/usb-glue@b040cd00/usb@b0400000}} {{ {change} }};\n')
+            with self.subTest(name), self.assertRaises(ValueError):
+                bad_blob, _ = usb.bs.compile_tree(bad, tmp / f'{name}.dtb')
+                usb.check_tree(*blobs, bad_blob)
+
+
 class SystemOperator(part3_operator.Part3OperatorTool):
     def test_system_is_refused_until_an_exact_request_is_issued(self):
         before = self.card_files()
@@ -187,6 +244,15 @@ class SystemOperator(part3_operator.Part3OperatorTool):
         archive.write_bytes(b'any archive')
         with self.assertRaisesRegex(card.Stop, 'not available for owner confirmation'):
             card.prepare_part3(self.args('L0-SYSTEM', package=str(archive)), raw=b'')
+        self.assertEqual(self.card_files(), before)
+
+    def test_usb_is_refused_until_an_exact_request_is_issued(self):
+        before = self.card_files()
+        self.assertIn('L0-USB', card.PART3_SESSION_PROFILES)
+        archive = self.tmp / 'ATM7039S-OPENOYSTER-USB.zip'
+        archive.write_bytes(b'any archive')
+        with self.assertRaisesRegex(card.Stop, 'not available for owner confirmation'):
+            card.prepare_part3(self.args('L0-USB', package=str(archive)), raw=b'')
         self.assertEqual(self.card_files(), before)
 
     @unittest.skipUnless(os.environ.get('ATM7039S_SYSTEM_OUTPUT'), 'set ATM7039S_SYSTEM_OUTPUT to a system build')

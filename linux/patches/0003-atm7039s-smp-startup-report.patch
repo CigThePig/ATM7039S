@@ -1,0 +1,418 @@
+ATM7039S SMP startup: accept the inherited ROM mailbox state and report every stage.
+
+Applied after 0002-atm7039s-smp.patch, for the L0-SMP candidate only.
+
+OBS-015 reached the user interface with CPU1-3 offline and no startup
+panic, so no core was armed. The 0002 candidate refused a core whenever
+its mailbox address or flag slot was non-zero (-EBUSY) and then disabled
+every later core. Koriki #75 and the vendor S500 platsmp-owl.c overwrite
+the slots unconditionally, and the related ATM7051 ROM writes a 0x2222
+ready marker into the flag slot while the core waits in WFE, so a
+non-zero slot is an expected inherited state. This patch:
+
+  - classifies and records the slots (clear, rom-wfe-mark,
+    stale-boot-flag, unknown), clears the flag, writes and reads back the
+    address, then sets the flag, as the vendor does;
+  - for CPU2/3 with the SPS acknowledgement already set, applies the
+    vendor post-power clock enable and reset release instead of
+    returning -EIO (the OBS-003 handoff has CPU2/3 powered off with
+    CMU_CORECTL = 0xff, so the normal path is the vendor sequence);
+  - attempts each core independently after a power or mailbox failure,
+    since such a core is held in reset or never armed;
+  - keeps the armed-core containment: no secondary_init within 1 s
+    panics with the startup data in place, after printing the per-core
+    report;
+  - reports the prepare result, SCU control/configuration/power and
+    CMU_DEVRST1, and per core the stage reached, errno, mailbox slots at
+    prepare and before arming, SPS_PG_CTL and CMU_CORECTL before and after
+    power-on and the arming-to-entry latency, in the kernel log and in
+    /sys/kernel/atm7039s_smp/report.
+
+diff --git a/arch/arm/mach-actions/platsmp.c b/arch/arm/mach-actions/platsmp.c
+index f2545ae2f..6ac47dbb5 100644
+--- a/arch/arm/mach-actions/platsmp.c
++++ b/arch/arm/mach-actions/platsmp.c
+@@ -11,6 +11,9 @@
+  */
+ 
+ #include <linux/completion.h>
++#include <linux/kobject.h>
++#include <linux/ktime.h>
++#include <linux/sysfs.h>
+ #include <linux/panic.h>
+ #include <linux/delay.h>
+ #include <linux/io.h>
+@@ -160,10 +163,47 @@ CPU_METHOD_OF_DECLARE(s500_smp, "actions,s500-smp", &s500_smp_ops);
+  * bits. Its secondary power-on also sequences the CMU core clock/reset,
+  * and pulses the CPU1 debug reset. The ATM7051 mailboxes and SPS bits
+  * differ. Use Linux's secondary entry and let the GIC manage local IRQs.
++ *
++ * Mailbox state: the vendor S500 code and Koriki #75 overwrite the
++ * address/flag slots without checking them, and the related ATM7051 ROM
++ * writes a ready marker (0x2222) into its flag slot while a core waits in
++ * WFE. A non-zero slot is therefore an expected inherited state, not a
++ * conflict. Each slot is classified and recorded, the flag is cleared
++ * before the address is written, and the flag is set last.
++ *
++ * Every startup stage is recorded per CPU and reported in the kernel log
++ * and in /sys/kernel/atm7039s_smp/report, so that a failed startup names
++ * the prerequisite that failed. Cores are attempted independently: a
++ * power or mailbox prerequisite failure keeps that core in reset or
++ * unarmed and does not stop the next core.
+  */
+ #define ATM7039S_DBG1_RESET_N	BIT(29)
+ #define ATM7039S_CORE_CLOCK(cpu)	BIT(cpu)
+ #define ATM7039S_CORE_RESET_N(cpu)	BIT(4 + (cpu))
++#define ATM7039S_ROM_WFE_MARK	0x2222
++
++enum atm7039s_stage {
++	ATM_ST_IDLE, ATM_ST_REFUSED, ATM_ST_MAILBOX, ATM_ST_POWER, ATM_ST_DBG_RESET,
++	ATM_ST_ARMED, ATM_ST_ENTERED, ATM_ST_NO_ENTRY,
++};
++
++static const char *const atm7039s_stage_names[] = {
++	[ATM_ST_IDLE] = "not-attempted", [ATM_ST_REFUSED] = "refused",
++	[ATM_ST_MAILBOX] = "mailbox", [ATM_ST_POWER] = "power",
++	[ATM_ST_DBG_RESET] = "debug-reset", [ATM_ST_ARMED] = "armed",
++	[ATM_ST_ENTERED] = "entered", [ATM_ST_NO_ENTRY] = "no-entry",
++};
++
++struct atm7039s_cpu_report {
++	enum atm7039s_stage stage;	/* last stage reached */
++	int result;			/* 0 or the failing errno */
++	u32 addr0, flag0;		/* mailbox slots at prepare time */
++	u32 addr1, flag1;		/* mailbox slots just before arming */
++	u32 sps0, sps1;			/* SPS_PG_CTL before/after power-on */
++	u32 corectl0, corectl1;		/* CMU_CORECTL before/after power-on */
++	u32 entry_us;			/* arming to secondary_init */
++	bool powered_before;		/* SPS ack already set */
++};
+ 
+ static void __iomem *atm7039s_boot;
+ static void __iomem *atm7039s_sps;
+@@ -172,6 +212,24 @@ static void __iomem *atm7039s_devrst1;
+ static DECLARE_COMPLETION(atm7039s_secondary_entered);
+ static unsigned int atm7039s_expected_cpu;
+ static bool atm7039s_smp_ready;
++static const char *atm7039s_prepare_result = "not-run";
++static u32 atm7039s_scu_ctrl, atm7039s_scu_config, atm7039s_scu_power, atm7039s_devrst1_0;
++static struct atm7039s_cpu_report atm7039s_report[4];
++static ktime_t atm7039s_armed_at;
++
++static const char *atm7039s_flag_class(u32 flag)
++{
++	switch (flag) {
++	case 0:
++		return "clear";
++	case ATM7039S_ROM_WFE_MARK:
++		return "rom-wfe-mark";
++	case OWL_CPUx_FLAG_BOOT:
++		return "stale-boot-flag";
++	default:
++		return "unknown";
++	}
++}
+ 
+ static int atm7039s_set_bits(void __iomem *reg, u32 mask, bool set)
+ {
+@@ -181,7 +239,14 @@ static int atm7039s_set_bits(void __iomem *reg, u32 mask, bool set)
+ 	return !!(readl(reg) & mask) == set ? 0 : -EIO;
+ }
+ 
+-static int atm7039s_power_on(unsigned int hwid)
++static void __iomem *atm7039s_slot(unsigned int hwid, bool flag)
++{
++	void __iomem *addr = atm7039s_boot + (hwid - 1) * 4;
++
++	return flag ? addr + (OWL_CPU1_FLAG - OWL_CPU1_ADDR) : addr;
++}
++
++static int atm7039s_power_on(unsigned int hwid, struct atm7039s_cpu_report *r)
+ {
+ 	u32 power = BIT(3 + hwid);
+ 	u32 ack = BIT(19 + hwid);
+@@ -189,50 +254,76 @@ static int atm7039s_power_on(unsigned int hwid)
+ 	u32 clock = ATM7039S_CORE_CLOCK(hwid);
+ 	int ret;
+ 
++	r->sps0 = r->sps1 = readl(atm7039s_sps);
++	r->corectl0 = r->corectl1 = readl(atm7039s_corectl);
++	r->powered_before = r->sps0 & ack;
++
+ 	/* CPU1 is already powered in the inherited firmware state. */
+ 	if (hwid == 1)
+ 		return 0;
+ 
+-	if (readl(atm7039s_sps) & ack)
+-		return (readl(atm7039s_corectl) & (clock | reset)) ==
+-			(clock | reset) ? 0 : -EIO;
+-
+-	ret = atm7039s_set_bits(atm7039s_corectl, reset, false);
+-	if (ret)
+-		return ret;
+-	ret = owl_sps_set_pg(atm7039s_sps, power, ack, true);
+-	if (ret)
+-		return ret; /* Keep the core in reset if power is unconfirmed. */
+-
++	if (!r->powered_before) {
++		/* Vendor owl_powergate_set(): reset, power, ack, clock, release. */
++		ret = atm7039s_set_bits(atm7039s_corectl, reset, false);
++		if (ret)
++			return ret;
++		ret = owl_sps_set_pg(atm7039s_sps, power, ack, true);
++		r->sps1 = readl(atm7039s_sps);
++		if (ret)
++			return ret; /* Keep the core in reset if power is unconfirmed. */
++	}
++	/*
++	 * The vendor leaves an acknowledged domain alone. Its post-power
++	 * sequence (clock, then reset release) is idempotent and is applied
++	 * in both cases, so a powered core held in reset is released instead
++	 * of being reported as a conflict.
++	 */
+ 	ret = atm7039s_set_bits(atm7039s_corectl, clock, true);
+-	if (ret)
+-		return ret;
++	if (!ret)
++		ret = atm7039s_set_bits(atm7039s_corectl, reset, true);
++	r->corectl1 = readl(atm7039s_corectl);
++	return ret;
++}
+ 
+-	return atm7039s_set_bits(atm7039s_corectl, reset, true);
++static void atm7039s_print_report(unsigned int cpu, const char *level)
++{
++	struct atm7039s_cpu_report *r = &atm7039s_report[cpu];
++
++	printk("%sATM7039S SMP: CPU%u stage=%s result=%d mailbox=%#x/%#x(%s) pre-arm=%#x/%#x(%s) "
++	       "sps=%#x->%#x corectl=%#x->%#x powered-before=%d entry-us=%u\n",
++	       level, cpu, atm7039s_stage_names[r->stage], r->result, r->addr0, r->flag0,
++	       atm7039s_flag_class(r->flag0), r->addr1, r->flag1, atm7039s_flag_class(r->flag1),
++	       r->sps0, r->sps1, r->corectl0, r->corectl1, r->powered_before, r->entry_us);
+ }
+ 
+ static int atm7039s_smp_boot_secondary(unsigned int cpu, struct task_struct *idle)
+ {
+ 	unsigned int hwid = cpu_logical_map(cpu);
++	struct atm7039s_cpu_report *r;
+ 	void __iomem *addr, *flag;
+ 	int ret;
+ 
+-	if (!atm7039s_smp_ready || hwid < 1 || hwid > 3)
++	if (cpu >= ARRAY_SIZE(atm7039s_report))
++		return -EINVAL;
++	r = &atm7039s_report[cpu];
++	if (!atm7039s_smp_ready || hwid < 1 || hwid > 3) {
++		r->stage = ATM_ST_REFUSED;
++		r->result = -ENODEV;
++		atm7039s_print_report(cpu, KERN_ERR);
+ 		return -ENODEV;
+-
+-	addr = atm7039s_boot + (hwid - 1) * 4;
+-	flag = addr + (OWL_CPU1_FLAG - OWL_CPU1_ADDR);
+-	if (readl(addr) || readl(flag)) {
+-		ret = -EBUSY;
+-		goto failed;
+ 	}
+-	ret = atm7039s_power_on(hwid);
++
++	addr = atm7039s_slot(hwid, false);
++	flag = atm7039s_slot(hwid, true);
++	r->stage = ATM_ST_POWER;
++	ret = atm7039s_power_on(hwid, r);
+ 	if (ret)
+ 		goto failed;
+ 
+ 	/* Give the secondary time to reach the inherited ROM holding loop. */
+ 	udelay(200);
+ 	if (hwid == 1) {
++		r->stage = ATM_ST_DBG_RESET;
+ 		ret = atm7039s_set_bits(atm7039s_devrst1, ATM7039S_DBG1_RESET_N, false);
+ 		if (!ret)
+ 			ret = atm7039s_set_bits(atm7039s_devrst1, ATM7039S_DBG1_RESET_N, true);
+@@ -241,9 +332,27 @@ static int atm7039s_smp_boot_secondary(unsigned int cpu, struct task_struct *idl
+ 		udelay(10);
+ 	}
+ 
++	r->stage = ATM_ST_MAILBOX;
++	r->addr1 = readl(addr);
++	r->flag1 = readl(flag);
++	/* Disarm first, so a waiting core never pairs the flag with a stale address. */
++	writel(0, flag);
++	if (readl(flag)) {
++		ret = -EIO;
++		goto failed;
++	}
++
+ 	reinit_completion(&atm7039s_secondary_entered);
+ 	WRITE_ONCE(atm7039s_expected_cpu, cpu);
+ 	writel(__pa_symbol(secondary_startup), addr);
++	if (readl(addr) != __pa_symbol(secondary_startup)) {
++		WRITE_ONCE(atm7039s_expected_cpu, 0);
++		writel(0, addr);
++		ret = -EIO;
++		goto failed;
++	}
++	r->stage = ATM_ST_ARMED;
++	atm7039s_armed_at = ktime_get();
+ 	writel(OWL_CPUx_FLAG_BOOT, flag);
+ 	dsb_sev();
+ 	mb();
+@@ -258,27 +367,37 @@ static int atm7039s_smp_boot_secondary(unsigned int cpu, struct task_struct *idl
+ 	writel(0, addr);
+ 	mb();
+ 	WRITE_ONCE(atm7039s_expected_cpu, 0);
+-	if (!ret)
++	if (!ret) {
++		atm7039s_print_report(cpu, KERN_INFO);
+ 		return 0;
++	}
+ 
+ 	/*
+ 	 * The core might have sampled the ROM mailbox already. Returning lets
+ 	 * ARM clear secondary_data while that core could still be reading it.
+-	 * Stop this experimental boot with the startup data intact.
++	 * Stop this experimental boot with the startup data intact, after the
++	 * report for every core attempted so far.
+ 	 */
+-	panic("ATM7039S SMP: CPU%u did not acknowledge startup; recover with POWER", cpu);
++	r->stage = ATM_ST_NO_ENTRY;
++	r->result = ret;
++	for (unsigned int i = 1; i <= cpu; i++)
++		atm7039s_print_report(i, KERN_EMERG);
++	panic("ATM7039S SMP: CPU%u armed at %#x but did not enter secondary_init within 1 s; recover with POWER",
++	      cpu, (u32)__pa_symbol(secondary_startup));
+ 
+ failed:
+-	/* Do not try another core after a failed power or mailbox prerequisite. */
+-	atm7039s_smp_ready = false;
+-	pr_err("ATM7039S SMP: CPU%u startup failed (%d)\n", cpu, ret);
++	r->result = ret;
++	atm7039s_print_report(cpu, KERN_ERR);
+ 	return ret;
+ }
+ 
+ static void atm7039s_smp_secondary_init(unsigned int cpu)
+ {
+-	if (cpu == READ_ONCE(atm7039s_expected_cpu))
++	if (cpu == READ_ONCE(atm7039s_expected_cpu) && cpu < ARRAY_SIZE(atm7039s_report)) {
++		atm7039s_report[cpu].entry_us = ktime_us_delta(ktime_get(), atm7039s_armed_at);
++		atm7039s_report[cpu].stage = ATM_ST_ENTERED;
+ 		complete(&atm7039s_secondary_entered);
++	}
+ }
+ 
+ static void __init atm7039s_smp_prepare_cpus(unsigned int max_cpus)
+@@ -286,14 +405,24 @@ static void __init atm7039s_smp_prepare_cpus(unsigned int max_cpus)
+ 	struct device_node *node;
+ 	void __iomem *scu;
+ 
+-	if (max_cpus < 2 || !of_machine_is_compatible("anbernic,rg35xx-atm7039s") ||
+-	    read_cpuid_part() != ARM_CPU_PART_CORTEX_A9)
+-		return;
++	if (max_cpus < 2) {
++		atm7039s_prepare_result = "max_cpus<2";
++		goto report;
++	}
++	if (!of_machine_is_compatible("anbernic,rg35xx-atm7039s")) {
++		atm7039s_prepare_result = "machine-not-rg35xx-atm7039s";
++		goto report;
++	}
++	if (read_cpuid_part() != ARM_CPU_PART_CORTEX_A9) {
++		atm7039s_prepare_result = "cpu-not-cortex-a9";
++		goto report;
++	}
+ 
+ 	node = of_find_compatible_node(NULL, NULL, "actions,atm7039s-smp-control");
+-	if (!node)
+-		return;
+-
++	if (!node) {
++		atm7039s_prepare_result = "no-smp-control-node";
++		goto report;
++	}
+ 	atm7039s_boot = of_iomap(node, 0);
+ 	atm7039s_sps = of_iomap(node, 1);
+ 	atm7039s_corectl = of_iomap(node, 2);
+@@ -304,10 +433,26 @@ static void __init atm7039s_smp_prepare_cpus(unsigned int max_cpus)
+ 	scu = node ? of_iomap(node, 0) : NULL;
+ 	of_node_put(node);
+ 
+-	if (atm7039s_boot && atm7039s_sps && atm7039s_corectl &&
+-	    atm7039s_devrst1 && scu && scu_get_core_count(scu) == 4) {
+-		scu_enable(scu);
+-		atm7039s_smp_ready = true;
++	if (!atm7039s_boot || !atm7039s_sps || !atm7039s_corectl || !atm7039s_devrst1) {
++		atm7039s_prepare_result = "startup-resource-unmapped";
++	} else if (!scu) {
++		atm7039s_prepare_result = "no-scu";
++	} else {
++		atm7039s_scu_ctrl = readl(scu);
++		atm7039s_scu_config = readl(scu + 0x04);
++		atm7039s_scu_power = readl(scu + 0x08);
++		atm7039s_devrst1_0 = readl(atm7039s_devrst1);
++		if (scu_get_core_count(scu) != 4) {
++			atm7039s_prepare_result = "scu-not-four-cores";
++		} else {
++			for (unsigned int hwid = 1; hwid <= 3; hwid++) {
++				atm7039s_report[hwid].addr0 = readl(atm7039s_slot(hwid, false));
++				atm7039s_report[hwid].flag0 = readl(atm7039s_slot(hwid, true));
++			}
++			scu_enable(scu);
++			atm7039s_smp_ready = true;
++			atm7039s_prepare_result = "ready";
++		}
+ 	}
+ 	if (scu)
+ 		iounmap(scu);
+@@ -320,9 +465,49 @@ static void __init atm7039s_smp_prepare_cpus(unsigned int max_cpus)
+ 			iounmap(atm7039s_corectl);
+ 		if (atm7039s_devrst1)
+ 			iounmap(atm7039s_devrst1);
+-		pr_err("ATM7039S SMP: missing startup resources or four-core SCU\n");
++		atm7039s_boot = atm7039s_sps = atm7039s_corectl = atm7039s_devrst1 = NULL;
++	}
++report:
++	printk("%sATM7039S SMP: prepare=%s scu ctrl=%#x config=%#x power=%#x devrst1=%#x\n",
++	       atm7039s_smp_ready ? KERN_INFO : KERN_ERR, atm7039s_prepare_result,
++	       atm7039s_scu_ctrl, atm7039s_scu_config, atm7039s_scu_power, atm7039s_devrst1_0);
++}
++
++static ssize_t report_show(struct kobject *kobj, struct kobj_attribute *attr, char *buf)
++{
++	int n = sysfs_emit(buf, "prepare %s\nscu_ctrl %#x\nscu_config %#x\nscu_power %#x\ndevrst1 %#x\n",
++			   atm7039s_prepare_result, atm7039s_scu_ctrl, atm7039s_scu_config,
++			   atm7039s_scu_power, atm7039s_devrst1_0);
++
++	for (unsigned int cpu = 1; cpu < ARRAY_SIZE(atm7039s_report); cpu++) {
++		struct atm7039s_cpu_report *r = &atm7039s_report[cpu];
++
++		n += sysfs_emit_at(buf, n,
++				   "cpu%u stage=%s result=%d online=%d mailbox=%#x/%#x flag_class=%s "
++				   "pre_arm=%#x/%#x pre_arm_class=%s sps=%#x/%#x corectl=%#x/%#x "
++				   "powered_before=%d entry_us=%u\n",
++				   cpu, atm7039s_stage_names[r->stage], r->result, cpu_online(cpu),
++				   r->addr0, r->flag0, atm7039s_flag_class(r->flag0), r->addr1, r->flag1,
++				   atm7039s_flag_class(r->flag1), r->sps0, r->sps1, r->corectl0,
++				   r->corectl1, r->powered_before, r->entry_us);
+ 	}
++	return n;
++}
++
++static struct kobj_attribute atm7039s_report_attr = __ATTR_RO(report);
++
++static int __init atm7039s_smp_report_init(void)
++{
++	struct kobject *kobj;
++
++	if (!of_machine_is_compatible("anbernic,rg35xx-atm7039s"))
++		return 0;
++	kobj = kobject_create_and_add("atm7039s_smp", kernel_kobj);
++	if (!kobj)
++		return -ENOMEM;
++	return sysfs_create_file(kobj, &atm7039s_report_attr.attr);
+ }
++late_initcall(atm7039s_smp_report_init);
+ 
+ static const struct smp_operations atm7039s_smp_ops __initconst = {
+ 	.smp_prepare_cpus = atm7039s_smp_prepare_cpus,

@@ -45,6 +45,45 @@ CLASSIFICATION = ('generic ARM emulation (QEMU vexpress-a9, separate device tree
                   'validation, NOT an ATM7039S boot and NOT a power-off')
 DONE_MARK = 'ATM7039S-SIMULATED-POWER-DOWN-REACHED'
 DEV_DONE_MARK = 'ATM7039S L0-DEV COMPLETE'
+HEARTBEAT = re.compile(r'ATM7039S-HEARTBEAT (\d+) up (\d+\.\d+|\?) s timer-irqs (?:(\d+) (advancing|NOT-ADVANCING)|(unavailable))')
+
+
+def parse_heartbeats(lines):
+    """Heartbeats from framebuffer-derived screen lines.
+
+    The screen is sampled while the guest may be drawing, so a capture can hold a partly drawn heartbeat line
+    (e.g. 'ATM7039S-HEARTBEAT ' followed by an unmatched glyph). Such a line carries no beat number, uptime or
+    interrupt count and is not evidence either way: it is reported as torn and ignored. Every complete line is
+    parsed exactly. The beats must be numbered 1..N with no gap or conflicting repeat, every beat must say
+    'advancing', and uptime and timer-interrupt counts must strictly increase. A missing, stalled, repeated or
+    non-advancing heartbeat therefore still fails."""
+    beats, torn, problems = {}, [], []
+    for line in lines:
+        if not line.startswith('ATM7039S-HEARTBEAT'):
+            continue
+        m = HEARTBEAT.fullmatch(line.strip())
+        if not m:
+            torn.append(line)
+            continue
+        n, up = int(m[1]), (-1.0 if m[2] == '?' else float(m[2]))
+        irqs, state = (-1, m[5]) if m[5] else (int(m[3]), m[4])
+        if n in beats and beats[n] != (up, irqs, state):
+            problems.append(f'beat {n} reported twice with different values')
+        beats[n] = (up, irqs, state)
+    order = sorted(beats)
+    if order != list(range(1, len(order) + 1)):
+        problems.append(f'beat numbers {order} are not 1..{len(order)}')
+    for a, b in zip(order, order[1:]):
+        if not (beats[b][0] > beats[a][0] and beats[b][1] > beats[a][1]):
+            problems.append(f'beat {b} does not advance on beat {a} (uptime/timer interrupts)')
+    problems += [f'beat {n} reports {beats[n][2]}' for n in order if beats[n][2] != 'advancing']
+    return dict(beats=[dict(beat=n, uptime=beats[n][0], timer_irqs=beats[n][1], state=beats[n][2]) for n in order],
+                torn=torn, problems=problems)
+
+
+def heartbeats_ok(parsed, minimum=2, exactly=None):
+    n = len(parsed['beats'])
+    return not parsed['problems'] and n >= minimum and (exactly is None or n == exactly)
 
 
 def make_record(profiles, progress=print):
@@ -171,12 +210,11 @@ def checks_for(case, r, profile_init_id, kernel_id, init_profile_name):
         [x for x in r['kernel_log'] if 'WARNING' in x][:3])
     add(f'/init CP9 record with profile {init_profile_name} and build {profile_init_id}',
         f'ATM7039S-USERSPACE-OK (CP9) profile {init_profile_name} build {profile_init_id}' in klog)
-    beats = [x for x in seen if x.startswith('ATM7039S-HEARTBEAT')]
-    add('heartbeats with advancing timer interrupts', len(beats) >= 2 and all(b.endswith(' advancing') for b in beats),
-        beats)
+    parsed = parse_heartbeats(seen)
+    add('heartbeats with advancing timer interrupts', heartbeats_ok(parsed), parsed)
     if case == 'L0-DEV':
         add('development reaches the idle screen after three advancing heartbeats',
-            r['outcome'] == 'development-complete' and len(beats) == 3 and
+            r['outcome'] == 'development-complete' and heartbeats_ok(parsed, exactly=3) and
             any('Linux PMIC shutdown DISABLED' in line for line in seen) and
             any('Leave recovery alone to power off.' in line for line in seen), r['outcome'])
         add('framebuffer mmap and timer results are retained in the kernel log',

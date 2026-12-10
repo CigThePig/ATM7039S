@@ -35,13 +35,14 @@ class Launch:
         self.debug_completions = 0
         self.panics = 0
         self.power_ack, self.secondary_ack = True, True
+        self.stuck = set()
         for reg in (MAILBOX, SPS, CORECTL, DEVRST1):
             self.map(reg, 4)
         for page in {reg & ~4095 for reg in self.values}:
             self.cpu.hook_add(UC_HOOK_MEM_READ, self.read_mmio, begin=page, end=page + 4095)
             self.cpu.hook_add(UC_HOOK_MEM_WRITE, self.write_mmio, begin=page, end=page + 4095)
         for name in ("__loop_const_udelay", "arch_smp_send_reschedule", "_printk", "complete",
-                     "wait_for_completion_timeout", "panic"):
+                     "wait_for_completion_timeout", "panic", "ktime_get"):
             address = self.symbols[name]
             self.cpu.hook_add(UC_HOOK_CODE, self.stub, name, begin=address, end=address)
         for name, value in (("atm7039s_boot", MAILBOX), ("atm7039s_sps", SPS),
@@ -70,6 +71,8 @@ class Launch:
     def write_mmio(self, cpu, access, address, size, value, user):
         assert size == 4 and address in self.values, f"Unexpected MMIO write {address:#x}"
         self.writes.append((address, value))
+        if address in self.stuck:
+            return
         self.values[address] = value
         if address == SPS and self.power_ack:
             self.values[address] |= (value & 0x60) << 16
@@ -85,6 +88,8 @@ class Launch:
             ret = int(self.secondary_ack)
         elif name == "complete":
             self.debug_completions += 1
+        elif name == "ktime_get":
+            cpu.reg_write(UC_ARM_REG_R1, 0)
         elif name == "panic":
             self.panics += 1
             cpu.reg_write(UC_ARM_REG_PC, STOP)
@@ -106,53 +111,110 @@ class Launch:
         return self.call("atm7039s_smp_boot_secondary", cpu)
 
     def expected_mailbox(self, hwid):
+        """Disarm, address, flag; after entry the flag and then the address are cleared."""
         entry = self.symbols["secondary_startup"] - 0xc0000000
         address = MAILBOX + (hwid - 1) * 4
-        return [(address, entry), (address + 12, 0x55aa), (address + 12, 0), (address, 0)]
+        return [(address + 12, 0), (address, entry), (address + 12, 0x55aa), (address + 12, 0), (address, 0)]
+
+    def report(self, cpu):
+        """struct atm7039s_cpu_report: stage, result, addr0, flag0, addr1, flag1, sps0, sps1,
+        corectl0, corectl1, entry_us (u32 each), powered_before (bool)."""
+        raw = self.cpu.mem_read(self.symbols["atm7039s_report"] + 48 * cpu, 48)
+        stage, result, *words = struct.unpack("<Ii9IB3x", bytes(raw))
+        return dict(stage=STAGES[stage], result=result, addr1=words[2], flag1=words[3],
+                    sps=(words[4], words[5]), corectl=(words[6], words[7]), powered_before=bool(raw[44]))
+
+
+STAGES = ["not-attempted", "refused", "mailbox", "power", "debug-reset", "armed", "entered", "no-entry"]
+ROM_WFE = 0x2222
 
 
 def verify(vmlinux):
+    passed = []
+
+    # Positive: the OBS-003 handoff state, with the ATM7051-style ROM marker in every flag slot.
     dev = Launch(vmlinux)
+    for hwid in (1, 2, 3):
+        dev.values[MAILBOX + 12 + (hwid - 1) * 4] = ROM_WFE
     assert dev.boot(1) == 0
     assert dev.writes == [(DEVRST1, 0xdfefffff), (DEVRST1, 0xffefffff)] + dev.expected_mailbox(1)
+    assert dev.report(1)["flag1"] == ROM_WFE and dev.report(1)["stage"] == "armed"
     dev.writes.clear()
     assert dev.boot(2) == 0
     assert dev.writes == [(CORECTL, 0xbf), (SPS, 0x00113321), (CORECTL, 0xbf),
                           (CORECTL, 0xff)] + dev.expected_mailbox(2)
+    assert dev.report(2)["sps"] == (0x00113301, 0x00313321) and dev.report(2)["corectl"] == (0xff, 0xff)
     dev.writes.clear()
     assert dev.boot(3) == 0
     assert dev.writes == [(CORECTL, 0x7f), (SPS, 0x00313361), (CORECTL, 0x7f),
                           (CORECTL, 0xff)] + dev.expected_mailbox(3)
     assert dev.ipis == [1, 2, 3]
+    passed.append("three cores from the OBS-003 handoff state with a ROM ready marker in every flag slot")
 
+    # A stale boot flag is disarmed before the new address is written.
+    dev = Launch(vmlinux)
+    dev.values[MAILBOX + 12] = 0x55aa
+    dev.values[MAILBOX] = 0x1234
+    assert dev.boot(1) == 0 and dev.writes[2:] == dev.expected_mailbox(1)
+    passed.append("stale boot flag and address are disarmed, rewritten in order and retired")
+
+    # Negative: power acknowledgement timeout keeps that core in reset; the next core is still attempted.
     dev = Launch(vmlinux)
     dev.power_ack = False
     assert dev.boot(2) == -110
     assert dev.writes == [(CORECTL, 0xbf), (SPS, 0x00113321)] and not dev.ipis
-    assert dev.boot(3) == -19 and len(dev.writes) == 2
+    assert dev.report(2)["stage"] == "power" and dev.report(2)["result"] == -110
+    assert dev.boot(3) == -110 and dev.writes[2:] == [(CORECTL, 0x3f), (SPS, 0x00113361)] and not dev.ipis
+    passed.append("SPS acknowledgement timeout: core held in reset, never armed, reported at the power stage")
 
+    # Already acknowledged but held in reset: the vendor post-power release, no SPS write.
+    dev = Launch(vmlinux)
+    dev.values[SPS] = 0x00313321
+    dev.values[CORECTL] = 0xbb
+    assert dev.boot(2) == 0
+    assert dev.writes[:2] == [(CORECTL, 0xbf), (CORECTL, 0xff)] and dev.report(2)["powered_before"]
+    passed.append("powered core held in reset is released with clock first")
+
+    # Negative: a flag slot that cannot be cleared is never armed.
+    dev = Launch(vmlinux)
+    dev.values[MAILBOX + 12] = ROM_WFE
+    dev.stuck.add(MAILBOX + 12)
+    assert dev.boot(1) == -5 and not dev.ipis
+    assert (MAILBOX, dev.symbols["secondary_startup"] - 0xc0000000) not in dev.writes
+    assert dev.report(1)["stage"] == "mailbox"
+    passed.append("unclearable flag slot: not armed, reported at the mailbox stage")
+
+    # Negative: an address slot that does not read back is retired and not flagged.
+    dev = Launch(vmlinux)
+    dev.stuck.add(MAILBOX + 4)
+    assert dev.boot(2) == -5 and not dev.ipis and (MAILBOX + 16, 0x55aa) not in dev.writes
+    passed.append("unverified address slot: flag never set")
+
+    # Negative: an armed core that never enters halts with the startup data intact.
     dev = Launch(vmlinux)
     dev.secondary_ack = False
     dev.boot(1)
-    assert dev.panics == 1 and dev.writes[-4:] == dev.expected_mailbox(1)
-    assert dev.ipis == [1]
+    assert dev.panics == 1 and dev.writes[-5:] == dev.expected_mailbox(1)
+    assert dev.ipis == [1] and dev.report(1)["stage"] == "no-entry" and dev.report(1)["result"] == -110
     dev.call("atm7039s_smp_secondary_init", 1)
     assert dev.debug_completions == 0
+    passed.append("secondary-entry timeout halts before ARM reclaims startup data, reported as no-entry")
 
+    # Negative: prepare did not complete (resources, SCU): every core is refused without MMIO.
     dev = Launch(vmlinux)
-    dev.values[MAILBOX + 12] = 0x55aa
-    assert dev.boot(1) == -16 and dev.boot(2) == -19 and not dev.writes and not dev.ipis
+    dev.cpu.mem_write(dev.symbols["atm7039s_smp_ready"], b"\x00")
+    assert dev.boot(1) == -19 and dev.boot(2) == -19 and not dev.writes and not dev.ipis
+    assert dev.report(1)["stage"] == "refused"
+    passed.append("prepare failure refuses every core without register access")
 
     dev = Launch(vmlinux)
     dev.word(dev.symbols["atm7039s_expected_cpu"], 2)
     dev.call("atm7039s_smp_secondary_init", 1)
     dev.call("atm7039s_smp_secondary_init", 2)
-    assert dev.debug_completions == 1
+    assert dev.debug_completions == 1 and dev.report(2)["stage"] == "entered"
+    passed.append("completion only from the expected CPU")
 
-    return dict(scope="linked ARM CPU launch code with synthetic MMIO and IPI/completion stubs",
-                passed=["three CPU mailboxes and ordered CMU/SPS operations", "SPS acknowledgement timeout",
-                        "secondary-entry timeout halts before ARM reclaims startup data", "busy mailbox refusal",
-                        "completion only from the expected CPU"])
+    return dict(scope="linked ARM CPU launch code with synthetic MMIO and IPI/completion stubs", passed=passed)
 
 
 if __name__ == "__main__":

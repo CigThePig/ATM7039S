@@ -582,6 +582,10 @@ jobs:
         run: |
           python linux/part3/native/tests/dma_faults.py --linux-src build/native/linux-src
           python linux/part3/bench/tests/verify_smp.py build/native/kernel-smp/vmlinux
+      - name: Suite RTC, CPU-prerequisite and JSON diagnostics (suite.c under qemu-arm, synthetic sysfs)
+        env:
+          ATM7039S_SUITE_OUTPUT: build/native
+        run: python -m unittest tests.test_suite_diagnostics -v
       - name: Exact package and Windows tools (simulated spare install and restore)
         env:
           ATM7039S_SUITE_OUTPUT: build/native
@@ -661,6 +665,35 @@ jobs:
           python linux/system/tests/system_guest.py --zip build/system/ATM7039S-OPENOYSTER-SYSTEM.zip \
             --oracle research/adb/computational/gamepad-v1.json \
             --kernel build/system/kernel-guest-system/arch/arm/boot/zImage --out build/system/guest
+      - name: L0-USB (L0-SYSTEM plus USB device mode and the oyster-link diagnostics server)
+        run: |
+          python linux/system/usb/build_usb.py --userspace build/userspace --out build/system-usb \
+            --oracle research/adb/computational/gamepad-v1.json \
+            --predictions research/adb/computational/evidence/tf1-datapath.json
+      - name: L0-USB in the generic ARM guest (same userspace trials; oyster-link starts, no USB controller in QEMU)
+        run: |
+          python linux/system/tests/system_guest.py --profile L0-USB --zip build/system-usb/ATM7039S-OPENOYSTER-USB.zip \
+            --oracle research/adb/computational/gamepad-v1.json \
+            --kernel build/system-usb/kernel-guest-system/arch/arm/boot/zImage --out build/system-usb/guest
+      - name: Linked USB glue PHY programming and removal (synthetic MMIO)
+        run: python linux/system/usb/tests/verify_usb.py build/system-usb/kernel-system/vmlinux --out build/system-usb/usb-linked.json
+      - name: oyster-link protocol (packaged ARM server under qemu-arm on a pty, host tool)
+        env:
+          OYSTER_LINK_BINARY: build/system-usb/oyster-link
+        run: python -m unittest tests.test_oyster_link -v
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: atm7039s-OPENOYSTER-USB-NOT-FOR-PHYSICAL-EXECUTION
+          if-no-files-found: warn
+          retention-days: 90
+          path: |
+            build/system-usb/ATM7039S-OPENOYSTER-USB.zip
+            build/system-usb/approval-request-l0-usb.json
+            build/system-usb/profiles.json
+            build/system-usb/system-checks.json
+            build/system-usb/usb-linked.json
+            build/system-usb/guest/result.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:

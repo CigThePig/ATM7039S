@@ -427,7 +427,10 @@ def main():
     parser.add_argument("--qemu", default="qemu-system-arm")
     parser.add_argument("--qemu-data")
     parser.add_argument("--only", nargs="*", choices=("card", "corrupted", "nocard", "switchroot"))
+    parser.add_argument("--profile", default=PROFILE, choices=("L0-SYSTEM", "L0-USB"),
+                        help="L0-USB: the same userspace plus oyster-link (QEMU has no USB device controller)")
     args = parser.parse_args()
+    globals()["PROFILE"] = args.profile
     args.out.mkdir(parents=True)
     oracle = load(args.oracle)
     rows = [row["gpio"] for row in oracle["rows"]]

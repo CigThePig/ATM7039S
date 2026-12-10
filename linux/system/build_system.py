@@ -54,6 +54,21 @@ KORIKI = ROOT / "evidence/firmware/koriki-v1.0.json"
 KORIKI_ROOTFS = ROOT / "evidence/firmware/koriki-v1.0-rootfs.json"
 SERIES = [native.NATIVE_PATCH, native.PERIPH_PATCH, native.PMIC_PATCH, native.AUDIO_PATCH, native.USB_PATCH,
           native.DISPLAY_PATCH]
+# Variant hooks: linux/system/usb/build_usb.py derives L0-USB from this build by replacing these.
+FRAGMENTS = (FRAGMENT,)
+EXTRA_INPUTS = []
+
+
+def extra_files(args, source, kernel, members):
+    """Additional initramfs files {path: (mode, data)}; they replace target files of the same path."""
+    return {}
+
+
+def package_files():
+    """Additional files at the top of the package ZIP {name: data}."""
+    return {}
+
+
 # The Koriki boot files that the package replaces on the card are not reference data.
 REPLACED = {"uImage", "kernel.dtb", "ramdisk.img", "uEnv.txt"}
 # Koriki files whose content may legitimately change on the card (first-boot configuration).
@@ -68,8 +83,8 @@ SPEC = dict(
     required=("CLK_OWL_S500", "RESET_CONTROLLER", "OWL_DMA", "DMATEST", "MMC_OWL", "MMC_BLOCK", "MSDOS_PARTITION",
               "EFI_PARTITION", "VFAT_FS", "EXT4_FS", "SQUASHFS", "SQUASHFS_XZ", "BLK_DEV_LOOP", "NLS_CODEPAGE_437",
               "NLS_ISO8859_1", "I2C_OWL", "I2C_CHARDEV", "PWM_ATM7039S", "BACKLIGHT_PWM", "SENSORS_ATM7039S_TSENSOR",
-              "ATM7039S_TWD_WATCHDOG", "WATCHDOG_SYSFS", "MFD_ATC260X_I2C", "RTC_DRV_ATC2603C", "ATC2603C_ADC",
-              "ATM7039S_DISPLAY", "FB_SIMPLE", "GPIO_RG35XX_DPAD", "KEYBOARD_GPIO_POLLED", "DEBUG_FS", "FTRACE",
+              "ATM7039S_TWD_WATCHDOG", "WATCHDOG_SYSFS", "MFD_ATC260X_I2C", "RTC_DRV_ATC2603C", "RTC_INTF_SYSFS",
+              "ATC2603C_ADC", "ATM7039S_DISPLAY", "FB_SIMPLE", "GPIO_RG35XX_DPAD", "KEYBOARD_GPIO_POLLED", "DEBUG_FS", "FTRACE",
               "DEVTMPFS", "TMPFS", "FUTEX", "EPOLL"),
     allowed=("MFD_ATC260X", "BLK_DEV_LOOP", "EXT4_FS", "FAT_FS", "VFAT_FS", "SQUASHFS"),
     absent=("SMP", "SOUND", "USB_SUPPORT", "NET", "SWAP", "THERMAL", "WATCHDOG_NOWAYOUT",
@@ -323,7 +338,8 @@ def build(args):
     for patch in (PATCH, GAMEPAD_PATCH, bench.KORIKI_PATCH, *SERIES):
         part3_build.run(["git", "-C", source, "apply", "--whitespace=nowarn", patch])
     series = [PATCH_SHA256, *(part3_build.fsha(p) for p in (GAMEPAD_PATCH, bench.KORIKI_PATCH, *SERIES))]
-    parts = (lb.FRAGMENT, native.INPUT / "l0-input.config", native.NATIVE_FRAGMENT, native.PERIPH_FRAGMENT, FRAGMENT)
+    parts = (lb.FRAGMENT, native.INPUT / "l0-input.config", native.NATIVE_FRAGMENT, native.PERIPH_FRAGMENT,
+             *FRAGMENTS)
 
     print("[2/7] Compile the L0-SYSTEM kernel and its generic ARM guest", flush=True)
     system_env = {**env, "LOCALVERSION": "-atm7039s-system"}
@@ -347,10 +363,10 @@ def build(args):
     print("[4/7] Identities and the hardware suite as a launcher program", flush=True)
     zimage = (kernel / "arch/arm/boot/zImage").read_bytes()
     kid = native.kernel_identity(pinned, kernel, series)
-    inputs_files = [*lb.IDENTITY_INPUTS, *sorted(HERE.glob("*.py")), TREE, FRAGMENT, SELECTION, USERSPACE_LOCK,
+    inputs_files = [*lb.IDENTITY_INPUTS, *sorted(HERE.glob("*.py")), TREE, *FRAGMENTS, SELECTION, USERSPACE_LOCK,
                     native.SUITE, *SERIES, native.NATIVE_TREE, native.PERIPH_TREE, native.NATIVE_FRAGMENT,
                     native.PERIPH_FRAGMENT, bench.TREE, bench.KORIKI_PATCH, PATCH, GAMEPAD_PATCH,
-                    bench.TF1 / "oracle.json", KORIKI, KORIKI_ROOTFS]
+                    bench.TF1 / "oracle.json", KORIKI, KORIKI_ROOTFS, *EXTRA_INPUTS]
     inputs = {part3_build.rel(p): part3_build.fsha(p) for p in inputs_files}
     init_id = part3_build.short_id("os-", dict(kernel=kid, inputs=inputs, dtb=lb.sha256(dtb), profile=PROFILE,
                                                userspace=userspace["identity"],
@@ -374,7 +390,8 @@ def build(args):
              "/usr/share/oyster/reference.sha256": (0o100644, reference),
              "/etc/openoyster-profile": (0o100644, profile_file),
              "/dev/console": (stat.S_IFCHR | 0o600, (5, 1)),
-             "/dev/null": (stat.S_IFCHR | 0o666, (1, 3))}
+             "/dev/null": (stat.S_IFCHR | 0o666, (1, 3)),
+             **extra_files(args, source, kernel, members)}
     cpio, compressed, count = cpio_archive(members, paths, extra)
     ramdisk = legacy_uimage.build(compressed, "ramdisk")
     listing = initramfs.parse_cpio(cpio)
@@ -431,6 +448,7 @@ def build(args):
     archive_path = args.out / PACKAGE
     members_zip = {f"{PROFILE}/boot/{n}": d for n, d in files.items()}
     members_zip.update({f"{PROFILE}/card/{n}": d for n, d in card.items()})
+    members_zip.update(package_files())
     with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
         for path, data in sorted(members_zip.items()):
             archive.writestr(zipfile.ZipInfo(path), data, compress_type=zipfile.ZIP_DEFLATED)

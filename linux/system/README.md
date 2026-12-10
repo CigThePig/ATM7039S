@@ -2,7 +2,9 @@
 
 L0-SYSTEM is the first integrated OpenOyster candidate. It combines the drivers that passed in L0-NATIVE (OBS-013) with the L0-PERIPH drivers (OBS-014). It boots a small Buildroot userspace and the `oyster` launcher. **It has not run on the handheld.** The package and its approval request are inactive. `baremetal/card.py` refuses L0-SYSTEM until a later part issues an exact request.
 
-L0-NATIVE, L0-PERIPH and L0-SMP stay unchanged as fallbacks. Their boot files still match the OBS-013–015 hashes byte for byte, because `suite.c` and the native builder were not changed.
+L0-NATIVE, L0-PERIPH and L0-SMP stay separate, isolated profiles. In Part 1 their boot files matched the OBS-013–015 hashes byte for byte. Part 2 changes them on purpose: the suite (`suite.c`) gains BLOCKED results, wrapping, a fixed title bar, RTC enumeration and JSON export, so every suite `ramdisk.img` is new; L0-PERIPH gains `CONFIG_RTC_INTF_SYSFS` (OBS-014); L0-SMP gains the 0003 startup fix (OBS-015). The L0-NATIVE kernel is still byte-identical. The OBS-013–015 packages remain the physical reference (hashes in `evidence/observations.json`); the rebuilt ones need new approval requests.
+
+[L0-USB](usb/README.md) is L0-SYSTEM plus USB device mode and the read-only `oyster-link` diagnostics link.
 
 ## Composition
 
@@ -34,7 +36,7 @@ The read-only host property and `BLKROSET` are the safety boundary. Writes would
 | Emulation | `tests/system_guest.py` (QEMU virt, SDHCI SD image): the launcher on every page, partition discovery, FAT/ext4/squashfs mounts, verify with a deliberate mismatch, rotest, bench, card app, devfs stress-ng, suite launch + L1+R1 stop. Controls: an unsafe card app that tries rw/default mounts and `dd` must fail; a dirty ext4 (`needs_recovery`) must stay dirty; the image hash must be unchanged after every trial. Also covered: no-card, corrupted-file and switch-root trials. | PASS: card, corrupted (`VERIFY FAIL bad=1`), nocard, switchroot. 4 MiB used after boot of 249 MiB |
 | Physical | none | not tested |
 
-QEMU does not model the owl-mmc host, CMU, DMA or the panel. The guest establishes userspace and policy behaviour, not driver behaviour on the target. Known physical issues are still open: RTC FAIL and display timing PARTIAL (OBS-014), SMP FAIL (OBS-015).
+QEMU does not model the owl-mmc host, CMU, DMA or the panel. The guest establishes userspace and policy behaviour, not driver behaviour on the target. Known physical issues: RTC FAIL (OBS-014) has a software cause, the missing RTC sysfs interface, fixed in `periph.config` (Part 2) and not yet re-tested; display timing PARTIAL (OBS-014) is open; SMP FAIL (OBS-015) is addressed only in the separate L0-SMP profile (0003), not yet re-tested.
 
 ## Limitations
 
