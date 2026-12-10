@@ -615,3 +615,64 @@ jobs:
             build/native/guest/*/serial.log
             build/native/periph-emulation/result.json
             build/native/periph-emulation/kernel-log.txt
+
+  openoyster-system:
+    name: OpenOyster L0-SYSTEM (integrated profile, Buildroot userspace)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install the Part 3 toolchain, Buildroot host requirements, card tools and generic ARM guest
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends clang-18 lld-18 llvm-18 flex bison make bc device-tree-compiler qemu-system-arm qemu-user \
+            build-essential rsync cpio unzip file wget patch perl libncurses-dev dosfstools mtools e2fsprogs fdisk
+          sudo ln -sf /usr/bin/clang-18 /usr/local/bin/clang && sudo ln -sf /usr/bin/ld.lld-18 /usr/local/bin/ld.lld
+          for t in llvm-ar llvm-nm llvm-objcopy llvm-objdump llvm-readelf llvm-strip; do sudo ln -sf /usr/bin/$t-18 /usr/local/bin/$t; done
+      - run: python -m pip install -r requirements-dev.txt -r requirements-firmware.txt
+      - uses: actions/cache@v4
+        with:
+          path: build/cache/linux-src
+          key: linux-src-adc218676eef25575469234709c2d87185ca223a
+      - uses: actions/cache@v4
+        with:
+          path: build/cache/buildroot/dl
+          key: buildroot-dl-${{ hashFiles('linux/system/userspace-lock.json', 'linux/system/buildroot/configs/*') }}
+          restore-keys: buildroot-dl-
+      - run: python tools/linux_build.py fetch
+      - name: Userspace (pinned Buildroot, musl, Cortex-A9 hard-float)
+        run: python linux/system/build_userspace.py --out build/userspace
+      - name: L0-SYSTEM kernel, device tree, initramfs and package
+        run: |
+          python linux/system/build_system.py --userspace build/userspace --out build/system \
+            --oracle research/adb/computational/gamepad-v1.json \
+            --predictions research/adb/computational/evidence/tf1-datapath.json
+      - name: Policy, split, resource review and simulated operator install/restore
+        env:
+          ATM7039S_SYSTEM_OUTPUT: build/system
+        run: python -m unittest tests.test_system_profile -v
+      - name: Generic ARM guest (launcher, read-only storage, card application, journal-replay and integrity controls)
+        run: |
+          python linux/system/tests/system_guest.py --zip build/system/ATM7039S-OPENOYSTER-SYSTEM.zip \
+            --oracle research/adb/computational/gamepad-v1.json \
+            --kernel build/system/kernel-guest-system/arch/arm/boot/zImage --out build/system/guest
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: atm7039s-OPENOYSTER-SYSTEM-NOT-FOR-PHYSICAL-EXECUTION
+          if-no-files-found: warn
+          retention-days: 90
+          path: |
+            build/system/ATM7039S-OPENOYSTER-SYSTEM.zip
+            build/system/approval-request-l0-system.json
+            build/system/profiles.json
+            build/system/system-checks.json
+            build/system/guest/result.json
+            build/system/guest/*/serial.log
+            build/userspace/userspace.json
+            build/userspace/buildroot.log

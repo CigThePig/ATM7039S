@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+# OpenOyster launcher and helpers. Built by Buildroot (package/oyster) with the target toolchain.
+FONT_DIR ?= $(CURDIR)/../../../baremetal/diag/third_party/font8x8
+OYSTER_BUILD_ID ?= unversioned
+CFLAGS ?= -O2
+WARN = -Wall -Wextra -Wno-unused-parameter -Wno-sign-compare -Wno-format-truncation
+DEFS = -DOYSTER_BUILD_ID='"$(OYSTER_BUILD_ID)"'
+PROGRAMS = oyster oyster-storage hello-oyster
+
+all: $(PROGRAMS)
+
+oyster: oyster.c
+	$(CC) $(CFLAGS) $(WARN) $(DEFS) -I$(FONT_DIR) -o $@ $< $(LDFLAGS)
+
+oyster-storage: oyster-storage.c
+	$(CC) $(CFLAGS) $(WARN) -o $@ $< $(LDFLAGS)
+
+# Sample external application for the card (openoyster/apps/hello); also a built-in test target.
+hello-oyster: hello-oyster.c
+	$(CC) $(CFLAGS) $(WARN) -o $@ $< $(LDFLAGS)
+
+install: all
+	install -D -m 0755 oyster $(DESTDIR)/usr/bin/oyster
+	install -D -m 0755 oyster-storage $(DESTDIR)/usr/bin/oyster-storage
+	install -D -m 0755 hello-oyster $(DESTDIR)/usr/share/oyster/card/openoyster/apps/hello/hello-oyster
+	install -D -m 0644 card/hello.app $(DESTDIR)/usr/share/oyster/card/openoyster/apps/hello/hello.app
+	install -D -m 0755 oyster-dev $(DESTDIR)/usr/bin/oyster-dev
+	install -D -m 0755 oyster-evtest $(DESTDIR)/usr/bin/oyster-evtest
+	install -D -m 0755 oyster-koriki $(DESTDIR)/usr/bin/oyster-koriki
+	install -d $(DESTDIR)/usr/share/oyster/apps
+	install -m 0644 apps/*.app $(DESTDIR)/usr/share/oyster/apps/
+
+clean:
+	rm -f $(PROGRAMS)

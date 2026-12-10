@@ -1,0 +1,27 @@
+{
+ "schema_version": 1,
+ "id": "openoyster-l0-system-initramfs",
+ "status": "PR #16 part 1: the default L0-SYSTEM initramfs, selected from the Buildroot target (rootfs.tar) by build_system.py. Shared libraries named by DT_NEEDED, symlink targets and parent directories are added automatically. Everything else in the target, including the larger tools, is in the optional development filesystem (openoyster/devfs.squashfs).",
+ "busybox_links": true,
+ "include": [
+  "/init", "/etc", "/etc/*", "/etc/init.d/*",
+  "/bin/busybox", "/sbin/init",
+  "/lib/ld-musl-armhf.so.1", "/lib/libc.so",
+  "/usr/bin/oyster", "/usr/bin/oyster-storage", "/usr/bin/oyster-dev", "/usr/bin/oyster-evtest", "/usr/bin/oyster-koriki",
+  "/usr/share/oyster", "/usr/share/oyster/apps/*",
+  "/usr/bin/evtest", "/usr/bin/strace",
+  "/bin/dmesg", "/bin/lsblk", "/bin/findmnt", "/sbin/blkid", "/usr/bin/lscpu", "/usr/bin/hexdump",
+  "/sbin/fsck.fat", "/sbin/dumpe2fs",
+  "/usr/bin/coremark", "/usr/bin/dhrystone", "/usr/bin/whetstone", "/usr/bin/memtester",
+  "/dev", "/proc", "/sys", "/tmp", "/run", "/media", "/mnt", "/root", "/var", "/var/*"
+ ],
+ "exclude": ["/usr/share/oyster/card", "/usr/share/oyster/card/*", "/etc/init.d/S*"],
+ "required": ["/init", "/sbin/init", "/bin/busybox", "/bin/sh", "/usr/bin/oyster", "/usr/bin/oyster-storage",
+              "/usr/libexec/oyster/suite", "/lib/ld-musl-armhf.so.1", "/etc/inittab", "/etc/init.d/rcS",
+              "/usr/bin/evtest", "/usr/bin/strace", "/usr/share/oyster/reference.sha256", "/dev/console",
+              "/usr/bin/sha256sum", "/bin/mount", "/sbin/switch_root", "/sbin/losetup"],
+ "forbidden": ["*/mkfs*", "*/mke2fs", "*/mkdosfs", "*/fdisk", "*/sfdisk", "*/cfdisk", "*/wipefs", "*/blkdiscard",
+               "*/i2cset", "*/i2ctransfer", "*/devmem", "*/mmc", "*/e2fsck", "*/fsck.ext*", "*/tune2fs", "*/blockdev", "*/hwclock", "*/fatlabel", "*/hdparm", "*/badblocks",
+               "*/resize2fs", "*/mkswap", "*/swapon"],
+ "budget_compressed_bytes": 12582912
+}
