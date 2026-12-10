@@ -332,12 +332,14 @@ def check_periph_tree(native_blob, blob):
             "USB nodes differ from the reviewed ones (glue, peripheral-only DWC3, SPI 23, no supplies)")
     disp, timing = nodes["/soc/display@b02e0000"], nodes["/soc/display@b02e0000/panel-timing"]
     fb = nodes["/chosen/framebuffer@fc00000"]
-    panel = {"clock-frequency": 20000000, "hactive": 640, "vactive": 480, "hfront-porch": 16, "hback-porch": 20,
-             "hsync-len": 30, "vfront-porch": 15, "vback-porch": 5, "vsync-len": 2, "hsync-active": 0,
+    # Part 3: the OBS-003 handoff mode (CMU_LCDCLK 0x1103 = DEVPLL 600 MHz /7 /4; TIM1/TIM2 porches),
+    # whose 16,539 us frame matches OBS-014's measurement. The previous 20 MHz was unreachable.
+    panel = {"clock-frequency": 21428571, "hactive": 640, "vactive": 480, "hfront-porch": 20, "hback-porch": 16,
+             "hsync-len": 30, "vfront-porch": 5, "vback-porch": 15, "vsync-len": 2, "hsync-active": 0,
              "vsync-active": 0, "de-active": 1, "pixelclk-active": 0}
     require(fdt.strings(disp["compatible"]) == ["actions,atm7039s-display"] and
-            fdt.cells(disp["reg"]) == [0xb02e0000, 0x1010, 0xb02a0000, 0x20c] and
-            fdt.strings(disp["reg-names"]) == ["de", "lcdc"] and
+            fdt.cells(disp["reg"]) == [0xb02e0000, 0x1010, 0xb02a0000, 0x20c, 0xb0160000, 0x28] and
+            fdt.strings(disp["reg-names"]) == ["de", "lcdc", "cmu"] and
             fdt.cells(disp["actions,framebuffer"]) == fdt.cells(fb["phandle"]) and
             fdt.cells(fb["reg"]) == [0x0fc00000, 0x0012c000] and fdt.cells(fb["stride"]) == [2560] and
             all(fdt.cells(timing[k]) == [v] for k, v in panel.items()) and set(timing) <= {*panel, "name"} and
