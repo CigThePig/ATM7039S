@@ -202,7 +202,9 @@ class Driver:
         self.log = []
 
     def wait(self, marker, timeout=20):
-        text = self.guest.wait(marker.encode(), timeout=timeout)
+        # kick: see Guest.wait; long silent programs (the O_DIRECT read benchmark) otherwise stall
+        # intermittently in QEMU, which is an emulator wakeup issue and not a guest result.
+        text = self.guest.wait(marker.encode(), timeout=timeout, kick=5)
         self.log.append(text)
         return text
 
@@ -296,6 +298,7 @@ def trial_card(d, entry):
     d.press("down", "OYSTER UI Files and storage selected=4")
     text = d.run_text("Read speed", "BENCH OK", 200)
     result["bench"] = outputs(text)
+    result["emulator_wakeup_queries"] = getattr(d.guest, "kicks", 0)
     d.press("b", "OYSTER UI Files and storage selected=4")
     d.press("b", "OYSTER UI OpenOyster selected=1")
     d.press("up", "OYSTER UI OpenOyster selected=0")

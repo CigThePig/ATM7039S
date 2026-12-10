@@ -36,6 +36,8 @@ The read-only host property and `BLKROSET` are the safety boundary. Writes would
 | Emulation | `tests/system_guest.py` (QEMU virt, SDHCI SD image): the launcher on every page, partition discovery, FAT/ext4/squashfs mounts, verify with a deliberate mismatch, rotest, bench, card app, devfs stress-ng, suite launch + L1+R1 stop. Controls: an unsafe card app that tries rw/default mounts and `dd` must fail; a dirty ext4 (`needs_recovery`) must stay dirty; the image hash must be unchanged after every trial. Also covered: no-card, corrupted-file and switch-root trials. | PASS: card, corrupted (`VERIFY FAIL bad=1`), nocard, switchroot. 4 MiB used after boot of 249 MiB |
 | Physical | none | not tested |
 
+QEMU (8.2, TCG) sometimes leaves the idle guest asleep during the O_DIRECT read benchmark: no console output, timers and sdhci-pci completions are not delivered, and a single host-side event (a monitor or qtest query) resumes it, after which the benchmark finishes normally. This was reproduced locally in about one run in six and was the cause of a CI failure on the first Part 2 run. The harness now sends a read-only qtest query after 5 s of console silence (`Guest.wait(kick=...)`), counted as `emulator_wakeup_queries` in the result. A genuinely hung guest still fails, and every marker keeps its timeout.
+
 QEMU does not model the owl-mmc host, CMU, DMA or the panel. The guest establishes userspace and policy behaviour, not driver behaviour on the target. Known physical issues: RTC FAIL (OBS-014) has a software cause, the missing RTC sysfs interface, fixed in `periph.config` (Part 2) and not yet re-tested; display timing PARTIAL (OBS-014) is open; SMP FAIL (OBS-015) is addressed only in the separate L0-SMP profile (0003), not yet re-tested.
 
 ## Limitations
