@@ -509,7 +509,11 @@ static int run_text(const struct app *a)
 	kmsg("OYSTER RUN %s\n", a->name);
 	pid = fork();
 	if (pid == 0) {
-		setpgid(0, 0);	/* stop/timeout signal the whole program, wrappers included */
+		/* Own session and process group: stop/timeout signal the whole program, wrappers
+		 * included. A new session, not only a group: a child left in a background group of
+		 * the launcher's console session is stopped by job control (SIGTTOU) when it
+		 * writes to or configures the console, as the suite does. */
+		setsid();
 		dup2(pipefd[1], 1);
 		dup2(pipefd[1], 2);
 		if (a->dir[0] && chdir(a->dir) < 0) { /* run from / */ }
@@ -518,8 +522,6 @@ static int run_text(const struct app *a)
 		_exit(127);
 	}
 	close(pipefd[1]);
-	if (pid > 0)
-		setpgid(pid, pid);	/* also here: no window before the child's own call */
 	if (pid < 0) {
 		close(pipefd[0]);
 		return -1;
@@ -635,13 +637,11 @@ static int run_graphical(const struct app *a)
 	sleep(1);
 	pid = fork();
 	if (pid == 0) {
-		setpgid(0, 0);	/* L1+R1 stops the whole program, wrappers included */
+		setsid();	/* L1+R1 stops the whole program, wrappers included (see run_text) */
 		if (a->dir[0] && chdir(a->dir) < 0) { /* run from / */ }
 		execv(argv[0], argv);
 		_exit(127);
 	}
-	if (pid > 0)
-		setpgid(pid, pid);
 	while (pid > 0) {
 		struct pollfd p[MAX_INPUTS];
 

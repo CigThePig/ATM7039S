@@ -102,8 +102,9 @@ class MediaPolicy(unittest.TestCase):
 
     def test_launcher_stops_the_whole_program_group(self):
         source = (SYSTEM / 'oyster/oyster.c').read_text()
-        self.assertEqual(source.count('setpgid(0, 0);'), 2)
-        self.assertEqual(source.count('setpgid(pid, pid);'), 2)
+        # Own session per child (a background group of the console session is stopped by SIGTTOU).
+        self.assertEqual(source.count('setsid();'), 2)
+        self.assertNotIn('setpgid', source)
         self.assertNotIn('kill(pid,', source)
 
     def test_audio_patch_resolves_the_amplifier_polarity_from_the_board_tree(self):

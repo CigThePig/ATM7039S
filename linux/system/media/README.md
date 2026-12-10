@@ -34,7 +34,7 @@ Open: whether the display engine applies per-pixel alpha to this layer. SDL writ
 
 ## Workloads
 
-SDL 1.2 sees the gamepad as a joystick only, and these games want keys. `oyster-padkeys` reads the gamepad and creates a uinput keyboard (D-pad → arrows, A → Enter, B → Esc, X → Space, Y → Ctrl, Start → Enter, Select → Esc, L1/R1 → Page Up/Down, L2 → Tab, R2 → Backspace). The launcher now starts each program in its own process group, so L1+R1 stops the game and its helper together. The games run from the card's read-only development filesystem.
+SDL 1.2 sees the gamepad as a joystick only, and these games want keys. `oyster-padkeys` reads the gamepad and creates a uinput keyboard (D-pad → arrows, A → Enter, B → Esc, X → Space, Y → Ctrl, Start → Enter, Select → Esc, L1/R1 → Page Up/Down, L2 → Tab, R2 → Backspace). The launcher now starts each program in its own session and process group, so L1+R1 stops the game and its helper together (a background group of the console session would be stopped by job control when it writes to the console). The games run from the card's read-only development filesystem.
 
 No emulator is included: the candidates need SDL 2 or C++ toolchains, which are not in the pinned userspace.
 
