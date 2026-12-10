@@ -932,7 +932,9 @@
         "tests/test_part3_operator.py",
         "tests/test_part3_heartbeats.py",
         "tools/oyster_link.py",
+        "tools/openoyster_test_package.py",
         "tests/test_oyster_link.py",
+        "tests/test_media_profile.py",
         "tests/test_suite_diagnostics.py"
       ],
       "impact": "tooling",
@@ -943,6 +945,7 @@
         "tests.test_part3_operator",
         "tests.test_part3_heartbeats",
         "tests.test_oyster_link",
+        "tests.test_media_profile",
         "tests.test_suite_diagnostics"
       ],
       "experiments": [],

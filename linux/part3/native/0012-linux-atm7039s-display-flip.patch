@@ -1,0 +1,540 @@
+ATM7039S (RG35XX) PR #16 part 3: inherited pixel clock and a driver-owned
+double-buffered framebuffer (drivers/video/atm7039s-display.c, on top of
+0009).
+
+  - Optional "cmu" window (read only, shared with the clock driver):
+    decodes CMU_LCDCLK, DEVPLL and DISPLAYPLL and predicts the frame
+    period from the running LCDC SIZE/TIM1/TIM2. sysfs "state" adds
+    pixclk_hz, lcdclk, htotal, vtotal, register_period_us and the DT
+    pixel clock. For the OBS-003 register snapshot this gives
+    21428571 Hz (DEV_CLK 600 MHz / 7 / 4), 706 x 502 and 16539 us,
+    the period OBS-014 measured.
+  - CONFIG_ATM7039S_DISPLAY_FLIP: fbdev "atm7039s-flip", two pages of the
+    inherited 640x480 a8r8g8b8 mode in one coherent DMA allocation.
+    First open: same inherited-state checks as the colour-bar flip, then
+    DE_OVL_BA0 -> page and a confirmed FCR latch. FBIOPAN_DISPLAY writes
+    BA0 and sets FCR (latched at the next frame start);
+    FBIO_WAITFORVSYNC waits for the latch (100 ms timeout, counted).
+    Last close and removal restore the console address; an unconfirmed
+    restore keeps the pages allocated. check_var rounds every request to
+    the fixed mode. Not bound to fbcon. The colour-bar flip and the
+    period measurement return -EBUSY while the framebuffer owns the
+    layer.
+
+Only DE_OVL_BA0 and PATH_CTL FCR are written, as before.
+
+diff --git a/drivers/video/Kconfig b/drivers/video/Kconfig
+index 37c3d4c8c..6e04fb188 100644
+--- a/drivers/video/Kconfig
++++ b/drivers/video/Kconfig
+@@ -70,6 +70,17 @@ config ATM7039S_DISPLAY
+ 	  pattern for a bounded time. Writes no clock, PLL, pad or power
+ 	  register.
+ 
++config ATM7039S_DISPLAY_FLIP
++	bool "ATM7039S driver-owned double-buffered framebuffer"
++	depends on ATM7039S_DISPLAY && FB
++	select FB_DMAMEM_HELPERS
++	help
++	  Registers a second framebuffer with two driver-owned pages in
++	  the inherited 640x480 mode. Opening it moves the scan-out to its
++	  pages; FBIOPAN_DISPLAY flips at the next frame and
++	  FBIO_WAITFORVSYNC waits for the flip. Closing it returns the
++	  scan-out to the console framebuffer.
++
+ endif # HAS_IOMEM
+ 
+ if VT
+diff --git a/drivers/video/atm7039s-display.c b/drivers/video/atm7039s-display.c
+index fcd80e4a0..935620d7a 100644
+--- a/drivers/video/atm7039s-display.c
++++ b/drivers/video/atm7039s-display.c
+@@ -28,11 +28,33 @@
+  *
+  * Only DE_OVL_BA0 of the enabled layer and the PATH_CTL FCR bit are ever
+  * written.
++ *
++ * PR #16 part 3 additions:
++ *
++ *  - Inherited pixel clock. With an optional "cmu" register window the
++ *    driver decodes CMU_LCDCLK (source, /1 or /7 pre-divider, LCD0
++ *    divider) and the DEVPLL/DISPLAYPLL multipliers (read only), and
++ *    predicts the frame period from the LCDC registers actually running.
++ *    The OBS-003 snapshot (LCDCLK 0x1103, DEVPLL 0x1164) gives
++ *    600 MHz / 7 / 4 = 21.43 MHz and 706 x 502 clocks: 16539 us, the
++ *    period OBS-014 measured (16534/16545 us). The 20 MHz in the vendor
++ *    mode is not reachable from these dividers.
++ *  - ATM7039S_DISPLAY_FLIP: a driver-owned, double-buffered framebuffer
++ *    (fbdev, 640x480 visible, 640x960 virtual, a8r8g8b8). The first open
++ *    moves the enabled layer to its page 0 after the same inherited-state
++ *    checks as the colour-bar flip; FBIOPAN_DISPLAY selects the page
++ *    (DE_OVL_BA0 + FCR, latched by the hardware at the next frame start)
++ *    and FBIO_WAITFORVSYNC waits for that latch. The last close, removal
++ *    or a failed latch restores the console framebuffer address; if the
++ *    restore cannot be confirmed the buffer is kept, never freed while it
++ *    may still be scanned out. The colour-bar flip and the framebuffer
++ *    exclude each other.
+  */
+ 
+ #include <linux/bitfield.h>
+ #include <linux/delay.h>
+ #include <linux/dma-mapping.h>
++#include <linux/fb.h>
+ #include <linux/io.h>
+ #include <linux/iopoll.h>
+ #include <linux/ktime.h>
+@@ -75,6 +97,12 @@
+ #define OVL_FMT_ARGB32		1
+ #define LAYERS			4
+ 
++/* CMU (clk-s500 / vendor clocktree-atm7059 field layout), read only */
++#define CMU_DEVPLL		0x0004
++#define CMU_DISPLAYPLL		0x0010
++#define CMU_LCDCLK		0x0024
++#define HOSC_HZ			24000000UL
++
+ #define BAR_COUNT		8
+ #define PERIOD_FRAMES		8
+ #define HOLD_MS_MAX		10000
+@@ -100,6 +128,18 @@ struct atm_disp {
+ 	u32 last_latch_us;
+ 	u32 period_us;		/* measured, 0 = not measured */
+ 	u32 expected_period_us;
++	void __iomem *cmu;	/* optional, read only */
++	/* driver-owned double-buffered framebuffer (ATM7039S_DISPLAY_FLIP) */
++	struct fb_info *fb;
++	void *pages;
++	dma_addr_t pages_dma;
++	size_t pages_len;
++	int fb_users;
++	bool fb_owns;		/* the layer scans out of pages */
++	bool fb_stuck;		/* restore unconfirmed: never free pages */
++	u32 fb_pans, fb_waits, fb_wait_timeouts, fb_takeovers, fb_returns;
++	u32 fb_last_wait_us;
++	u32 fb_pseudo[16];
+ };
+ 
+ static u32 tim_val(u32 sw, u32 fp, u32 bp)
+@@ -218,6 +258,52 @@ static int measure_period(struct atm_disp *d)
+ 	return 0;
+ }
+ 
++/* Inherited LCD0 pixel clock from the CMU registers; 0 if unknown. */
++static unsigned long inherited_pixclk(struct atm_disp *d, u32 *lcdclk)
++{
++	u32 lcd, dev, disp;
++	unsigned long src;
++
++	if (!d->cmu)
++		return 0;
++	lcd = readl(d->cmu + CMU_LCDCLK);
++	dev = readl(d->cmu + CMU_DEVPLL);
++	disp = readl(d->cmu + CMU_DISPLAYPLL);
++	*lcdclk = lcd;
++	switch ((lcd >> 12) & 3) {
++	case 0:		/* DISPLAYPLL: 6 MHz x bits 7:0, enable bit 8 */
++		if (!(disp & BIT(8)))
++			return 0;
++		src = 6000000UL * (disp & 0xff);
++		break;
++	case 1:		/* DEV_CLK: HOSC or DEVPLL (6 MHz x bits 6:0, enable bit 8) */
++		if (!(dev & BIT(12)))
++			src = HOSC_HZ;
++		else if (dev & BIT(8))
++			src = 6000000UL * (dev & 0x7f);
++		else
++			return 0;
++		break;
++	default:
++		return 0;
++	}
++	return src / ((lcd & BIT(8)) ? 7 : 1) / ((lcd & 0xf) + 1);
++}
++
++/* Frame period predicted from the running LCDC registers and pixel clock. */
++static u32 register_period_us(struct atm_disp *d, unsigned long pixclk, u32 *ht, u32 *vt)
++{
++	u32 size = readl(d->lcdc + LCDC_SIZE);
++	u32 t1 = readl(d->lcdc + LCDC_TIM1), t2 = readl(d->lcdc + LCDC_TIM2);
++
++	*ht = (size & 0xfff) + 1 + ((t1 >> 20) & 0x3ff) + 1 + ((t1 >> 10) & 0x3ff) + 1 + (t1 & 0x3ff) + 1;
++	*vt = ((size >> 16) & 0xfff) + 1 + ((t2 >> 20) & 0x3ff) + 1 + ((t2 >> 10) & 0x3ff) + 1 +
++	      (t2 & 0x3ff) + 1;
++	if (!pixclk)
++		return 0;
++	return div_u64((u64)*ht * *vt * USEC_PER_SEC, pixclk);
++}
++
+ static ssize_t state_show(struct device *dev, struct device_attribute *attr, char *buf)
+ {
+ 	struct atm_disp *d = dev_get_drvdata(dev);
+@@ -279,6 +365,18 @@ static ssize_t state_show(struct device *dev, struct device_attribute *attr, cha
+ 	n += sysfs_emit_at(buf, n, "flipped %d flips %u restores %u latch_timeouts %u last_latch_us %u hold_ms %u\n",
+ 			   d->flipped, d->flips, d->restores, d->latch_timeouts,
+ 			   d->last_latch_us, d->hold_ms);
++	{
++		u32 lcdclk = 0, ht = 0, vt = 0;
++		unsigned long pix = inherited_pixclk(d, &lcdclk);
++		u32 reg_us = register_period_us(d, pix, &ht, &vt);
++
++		n += sysfs_emit_at(buf, n, "pixclk_hz %lu lcdclk 0x%08x htotal %u vtotal %u register_period_us %u dt_pixclk_hz %u\n",
++				   pix, lcdclk, ht, vt, reg_us, d->dt.pixelclock.typ);
++	}
++	n += sysfs_emit_at(buf, n, "fb %s users %d owns %d stuck %d takeovers %u returns %u pans %u waits %u wait_timeouts %u last_wait_us %u\n",
++			   d->fb ? d->fb->fix.id : "none", d->fb_users, d->fb_owns, d->fb_stuck,
++			   d->fb_takeovers, d->fb_returns, d->fb_pans, d->fb_waits,
++			   d->fb_wait_timeouts, d->fb_last_wait_us);
+ 	mutex_unlock(&d->lock);
+ 	return n;
+ }
+@@ -292,13 +390,27 @@ static ssize_t measure_store(struct device *dev, struct device_attribute *attr,
+ 	int ret;
+ 
+ 	mutex_lock(&d->lock);
+-	ret = d->flipped ? -EBUSY : measure_period(d);
++	ret = (d->flipped || d->fb_owns) ? -EBUSY : measure_period(d);
+ 	mutex_unlock(&d->lock);
+ 	return ret ? ret : len;
+ }
+ static DEVICE_ATTR_WO(measure);
+ 
+ /* "flip": write a hold time in ms (1..10000); 0 restores at once. */
++/* The layer still scans out the console framebuffer with the adopted geometry. */
++static bool inherited_ok(struct atm_disp *d)
++{
++	return d->layer >= 0 && (readl(d->lcdc + LCDC_CTL) & BIT(0)) &&
++	       (readl(d->de + DE_PATH_CTL) & PATH_ENABLE) &&
++	       !(readl(d->de + DE_MMU_EN) & BIT(d->layer)) &&
++	       FIELD_GET(OVL_FMT, readl(d->de + DE_OVL_CFG(d->layer))) == OVL_FMT_ARGB32 &&
++	       readl(d->de + DE_OVL_ISIZE(d->layer)) ==
++			size_val(d->dt.hactive.typ, d->dt.vactive.typ) &&
++	       readl(d->de + DE_OVL_STR(d->layer)) == d->fb_stride / 8 &&
++	       readl(d->de + DE_OVL_BA0(d->layer)) == (u32)d->fb_base &&
++	       find_layer(d) == d->layer;
++}
++
+ static ssize_t flip_store(struct device *dev, struct device_attribute *attr,
+ 			  const char *buf, size_t len)
+ {
+@@ -320,7 +432,7 @@ static ssize_t flip_store(struct device *dev, struct device_attribute *attr,
+ 	}
+ 
+ 	mutex_lock(&d->lock);
+-	if (d->flipped || work_busy(&d->restore.work)) {
++	if (d->flipped || d->fb_owns || work_busy(&d->restore.work)) {
+ 		ret = -EBUSY;
+ 		goto out;
+ 	}
+@@ -329,15 +441,7 @@ static ssize_t flip_store(struct device *dev, struct device_attribute *attr,
+ 		goto out;
+ 	}
+ 	/* Require the exact inherited pixel geometry before exposing our buffer. */
+-	if (!(readl(d->lcdc + LCDC_CTL) & BIT(0)) ||
+-	    !(readl(d->de + DE_PATH_CTL) & PATH_ENABLE) ||
+-	    (readl(d->de + DE_MMU_EN) & BIT(d->layer)) ||
+-	    FIELD_GET(OVL_FMT, readl(d->de + DE_OVL_CFG(d->layer))) != OVL_FMT_ARGB32 ||
+-	    readl(d->de + DE_OVL_ISIZE(d->layer)) !=
+-			size_val(d->dt.hactive.typ, d->dt.vactive.typ) ||
+-	    readl(d->de + DE_OVL_STR(d->layer)) != d->fb_stride / 8 ||
+-	    readl(d->de + DE_OVL_BA0(d->layer)) != (u32)d->fb_base ||
+-	    find_layer(d) != d->layer) {
++	if (!inherited_ok(d)) {
+ 		ret = -ESTALE;
+ 		goto out;
+ 	}
+@@ -371,6 +475,266 @@ static struct attribute *atm_disp_attrs[] = {
+ };
+ ATTRIBUTE_GROUPS(atm_disp);
+ 
++#if IS_ENABLED(CONFIG_ATM7039S_DISPLAY_FLIP)
++#define FLIP_PAGES		2
++#define WAIT_TIMEOUT_US		100000
++
++/* Caller holds d->lock. Point the layer at our page and confirm the latch. */
++static int fb_take_locked(struct atm_disp *d)
++{
++	int ret;
++
++	if (d->fb_owns)
++		return 0;
++	if (d->flipped || work_busy(&d->restore.work) || d->fb_stuck)
++		return -EBUSY;
++	if (!inherited_ok(d))
++		return -ESTALE;
++	ret = fcr_latch(d, NULL);	/* a stuck commit must show first */
++	if (ret)
++		return ret;
++	d->saved_ba0 = (u32)d->fb_base;
++	writel((u32)d->pages_dma + d->fb->var.yoffset * d->fb->fix.line_length,
++	       d->de + DE_OVL_BA0(d->layer));
++	d->fb_owns = true;
++	ret = fcr_latch(d, &d->last_latch_us);
++	if (ret)
++		goto fail;
++	d->fb_takeovers++;
++	return 0;
++fail:
++	writel(d->saved_ba0, d->de + DE_OVL_BA0(d->layer));
++	if (fcr_latch(d, NULL)) {
++		d->fb_stuck = true;
++		dev_err(d->dev, "framebuffer take-over and return both unconfirmed\n");
++	} else {
++		d->fb_owns = false;
++	}
++	return ret;
++}
++
++/* Caller holds d->lock. Return the layer to the console framebuffer. */
++static int fb_return_locked(struct atm_disp *d)
++{
++	int ret;
++
++	if (!d->fb_owns)
++		return 0;
++	writel(d->saved_ba0, d->de + DE_OVL_BA0(d->layer));
++	ret = fcr_latch(d, &d->last_latch_us);
++	if (ret) {
++		d->fb_stuck = true;
++		dev_err(d->dev, "framebuffer return unconfirmed; keeping its pages\n");
++		return ret;
++	}
++	d->fb_owns = false;
++	d->fb_returns++;
++	return 0;
++}
++
++static int atm_fb_open(struct fb_info *info, int user)
++{
++	struct atm_disp *d = info->par;
++	int ret = 0;
++
++	if (!user)
++		return -EINVAL;	/* never bind fbcon to the page-flip buffer */
++	mutex_lock(&d->lock);
++	if (!d->fb_users)
++		ret = fb_take_locked(d);
++	if (!ret)
++		d->fb_users++;
++	mutex_unlock(&d->lock);
++	return ret;
++}
++
++static int atm_fb_release(struct fb_info *info, int user)
++{
++	struct atm_disp *d = info->par;
++
++	mutex_lock(&d->lock);
++	if (d->fb_users && !--d->fb_users)
++		fb_return_locked(d);
++	mutex_unlock(&d->lock);
++	return 0;
++}
++
++static int atm_fb_check_var(struct fb_var_screeninfo *var, struct fb_info *info)
++{
++	/*
++	 * Fixed mode: the inherited 640x480 a8r8g8b8 with two pages. Any
++	 * request is rounded to it (fbdev check_var semantics), so programs
++	 * that ask for another size or depth, such as SDL 1.2, read the real
++	 * mode back and convert through a shadow surface.
++	 */
++	u32 yoffset = var->yoffset;
++
++	*var = info->var;
++	if (yoffset % info->var.yres == 0 && yoffset + info->var.yres <= info->var.yres_virtual)
++		var->yoffset = yoffset;
++	return 0;
++}
++
++static int atm_fb_pan(struct fb_var_screeninfo *var, struct fb_info *info)
++{
++	struct atm_disp *d = info->par;
++	int ret = 0;
++
++	if (var->xoffset || var->yoffset % info->var.yres ||
++	    var->yoffset + info->var.yres > info->var.yres_virtual)
++		return -EINVAL;
++	mutex_lock(&d->lock);
++	if (d->fb_owns) {
++		/* Latched by the hardware at the next frame start. */
++		writel((u32)d->pages_dma + var->yoffset * info->fix.line_length,
++		       d->de + DE_OVL_BA0(d->layer));
++		writel(readl(d->de + DE_PATH_CTL) | PATH_FCR, d->de + DE_PATH_CTL);
++		d->fb_pans++;
++	} else if (d->fb_users) {
++		ret = -EIO;
++	}
++	mutex_unlock(&d->lock);
++	return ret;
++}
++
++/* Wait for the pending (or a fresh) commit to latch: the next frame start. */
++static int atm_fb_wait(struct atm_disp *d)
++{
++	ktime_t t0 = ktime_get();
++	u32 val;
++	int ret;
++
++	mutex_lock(&d->lock);
++	if (!d->fb_owns) {
++		mutex_unlock(&d->lock);
++		return -EIO;
++	}
++	if (!(readl(d->de + DE_PATH_CTL) & PATH_FCR))
++		writel(readl(d->de + DE_PATH_CTL) | PATH_FCR, d->de + DE_PATH_CTL);
++	ret = readl_poll_timeout(d->de + DE_PATH_CTL, val, !(val & PATH_FCR), 200,
++				 WAIT_TIMEOUT_US);
++	d->fb_waits++;
++	d->fb_last_wait_us = ktime_us_delta(ktime_get(), t0);
++	if (ret) {
++		d->fb_wait_timeouts++;
++		d->latch_timeouts++;
++	}
++	mutex_unlock(&d->lock);
++	return ret;
++}
++
++static int atm_fb_ioctl(struct fb_info *info, unsigned int cmd, unsigned long arg)
++{
++	if (cmd == FBIO_WAITFORVSYNC)
++		return atm_fb_wait(info->par);
++	return -ENOTTY;
++}
++
++static int atm_fb_mmap(struct fb_info *info, struct vm_area_struct *vma)
++{
++	struct atm_disp *d = info->par;
++
++	return dma_mmap_coherent(d->dev, vma, d->pages, d->pages_dma, d->pages_len);
++}
++
++static int atm_fb_setcolreg(unsigned int regno, unsigned int r, unsigned int g,
++			    unsigned int b, unsigned int t, struct fb_info *info)
++{
++	u32 *pal = info->pseudo_palette;
++
++	if (regno >= 16)
++		return -EINVAL;
++	pal[regno] = 0xff000000 | (r >> 8) << 16 | (g >> 8) << 8 | (b >> 8);
++	return 0;
++}
++
++static const struct fb_ops atm_fb_ops = {
++	.owner = THIS_MODULE,
++	.fb_open = atm_fb_open,
++	.fb_release = atm_fb_release,
++	__FB_DEFAULT_DMAMEM_OPS_RDWR,
++	__FB_DEFAULT_DMAMEM_OPS_DRAW,
++	.fb_check_var = atm_fb_check_var,
++	.fb_pan_display = atm_fb_pan,
++	.fb_setcolreg = atm_fb_setcolreg,
++	.fb_ioctl = atm_fb_ioctl,
++	.fb_mmap = atm_fb_mmap,
++};
++
++static void atm_fb_init(struct atm_disp *d)
++{
++	u32 w = d->dt.hactive.typ, h = d->dt.vactive.typ;
++	struct fb_info *info;
++	int ret;
++
++	d->pages_len = (size_t)d->fb_stride * h * FLIP_PAGES;
++	d->pages = dma_alloc_coherent(d->dev, d->pages_len, &d->pages_dma, GFP_KERNEL);
++	if (!d->pages || upper_32_bits(d->pages_dma + d->pages_len - 1)) {
++		dev_warn(d->dev, "no %zu-byte page-flip buffer\n", d->pages_len);
++		goto free_pages;
++	}
++	memset(d->pages, 0, d->pages_len);
++	info = framebuffer_alloc(0, d->dev);
++	if (!info)
++		goto free_pages;
++	info->par = d;
++	info->fbops = &atm_fb_ops;
++	info->flags = FBINFO_HWACCEL_YPAN;
++	info->pseudo_palette = d->fb_pseudo;
++	info->screen_buffer = d->pages;
++	info->screen_size = d->pages_len;
++	strscpy(info->fix.id, "atm7039s-flip", sizeof(info->fix.id));
++	info->fix.type = FB_TYPE_PACKED_PIXELS;
++	info->fix.visual = FB_VISUAL_TRUECOLOR;
++	info->fix.line_length = d->fb_stride;
++	info->fix.smem_start = d->pages_dma;
++	info->fix.smem_len = d->pages_len;
++	info->fix.ypanstep = h;
++	info->var.xres = info->var.xres_virtual = w;
++	info->var.yres = h;
++	info->var.yres_virtual = h * FLIP_PAGES;
++	info->var.bits_per_pixel = 32;
++	info->var.red = (struct fb_bitfield){ 16, 8, 0 };
++	info->var.green = (struct fb_bitfield){ 8, 8, 0 };
++	info->var.blue = (struct fb_bitfield){ 0, 8, 0 };
++	info->var.transp = (struct fb_bitfield){ 24, 8, 0 };
++	info->var.activate = FB_ACTIVATE_NOW;
++	info->var.height = info->var.width = -1;
++	info->var.pixclock = d->dt.pixelclock.typ ?
++		div_u64(1000000000000ULL, d->dt.pixelclock.typ) : 0;
++	d->fb = info;
++	ret = register_framebuffer(info);
++	if (ret) {
++		dev_warn(d->dev, "page-flip framebuffer not registered: %d\n", ret);
++		d->fb = NULL;
++		framebuffer_release(info);
++		goto free_pages;
++	}
++	return;
++free_pages:
++	if (d->pages)
++		dma_free_coherent(d->dev, d->pages_len, d->pages, d->pages_dma);
++	d->pages = NULL;
++}
++
++static void atm_fb_exit(struct atm_disp *d)
++{
++	if (!d->fb)
++		return;
++	mutex_lock(&d->lock);
++	fb_return_locked(d);
++	mutex_unlock(&d->lock);
++	unregister_framebuffer(d->fb);
++	framebuffer_release(d->fb);
++	d->fb = NULL;
++	if (!d->fb_stuck)
++		dma_free_coherent(d->dev, d->pages_len, d->pages, d->pages_dma);
++}
++#else
++static void atm_fb_init(struct atm_disp *d) { }
++static void atm_fb_exit(struct atm_disp *d) { }
++#endif
++
+ static int atm_disp_fb(struct atm_disp *d)
+ {
+ 	struct device_node *np;
+@@ -425,6 +789,11 @@ static int atm_disp_probe(struct platform_device *pdev)
+ 	if (!d->de || !d->lcdc)
+ 		return -ENOMEM;
+ 
++	/* Optional, read only: shared with the clock controller. */
++	r = platform_get_resource_byname(pdev, IORESOURCE_MEM, "cmu");
++	if (r && resource_size(r) >= CMU_LCDCLK + 4)
++		d->cmu = devm_ioremap(dev, r->start, resource_size(r));
++
+ 	ret = of_get_display_timing(dev->of_node, "panel-timing", &d->dt);
+ 	if (ret)
+ 		return dev_err_probe(dev, ret, "panel-timing\n");
+@@ -455,6 +824,8 @@ static int atm_disp_probe(struct platform_device *pdev)
+ 			dev_warn(dev, "no %zu-byte test buffer; flip disabled\n", d->bars_len);
+ 	}
+ 	platform_set_drvdata(pdev, d);
++	if (d->bars)
++		atm_fb_init(d);
+ 	dev_info(dev, "layer %d at 0x%08x, frame %u us (DT %u us)\n", d->layer,
+ 		 d->layer >= 0 ? readl(d->de + DE_OVL_BA0(d->layer)) : 0,
+ 		 d->period_us, d->expected_period_us);
+@@ -465,6 +836,7 @@ static void atm_disp_remove(struct platform_device *pdev)
+ {
+ 	struct atm_disp *d = platform_get_drvdata(pdev);
+ 
++	atm_fb_exit(d);
+ 	cancel_delayed_work_sync(&d->restore);
+ 	mutex_lock(&d->lock);
+ 	if (!restore_locked(d) && d->bars)

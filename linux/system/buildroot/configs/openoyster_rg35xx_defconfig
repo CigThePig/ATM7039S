@@ -58,3 +58,19 @@ BR2_TARGET_ROOTFS_TAR=y
 BR2_TARGET_ROOTFS_SQUASHFS=y
 BR2_TARGET_ROOTFS_SQUASHFS4_XZ=y
 BR2_ROOTFS_POST_BUILD_SCRIPT="$(BR2_EXTERNAL_OPENOYSTER_PATH)/board/rg35xx/post-build.sh"
+# PR #16 part 3, multimedia: standard ALSA playback tools (aplay, amixer, speaker-test) in the
+# initramfs; SDL 1.2 with its framebuffer-console driver (no GPU, no DRM/GBM needed) and two
+# SDL games as graphical/input workloads in the development filesystem; fb-test-app for the
+# panning/double-buffered framebuffer.
+BR2_PACKAGE_ALSA_LIB=y
+BR2_PACKAGE_ALSA_UTILS=y
+BR2_PACKAGE_ALSA_UTILS_ALSACTL=n
+BR2_PACKAGE_ALSA_UTILS_ALSAMIXER=y
+BR2_PACKAGE_ALSA_UTILS_AMIXER=y
+BR2_PACKAGE_ALSA_UTILS_APLAY=y
+BR2_PACKAGE_ALSA_UTILS_SPEAKER_TEST=y
+BR2_PACKAGE_SDL=y
+BR2_PACKAGE_SDL_FBCON=y
+BR2_PACKAGE_LTRIS=y
+BR2_PACKAGE_LBREAKOUT2=y
+BR2_PACKAGE_FB_TEST_APP=y

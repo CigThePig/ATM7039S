@@ -1,0 +1,344 @@
+ATM7039S (RG35XX) PR #16 part 3: complete the I2S0 + ATC2603C playback path
+(sound/soc/actions/atm7039s-audio.c, on top of 0007).
+
+  - Speaker amplifier polarity resolved from the board device tree and
+    the vendor codec driver: speaker_en_gpios = <&gpio 40 1> (active
+    low); the codec drives 1 for "speaker off" (headphone inserted,
+    shutdown) and 0 for "speaker on"; the link probe default 0 is "on".
+    GPIO 40 is now an active-low enable, kept off (high) except while a
+    stream runs, "Speaker Playback Switch" is on and no headphone is
+    detected. The raw "Speaker Enable Line" control is removed.
+  - Headphone detection: GPIO 28 high = inserted (vendor link driver,
+    flag 0), exposed as the read-only "Headphone Jack" control and
+    polled every 250 ms while a stream runs (speaker auto-mute).
+  - Stream ownership: the transmitter is enabled in the DAI trigger, after
+    the default ASoC order has armed the cyclic DMA channel, and disabled
+    (amplifier first) before dmaengine terminates it on stop. hw_params
+    stops the transmitter before changing AUDIOPLL/I2S dividers; hw_free
+    cancels the jack poll, stops I2S and clears the PMIC DAC path.
+  - remove/shutdown: amplifier off, DAC muted, I2S stopped.
+  - sysfs "state" adds the switch, stream, amplifier and jack state, the
+    GPIO B values inherited at probe and start/stop/amplifier/jack
+    counters.
+
+The PMIC sequence, PLL table, format (S32_LE, 2 channels, 44.1/48 kHz)
+and pad-mux reporting of 0007 are unchanged.
+
+diff --git a/sound/soc/actions/atm7039s-audio.c b/sound/soc/actions/atm7039s-audio.c
+index b731a84e1..83da1d569 100644
+--- a/sound/soc/actions/atm7039s-audio.c
++++ b/sound/soc/actions/atm7039s-audio.c
+@@ -23,10 +23,21 @@
+  * earphone detect line (GPIO 28, bank A bit 28) are not managed by any
+  * other driver in this kernel: bank B is excluded from the gamepad GPIO
+  * driver and bank A is only read. Their registers are mapped without a
+- * region request because the gamepad driver owns the block. The vendor
+- * sources disagree on which speaker level enables the amplifier, so the
+- * line is exposed raw ("Speaker Enable Line"), starting at the vendor
+- * link-driver default (0).
++ * region request because the gamepad driver owns the block.
++ *
++ * Amplifier polarity (PR #16 part 3): the RG35XX device tree gives
++ * speaker_en_gpios = <&gpio 40 1> (flag 1 = active low). The vendor codec
++ * driver, which runs the headphone detection on the stock firmware,
++ * drives the line to "active" (1 for this flag) for "speaker off" on
++ * headphone insertion and at shutdown, and to 0 for "speaker on"; the link
++ * driver's probe default (0) is "speaker on". Only the link driver's
++ * Android switch control uses the opposite sense. The line is therefore
++ * treated as an active-low enable: 0 = amplifier on, 1 = off. The driver
++ * keeps it off except while a playback stream is running, the
++ * "Speaker Playback Switch" is on and no headphone is detected.
++ * Headphone detection follows the vendor link driver for flag 0
++ * (state = line level): GPIO 28 high = headphone inserted. Both are read
++ * back and reported, so a physical test can confirm or refute them.
+  *
+  * The I2S0 pads are not muxed here: I2S0 is function 0 in all three
+  * MFP_CTL0 fields (bits 5:1). The state is reported, never changed.
+@@ -85,6 +96,7 @@
+ 
+ #define ANTIPOP_HIGH_WORDS	900
+ #define FIFO_TIMEOUT_US		2000
++#define JACK_POLL_MS		250
+ 
+ struct atm7039s_audio {
+ 	struct device *dev;
+@@ -101,6 +113,11 @@ struct atm7039s_audio {
+ 	u32 antipop_words;
+ 	int paup;
+ 	unsigned int rate;
++	/* playback state, protected by gpio_lock (trigger runs atomically) */
++	struct delayed_work jack_work;
++	bool running, spk_switch, headphone, amp_on;
++	u32 initial_bdat, initial_bouten;
++	unsigned int starts, stops, amp_changes, jack_changes;
+ };
+ 
+ static struct atm7039s_audio *card_priv(struct snd_soc_card *card)
+@@ -282,39 +299,71 @@ static int codec_init(struct atm7039s_audio *a)
+ 	return ret;
+ }
+ 
+-static void speaker_set(struct atm7039s_audio *a, bool level)
++static bool headphone_line(struct atm7039s_audio *a)
++{
++	return readl(a->gpio + GPIO_ADAT) & EARPHONE_BIT;
++}
++
++/* Caller holds gpio_lock. Active-low enable: clear the bit to switch on. */
++static void amp_apply_locked(struct atm7039s_audio *a)
++{
++	bool want = a->running && a->spk_switch && !a->headphone;
++	u32 v = readl(a->gpio + GPIO_BDAT);
++
++	writel(want ? v & ~SPEAKER_BIT : v | SPEAKER_BIT, a->gpio + GPIO_BDAT);
++	writel(readl(a->gpio + GPIO_BOUTEN) | SPEAKER_BIT, a->gpio + GPIO_BOUTEN);
++	if (want != a->amp_on)
++		a->amp_changes++;
++	a->amp_on = want;
++}
++
++static void amp_apply(struct atm7039s_audio *a)
+ {
+ 	unsigned long flags;
+-	u32 v;
+ 
+ 	spin_lock_irqsave(&a->gpio_lock, flags);
+-	v = readl(a->gpio + GPIO_BDAT);
+-	writel(level ? v | SPEAKER_BIT : v & ~SPEAKER_BIT, a->gpio + GPIO_BDAT);
+-	writel(readl(a->gpio + GPIO_BOUTEN) | SPEAKER_BIT, a->gpio + GPIO_BOUTEN);
++	amp_apply_locked(a);
+ 	spin_unlock_irqrestore(&a->gpio_lock, flags);
+ }
+ 
+-static bool speaker_get(struct atm7039s_audio *a)
++static void jack_work(struct work_struct *w)
+ {
+-	return readl(a->gpio + GPIO_BDAT) & SPEAKER_BIT;
++	struct atm7039s_audio *a = container_of(to_delayed_work(w), struct atm7039s_audio,
++						jack_work);
++	unsigned long flags;
++	bool hp = headphone_line(a), running;
++
++	spin_lock_irqsave(&a->gpio_lock, flags);
++	if (hp != a->headphone)
++		a->jack_changes++;
++	a->headphone = hp;
++	amp_apply_locked(a);
++	running = a->running;
++	spin_unlock_irqrestore(&a->gpio_lock, flags);
++	if (running)
++		schedule_delayed_work(&a->jack_work, msecs_to_jiffies(JACK_POLL_MS));
+ }
+ 
+ static int spk_get(struct snd_kcontrol *kc, struct snd_ctl_elem_value *uc)
+ {
+ 	struct atm7039s_audio *a = card_priv(snd_soc_kcontrol_component(kc)->card);
+ 
+-	uc->value.integer.value[0] = speaker_get(a);
++	uc->value.integer.value[0] = a->spk_switch;
+ 	return 0;
+ }
+ 
+ static int spk_put(struct snd_kcontrol *kc, struct snd_ctl_elem_value *uc)
+ {
+ 	struct atm7039s_audio *a = card_priv(snd_soc_kcontrol_component(kc)->card);
+-	bool level = uc->value.integer.value[0];
++	bool on = uc->value.integer.value[0];
++	unsigned long flags;
+ 
+-	if (level == speaker_get(a))
++	if (on == a->spk_switch)
+ 		return 0;
+-	speaker_set(a, level);
++	spin_lock_irqsave(&a->gpio_lock, flags);
++	a->spk_switch = on;
++	amp_apply_locked(a);
++	spin_unlock_irqrestore(&a->gpio_lock, flags);
+ 	return 1;
+ }
+ 
+@@ -322,17 +371,17 @@ static int jack_get(struct snd_kcontrol *kc, struct snd_ctl_elem_value *uc)
+ {
+ 	struct atm7039s_audio *a = card_priv(snd_soc_kcontrol_component(kc)->card);
+ 
+-	uc->value.integer.value[0] = !!(readl(a->gpio + GPIO_ADAT) & EARPHONE_BIT);
++	uc->value.integer.value[0] = headphone_line(a);
+ 	return 0;
+ }
+ 
+ static const struct snd_kcontrol_new atm7039s_controls[] = {
+ 	SOC_DOUBLE("DAC Playback Volume", DAC_VOLUMECTL0, 0, 8, 0xbe, 0),
+ 	SOC_SINGLE("PA Playback Volume", DAC_ANALOG1, 0, 0x3f, 0),
+-	SOC_SINGLE_BOOL_EXT("Speaker Enable Line", 0, spk_get, spk_put),
++	SOC_SINGLE_BOOL_EXT("Speaker Playback Switch", 0, spk_get, spk_put),
+ 	{
+ 		.iface = SNDRV_CTL_ELEM_IFACE_CARD,
+-		.name = "Earphone Detect Line",
++		.name = "Headphone Jack",
+ 		.access = SNDRV_CTL_ELEM_ACCESS_READ |
+ 			  SNDRV_CTL_ELEM_ACCESS_VOLATILE,
+ 		.info = snd_ctl_boolean_mono_info,
+@@ -347,25 +396,69 @@ static int atm7039s_hw_params(struct snd_pcm_substream *ss,
+ 	struct atm7039s_audio *a = card_priv(dai->component->card);
+ 	int ret;
+ 
++	/* The I2S clocks may only change while the transmitter is stopped. */
++	i2s_stop(a);
+ 	ret = set_rates(a, params_rate(params));
+-	if (ret)
++	if (ret) {
++		dev_err(a->dev, "rate %u: AUDIOPLL/I2S clock %d\n", params_rate(params), ret);
+ 		return ret;
++	}
+ 	/* atc2603c_audio_hw_params(), playback */
+ 	regmap_update_bits(a->pmic, AUDIOINOUT_CTL, 0x3 << 5, 0x1 << 5);
+ 	regmap_update_bits(a->pmic, AUDIOINOUT_CTL, BIT(1), BIT(1));
+ 	regmap_update_bits(a->pmic, DAC_ANALOG1, DAC_ANALOG1_PLAY, 0);
+ 	regmap_update_bits(a->pmic, DAC_ANALOG3, 0x3, 0x3);
+-	i2s_start(a);
+ 	return 0;
+ }
+ 
++/*
++ * Default ASoC order: start = link, DMA, DAI; stop = DAI, DMA, link. The
++ * DMA channel is therefore armed before the transmitter requests data,
++ * and the transmitter and amplifier are off before dmaengine terminates
++ * the channel. Runs atomically: MMIO only, no PMIC (I2C) access.
++ */
++static int atm7039s_trigger(struct snd_pcm_substream *ss, int cmd,
++			    struct snd_soc_dai *dai)
++{
++	struct atm7039s_audio *a = card_priv(dai->component->card);
++	unsigned long flags;
++
++	switch (cmd) {
++	case SNDRV_PCM_TRIGGER_START:
++	case SNDRV_PCM_TRIGGER_RESUME:
++	case SNDRV_PCM_TRIGGER_PAUSE_RELEASE:
++		i2s_start(a);
++		spin_lock_irqsave(&a->gpio_lock, flags);
++		a->running = true;
++		a->headphone = headphone_line(a);
++		a->starts++;
++		amp_apply_locked(a);
++		spin_unlock_irqrestore(&a->gpio_lock, flags);
++		schedule_delayed_work(&a->jack_work, msecs_to_jiffies(JACK_POLL_MS));
++		return 0;
++	case SNDRV_PCM_TRIGGER_STOP:
++	case SNDRV_PCM_TRIGGER_SUSPEND:
++	case SNDRV_PCM_TRIGGER_PAUSE_PUSH:
++		spin_lock_irqsave(&a->gpio_lock, flags);
++		a->running = false;
++		a->stops++;
++		amp_apply_locked(a);
++		spin_unlock_irqrestore(&a->gpio_lock, flags);
++		i2s_stop(a);
++		return 0;
++	}
++	return -EINVAL;
++}
++
+ static int atm7039s_hw_free(struct snd_pcm_substream *ss,
+ 			    struct snd_soc_dai *dai)
+ {
+ 	struct atm7039s_audio *a = card_priv(dai->component->card);
+ 
+-	regmap_update_bits(a->pmic, AUDIOINOUT_CTL, BIT(1), 0);
++	cancel_delayed_work_sync(&a->jack_work);
++	amp_apply(a);
+ 	i2s_stop(a);
++	regmap_update_bits(a->pmic, AUDIOINOUT_CTL, BIT(1), 0);
+ 	return 0;
+ }
+ 
+@@ -389,6 +482,7 @@ static const struct snd_soc_dai_ops atm7039s_dai_ops = {
+ 	.probe = atm7039s_dai_probe,
+ 	.hw_params = atm7039s_hw_params,
+ 	.hw_free = atm7039s_hw_free,
++	.trigger = atm7039s_trigger,
+ 	.mute_stream = atm7039s_mute,
+ 	.no_capture_mute = 1,
+ };
+@@ -436,12 +530,16 @@ static ssize_t state_show(struct device *dev, struct device_attribute *attr,
+ 		"mfp_ctl0 %#x i2s0_pads %s\npaup %d antipop_words %u\n"
+ 		"pll %lu i2stx %lu rate %u\ni2s_ctl %#x fifoctl %#x\n"
+ 		"pmic_devrst %#x audioinout %#x dac_analog1 %#x dac_analog3 %#x\n"
+-		"speaker_line %d earphone_line %d\n",
++		"speaker_line %d earphone_line %d\n"
++		"speaker_switch %d running %d amp_on %d headphone %d initial_bdat %#x initial_bouten %#x\n"
++		"starts %u stops %u amp_changes %u jack_changes %u\n",
+ 		a->mfp_ctl0, (a->mfp_ctl0 & MFP_CTL0_I2S0) ? "other" : "i2s0",
+ 		a->paup, a->antipop_words, clk_get_rate(a->pll),
+ 		clk_get_rate(a->tx), a->rate, readl(a->i2s + I2S_CTL),
+ 		readl(a->i2s + I2S_FIFOCTL), devrst, io, a1, a3,
+-		speaker_get(a), !!(readl(a->gpio + GPIO_ADAT) & EARPHONE_BIT));
++		!!(readl(a->gpio + GPIO_BDAT) & SPEAKER_BIT), headphone_line(a),
++		a->spk_switch, a->running, a->amp_on, a->headphone, a->initial_bdat,
++		a->initial_bouten, a->starts, a->stops, a->amp_changes, a->jack_changes);
+ }
+ static DEVICE_ATTR_RO(state);
+ 
+@@ -518,8 +616,11 @@ static int atm7039s_audio_probe(struct platform_device *pdev)
+ 	if (ret)
+ 		return ret;
+ 
+-	/* vendor link-owl.c: the amplifier line starts at !active (0) */
+-	speaker_set(a, false);
++	/* Amplifier off (line high, active-low enable) until a stream runs. */
++	INIT_DELAYED_WORK(&a->jack_work, jack_work);
++	a->initial_bdat = readl(a->gpio + GPIO_BDAT);
++	a->initial_bouten = readl(a->gpio + GPIO_BOUTEN);
++	amp_apply(a);
+ 	a->paup = codec_init(a);
+ 	if (a->paup)
+ 		dev_warn(dev, "PA power-up stopped after %u FIFO words: %d\n",
+@@ -562,18 +663,33 @@ static int atm7039s_audio_probe(struct platform_device *pdev)
+ 	return 0;
+ }
+ 
+-static void atm7039s_audio_shutdown(struct platform_device *pdev)
++static void atm7039s_audio_quiesce(struct platform_device *pdev)
+ {
+ 	struct snd_soc_card *card = platform_get_drvdata(pdev);
++	struct atm7039s_audio *a = card ? card_priv(card) : NULL;
++	unsigned long flags;
+ 
+-	/* vendor atc2603c_platform_shutdown() drives the line to "active" (1);
+-	 * keep the documented link default instead and only stop the PA. */
+-	if (card && card_priv(card)) {
+-		struct atm7039s_audio *a = card_priv(card);
++	if (!a)
++		return;
++	cancel_delayed_work_sync(&a->jack_work);
++	spin_lock_irqsave(&a->gpio_lock, flags);
++	a->running = false;
++	a->spk_switch = false;
++	amp_apply_locked(a);
++	spin_unlock_irqrestore(&a->gpio_lock, flags);
++	regmap_update_bits(a->pmic, DAC_ANALOG1, DAC_ANALOG1_PLAY, 0);
++	i2s_stop(a);
++}
+ 
+-		regmap_update_bits(a->pmic, DAC_ANALOG1, DAC_ANALOG1_PLAY, 0);
+-		i2s_stop(a);
+-	}
++/* Amplifier off (the vendor codec shutdown also drives the line to 1). */
++static void atm7039s_audio_shutdown(struct platform_device *pdev)
++{
++	atm7039s_audio_quiesce(pdev);
++}
++
++static void atm7039s_audio_remove(struct platform_device *pdev)
++{
++	atm7039s_audio_quiesce(pdev);
+ }
+ 
+ static const struct of_device_id atm7039s_audio_match[] = {
+@@ -584,6 +700,7 @@ MODULE_DEVICE_TABLE(of, atm7039s_audio_match);
+ 
+ static struct platform_driver atm7039s_audio_driver = {
+ 	.probe = atm7039s_audio_probe,
++	.remove = atm7039s_audio_remove,
+ 	.shutdown = atm7039s_audio_shutdown,
+ 	.driver = {
+ 		.name = "atm7039s-audio",

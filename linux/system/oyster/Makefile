@@ -5,7 +5,7 @@ OYSTER_BUILD_ID ?= unversioned
 CFLAGS ?= -O2
 WARN = -Wall -Wextra -Wno-unused-parameter -Wno-sign-compare -Wno-format-truncation
 DEFS = -DOYSTER_BUILD_ID='"$(OYSTER_BUILD_ID)"'
-PROGRAMS = oyster oyster-storage hello-oyster
+PROGRAMS = oyster oyster-storage hello-oyster oyster-tone oyster-padkeys oyster-fbflip
 
 all: $(PROGRAMS)
 
@@ -15,6 +15,17 @@ oyster: oyster.c
 oyster-storage: oyster-storage.c
 	$(CC) $(CFLAGS) $(WARN) -o $@ $< $(LDFLAGS)
 
+# Multimedia helpers (PR #16 part 3): quiet WAV test tones for aplay, gamepad-as-keyboard for
+# SDL 1.2 programs (uinput), and the page-flip test of the display driver's framebuffer.
+oyster-tone: oyster-tone.c
+	$(CC) $(CFLAGS) $(WARN) -o $@ $< $(LDFLAGS) -lm
+
+oyster-padkeys: oyster-padkeys.c
+	$(CC) $(CFLAGS) $(WARN) -o $@ $< $(LDFLAGS)
+
+oyster-fbflip: oyster-fbflip.c
+	$(CC) $(CFLAGS) $(WARN) -o $@ $< $(LDFLAGS)
+
 # Sample external application for the card (openoyster/apps/hello); also a built-in test target.
 hello-oyster: hello-oyster.c
 	$(CC) $(CFLAGS) $(WARN) -o $@ $< $(LDFLAGS)
@@ -22,6 +33,10 @@ hello-oyster: hello-oyster.c
 install: all
 	install -D -m 0755 oyster $(DESTDIR)/usr/bin/oyster
 	install -D -m 0755 oyster-storage $(DESTDIR)/usr/bin/oyster-storage
+	install -D -m 0755 oyster-tone $(DESTDIR)/usr/bin/oyster-tone
+	install -D -m 0755 oyster-padkeys $(DESTDIR)/usr/bin/oyster-padkeys
+	install -D -m 0755 oyster-fbflip $(DESTDIR)/usr/bin/oyster-fbflip
+	install -D -m 0755 oyster-media $(DESTDIR)/usr/bin/oyster-media
 	install -D -m 0755 hello-oyster $(DESTDIR)/usr/share/oyster/card/openoyster/apps/hello/hello-oyster
 	install -D -m 0644 card/hello.app $(DESTDIR)/usr/share/oyster/card/openoyster/apps/hello/hello.app
 	install -D -m 0755 oyster-dev $(DESTDIR)/usr/bin/oyster-dev

@@ -56,6 +56,8 @@ SERIES = [native.NATIVE_PATCH, native.PERIPH_PATCH, native.PMIC_PATCH, native.AU
           native.DISPLAY_PATCH]
 # Variant hooks: linux/system/usb/build_usb.py derives L0-USB from this build by replacing these.
 FRAGMENTS = (FRAGMENT,)
+# Extra fragments for the generic ARM guest kernel only (never the target kernel).
+GUEST_FRAGMENTS = ()
 EXTRA_INPUTS = []
 
 
@@ -119,7 +121,12 @@ DT_CHANGES_FROM_PERIPH = {("property-changed", "/:model"), ("property-added", "/
 SHARED_WINDOWS = {("/gpio@b01b0000", "/soc/clock-controller@b0160000"):
                   "gamepad GPIO clock gate 0xb01600a0 (devm_ioremap, input/0002 patch)",
                   ("/soc/clock-controller@b0160000", "/soc/watchdog@b0020600"):
-                  "TWD COREPLL/BUSCLK reads at CMU+0 (devm_ioremap, native/0005 patch)"}
+                  "TWD COREPLL/BUSCLK reads at CMU+0 (devm_ioremap, native/0005 patch)",
+                  ("/soc/clock-controller@b0160000", "/soc/display@b02e0000"):
+                  "pixel-clock readback: DEVPLL, DISPLAYPLL, LCDCLK reads only (devm_ioremap, native/0012 patch; "
+                  "unused by kernels without 0012)",
+                  ("/soc/display@b02e0000", "/soc/watchdog@b0020600"):
+                  "both read CMU registers only (display: DEVPLL/DISPLAYPLL/LCDCLK, 0012; TWD: COREPLL/BUSCLK, 0005)"}
 
 
 def row(data):
@@ -350,7 +357,7 @@ def build(args):
     kernel_checks = native.check_kernel(PROFILE, source, kernel)
     guest = args.out / "kernel-guest-system"
     configure(source, guest, native.fragment(args.out, "guest-system", *parts, native.INPUT / "tests/virt.config",
-                                             native.GUEST_FRAGMENT), system_env)
+                                             native.GUEST_FRAGMENT, *GUEST_FRAGMENTS), system_env)
     compile_kernel(source, guest, args.jobs, system_env)
 
     print("[3/7] Device tree and resource review", flush=True)

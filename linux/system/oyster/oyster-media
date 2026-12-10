@@ -1,0 +1,164 @@
+#!/bin/sh
+# SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+# OpenOyster multimedia checks (PR #16 part 3), with the standard ALSA tools.
+#
+#   oyster-media audio [speaker|headphone]   automatic quiet playback checks
+#   oyster-media flip                        page-flip framebuffer test (oyster-fbflip)
+#   oyster-media game NAME                   run an SDL 1.2 game from the development filesystem
+#                                            on the page-flip framebuffer, gamepad as keyboard
+#   oyster-media report                      card, mixer and driver state
+#
+# Every result is a "MEDIA <test> <PASS|FAIL|INFO> <detail>" line, also written to the kernel log
+# and to /run/oyster/media.log. Levels are deliberately low: -30 dBFS tones, PA volume 24 of 63.
+# The playback checks use only standard ALSA tools and work on any card; the checks of the RG35XX
+# driver's own state (PA power-up, amplifier, start/stop balance) report N/A without that driver.
+# OYSTER_MEDIA_CARD (default RG35XX) and OYSTER_FB (default /dev/fb1) select another card or
+# framebuffer, for the generic-emulation tests.
+AUDIO=/sys/bus/platform/devices/b0100000.audio
+DISPLAY=/sys/bus/platform/devices/b02e0000.display
+LOG=/run/oyster/media.log
+TONE_S=2
+CARD=${OYSTER_MEDIA_CARD:-RG35XX}
+FB=${OYSTER_FB:-/dev/fb1}
+PA_LEVEL=24
+fails=0
+mkdir -p /run/oyster
+
+say() {
+	echo "MEDIA $*"
+	echo "MEDIA $*" >> "$LOG"
+	echo "MEDIA $*" > /dev/kmsg 2>/dev/null
+}
+result() { [ "$2" = FAIL ] && fails=$((fails + 1)); say "$@"; }
+driver() { [ -r "$AUDIO/state" ]; }
+centis() { cut -d' ' -f1 /proc/uptime | tr -d .; }
+state() { [ -r "$AUDIO/state" ] && cat "$AUDIO/state"; }
+field() { state | tr ' ' '\n' | grep -A1 -x "$1" | tail -1; }
+substatus() { cat /proc/asound/card0/pcm0p/sub0/status 2>/dev/null | head -1; }
+
+play() { # play NAME FILE SECONDS
+	t0=$(centis)
+	timeout -s INT $(($3 + 6)) aplay -q -D plughw:0,0 "$2" 2>/tmp/aplay.err
+	rc=$?
+	dt=$(( $(centis) - t0 ))
+	want=$(($3 * 100))
+	if [ $rc -eq 0 ] && [ $dt -ge $((want * 8 / 10)) ] && [ $dt -le $((want * 3 / 2 + 50)) ]; then
+		result "$1" PASS "aplay rc 0, ${dt}0 ms for ${3} s"
+	else
+		result "$1" FAIL "aplay rc $rc, ${dt}0 ms for ${3} s: $(head -c 160 /tmp/aplay.err)"
+	fi
+}
+
+audio() {
+	route=${1:-speaker}
+	: > "$LOG"
+	if ! grep -q "$CARD" /proc/asound/cards 2>/dev/null; then
+		result card FAIL "no $CARD sound card (driver not bound: see dmesg | grep audio)"
+		say RESULT FAIL
+		return 1
+	fi
+	result card PASS "$(grep "$CARD" /proc/asound/cards | head -1 | tr -s ' ')"
+	if driver; then
+		say state INFO "$(state | tr '\n' ';')"
+		[ "$(field paup)" = 0 ] && result pa-up PASS "vendor PA power-up completed" || \
+			result pa-up FAIL "PA power-up result $(field paup) after $(field antipop_words) FIFO words"
+	else
+		say pa-up N/A "no atm7039s-audio driver state"
+	fi
+	amixer -q -c 0 sset 'PA Playback Volume' $PA_LEVEL
+	if [ "$route" = headphone ]; then
+		amixer -q -c 0 sset 'Speaker Playback Switch' off
+	else
+		amixer -q -c 0 sset 'Speaker Playback Switch' on
+	fi
+	say mixer INFO "route $route, PA $PA_LEVEL/63, headphone jack $(amixer -c 0 cget name='Headphone Jack' | sed -n 's/.*: values=//p')"
+	oyster-tone /tmp/t48.wav 48000 $TONE_S 440 -30 >/dev/null && oyster-tone /tmp/t44.wav 44100 $TONE_S 660 -30 >/dev/null || {
+		result tones FAIL "cannot write /tmp test tones"; say RESULT FAIL; return 1; }
+	play wav-48k /tmp/t48.wav $TONE_S
+	driver && say clocks-48k INFO "pll $(field pll) i2stx $(field i2stx) rate $(field rate)"
+	play wav-44k1 /tmp/t44.wav $TONE_S
+	driver && say clocks-44k1 INFO "pll $(field pll) i2stx $(field i2stx) rate $(field rate)"
+	n=0
+	for i in 1 2 3; do
+		timeout -s INT 10 aplay -q -D plughw:0,0 /tmp/t48.wav 2>/dev/null && n=$((n + 1))
+	done
+	[ $n -eq 3 ] && result repeat PASS "3/3 back-to-back plays" || result repeat FAIL "$n/3 back-to-back plays"
+	oyster-tone /tmp/long.wav 48000 8 330 -30 >/dev/null
+	aplay -q -D plughw:0,0 /tmp/long.wav 2>/dev/null &
+	pid=$!
+	sleep 1
+	before=$(substatus)
+	running=1
+	driver && running=$(field running)
+	kill -INT $pid 2>/dev/null
+	wait $pid 2>/dev/null
+	sleep 1
+	if [ "$before" = "state: RUNNING" ] && [ "$running" = 1 ] && [ "$(substatus)" = closed ] && \
+	   { ! driver || { [ "$(field running)" = 0 ] && [ "$(field amp_on)" = 0 ]; }; }; then
+		result interrupt PASS "stream stopped by SIGINT, substream closed$(driver && echo ', amplifier off')"
+	else
+		result interrupt FAIL "before '$before' running $running, substream '$(substatus)'$(driver && echo ", running $(field running), amp_on $(field amp_on)")"
+	fi
+	play after-interrupt /tmp/t48.wav $TONE_S
+	if ! driver; then
+		say shutdown N/A "no atm7039s-audio driver state"
+	elif [ "$(field starts)" = "$(field stops)" ] && [ "$(field amp_on)" = 0 ] && [ "$(field speaker_line)" = 1 ]; then
+		result shutdown PASS "starts $(field starts) = stops $(field stops), amplifier off, line high"
+	else
+		result shutdown FAIL "starts $(field starts) stops $(field stops) amp_on $(field amp_on) line $(field speaker_line)"
+	fi
+	amixer -q -c 0 sset 'Speaker Playback Switch' off
+	errs=$(dmesg | grep -ciE 'audio.*(error|fail)|owl-dma.*(error|fault|timeout)')
+	[ "$errs" = 0 ] && result kernel-log PASS "no audio or DMA errors" || result kernel-log FAIL "$errs audio/DMA error lines"
+	driver && say state-final INFO "$(state | tr '\n' ';')"
+	[ $fails -eq 0 ] && say RESULT PASS "listen: two quiet tones, three repeats, one cut short, one more" || say RESULT FAIL "$fails failed"
+}
+
+flip() {
+	: > "$LOG"
+	out=$(oyster-fbflip "$FB" 180 2>&1)
+	echo "$out" | while IFS= read -r line; do say flip INFO "$line"; done
+	echo "$out" | grep -q 'FBFLIP RESULT PASS' && result flip PASS "page flips at frame rate" || result flip FAIL "see FBFLIP lines"
+	st=$(cat "$DISPLAY/state" 2>/dev/null)
+	say display INFO "$(echo "$st" | grep -E '^(lcdc|period_us|pixclk_hz|fb )' | tr '\n' ';')"
+	echo "$st" | grep -q '^fb atm7039s-flip users 0 owns 0 stuck 0' && result restore PASS "scan-out returned to the console" || \
+		result restore FAIL "$(echo "$st" | grep '^fb ')"
+}
+
+game() {
+	name=$1
+	dev=/media/devfs
+	[ -x "$dev/usr/bin/$name" ] || { echo "$name needs the development filesystem (openoyster/devfs.squashfs)"; exit 1; }
+	# Game data paths are compiled in (/usr/share/...): show the dev filesystem's copies there.
+	for d in "$dev/usr/share/$name" "$dev/usr/share/games/$name"; do
+		[ -d "$d" ] || continue
+		t=${d#$dev}
+		mkdir -p "$t" && { mountpoint -q "$t" || mount --bind -o ro "$d" "$t"; }
+	done
+	mkdir -p /var/lib/games /root
+	export HOME=/root SDL_FBDEV=$FB SDL_NOMOUSE=1 SDL_AUDIODRIVER=alsa AUDIODEV=plughw:0,0 SDL_VIDEODRIVER=fbcon
+	export LD_LIBRARY_PATH=$dev/usr/lib:$dev/lib
+	amixer -q -c 0 sset 'PA Playback Volume' $PA_LEVEL 2>/dev/null
+	amixer -q -c 0 sset 'Speaker Playback Switch' on 2>/dev/null
+	oyster-padkeys "$dev/usr/bin/$name"
+	rc=$?
+	amixer -q -c 0 sset 'Speaker Playback Switch' off 2>/dev/null
+	say game INFO "$name exit $rc"
+	return $rc
+}
+
+report() {
+	cat /proc/asound/cards 2>/dev/null || echo "no sound cards"
+	amixer -c 0 contents 2>/dev/null | grep -E "name=|: values="
+	echo "--- audio driver"; state
+	echo "--- display driver"; cat "$DISPLAY/state" 2>/dev/null
+}
+
+case "$1" in
+	audio) audio "$2" ;;
+	flip) flip ;;
+	game) game "$2" ;;
+	report) report ;;
+	*) sed -n '3,12p' "$0"; exit 2 ;;
+esac
+[ $fails -eq 0 ]

@@ -185,7 +185,9 @@ class ResourceReview(unittest.TestCase):
         blob, _ = bs.compile_tree(bs.TREE, tmp / 'system.dtb')
         review = bs.resource_review(blob)
         self.assertEqual(review['result'], 'PASS')
-        self.assertEqual(len(review['overlaps']), 2)
+        # Gamepad clock gate, TWD CMU reads, and (PR #16 part 3) the display's read-only CMU window,
+        # which overlaps both the clock controller and the TWD's CMU window.
+        self.assertEqual(len(review['overlaps']), 4)
         # Negative control: re-adding the audio node maps the gamepad's GPIO/MFP window a second time.
         bad = tmp / 'bad.dts'
         bad.write_text(f'/include/ "{bs.TREE}"\n&{{/soc}} {{ audio@b0100000 {{ compatible = "actions,atm7039s-audio"; '

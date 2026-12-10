@@ -509,6 +509,7 @@ static int run_text(const struct app *a)
 	kmsg("OYSTER RUN %s\n", a->name);
 	pid = fork();
 	if (pid == 0) {
+		setpgid(0, 0);	/* stop/timeout signal the whole program, wrappers included */
 		dup2(pipefd[1], 1);
 		dup2(pipefd[1], 2);
 		if (a->dir[0] && chdir(a->dir) < 0) { /* run from / */ }
@@ -517,6 +518,8 @@ static int run_text(const struct app *a)
 		_exit(127);
 	}
 	close(pipefd[1]);
+	if (pid > 0)
+		setpgid(pid, pid);	/* also here: no window before the child's own call */
 	if (pid < 0) {
 		close(pipefd[0]);
 		return -1;
@@ -582,9 +585,9 @@ static int run_text(const struct app *a)
 					stopped = 1;
 		}
 		if (stopped || elapsed >= a->timeout) {
-			kill(pid, SIGTERM);
+			kill(-pid, SIGTERM);
 			usleep(300000);
-			kill(pid, SIGKILL);
+			kill(-pid, SIGKILL);
 			stopped = stopped ? 1 : 2;
 		}
 		if (eof || stopped)
@@ -632,10 +635,13 @@ static int run_graphical(const struct app *a)
 	sleep(1);
 	pid = fork();
 	if (pid == 0) {
+		setpgid(0, 0);	/* L1+R1 stops the whole program, wrappers included */
 		if (a->dir[0] && chdir(a->dir) < 0) { /* run from / */ }
 		execv(argv[0], argv);
 		_exit(127);
 	}
+	if (pid > 0)
+		setpgid(pid, pid);
 	while (pid > 0) {
 		struct pollfd p[MAX_INPUTS];
 
@@ -669,9 +675,9 @@ static int run_graphical(const struct app *a)
 		}
 		if (chord && (t.tv_sec - since.tv_sec) * 1000 + (t.tv_nsec - since.tv_nsec) / 1000000 >= 2000) {
 			kmsg("OYSTER STOP %s (L1+R1)\n", a->name);
-			kill(pid, SIGTERM);
+			kill(-pid, SIGTERM);
 			usleep(300000);
-			kill(pid, SIGKILL);
+			kill(-pid, SIGKILL);
 			waitpid(pid, &wstatus, 0);
 			break;
 		}

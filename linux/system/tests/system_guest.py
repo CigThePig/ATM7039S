@@ -24,6 +24,12 @@ write would reach the image file):
   corrupted   the same card with one byte of kernel.dtb changed: verification must FAIL.
   nocard      no card: the launcher and storage overview still work.
   switchroot  the card with openoyster/switch-root: boot continues from devfs.squashfs.
+  media       (L0-MEDIA) the card plus a card program that runs the packaged oyster-media audio
+              checks with aplay/amixer on an emulated ES1370 PCI card (QEMU records its output to a
+              WAV file, analysed here: tones, frequencies, level, durations), an SDL 1.2 game through
+              oyster-padkeys and uinput on the guest framebuffer, and the page-flip test against a
+              single-buffered framebuffer (must refuse). The ATM7039S I2S/PMIC audio path, amplifier
+              and page flipping are not emulated.
 """
 import argparse
 from contextlib import contextmanager
@@ -76,7 +82,24 @@ def ext4_image(path, mib, tree, label):
         env={**os.environ, "E2FSPROGS_FAKE_TIME": "1731881708"})
 
 
-def make_card(work, archive, corrupt=False, switch_root=False):
+MEDIA_CONTROL = """#!/bin/sh
+# Generic-emulation media control (never on the handheld): ES1370 card, guest framebuffer.
+export OYSTER_MEDIA_CARD=ENS1370
+oyster-media audio speaker
+echo "MEDIACTL audio rc $?"
+OYSTER_FB=/dev/fb0 oyster-media game ltris > /tmp/game.log 2>&1 &
+sleep 10
+pid=$(pidof ltris)
+grep -q "PADKEYS ready" /tmp/game.log && echo "MEDIACTL padkeys ready"
+[ -n "$pid" ] && grep -q "OpenOyster pad keyboard" /proc/bus/input/devices && echo "MEDIACTL game alive $pid"
+pkill -TERM ltris; sleep 2; pkill -KILL ltris oyster-padkeys 2>/dev/null; wait
+grep -q "OpenOyster pad keyboard" /proc/bus/input/devices || echo "MEDIACTL uinput removed"
+oyster-fbflip /dev/fb0 30 | sed 's/^/MEDIACTL /'
+echo "MEDIACTL DONE"
+"""
+
+
+def make_card(work, archive, corrupt=False, switch_root=False, media=False):
     """MBR card: p1 FAT32 (boot + openoyster), p2 swap signature, p3 ext4 with needs_recovery set."""
     work.mkdir(parents=True)
     p1 = work / "p1"
@@ -128,6 +151,12 @@ def make_card(work, archive, corrupt=False, switch_root=False):
         "if mount -t ext4 /dev/mmcblk0p3 /tmp/unsafe; then echo CONTROL MOUNTED-REPLAY; umount /tmp/unsafe; fi\n"
         "if dd if=/dev/zero of=/dev/mmcblk0p3 bs=512 count=1 seek=100 2>/dev/null; then echo CONTROL WROTE; fi\n"
         "echo CONTROL DONE\n")
+    if media:
+        folder = p1 / "openoyster/apps/media"
+        folder.mkdir(parents=True)
+        (folder / "media.app").write_text("name=Media control (generic card)\nexec=media.sh\nmode=text\ntimeout=240\n"
+                                          "about=Test card only: oyster-media on the emulated ES1370\n")
+        (folder / "media.sh").write_text(MEDIA_CONTROL)
     fat = work / "p1.img"
     run("mkfs.vfat", "-F", "32", "-s", "1", "-n", "OYSTERTEST", "-i", "4f595354", "-C", fat, str(P1_MIB * 1024))
     for item in sorted(p1.iterdir()):
@@ -167,6 +196,8 @@ def boot(args, files, ramdisk, rows, directory, card=None):
                "-chardev", f"pipe,path={fifo},id=test", "-qtest", "chardev:test",
                "-qtest-log", "/dev/null", "-kernel", args.kernel, "-initrd", root, "-dtb", target_dt,
                "-append", "console=ttyAMA0 loglevel=6 panic=-1 mem=256M rdinit=/init oyster.echo=1"]
+    if PROFILE == "L0-MEDIA":
+        command += ["-audiodev", f"wav,id=snd0,path={directory / 'audio.wav'}", "-device", "ES1370,audiodev=snd0"]
     if card is not None:
         command += ["-device", "sdhci-pci", "-drive", f"if=none,id=card,format=raw,file={card}",
                     "-device", "sd-card,drive=card"]
@@ -303,9 +334,9 @@ def trial_card(d, entry):
     d.press("b", "OYSTER UI OpenOyster selected=1")
     d.press("up", "OYSTER UI OpenOyster selected=0")
     # Applications: built-in first (sorted), then the card's by folder: control, then hello (last).
-    builtin = len(list((ROOT / "linux/system/oyster/apps").glob("*.app")))
+    names = sorted(p.name for p in builtin_apps())
+    builtin = len(names)
     last = builtin + 1
-    names = sorted(p.name for p in (ROOT / "linux/system/oyster/apps").glob("*.app"))
     d.press("a", "OYSTER UI Applications selected=0")
     position = 0
 
@@ -373,6 +404,69 @@ def trial_card(d, entry):
     return result
 
 
+def builtin_apps():
+    apps = list((ROOT / "linux/system/oyster/apps").glob("*.app"))
+    if PROFILE == "L0-MEDIA":
+        apps += list((ROOT / "linux/system/media/apps").glob("*.app"))
+    return apps
+
+
+def wav_analysis(path):
+    """Tones in QEMU's recording of the ES1370 output: 50 ms windows, RMS level, zero-crossing pitch."""
+    import struct
+    import wave
+    with wave.open(str(path)) as w:
+        rate, channels, width = w.getframerate(), w.getnchannels(), w.getsampwidth()
+        raw = w.readframes(w.getnframes())
+    require(width == 2, f"unexpected recording sample width {width}")
+    left = struct.unpack(f"<{len(raw) // 2}h", raw[:len(raw) // 2 * 2])[::channels]
+    step = rate // 20
+    windows = []
+    for i in range(0, len(left) - step, step):
+        chunk = left[i:i + step]
+        rms = (sum(x * x for x in chunk) / step) ** 0.5
+        crossings = sum(1 for a, b in zip(chunk, chunk[1:]) if (a < 0) != (b < 0))
+        windows.append((rms, crossings * 10))  # crossings per 50 ms -> Hz: n / 2 / 0.05
+    loud = [(r, f) for r, f in windows if r > 100]
+    bands = {hz: sum(1 for _, f in loud if abs(f - hz) <= hz * 0.06) * 0.05 for hz in (330, 440, 660)}
+    peak_rms = max((r for r, _ in loud), default=0)
+    return dict(rate=rate, seconds_recorded=round(len(left) / rate, 2), seconds_with_tone=round(len(loud) * 0.05, 2),
+                seconds_by_frequency=bands, peak_rms=round(peak_rms, 1),
+                level_dbfs=round(20 * __import__("math").log10(peak_rms * 2 ** 0.5 / 32767), 1) if peak_rms else None)
+
+
+def trial_media(d, directory):
+    boot_report(d)
+    d.wait("OYSTER UI OpenOyster selected=0", 20)
+    d.press("a", "OYSTER UI Applications selected=0")
+    target = len(builtin_apps()) + 2          # card programs: control, hello, media
+    for position in range(1, target + 1):
+        d.press("down", f"OYSTER UI Applications selected={position}")
+    text = d.run_text("Media control (generic card)", "MEDIACTL DONE", 240)
+    out = outputs(text)
+    lines = {m[0]: m[1] for m in (re.match(r"MEDIA (\S+) (PASS|FAIL|N/A)", x).groups()
+                                  for x in out if re.match(r"MEDIA \S+ (PASS|FAIL|N/A)", x))}
+    for name in ("card", "wav-48k", "wav-44k1", "repeat", "interrupt", "after-interrupt"):
+        require(lines.get(name) == "PASS", f"media {name}: {lines.get(name)} in {out}")
+    require(lines.get("pa-up") == "N/A" and lines.get("shutdown") == "N/A", f"driver checks not N/A: {out}")
+    for needle in ("MEDIACTL padkeys ready", "MEDIACTL game alive", "MEDIACTL uinput removed",
+                   "MEDIACTL FBFLIP RESULT FAIL not a double-buffered 32 bpp framebuffer"):
+        require(any(line.startswith(needle) for line in out), f"media control lacks {needle!r}: {out}")
+    d.press("b", f"OYSTER UI Applications selected={target}")
+    return dict(lines=out, results=lines)
+
+
+def check_recording(directory):
+    audio = wav_analysis(directory / "audio.wav")
+    bands = audio["seconds_by_frequency"]
+    # Played: 2 s 440 Hz, 2 s 660 Hz, 3 x 2 s 440 Hz, ~1 s 330 Hz (cut short), 2 s 440 Hz.
+    require(9.0 <= bands[440] <= 11.5, f"440 Hz tone time {bands[440]}: {audio}")
+    require(1.5 <= bands[660] <= 2.3, f"660 Hz tone time {bands[660]}: {audio}")
+    require(0.5 <= bands[330] <= 2.5, f"330 Hz (interrupted) tone time {bands[330]}: {audio}")
+    require(audio["level_dbfs"] is not None and -36 <= audio["level_dbfs"] <= -24, f"tone level: {audio}")
+    return audio
+
+
 def trial_corrupted(d):
     boot_report(d)
     d.wait("OYSTER UI OpenOyster selected=0", 20)
@@ -429,9 +523,10 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--qemu", default="qemu-system-arm")
     parser.add_argument("--qemu-data")
-    parser.add_argument("--only", nargs="*", choices=("card", "corrupted", "nocard", "switchroot"))
-    parser.add_argument("--profile", default=PROFILE, choices=("L0-SYSTEM", "L0-USB"),
-                        help="L0-USB: the same userspace plus oyster-link (QEMU has no USB device controller)")
+    parser.add_argument("--only", nargs="*", choices=("card", "corrupted", "nocard", "switchroot", "media"))
+    parser.add_argument("--profile", default=PROFILE, choices=("L0-SYSTEM", "L0-USB", "L0-MEDIA"),
+                        help="L0-USB: the same userspace plus oyster-link (QEMU has no USB device controller); "
+                             "L0-MEDIA: adds the media trial on an emulated ES1370 card")
     args = parser.parse_args()
     globals()["PROFILE"] = args.profile
     args.out.mkdir(parents=True)
@@ -440,20 +535,27 @@ def main():
     pins, _ = wiring(oracle, "primary")
     manifest, entry, files, ramdisk = unpack(args.zip)
     trials = {}
-    for name in args.only or ("card", "corrupted", "nocard", "switchroot"):
+    default = ("card", "corrupted", "nocard", "switchroot") + (("media",) if PROFILE == "L0-MEDIA" else ())
+    for name in args.only or default:
         card = None
         if name != "nocard":
             card = make_card(args.out / f"{name}-card", args.zip, corrupt=name == "corrupted",
-                             switch_root=name == "switchroot")
+                             switch_root=name == "switchroot", media=name == "media")
         before = sha(card) if card else None
         start = time.monotonic()
         with boot(args, files, ramdisk, rows, args.out / name, card) as (guest, idle):
             d = Driver(guest, pins, idle)
             try:
-                result = dict(card=trial_card, corrupted=trial_corrupted, nocard=trial_nocard,
-                              switchroot=trial_switchroot)[name](d) if name != "card" else trial_card(d, entry)
+                if name == "card":
+                    result = trial_card(d, entry)
+                elif name == "media":
+                    result = trial_media(d, args.out / name)
+                else:
+                    result = dict(corrupted=trial_corrupted, nocard=trial_nocard, switchroot=trial_switchroot)[name](d)
             finally:
                 (args.out / name / "serial.log").write_bytes(bytes(guest.output))
+        if name == "media":
+            result["recording"] = check_recording(args.out / name)
         if card:
             after = sha(card)
             require(after == before, f"{name}: the card image changed during the trial (write reached the card)")

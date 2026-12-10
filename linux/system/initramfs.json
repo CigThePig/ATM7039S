@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "id": "openoyster-l0-system-initramfs",
- "status": "PR #16 part 1: the default L0-SYSTEM initramfs, selected from the Buildroot target (rootfs.tar) by build_system.py. Shared libraries named by DT_NEEDED, symlink targets and parent directories are added automatically. Everything else in the target, including the larger tools, is in the optional development filesystem (openoyster/devfs.squashfs).",
+ "status": "PR #16 part 1: the default L0-SYSTEM initramfs, selected from the Buildroot target (rootfs.tar) by build_system.py. Shared libraries named by DT_NEEDED, symlink targets and parent directories are added automatically. PR #16 part 3 adds the multimedia helpers and the standard ALSA playback tools with alsa-lib's configuration, so audio checks do not need the development filesystem. Everything else in the target, including the larger tools, is in the optional development filesystem (openoyster/devfs.squashfs).",
  "busybox_links": true,
  "include": [
   "/init", "/etc", "/etc/*", "/etc/init.d/*",
@@ -12,6 +12,8 @@
   "/usr/bin/evtest", "/usr/bin/strace",
   "/bin/dmesg", "/bin/lsblk", "/bin/findmnt", "/sbin/blkid", "/usr/bin/lscpu", "/usr/bin/hexdump",
   "/sbin/fsck.fat", "/sbin/dumpe2fs",
+  "/usr/bin/oyster-tone", "/usr/bin/oyster-padkeys", "/usr/bin/oyster-fbflip", "/usr/bin/oyster-media",
+  "/usr/bin/aplay", "/usr/bin/amixer", "/usr/bin/speaker-test", "/usr/share/alsa", "/usr/share/alsa/*",
   "/usr/bin/coremark", "/usr/bin/dhrystone", "/usr/bin/whetstone", "/usr/bin/memtester",
   "/dev", "/proc", "/sys", "/tmp", "/run", "/media", "/mnt", "/root", "/var", "/var/*"
  ],
