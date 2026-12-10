@@ -15,8 +15,12 @@
 | [OBS-011](../../baremetal/physical/2026-12-06-linux-L0-gamepad-and-tf1/README.md#obs-011-tf1-read-only-sd-card-read) | 2026-12-06 | TF1 passed discovery, IRQ and DMA completion, then failed the CMD17 sector digest. |
 | [OBS-012](../../baremetal/physical/2026-12-07-linux-L0-bench/README.md) | 2026-12-07 | L0-BENCH verified 17/17 controls. TF1 read the correct sector without SCR and returned corrupted data after SCR. |
 
+| [OBS-013](../../baremetal/physical/2026-12-09-openoyster-suite/README.md) | 2026-12-09 | L0-NATIVE: 10/10 PASS; native post-SCR reads match. |
+| [OBS-014](../../baremetal/physical/2026-12-09-openoyster-suite/README.md) | 2026-12-09 | L0-PERIPH: 8 automated PASS, RTC FAIL, display PARTIAL; manual scanout flip PASS. |
+| [OBS-015](../../baremetal/physical/2026-12-09-openoyster-suite/README.md) | 2026-12-09 | L0-SMP: CPU0 booted; secondary CPU startup FAIL. |
+
 ## Machine-readable evidence
 
-The [observation ledger](../observations.json) covers OBS-001 through OBS-012. Each record links to its supporting evidence and describes its limits. [Evidence relations](../relations.json) link preliminary reviews to recorded outcomes and point readers to newer findings.
+The [observation ledger](../observations.json) covers OBS-001 through OBS-015. Each record links to its supporting evidence and describes its limits. [Evidence relations](../relations.json) link preliminary reviews to recorded outcomes and point readers to newer findings.
 
 Capture-summary records require an authenticated live-device capture. Capture script version 3 uses `format_version` 2 and records whether its capture is authenticated, partial or quarantined. Physical-record entries use the linked owner trial and artifact hashes as evidence. `python tools/research.py validate` checks the backing evidence for each record type.

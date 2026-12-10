@@ -511,23 +511,19 @@ jobs:
           path: build/cache/linux-src
           key: linux-src-adc218676eef25575469234709c2d87185ca223a
       - run: python tools/linux_build.py fetch
-      # Pinned evidence: the 22-row controller table and the pre-registered SD predictions.
-      - uses: actions/checkout@v4
-        with:
-          ref: ac13dfafe2018405b3ac3515f432033eeeea917e
-          path: build/pinned-oracles
-          sparse-checkout: adb_research/computational
       - run: |
-          python linux/part3/bench/build_bench.py --out build/l0-bench \
-            --oracle build/pinned-oracles/adb_research/computational/gamepad-v1.json \
-            --predictions build/pinned-oracles/adb_research/computational/evidence/tf1-datapath.json
+          python linux/part3/bench/build_bench.py --out build/l0-bench --with-smp \
+            --oracle research/adb/computational/gamepad-v1.json \
+            --predictions research/adb/computational/evidence/tf1-datapath.json
       - name: ARM Koriki rule against the pinned model and SD menu state
-        run: python linux/part3/bench/tests/koriki_rule.py --build build/l0-bench --oracle-dir build/pinned-oracles/adb_research/computational --out build/l0-bench/koriki-rule.json
+        run: python linux/part3/bench/tests/koriki_rule.py --build build/l0-bench --oracle-dir research/adb/computational --out build/l0-bench/koriki-rule.json
+      - name: Linked ARM SMP startup, synthetic MMIO
+        run: python linux/part3/bench/tests/verify_smp.py build/l0-bench/kernel-smp/vmlinux --out build/l0-bench/smp-linked.json
       - name: Generic ARM guest (wiring, Koriki rule, absent SD device)
         run: |
           python linux/part3/bench/tests/bench_guest.py \
             --zip build/l0-bench/ATM7039S-L0-BENCH.zip \
-            --oracle build/pinned-oracles/adb_research/computational/gamepad-v1.json \
+            --oracle research/adb/computational/gamepad-v1.json \
             --kernel build/l0-bench/kernel-guest/arch/arm/boot/zImage \
             --out build/l0-bench/guest
       - uses: actions/upload-artifact@v4
@@ -544,3 +540,78 @@ jobs:
             build/l0-bench/koriki-rule.json
             build/l0-bench/guest/result.json
             build/l0-bench/guest/*/serial.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: atm7039s-smp-offline
+          if-no-files-found: error
+          retention-days: 90
+          path: |
+            build/l0-bench/kernel-smp/arch/arm/boot/zImage
+            build/l0-bench/smp.dtb
+            build/l0-bench/smp-checks.json
+            build/l0-bench/smp-linked.json
+
+  openoyster-suite:
+    name: OpenOyster suite (L0-NATIVE, L0-PERIPH, L0-SMP)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install the Part 3 toolchain and generic ARM guest
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends clang-18 lld-18 llvm-18 flex bison make bc device-tree-compiler qemu-system-arm qemu-user
+          sudo ln -sf /usr/bin/clang-18 /usr/local/bin/clang && sudo ln -sf /usr/bin/ld.lld-18 /usr/local/bin/ld.lld
+          for t in llvm-ar llvm-nm llvm-objcopy llvm-objdump llvm-readelf llvm-strip; do sudo ln -sf /usr/bin/$t-18 /usr/local/bin/$t; done
+      - run: python -m pip install -r requirements-dev.txt -r requirements-firmware.txt
+      - uses: actions/cache@v4
+        with:
+          path: build/cache/linux-src
+          key: linux-src-adc218676eef25575469234709c2d87185ca223a
+      - run: python tools/linux_build.py fetch
+      - run: |
+          python linux/part3/native/build_native.py --out build/native \
+            --oracle research/adb/computational/gamepad-v1.json \
+            --predictions research/adb/computational/evidence/tf1-datapath.json
+      - name: Native DMA containment and linked ARM secondary launch
+        run: |
+          python linux/part3/native/tests/dma_faults.py --linux-src build/native/linux-src
+          python linux/part3/bench/tests/verify_smp.py build/native/kernel-smp/vmlinux
+      - name: Exact package and Windows tools (simulated spare install and restore)
+        env:
+          ATM7039S_SUITE_OUTPUT: build/native
+        run: python -m unittest tests.test_part3_operator.Part3OperatorTool.test_built_suite_installs_and_restores_every_profile
+      - name: Generic ARM guest (suite UI, SDHCI storage negative control, L0-PERIPH UI, 4- and 2-CPU SMP)
+        run: |
+          python linux/part3/native/tests/suite_guest.py \
+            --zip build/native/ATM7039S-OPENOYSTER-SUITE.zip \
+            --oracle research/adb/computational/gamepad-v1.json \
+            --native-kernel build/native/kernel-guest-native/arch/arm/boot/zImage \
+            --smp-kernel build/native/kernel-guest-smp/arch/arm/boot/zImage \
+            --out build/native/guest
+      - name: Forward-port emulation (L0-PERIPH zImage on vexpress-a9; PWM, backlight, watchdog)
+        run: |
+          python linux/part3/native/tests/periph_emulation.py --kernel build/native/kernel-periph \
+            --linux-src build/native/linux-src --out build/native/periph-emulation
+      - uses: actions/upload-artifact@v4
+        with:
+          name: atm7039s-OPENOYSTER-SUITE-opt-in
+          if-no-files-found: error
+          retention-days: 90
+          path: |
+            build/native/ATM7039S-OPENOYSTER-SUITE.zip
+            build/native/ATM7039S-OPENOYSTER-WINDOWS.zip
+            build/native/approval-request-l0-native.json
+            build/native/approval-request-l0-periph.json
+            build/native/approval-request-l0-smp.json
+            build/native/profiles.json
+            build/native/target-checks.json
+            build/native/guest/result.json
+            build/native/guest/*/serial.log
+            build/native/periph-emulation/result.json
+            build/native/periph-emulation/kernel-log.txt

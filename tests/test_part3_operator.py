@@ -121,6 +121,58 @@ class Part3OperatorTool(unittest.TestCase):
         self.assertIn('artifact ZIP SHA-256 does not match', str(e.exception))
         self.assertEqual(self.card_files(), before)
 
+    def test_suite_profiles_each_require_their_own_request_and_exact_zip(self):
+        before = self.card_files()
+        archive = self.tmp / 'ATM7039S-OPENOYSTER-SUITE.zip'
+        archive.write_bytes(b'not the reviewed download')
+        for profile, attr, candidate in (('L0-NATIVE', 'L0_NATIVE_REQUEST', 'native-drivers'),
+                                         ('L0-PERIPH', 'L0_PERIPH_REQUEST', 'forward-ported-peripherals'),
+                                         ('L0-SMP', 'L0_SMP_REQUEST', 'smp-cores')):
+            self.assertIn(profile, card.PART3_SESSION_PROFILES)
+            with mock.patch.object(card, attr, self.tmp / 'no-request.json'):
+                with self.assertRaises(card.Stop) as e:
+                    card.prepare_part3(self.args(profile, package=str(archive)), raw=b'')
+            self.assertIn(f'No usable {profile} experiment request', str(e.exception))
+            request = self.tmp / f'{profile}.json'
+            request.write_text(json.dumps(dict(status='inactive', profile=profile, candidate=candidate,
+                                               artifact_zip_sha256='0' * 64)))
+            with mock.patch.object(card, attr, request):
+                with self.assertRaises(card.Stop) as e:
+                    card.prepare_part3(self.args(profile, package=str(archive)), raw=b'')
+            self.assertIn('artifact ZIP SHA-256 does not match', str(e.exception))
+            # A request for the other suite profile is never accepted in its place.
+            request.write_text(json.dumps(dict(status='inactive', profile='L0-BENCH', candidate='test-bench',
+                                               artifact_zip_sha256=card.sha256_file(archive))))
+            with mock.patch.object(card, attr, request):
+                with self.assertRaises(card.Stop):
+                    card.prepare_part3(self.args(profile, package=str(archive)), raw=b'')
+        self.assertEqual(self.card_files(), before)
+
+    @unittest.skipUnless(os.environ.get('ATM7039S_SUITE_OUTPUT'), 'requires the built OpenOyster archives')
+    def test_built_suite_installs_and_restores_every_profile(self):
+        path = Path(os.environ['ATM7039S_SUITE_OUTPUT'])
+        package = path / 'ATM7039S-OPENOYSTER-SUITE.zip'
+        tools = path / 'ATM7039S-OPENOYSTER-WINDOWS.zip'
+        original = self.card_files()
+        with zipfile.ZipFile(tools) as archive:
+            self.assertIn('ATM7039S-BareMetal.cmd', archive.namelist())
+            for profile, attr in (('L0-NATIVE', 'L0_NATIVE_REQUEST'), ('L0-PERIPH', 'L0_PERIPH_REQUEST'),
+                                  ('L0-SMP', 'L0_SMP_REQUEST')):
+                with self.subTest(profile=profile):
+                    name = f'approval-request-{profile.lower()}.json'
+                    request = path / name
+                    self.assertEqual(archive.read(f'baremetal/recovery/{name}'), request.read_bytes())
+                    args = self.args(profile, package=str(package))
+                    with (mock.patch.object(card, attr, request),
+                          mock.patch.object(card, 'check_tf1_sector',
+                                            return_value=dict(file='TF1', status='PASS', detail='fixture'))):
+                        record = card.prepare_part3(args, ask=lambda _: str(self.boot), raw=b'')
+                        hashes = json.loads(request.read_bytes())['boot_files']
+                        self.assertEqual(record['files'], {n: r['sha256'] for n, r in hashes.items()})
+                        card.restore(self.args(), ask=lambda _: str(self.boot), raw=b'')
+                        self.assertEqual({k.lower(): v for k, v in self.card_files().items()},
+                                         {k.lower(): v for k, v in original.items()})
+
     def test_bench_refuses_a_superseded_request_even_for_its_exact_zip(self):
         before = self.card_files()
         archive = self.tmp / 'ATM7039S-L0-BENCH.zip'

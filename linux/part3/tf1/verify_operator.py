@@ -21,11 +21,15 @@ from image_inventory import Window
 from verify_tf1 import sectors
 
 # Profiles whose installation includes the read-only check of the pinned TF1 sector.
-REQUESTS = {"L0-TF1": "L0_TF1_REQUEST", "L0-BENCH": "L0_BENCH_REQUEST"}
+REQUESTS = {"L0-TF1": "L0_TF1_REQUEST", "L0-BENCH": "L0_BENCH_REQUEST",
+            "L0-NATIVE": "L0_NATIVE_REQUEST", "L0-SMP": "L0_SMP_REQUEST"}
 
 
 def verify(package, request, image, profile="L0-TF1"):
     oracle = json.loads((HERE / "oracle.json").read_text())
+    # Profiles that read past LBA 4097 also need the next sector checked before installation.
+    multi = (json.loads(request.read_text())["experiment"] == "L0-BENCH-tf1-consecutive-and-multiblock" or
+             profile in ("L0-NATIVE", "L0-SMP"))
     sectors(image, oracle)
     with image.open("rb") as source:
         raw = source.read(HEAD_SIZE)
@@ -67,6 +71,15 @@ def verify(package, request, image, profile="L0-TF1"):
             assert card.main(cli) == 1
             assert boot_files() == original
             reading[:] = raw
+            if multi:
+                reading[(oracle["lba"] + 1) * oracle["size"]] ^= 1
+                answer = str(boot)
+                assert card.check_tf1_sector(reading)["status"] == "PASS"
+                assert any(row["status"] == "FAIL" for row in card.check_raw(reading))
+                assert card.main(cli) == 1
+                assert boot_files() == original
+                answer = ""
+                reading[:] = raw
             assert card.main(cli) == 1  # Baseline alone does not authorize installation.
             assert boot_files() == original
             assert not list((base / "data").rglob("session-confirmation-*.json"))
@@ -82,7 +95,8 @@ def verify(package, request, image, profile="L0-TF1"):
             assert all(row["status"] == "PASS" for row in card.check_raw(reading))
 
     return dict(profile=profile, exact_package=True, original_files_verified=True, raw_checked=True, raw_skip_refused=True,
-                corrupt_sector_refused=True, prepare_four_files=True, restore_four_files=True,
+                corrupt_sector_refused=True, corrupt_next_sector_refused=multi,
+                prepare_four_files=True, restore_four_files=True,
                 altered_archive_refused=True, owner_cancellation_refused=True,
                 scope="Owner CLI with simulated disk discovery and read-only raw-card input")
 

@@ -10,9 +10,9 @@ packaged vmlinux. Two card/controller models are used:
               DMA0 in 128-byte units, and a partly read unit is delivered
               first by the next transfer (SD2 reset clears it in this model)
 
-With the held-unit model the driver must classify N, D and S exactly as the
-PR #13 pre-registered predictions say. Fault runs check that any failure
-disables further SD access until restart, and that probe touches no SD state.
+The held-unit model is a negative control for the post-SCR read, not a model
+of the observed fault. The card also requires CMD12 after CMD18 and CMD13
+to report transfer state. Fault runs check containment and idle probe.
 
     python verify_bench.py build/bench/kernel-bench/vmlinux koriki-v1.0.img --out result.json
 """
@@ -36,7 +36,7 @@ STK, STOP, BUFFER, DEV, USER = 0x3000000, 0x3010000, 0x3011000, 0x3013000, 0x302
 R = (UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3)
 UNIT = 128
 IDENTIFY = [0, 8, 55, 41, 2, 3, 9, 7, 13]
-COMMANDS = {"N": IDENTIFY + [17], "D": IDENTIFY + [55, 51, 17], "S": IDENTIFY + [55, 51, 17, 17]}
+COMMANDS = {"N": IDENTIFY + [17, 17], "D": IDENTIFY + [55, 51, 17], "M": IDENTIFY + [18, 12, 13]}
 EIO, EINVAL = -5, -22
 
 
@@ -47,7 +47,7 @@ def signed(value):
 class Bench:
     """One boot: probe once, then send requests to the misc device."""
 
-    def __init__(self, vmlinux, sector, scr, model="nominal", fault=None, fault_at=None):
+    def __init__(self, vmlinux, sector, next_sector, scr, model="nominal", fault=None, fault_at=None):
         with vmlinux.open("rb") as stream:
             elf = ELFFile(stream)
             self.symbols = {s.name: s["st_value"] for s in elf.get_section_by_name(".symtab").iter_symbols()
@@ -65,7 +65,10 @@ class Bench:
         for page in (SD, DMA & ~4095, CMU, PADS):
             cpu.mem_map(page, 4096)
         cpu.mem_map(STK, 0x40000)
-        self.sector, self.scr, self.model, self.fault, self.fault_at = sector, scr, model, fault, fault_at
+        self.media = {4097: sector, 4098: next_sector}
+        self.scr, self.model, self.fault, self.fault_at = scr, model, fault, fault_at
+        self.streaming = False
+        self.isolated = False
         self.registers = {
             CMU + 4: 0x1164, CMU + 0x58: 0xb, CMU + 0xa0: 0x100413be,
             CMU + 0xa8: 0xffbfffff, PADS + 0x4c: 0x40100008,
@@ -115,6 +118,7 @@ class Bench:
         if address == CMU + 0xa8:
             assert (self.reg(address) ^ value) in (0, 0x200)
             if not value & 0x200:
+                self.isolated |= self.streaming or self.fault in ("stop-crc", "stop-busy", "stop-status")
                 self.registers[SD + 4] = self.registers[SD + 8] = 0
                 self.held = []
         if address == CMU + 0x58:
@@ -132,9 +136,24 @@ class Bench:
             return
         op, arg = self.reg(SD + 0xc), self.reg(SD + 0x10)
         self.trace.append(op)
-        reply = {8: 0x1aa, 55: 0x20, 41: 0xc0ff8000, 3: 0x12340000, 13: 0x900, 51: 0x900, 17: 0x900}
+        reply = {8: 0x1aa, 55: 0x20, 41: 0xc0ff8000, 3: 0x12340000,
+                 12: 0x900, 13: 0x900, 51: 0x900, 17: 0x900, 18: 0x900}
         state = DAT0 | 8
-        data_op = op in (51, 17)
+        if self.streaming and op != 12:
+            raise AssertionError(f"CMD{op} while card still streaming")
+        if op == 12:
+            assert self.streaming and arg == 0 and mode == 3
+            if self.fault == "stop-crc":
+                state |= 1
+            elif self.fault == "stop-busy":
+                state &= ~DAT0
+            else:
+                self.streaming = False
+        if op == 13:
+            assert arg == 0x12340000
+            if self.fault == "stop-status" and self.trace[-2] == 12:
+                reply[13] = 0xa00 # DATA state, not ready
+        data_op = op in (51, 17, 18)
         hit = data_op and self.fault_at == self.data_ops
         if self.fault == "no-card" and op == 8:
             state |= 0x10
@@ -146,21 +165,32 @@ class Bench:
         self.registers[address] &= ~0x80
         self.registers[SD + 8] = state | TEI | (self.reg(SD + 8) & TEIE)
         if not data_op:
-            assert mode in (0, 1, 2)
+            assert mode in (0, 1, 2) or op == 12
             return
         self.data_ops += 1
         assert mode == 4 and self.reg(SD) == 0x4c0
-        assert arg == (4097 if op == 17 else 0)
-        payload = self.scr if op == 51 else self.sector
+        blocks = 2 if op == 18 else 1
+        if op == 51:
+            assert arg == 0
+            payload = self.scr
+        elif op == 18:
+            assert arg == 4097
+            self.streaming = True
+            payload = self.media[arg] + self.media[arg + 1]
+        else:
+            payload = self.media[arg]
         assert self.reg(DMA) == 0x80804 and self.reg(DMA + 4) == SD + 0x28
         assert self.reg(DMA + 8) == BUFFER and self.reg(DMA + 0x24) == 1
-        assert self.reg(DMA + 0xc) == self.reg(SD + 0x30) == 1
-        assert self.reg(DMA + 0x10) == self.reg(SD + 0x2c) == self.reg(SD + 0x34) == len(payload)
+        assert self.reg(DMA + 0xc) == self.reg(SD + 0x30) == blocks
+        assert self.reg(DMA + 0x10) == self.reg(SD + 0x2c) == self.reg(SD + 0x34) == len(payload) // blocks
         if self.fault == "dma-timeout" and hit:
             return
         self.registers[DMA + 0x24] = 0
         if not (self.fault == "stale" and hit):
-            self.cpu.mem_write(BUFFER, self.deliver(payload, len(payload)))
+            data = self.deliver(payload, len(payload))
+            if op == 18 and self.fault == "repeat-first-block":
+                data = data[:512] * 2
+            self.cpu.mem_write(BUFFER, data)
 
     # ---- kernel helpers ----
     def answer(self, value=0):
@@ -275,8 +305,8 @@ def classes_of(text):
             if line.startswith("read") and " class=" in line]
 
 
-def scenario(vmlinux, sector, scr, name, model, steps, fault=None, fault_at=None):
-    bench = Bench(vmlinux, sector, scr, model, fault, fault_at)
+def scenario(vmlinux, sector, next_sector, scr, name, model, steps, fault=None, fault_at=None):
+    bench = Bench(vmlinux, sector, next_sector, scr, model, fault, fault_at)
     misc = bench.probe()
     assert misc == dict(minor=255, name="atm7039s-tf1", mode=0o600, read=True, write=True), misc
     runs = []
@@ -295,7 +325,9 @@ def scenario(vmlinux, sector, scr, name, model, steps, fault=None, fault_at=None
             if wanted_ret == 1:
                 assert commands == COMMANDS[data.decode()], (name, commands)
             assert lines(text, "variant=")[0].startswith(f"variant={data.decode()}"), text
-            assert all(len(lines(text, p)) == 1 for p in ("scr state=",) if data != b"N"), text
+            if wanted_ret == 1:
+                assert len(lines(text, "scr state=")) == (data == b"D"), text
+                assert len(lines(text, "stop status=00000900")) == (data == b"M"), text
             if isinstance(wanted, list):
                 assert classes_of(text) == wanted and "result=ok" in text, (name, text)
             else:
@@ -303,6 +335,8 @@ def scenario(vmlinux, sector, scr, name, model, steps, fault=None, fault_at=None
         runs.append(dict(write=data.decode(errors="replace"), ret=ret, commands=commands,
                          classes=classes_of(text), text=text))
         previous_text = text
+    if fault in ("stop-crc", "stop-busy", "stop-status") or (fault == "irq-timeout" and fault_at == 4):
+        assert bench.isolated and not bench.reg(CMU + 0xa8) & 0x200, "failed CMD18 was not isolated"
     return dict(misc=misc, runs=runs)
 
 
@@ -326,31 +360,37 @@ def main():
     ok = lambda variant, classes: (variant.encode(), 1, classes)
     fail = lambda variant, stage: (variant.encode(), EIO, stage)
     refused = lambda data, ret=EIO: (data, ret, None)
+    n = ok("N", ["correct", "correct"])
+    d = ok("D", ["correct"])
+    m = ok("M", ["correct", "correct"])
     cases = {
-        "nominal N D S": ("nominal", [ok("N", ["correct"]), ok("D", ["correct"]),
-                                      ok("S", ["correct", "correct"])], None, None),
-        "held-unit N D S (PR #13 predictions)": (
-            "held-unit", [ok("N", ["correct"]), ok("D", ["dec6"]), ok("S", ["dec6", "held128"])], None, None),
+        "nominal N D M": ("nominal", [n, d, m], None, None),
+        "held-unit after SCR only": ("held-unit", [n, ok("D", ["dec6"]), m], None, None),
         "out-of-order and duplicate requests": (
-            "held-unit", [refused(b"D", EINVAL), ok("N", ["correct"]), refused(b"N", EINVAL),
-                          refused(b"S", EINVAL), ok("D", ["dec6"]), refused(b"D", EINVAL),
-                          ok("S", ["dec6", "held128"]), refused(b"S", EINVAL)], None, None),
+            "nominal", [refused(b"D", EINVAL), n, refused(b"N", EINVAL),
+                        refused(b"M", EINVAL), d, refused(b"D", EINVAL), m, refused(b"M", EINVAL)], None, None),
         "invalid requests": ("nominal", [refused(b"X", EINVAL), refused(b"NN", EINVAL), refused(b"n", EINVAL),
-                                         ok("N", ["correct"])], None, None),
+                                         n], None, None),
         "no card": ("nominal", [fail("N", "card command"), refused(b"N")], "no-card", None),
-        "SCR DMA timeout disables": ("nominal", [ok("N", ["correct"]), fail("D", "DMA completion"),
-                                                 refused(b"N"), refused(b"S")], "dma-timeout", 1),
-        "sector IRQ timeout disables": ("nominal", [ok("N", ["correct"]), fail("D", "SD2 data IRQ"),
-                                                    refused(b"N")], "irq-timeout", 2),
-        "second read CRC disables": ("held-unit", [ok("N", ["correct"]), ok("D", ["dec6"]),
-                                                   fail("S", "SD2 data IRQ"), refused(b"N")], "crc", 5),
+        "SCR DMA timeout disables": ("nominal", [n, fail("D", "DMA completion"),
+                                                 refused(b"N"), refused(b"M")], "dma-timeout", 2),
+        "multi-block IRQ timeout isolates": ("nominal", [n, d, fail("M", "SD2 data IRQ"),
+                                                         refused(b"M")], "irq-timeout", 4),
+        "second CMD17 CRC disables": ("nominal", [fail("N", "SD2 data IRQ"), refused(b"D")], "crc", 1),
+        "CMD12 CRC isolates": ("nominal", [n, d, fail("M", "card command"), refused(b"M")], "stop-crc", None),
+        "DAT0 busy after CMD12 isolates": ("nominal", [n, d, fail("M", "card command"), refused(b"M")],
+                                          "stop-busy", None),
+        "CMD13 wrong state after CMD12 isolates": ("nominal", [n, d, fail("M", "card command"), refused(b"M")],
+                                                   "stop-status", None),
+        "repeated first sector is not a match": ("nominal", [n, d, ok("M", ["correct", "base-lba"])],
+                                                 "repeat-first-block", None),
         "stale sector disables": ("nominal", [fail("N", "DMA completion"), refused(b"D")], "stale", 0),
         "power-off: reject on request": (
             "nominal", [fail("N", "inherited power/pads"), refused(b"D")], "power-off", None),
     }
     report = {}
     for name, (model, steps, fault, fault_at) in cases.items():
-        report[name] = scenario(args.vmlinux, sector, scr, name, model, steps, fault, fault_at)
+        report[name] = scenario(args.vmlinux, sector, controls["next_lba"], scr, name, model, steps, fault, fault_at)
         print(f"{name}: " + "; ".join(f"{r['write']}={r['ret']} {','.join(r['classes'])}".rstrip()
                                       for r in report[name].get("runs") or []), flush=True)
     unmatched = bytes([sector[0] ^ 0xff]) + sector[1:]
@@ -358,7 +398,8 @@ def main():
     controls["unmatched"] = unmatched
     for label, key in (("lba-1", "previous_lba"), ("lba+1", "next_lba"),
                        ("word-swap", "reversed_each_32bit_word"), ("unmatched", "unmatched")):
-        report[label] = scenario(args.vmlinux, controls[key], scr, label, "nominal", [ok("N", [label])])
+        report[label] = scenario(args.vmlinux, controls[key], controls["next_lba"], scr, label, "nominal",
+                                 [ok("N", [label, "correct"])])
         print(f"{label}: classified by the linked driver", flush=True)
     if args.out:
         args.out.write_text(json.dumps({"kind": "synthetic-MMIO-linked-ARM", "models": ["nominal", "held-unit"],

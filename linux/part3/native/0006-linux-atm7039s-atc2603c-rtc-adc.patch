@@ -1,0 +1,452 @@
+ATM7039S (RG35XX) forward ports of vendor peripheral drivers, part 2:
+the ATC2603C PMIC RTC and auxiliary ADC, read only.
+
+The RG35XX diagnostics-only parent validates the configured ATC2603C
+revision before it creates just the RTC and ADC cells. It never resets
+or enables the PMIC interrupt block and leaves SIRQ2 unbound.
+
+  rtc-atc2603c, cell "atc2603c-rtc" (vendor drivers/rtc/rtc-atc260x.c):
+    - vendor register layout and century rule (below 19: from 2011);
+    - reads repeat until the seconds register is stable;
+    - no set_time, alarm or oscillator setup: it never writes the PMIC;
+    - sysfs rtc_ctl reports RTC_CTL.
+  atc2603c-adc, cell "atc2603c-adc" (vendor drivers/mfd/atc260x-auxadc.c):
+    - IIO raw and processed values for BATV, VBUSV, SYSPWRV, WALLV, SVCC,
+      IREF, BAKBATV (mV) and ICTEMP (m°C) with the vendor conversions;
+    - no AUXADC_CTL0/CTL1 writes (the vendor enabled every channel);
+      sysfs "enables" reports both registers;
+    - current channels, which need the vendor's revision-dependent
+      calibration, are not included.
+
+diff --git a/drivers/iio/adc/Kconfig b/drivers/iio/adc/Kconfig
+index 6c4e74420fd25b9c9624b4a393bd436444d335d5..06277ea48aac1c9b1507777f103c436ed63bba14 100644
+--- a/drivers/iio/adc/Kconfig
++++ b/drivers/iio/adc/Kconfig
+@@ -412,6 +412,14 @@ config ASPEED_ADC
+ 	  To compile this driver as a module, choose M here: the module will be
+ 	  called aspeed_adc.
+ 
++config ATC2603C_ADC
++	tristate "ATC2603C PMIC auxiliary ADC (read only)"
++	depends on MFD_ATC260X
++	help
++	  Voltage and die-temperature channels of the Actions ATC2603C PMIC
++	  auxiliary ADC, forward-ported from the vendor kernel for the Actions
++	  ATM7039S. It never writes the PMIC.
++
+ config AT91_ADC
+ 	tristate "Atmel AT91 ADC"
+ 	depends on ARCH_AT91 || COMPILE_TEST
+diff --git a/drivers/iio/adc/Makefile b/drivers/iio/adc/Makefile
+index 7b91cd98c0e0bda1b9a89ef369756dea51706227..aee60918f0e1c71fd2ab41d7fa4d06ea41e53138 100644
+--- a/drivers/iio/adc/Makefile
++++ b/drivers/iio/adc/Makefile
+@@ -38,6 +38,7 @@ obj-$(CONFIG_AD799X) += ad799x.o
+ obj-$(CONFIG_AD9467) += ad9467.o
+ obj-$(CONFIG_ADI_AXI_ADC) += adi-axi-adc.o
+ obj-$(CONFIG_ASPEED_ADC) += aspeed_adc.o
++obj-$(CONFIG_ATC2603C_ADC) += atc2603c-adc.o
+ obj-$(CONFIG_AT91_ADC) += at91_adc.o
+ obj-$(CONFIG_AT91_SAMA5D2_ADC) += at91-sama5d2_adc.o
+ obj-$(CONFIG_AXP20X_ADC) += axp20x_adc.o
+diff --git a/drivers/iio/adc/atc2603c-adc.c b/drivers/iio/adc/atc2603c-adc.c
+new file mode 100644
+index 0000000000000000000000000000000000000000..6ee015788b0364c229153c93f46d45dff4a2b029
+--- /dev/null
++++ b/drivers/iio/adc/atc2603c-adc.c
+@@ -0,0 +1,156 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++/*
++ * ATC2603C PMIC auxiliary ADC, read only.
++ *
++ * Forward-ported from the vendor s500 kernel (drivers/mfd/atc260x-auxadc.c,
++ * the ATC2603C tables) onto the upstream ATC260x MFD regmap, as IIO. Each
++ * channel is a 10-bit field the PMIC refreshes on its own; the conversions
++ * are the vendor's:
++ *
++ *   BATV, SVCC          raw * 375 >> 6   mV  (2.9296875 mV x 2)
++ *   VBUSV, SYSPWRV, WALLV raw * 1875 >> 8 mV (2.9296875 mV x 2.5)
++ *   IREF, BAKBATV       raw * 375 >> 7   mV
++ *   ICTEMP              (raw * 399155 >> 11) - 44899   m°C
++ *
++ * The vendor init enables every channel by writing AUXADC_CTL0 = 0xffff and
++ * changes AUXADC_CTL1. This port never writes: it reports AUXADC_CTL0 as
++ * found (sysfs "enables") and only reads enabled channels. The
++ * current channels need the vendor's revision-dependent calibration
++ * procedure and are not included.
++ */
++#include <linux/iio/iio.h>
++#include <linux/iio/sysfs.h>
++#include <linux/mfd/atc260x/core.h>
++#include <linux/mfd/atc260x/atc2603c.h>
++#include <linux/module.h>
++#include <linux/platform_device.h>
++#include <linux/regmap.h>
++
++struct atc2603c_adc_chan {
++	unsigned int reg, mult, shift, enable;
++	int offset;
++};
++
++/* Indexed by the IIO channel number. Enable bits: ATC2603C data sheet §8.3.1. */
++static const struct atc2603c_adc_chan atc2603c_adc_chans[] = {
++	{ ATC2603C_PMU_BATVADC, 375, 6, BIT(7), 0 },
++	{ ATC2603C_PMU_VBUSVADC, 1875, 8, BIT(11), 0 },
++	{ ATC2603C_PMU_SYSPWRADC, 1875, 8, BIT(9), 0 },
++	{ ATC2603C_PMU_WALLVADC, 1875, 8, BIT(10), 0 },
++	{ ATC2603C_PMU_SVCCADC, 375, 6, BIT(0), 0 },
++	{ ATC2603C_PMU_IREFADC, 375, 7, BIT(0), 0 },
++	{ ATC2603C_PMU_BAKBATADC, 375, 7, BIT(8), 0 },
++	{ ATC2603C_PMU_ICTEMPADC, 399155, 11, BIT(6), -44899 },
++};
++
++#define ATC_VOLT(idx, name) {						\
++	.type = IIO_VOLTAGE, .indexed = 1, .channel = (idx),		\
++	.datasheet_name = name, .extend_name = name,			\
++	.info_mask_separate = BIT(IIO_CHAN_INFO_RAW) | BIT(IIO_CHAN_INFO_PROCESSED), \
++}
++
++static const struct iio_chan_spec atc2603c_adc_iio[] = {
++	ATC_VOLT(0, "batv"),
++	ATC_VOLT(1, "vbusv"),
++	ATC_VOLT(2, "syspwrv"),
++	ATC_VOLT(3, "wallv"),
++	ATC_VOLT(4, "svcc"),
++	ATC_VOLT(5, "iref"),
++	ATC_VOLT(6, "bakbatv"),
++	{
++		.type = IIO_TEMP, .indexed = 1, .channel = 7,
++		.datasheet_name = "ictemp", .extend_name = "ictemp",
++		.info_mask_separate = BIT(IIO_CHAN_INFO_RAW) | BIT(IIO_CHAN_INFO_PROCESSED),
++	},
++};
++
++struct atc2603c_adc {
++	struct regmap *regmap;
++};
++
++static int atc2603c_adc_read_raw(struct iio_dev *indio, struct iio_chan_spec const *chan,
++				 int *val, int *val2, long mask)
++{
++	struct atc2603c_adc *adc = iio_priv(indio);
++	const struct atc2603c_adc_chan *c = &atc2603c_adc_chans[chan->channel];
++	unsigned int raw, enables;
++	int ret;
++
++	ret = regmap_read(adc->regmap, ATC2603C_PMU_AUXADC_CTL0, &enables);
++	if (ret)
++		return ret;
++	if (!(enables & c->enable))
++		return -ENODATA;
++	ret = regmap_read(adc->regmap, c->reg, &raw);
++	if (ret)
++		return ret;
++	raw &= 0x3ff;
++	switch (mask) {
++	case IIO_CHAN_INFO_RAW:
++		*val = raw;
++		return IIO_VAL_INT;
++	case IIO_CHAN_INFO_PROCESSED:
++		*val = (int)(((u64)raw * c->mult) >> c->shift) + c->offset;
++		return IIO_VAL_INT;
++	default:
++		return -EINVAL;
++	}
++}
++
++static ssize_t enables_show(struct device *dev, struct device_attribute *attr, char *buf)
++{
++	struct atc2603c_adc *adc = iio_priv(dev_to_iio_dev(dev));
++	unsigned int ctl0, ctl1;
++	int ret = regmap_read(adc->regmap, ATC2603C_PMU_AUXADC_CTL0, &ctl0) ?:
++		  regmap_read(adc->regmap, ATC2603C_PMU_AUXADC_CTL1, &ctl1);
++
++	return ret ?: sysfs_emit(buf, "0x%04x 0x%04x\n", ctl0, ctl1);
++}
++static IIO_DEVICE_ATTR_RO(enables, 0);
++
++static struct attribute *atc2603c_adc_attrs[] = {
++	&iio_dev_attr_enables.dev_attr.attr,
++	NULL
++};
++
++static const struct attribute_group atc2603c_adc_group = {
++	.attrs = atc2603c_adc_attrs,
++};
++
++static const struct iio_info atc2603c_adc_info_attrs = {
++	.read_raw = atc2603c_adc_read_raw,
++	.attrs = &atc2603c_adc_group,
++};
++
++static int atc2603c_adc_probe(struct platform_device *pdev)
++{
++	struct atc260x *atc = dev_get_drvdata(pdev->dev.parent);
++	struct atc2603c_adc *adc;
++	struct iio_dev *indio;
++
++	if (atc->ic_type != ATC2603C)
++		return -ENODEV;
++	indio = devm_iio_device_alloc(&pdev->dev, sizeof(*adc));
++	if (!indio)
++		return -ENOMEM;
++	adc = iio_priv(indio);
++	adc->regmap = atc->regmap;
++	indio->name = "atc2603c-adc";
++	indio->info = &atc2603c_adc_info_attrs;
++	indio->modes = INDIO_DIRECT_MODE;
++	indio->channels = atc2603c_adc_iio;
++	indio->num_channels = ARRAY_SIZE(atc2603c_adc_iio);
++	return devm_iio_device_register(&pdev->dev, indio);
++}
++
++static struct platform_driver atc2603c_adc_driver = {
++	.driver = {
++		.name = "atc2603c-adc",
++	},
++	.probe = atc2603c_adc_probe,
++};
++module_platform_driver(atc2603c_adc_driver);
++
++MODULE_DESCRIPTION("ATC2603C auxiliary ADC, read only (forward port of the vendor atc260x-auxadc)");
++MODULE_LICENSE("GPL");
++MODULE_ALIAS("platform:atc2603c-adc");
+diff --git a/drivers/mfd/atc260x-core.c b/drivers/mfd/atc260x-core.c
+index 6b6d5f1b9d76b44cb0337ed2e2aaf2692fdb8d48..26d0c9fb4f06b9333de0b1cfeaa8535205a9bd8b 100644
+--- a/drivers/mfd/atc260x-core.c
++++ b/drivers/mfd/atc260x-core.c
+@@ -12,6 +12,7 @@
+ #include <linux/module.h>
+ #include <linux/of.h>
+ #include <linux/regmap.h>
++#include <linux/property.h>
+ 
+ #define ATC260X_CHIP_REV_MAX	31
+ 
+@@ -119,6 +120,11 @@ static const struct resource atc2609a_onkey_resources[] = {
+ 	DEFINE_RES_IRQ(ATC2609A_IRQ_ONOFF),
+ };
+ 
++static const struct mfd_cell atc2603c_diagnostic_cells[] = {
++	{ .name = "atc2603c-rtc" },
++	{ .name = "atc2603c-adc" },
++};
++
+ static const struct mfd_cell atc2603c_mfd_cells[] = {
+ 	{ .name = "atc260x-regulator" },
+ 	{ .name = "atc260x-pwrc" },
+@@ -257,15 +263,15 @@ int atc260x_device_probe(struct atc260x *atc260x)
+ 	struct device *dev = atc260x->dev;
+ 	unsigned int chip_rev;
+ 	int ret;
++	bool diagnostics = device_property_read_bool(dev, "actions,diagnostics-only");
+ 
+-	if (!atc260x->irq) {
++	if (diagnostics && atc260x->ic_type != ATC2603C)
++		return -EINVAL;
++	if (!diagnostics && !atc260x->irq) {
+ 		dev_err(dev, "No interrupt support\n");
+ 		return -EINVAL;
+ 	}
+ 
+-	/* Initialize the hardware */
+-	atc260x_dev_init(atc260x);
+-
+ 	ret = regmap_read(atc260x->regmap, atc260x->rev_reg, &chip_rev);
+ 	if (ret) {
+ 		dev_err(dev, "Failed to get chip revision\n");
+@@ -277,6 +283,13 @@ int atc260x_device_probe(struct atc260x *atc260x)
+ 		return -EINVAL;
+ 	}
+ 
++	if (diagnostics)
++		return devm_mfd_add_devices(dev, PLATFORM_DEVID_NONE,
++					   atc2603c_diagnostic_cells,
++					   ARRAY_SIZE(atc2603c_diagnostic_cells),
++					   NULL, 0, NULL);
++
++	atc260x_dev_init(atc260x);
+ 	atc260x->ic_ver = __ffs(chip_rev + 1U);
+ 
+ 	dev_info(dev, "Detected chip type %s rev.%c\n",
+@@ -292,10 +305,8 @@ int atc260x_device_probe(struct atc260x *atc260x)
+ 	ret = devm_mfd_add_devices(dev, PLATFORM_DEVID_NONE,
+ 				   atc260x->cells, atc260x->nr_cells, NULL, 0,
+ 				   regmap_irq_get_domain(atc260x->irq_data));
+-	if (ret) {
++	if (ret)
+ 		dev_err(dev, "Failed to add child devices: %d\n", ret);
+-		regmap_del_irq_chip(atc260x->irq, atc260x->irq_data);
+-	}
+ 
+ 	return ret;
+ }
+diff --git a/drivers/rtc/Kconfig b/drivers/rtc/Kconfig
+index 66eb1122248b652acc126787c219efa370c8f88d..cbca641fd14d843f6e65ade073e8c94b4b141270 100644
+--- a/drivers/rtc/Kconfig
++++ b/drivers/rtc/Kconfig
+@@ -1317,6 +1317,13 @@ config RTC_DRV_PCF50633
+ 	  If you say yes here you get support for the RTC subsystem of the
+ 	  NXP PCF50633 used in embedded systems.
+ 
++config RTC_DRV_ATC2603C
++	tristate "ATC2603C PMIC RTC (read only)"
++	depends on MFD_ATC260X
++	help
++	  Read-only RTC of the Actions ATC2603C PMIC, forward-ported from the
++	  vendor kernel for the Actions ATM7039S. It never writes the PMIC.
++
+ config RTC_DRV_AB8500
+ 	tristate "ST-Ericsson AB8500 RTC"
+ 	depends on AB8500_CORE
+diff --git a/drivers/rtc/Makefile b/drivers/rtc/Makefile
+index f62340ecc5348dafe7ff47514e105af93e7c8bf4..d22673cd9e63fefba9c0e2ec9f792845d69de4c0 100644
+--- a/drivers/rtc/Makefile
++++ b/drivers/rtc/Makefile
+@@ -21,6 +21,7 @@ obj-$(CONFIG_RTC_LIB_KUNIT_TEST)	+= lib_test.o
+ 
+ obj-$(CONFIG_RTC_DRV_88PM80X)	+= rtc-88pm80x.o
+ obj-$(CONFIG_RTC_DRV_88PM860X)	+= rtc-88pm860x.o
++obj-$(CONFIG_RTC_DRV_ATC2603C)	+= rtc-atc2603c.o
+ obj-$(CONFIG_RTC_DRV_AB8500)	+= rtc-ab8500.o
+ obj-$(CONFIG_RTC_DRV_ABB5ZES3)	+= rtc-ab-b5ze-s3.o
+ obj-$(CONFIG_RTC_DRV_ABEOZ9)	+= rtc-ab-eoz9.o
+diff --git a/drivers/rtc/rtc-atc2603c.c b/drivers/rtc/rtc-atc2603c.c
+new file mode 100644
+index 0000000000000000000000000000000000000000..2dfc7b0c9ea7bd909a8e7be78ab89655a332ebe6
+--- /dev/null
++++ b/drivers/rtc/rtc-atc2603c.c
+@@ -0,0 +1,133 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++/*
++ * ATC2603C PMIC real-time clock, read only.
++ *
++ * Forward-ported from the vendor s500 kernel (drivers/rtc/rtc-atc260x.c,
++ * "actions,atc2603c-rtc") onto the upstream ATC260x MFD regmap. Register
++ * layout and decoding are the vendor's:
++ *
++ *   RTC_MS   [11:6] minute, [5:0] second
++ *   RTC_H    [4:0] hour
++ *   RTC_DC   [9:7] weekday, [6:0] century (below 19: years count from 2011)
++ *   RTC_YMD  [15:9] year in century, [8:5] month, [4:0] day
++ *
++ * This port registers no set_time, alarm or oscillator setup: it never
++ * writes the PMIC. The vendor probe could switch the RTC clock source and
++ * the vendor alarm can power the board on; both stay out. Reads repeat
++ * until the seconds register is unchanged across one pass, so a rollover
++ * between registers cannot mix two times.
++ */
++#include <linux/mfd/atc260x/core.h>
++#include <linux/mfd/atc260x/atc2603c.h>
++#include <linux/module.h>
++#include <linux/platform_device.h>
++#include <linux/regmap.h>
++#include <linux/rtc.h>
++
++#define RTC_CTL_RTCE		BIT(4)
++#define RTC_DEFAULT_START_YEAR	2011
++
++struct atc2603c_rtc {
++	struct regmap *regmap;
++	struct rtc_device *rtc;
++};
++
++static int atc2603c_rtc_read_time(struct device *dev, struct rtc_time *tm)
++{
++	struct atc2603c_rtc *r = dev_get_drvdata(dev);
++	unsigned int ms, ms2, h, dc, ymd, ctl;
++	int ret, tries = 3;
++
++	ret = regmap_read(r->regmap, ATC2603C_RTC_CTL, &ctl);
++	if (ret)
++		return ret;
++	if (!(ctl & RTC_CTL_RTCE))
++		return -EINVAL;	/* not running: no valid time */
++	do {
++		ret = regmap_read(r->regmap, ATC2603C_RTC_MS, &ms) ?:
++		      regmap_read(r->regmap, ATC2603C_RTC_H, &h) ?:
++		      regmap_read(r->regmap, ATC2603C_RTC_DC, &dc) ?:
++		      regmap_read(r->regmap, ATC2603C_RTC_YMD, &ymd) ?:
++		      regmap_read(r->regmap, ATC2603C_RTC_MS, &ms2);
++		if (ret)
++			return ret;
++	} while (ms != ms2 && --tries);
++	if (ms != ms2)
++		return -EAGAIN;
++
++	tm->tm_sec = ms & 0x3f;
++	tm->tm_min = (ms >> 6) & 0x3f;
++	tm->tm_hour = h & 0x1f;
++	tm->tm_wday = (dc >> 7) & 0x7;
++	if (tm->tm_wday > 6)
++		return -EINVAL;
++	tm->tm_mday = ymd & 0x1f;
++	tm->tm_mon = ((ymd >> 5) & 0xf) - 1;
++	if ((dc & 0x7f) < 19)
++		tm->tm_year = ((ymd >> 9) & 0x7f) + RTC_DEFAULT_START_YEAR - 1900;
++	else
++		tm->tm_year = ((ymd >> 9) & 0x7f) + (dc & 0x7f) * 100 - 1900;
++	if (((ymd >> 9) & 0x7f) > 99)
++		return -EINVAL;
++	return rtc_valid_tm(tm);
++}
++
++static const struct rtc_class_ops atc2603c_rtc_ops = {
++	.read_time = atc2603c_rtc_read_time,
++};
++
++static ssize_t rtc_ctl_show(struct device *dev, struct device_attribute *attr, char *buf)
++{
++	struct atc2603c_rtc *r = dev_get_drvdata(dev->parent);
++	unsigned int ctl;
++	int ret = regmap_read(r->regmap, ATC2603C_RTC_CTL, &ctl);
++
++	return ret ?: sysfs_emit(buf, "0x%04x\n", ctl);
++}
++static DEVICE_ATTR_RO(rtc_ctl);
++
++static struct attribute *atc2603c_rtc_attrs[] = {
++	&dev_attr_rtc_ctl.attr,
++	NULL
++};
++
++static const struct attribute_group atc2603c_rtc_group = {
++	.attrs = atc2603c_rtc_attrs,
++};
++
++static int atc2603c_rtc_probe(struct platform_device *pdev)
++{
++	struct atc260x *atc = dev_get_drvdata(pdev->dev.parent);
++	struct atc2603c_rtc *r;
++	int ret;
++
++	if (atc->ic_type != ATC2603C)
++		return -ENODEV;
++	r = devm_kzalloc(&pdev->dev, sizeof(*r), GFP_KERNEL);
++	if (!r)
++		return -ENOMEM;
++	r->regmap = atc->regmap;
++	platform_set_drvdata(pdev, r);
++	r->rtc = devm_rtc_allocate_device(&pdev->dev);
++	if (IS_ERR(r->rtc))
++		return PTR_ERR(r->rtc);
++	r->rtc->ops = &atc2603c_rtc_ops;
++	r->rtc->range_min = RTC_TIMESTAMP_BEGIN_2000;
++	r->rtc->range_max = RTC_TIMESTAMP_END_2099;
++	ret = rtc_add_group(r->rtc, &atc2603c_rtc_group);
++	if (ret)
++		return ret;
++	return devm_rtc_register_device(r->rtc);
++}
++
++static struct platform_driver atc2603c_rtc_driver = {
++	.driver = {
++		.name = "atc2603c-rtc",
++	},
++	.probe = atc2603c_rtc_probe,
++};
++module_platform_driver(atc2603c_rtc_driver);
++
++MODULE_DESCRIPTION("ATC2603C RTC, read only (forward port of the vendor rtc-atc260x)");
++MODULE_LICENSE("GPL");
++MODULE_ALIAS("platform:atc2603c-rtc");

@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "id": "atm7039s-part3-suite-operator",
+  "classification": "offline: Windows owner CLI (baremetal/card.py) with simulated disk discovery; NOT physical",
+  "package": "p3-suite-364251d70743d",
+  "artifact_zip_sha256": "26f490b5ab5080b5ae1675def5faf08b37a995650e43626b1fe9907b63e83bf1",
+  "artifact": "https://github.com/CigThePig/ATM7039S/actions/runs/48309740063/artifacts/16288732076",
+  "card_image": "Koriki v1.0 image matching linux/part3/tf1/oracle.json image_sha256 (not committed)",
+  "command": "python linux/part3/tf1/verify_operator.py <ZIP> baremetal/recovery/approval-request-<profile>.json <image> --profile <profile>",
+  "results": [
+    {
+      "profile": "L0-NATIVE",
+      "exact_package": true,
+      "original_files_verified": true,
+      "raw_checked": true,
+      "raw_skip_refused": true,
+      "corrupt_sector_refused": true,
+      "corrupt_next_sector_refused": true,
+      "prepare_four_files": true,
+      "restore_four_files": true,
+      "altered_archive_refused": true,
+      "owner_cancellation_refused": true,
+      "scope": "Owner CLI with simulated disk discovery and read-only raw-card input"
+    },
+    {
+      "profile": "L0-SMP",
+      "exact_package": true,
+      "original_files_verified": true,
+      "raw_checked": true,
+      "raw_skip_refused": true,
+      "corrupt_sector_refused": true,
+      "corrupt_next_sector_refused": true,
+      "prepare_four_files": true,
+      "restore_four_files": true,
+      "altered_archive_refused": true,
+      "owner_cancellation_refused": true,
+      "scope": "Owner CLI with simulated disk discovery and read-only raw-card input"
+    }
+  ]
+}

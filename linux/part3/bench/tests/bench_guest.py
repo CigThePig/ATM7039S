@@ -244,7 +244,7 @@ def trial(args, guest, regs, rows, pins, stuck, kind):
         page("Tests", selected)
         release()
     press("a")
-    for variant in "NDS":
+    for variant in "NDM":
         guest.wait(f"BENCH sd {variant} unavailable".encode(), timeout=5)
     page("Results", 0)
     release()

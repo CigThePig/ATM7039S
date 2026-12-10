@@ -2,7 +2,21 @@
 
 Every earlier L0 trial shipped as its own four-file package and answered one question per prepare, boot, recover and restore cycle. L0-BENCH replaces that pattern for the questions Linux can reach. It is one opt-in L0 package with a menu of tests. Each test runs on its own, and a failed test leaves the others available. One results screen is the record to photograph. The [owner guide](../../../baremetal/recovery/L0-BENCH-PHYSICAL-TEST-GUIDE.md) covers preparation, the boot and restoration.
 
-The first test set answers the open questions from [PR #13](https://github.com/CigThePig/ATM7039S/pull/13):
+## Current read-only storage candidate
+
+The CPU0 bench still runs the same controller screens and Koriki selection rule. Its storage menu now tests two distinct 512-byte sectors, LBA 4097 and 4098, from the pinned Koriki image. Both fall in the boot region hashed by the existing Windows preparation check.
+
+| Test | Commands after discovery | What to look for |
+| --- | --- | --- |
+| N | CMD17 at 4097, then CMD17 at 4098, without SCR | `correct,correct` qualifies consecutive single-block reads in one card session. |
+| D | ACMD51 (8-byte SCR), then CMD17 at 4097 | The original post-SCR comparison. Record the digest and SD_STATE even if it differs again. |
+| M | CMD18 at 4097 for two blocks, CMD12, then CMD13 | `correct,correct` with `stop status=00000900` qualifies both block positions and verifies that the card returned to ready transfer state. |
+
+The captured [original U-Boot CMD18 setup](../../../research/adb/computational/evidence/sd2-fifo-replay.json) puts the block count in DMA0 `+0x0c` and 512 bytes in `+0x10`. It issues CMD12 in mode 3. Vendor `gl520x_mmc.c` and upstream `owl-mmc.c` corroborate the 512-byte SD buffer cap and R1b stop semantics. The candidate applies that geometry at the previously tested low clock and one-bit mode. A failed or unconfirmed stop holds only SD2 in reset and prevents later requests that boot. A completed transfer with a wrong digest remains visible as a mismatch. Distinct sector hashes detect a repeated first block.
+
+The current candidate is `p3-bench-082c5828237d8`, built at `13f68d97bb6bcb064977b3acbbe07578294cbacd`. The downloaded ZIP passed the exact installer and a simulated spare-card restore. CI cross-built the target and generic guest, ran the ARM controller/menu fixtures and booted the generic UI guest. The linked TF1 fixture passed 18 synthetic scenarios on a local build at that revision, and original Koriki U-Boot replay reached Linux `init_IRQ` on the same local build. Hardware results are pending. [Exact CI artifact](https://github.com/CigThePig/ATM7039S/actions/runs/48267955643/artifacts/16265329704) · [Exact request and boot hashes](../../../baremetal/recovery/approval-request-l0-bench.json) · [Owner guide](../../../baremetal/recovery/L0-BENCH-PHYSICAL-TEST-GUIDE.md)
+
+The first test set was designed for [OBS-012](../../../baremetal/physical/2026-12-07-linux-L0-bench/README.md):
 
 | Test | Question | Source |
 |---|---|---|
@@ -10,7 +24,7 @@ The first test set answers the open questions from [PR #13](https://github.com/C
 | Controller (Koriki rule) | Does the stock selection rule give 17 working controls under L0? | `gamepad_layouts.selecting_events`; `koriki_selection_rule` |
 | SD read N, D, S | Is the December 6 digest the 128-byte held-unit effect? | `evidence/tf1-datapath.json` `predictions_for_next_trial` |
 
-## What changed from the tested packages
+## What OBS-012 tested
 
 L0-BENCH is the L0-GAMEPAD build with three reviewed additions. The recovery stage, boot route, Part 3 layout, controller screens and kernel base are unchanged.
 
@@ -30,14 +44,14 @@ The kernel config is the L0-GAMEPAD delta plus `ATM7039S_TF1_BENCH` and `CRYPTO_
 
 ## Verification (offline; nothing here is physical)
 
-- **Linked driver on synthetic SD2/DMA MMIO** ([`verify_bench.py`](verify_bench.py)). Unicorn executes the driver from `vmlinux` through its actual probe, write and read handlers. The nominal model returns each transfer's own payload. The held-unit model retains the unread tail of a partly read 128-byte unit through the next transfer and clears it on reset. The fixture checks N, D and S, the three digest controls and an unmatched digest, fail-closed behavior, and that repeated or invalid requests preserve evidence and leave the hardware untouched.
+- **Linked driver on synthetic SD2/DMA MMIO** ([`verify_bench.py`](verify_bench.py)). Unicorn executes the driver from `vmlinux` through its actual probe, write and read handlers. The model verifies per-request register geometry, two independent sector digests, CMD12/CMD13, rejection of duplicate requests and containment after bad CRC, missing IRQ, busy DAT0 or a wrong card state. A repeated first sector exercise confirms the second-sector check. The 128-byte held-unit model is retained as a post-SCR negative control.
 - **Generic ARM guest** ([`tests/bench_guest.py`](tests/bench_guest.py)). QEMU runs the packaged GPIO tree and init through the real input and framebuffer drivers with synthetic pins. It checks the primary and alternate wiring, the first sample with both trigger groups asserted, and that viewing or revisiting a result does not run SD requests. The guest has no SD device.
 - **ARM userspace fixtures** ([`tests/koriki_rule.py`](tests/koriki_rule.py)). The fixture compares the bench against PR #13's `selecting_events` for all 1,024 first-poll levels, an unchanged poll, a release poll and eight wiring scenarios. A separate menu fixture gives userspace completed and failed SD requests and checks that revisiting results preserves both.
 - **Operator CLI** (`../tf1/verify_operator.py --profile L0-BENCH`). A simulated spare supplies the pinned Koriki files and raw region. The verifier exercises prepare and restore of all four files and checks rejection after cancellation, a changed ZIP, an altered sector or a skipped raw check.
 
-## Verified package
+## OBS-012 package
 
-The reviewed package is `p3-bench-8e9918a752607` from source `73ce726f3f37ae7d52b36cc834b0bcbcd7d1b5df`. Extract the GitHub artifact and keep its inner `ATM7039S-L0-BENCH.zip` intact. The operator tool verifies the inner ZIP against the inactive request, including SHA-256 `05623f9b215083be696eeceb9093d4a7cb7081899ecebb9f6458a06cdf97bbfc`. All four CI boot files match the local build used for the original Koriki U-Boot replay. That replay reached Linux `init_IRQ` and passed 16 composite checks. The [completed physical session](../../../baremetal/physical/2026-12-07-linux-L0-bench/README.md) recorded 17/17 controller inputs, a correct TF1 read without SCR, corrupted reads after SCR and successful restoration. [Exact CI artifact](https://github.com/CigThePig/ATM7039S/actions/runs/47898237255/artifacts/16096545425) · [Request and hashes](../../../baremetal/recovery/approval-request-l0-bench.json) · [Offline evidence](../../../evidence/linux/part3-bench-review.json)
+The reviewed package was `p3-bench-8e9918a752607` from source `73ce726f3f37ae7d52b36cc834b0bcbcd7d1b5df`, with SHA-256 `05623f9b215083be696eeceb9093d4a7cb7081899ecebb9f6458a06cdf97bbfc`. All four CI boot files matched the local build used for the original Koriki U-Boot replay. That replay reached Linux `init_IRQ` and passed 16 composite checks. The [completed physical session](../../../baremetal/physical/2026-12-07-linux-L0-bench/README.md) recorded 17/17 controller inputs, a correct TF1 read without SCR, corrupted reads after SCR and successful restoration. [Exact CI artifact](https://github.com/CigThePig/ATM7039S/actions/runs/47898237255/artifacts/16096545425) · [Tested request and hashes](https://github.com/CigThePig/ATM7039S/blob/d0acecfee13637c1a3f1b2f9b70aa6fa57628a0a/baremetal/recovery/approval-request-l0-bench.json) · [Offline evidence](../../../evidence/linux/part3-bench-review.json)
 
 ## Superseded package
 
@@ -46,18 +60,17 @@ The earlier package `p3-bench-2019ba2390374` from source `e9c5321f6a2fa3d2afd3c1
 ## Reproduction
 
 ```sh
-git worktree add --detach build/bench-oracles ac13dfafe2018405b3ac3515f432033eeeea917e
 python tools/linux_build.py fetch
-python linux/part3/bench/build_bench.py --oracle build/bench-oracles/adb_research/computational/gamepad-v1.json \
-  --predictions build/bench-oracles/adb_research/computational/evidence/tf1-datapath.json --out build/l0-bench
+python linux/part3/bench/build_bench.py --oracle research/adb/computational/gamepad-v1.json \
+  --predictions research/adb/computational/evidence/tf1-datapath.json --out build/l0-bench
 python linux/part3/bench/verify_bench.py build/l0-bench/kernel-bench/vmlinux /path/to/koriki-v1.0.img \
-  --predictions build/bench-oracles/adb_research/computational/evidence/tf1-datapath.json
+  --predictions research/adb/computational/evidence/tf1-datapath.json
 python linux/part3/bench/tests/bench_guest.py --zip build/l0-bench/ATM7039S-L0-BENCH.zip \
-  --oracle build/bench-oracles/adb_research/computational/gamepad-v1.json \
+  --oracle research/adb/computational/gamepad-v1.json \
   --kernel build/l0-bench/kernel-guest/arch/arm/boot/zImage --out build/l0-bench/guest
 ```
 
-The worktree uses the same pinned oracle revision and paths as the `l0-bench` CI job.
+CI uses the same oracle and prediction files. Add `--with-smp` to also build the separate [offline SMP candidate](../../patches/README.md). CI tests its linked startup code against synthetic CMU, SPS and mailbox registers.
 
 ## Limits
 

@@ -1,0 +1,560 @@
+ATM7039S (RG35XX) forward ports of vendor peripheral drivers, part 5:
+display engine and LCD controller (drivers/video/atm7039s-display.c).
+
+The register model of the vendor Owl DSS for the ATM7059A family
+(drivers/video/owl/dss/de_atm7059.[ch], displays/lcdc/lcdchw.[ch]),
+for a board whose bootloader already runs the RGB panel. As in the
+vendor lcdchw_check_boot_lcd0_inited() path, the running mode is
+adopted, not reprogrammed; the vendor LCDC clock routine is itself
+empty. The simple-framebuffer console keeps drawing.
+
+  - Decodes LCDC SIZE/TIM0-2/CTL and compares them with what vendor
+    lcdchw_display_init_lcdc() would write for the DT panel-timing
+    (vendor porch mapping: hfp = left_margin, hbp = right_margin).
+  - Decodes DE path 1 (output device, enabled layer, BA0, stride in
+    8-byte units, ARGB32 format, sizes, MMU) and compares it with the
+    simple-framebuffer.
+  - Measures the frame period with the vendor commit (PATH_CTL FCR,
+    cleared by hardware at the next frame), re-latching the unchanged
+    registers.
+  - sysfs "flip": points the layer at a driver-owned colour-bar buffer
+    for 1..10000 ms; a delayed work item restores the original address.
+
+Only DE_OVL_BA0 of the enabled layer and the FCR bit are written. No
+clock, PLL, pad, GPIO, power or LCDC register is written.
+
+diff --git a/drivers/video/Kconfig b/drivers/video/Kconfig
+index 44c9ef1435a2d2413d3a65abfe9c2165fb26a4c5..37c3d4c8cc83b06a5b6da8fd507ef345198600ff 100644
+--- a/drivers/video/Kconfig
++++ b/drivers/video/Kconfig
+@@ -58,6 +58,18 @@ config VIDEOMODE_HELPERS
+ config HDMI
+ 	bool
+ 
++config ATM7039S_DISPLAY
++	bool "ATM7039S display engine and LCD controller"
++	depends on (ARCH_ACTIONS || COMPILE_TEST) && OF && HAS_DMA
++	select VIDEOMODE_HELPERS
++	help
++	  Adopts the RGB panel mode the RG35XX bootloader leaves running on
++	  the ATM7039S display engine (DE) and LCD controller: checks it
++	  against the device tree panel timing and the simple-framebuffer,
++	  measures the frame period, and can flip the scan-out to a test
++	  pattern for a bounded time. Writes no clock, PLL, pad or power
++	  register.
++
+ endif # HAS_IOMEM
+ 
+ if VT
+diff --git a/drivers/video/Makefile b/drivers/video/Makefile
+index ffbac4387c670b7403690dd21dcc9cf633debb42..17fd5f56cd37ca967bb54b86cf29458616192476 100644
+--- a/drivers/video/Makefile
++++ b/drivers/video/Makefile
+@@ -6,6 +6,7 @@ obj-$(CONFIG_STI_CORE)            += sticore.o
+ obj-$(CONFIG_VGASTATE)            += vgastate.o
+ obj-$(CONFIG_VIDEO)               += cmdline.o nomodeset.o
+ obj-$(CONFIG_HDMI)                += hdmi.o
++obj-$(CONFIG_ATM7039S_DISPLAY)    += atm7039s-display.o
+ 
+ screen_info-y			  := screen_info_generic.o
+ screen_info-$(CONFIG_PCI)         += screen_info_pci.o
+diff --git a/drivers/video/atm7039s-display.c b/drivers/video/atm7039s-display.c
+new file mode 100644
+index 0000000000000000000000000000000000000000..fcd80e4a077f2e985bd8aa84ddb0bee03e84f510
+--- /dev/null
++++ b/drivers/video/atm7039s-display.c
+@@ -0,0 +1,494 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++/*
++ * ATM7039S (RG35XX) display engine and LCD controller.
++ *
++ * Forward port of the vendor Owl DSS register model for the ATM7059A
++ * family (drivers/video/owl/dss/de_atm7059.[ch] and
++ * drivers/video/owl/displays/lcdc/lcdchw.[ch]) for a board whose
++ * bootloader has already brought the RGB panel up.
++ *
++ * Like the vendor lcdchw_check_boot_lcd0_inited()/lcdchw_power_init()
++ * path, the running mode is adopted, not torn down: no clock, PLL, GPIO,
++ * pad or power register is written (the vendor LCDC clock routine is
++ * itself empty: the bootloader owns it). The driver:
++ *
++ *  - decodes the LCDC (SIZE, TIM0-2, CTL) and compares it with what the
++ *    vendor lcdchw_display_init_lcdc() would program for the DT
++ *    "panel-timing" node;
++ *  - decodes DE path 1 (output device, enabled layer, BA0, stride,
++ *    format, sizes, MMU) and compares it with the simple-framebuffer the
++ *    console and the bench UI draw into;
++ *  - measures the frame period with the vendor commit mechanism (the
++ *    PATH_CTL FCR bit, latched and cleared by hardware at the next frame
++ *    start), re-latching the unchanged registers;
++ *  - on request through sysfs "flip", points the enabled layer at a
++ *    driver-owned colour-bar buffer (vendor de_video_fb_addr_set() then
++ *    de_path_fcr_set()) and restores the original address from a
++ *    delayed work item after hold_ms, whatever userspace does.
++ *
++ * Only DE_OVL_BA0 of the enabled layer and the PATH_CTL FCR bit are ever
++ * written.
++ */
++
++#include <linux/bitfield.h>
++#include <linux/delay.h>
++#include <linux/dma-mapping.h>
++#include <linux/io.h>
++#include <linux/iopoll.h>
++#include <linux/ktime.h>
++#include <linux/module.h>
++#include <linux/mutex.h>
++#include <linux/of.h>
++#include <linux/of_address.h>
++#include <linux/platform_device.h>
++#include <linux/workqueue.h>
++#include <video/display_timing.h>
++#include <video/of_display_timing.h>
++
++/* lcdchw.h (ATM7059A) */
++#define LCDC_CTL		0x00
++#define LCDC_SIZE		0x04
++#define LCDC_TIM0		0x0c
++#define LCDC_TIM1		0x10
++#define LCDC_TIM2		0x14
++
++/* de_atm7059.h, path 1 (OWL_DSS_PATH1_ID = 0) */
++#define DE_MMU_EN		0x0010
++#define DE_PATH_CTL		0x0100
++#define DE_PATH_SIZE		0x0124
++#define DE_OVL_CFG(n)		(0x0400 + (n) * 0x100)
++#define DE_OVL_ISIZE(n)		(0x0404 + (n) * 0x100)
++#define DE_OVL_OSIZE(n)		(0x0408 + (n) * 0x100)
++#define DE_OVL_BA0(n)		(0x0430 + (n) * 0x100)
++#define DE_OVL_STR(n)		(0x0448 + (n) * 0x100)
++#define DE_OVL_COOR(n)		(0x0454 + (n) * 0x100)
++#define DE_OUTPUT_CON		0x1000
++#define DE_OUTPUT_STAT		0x100c
++#define DE_REG_END		0x1010
++
++#define PATH_ENABLE		BIT(28)
++#define PATH_FCR		BIT(29)
++#define PATH_LAYER(v)		BIT(20 + (v))
++#define OUTPUT_PATH1		GENMASK(2, 0)
++#define OUTPUT_LCD		3
++#define OVL_FMT			GENMASK(2, 0)
++#define OVL_FMT_ARGB32		1
++#define LAYERS			4
++
++#define BAR_COUNT		8
++#define PERIOD_FRAMES		8
++#define HOLD_MS_MAX		10000
++
++struct atm_disp {
++	struct device *dev;
++	void __iomem *de;
++	void __iomem *lcdc;
++	struct mutex lock;
++	struct delayed_work restore;
++	struct display_timing dt;
++	bool have_dt;
++	phys_addr_t fb_base;
++	u32 fb_stride;
++	void *bars;
++	dma_addr_t bars_dma;
++	size_t bars_len;
++	int layer;		/* enabled path-1 layer, -1 if none */
++	u32 saved_ba0;
++	bool flipped;
++	unsigned int hold_ms;
++	unsigned int flips, restores, latch_timeouts;
++	u32 last_latch_us;
++	u32 period_us;		/* measured, 0 = not measured */
++	u32 expected_period_us;
++};
++
++static u32 tim_val(u32 sw, u32 fp, u32 bp)
++{
++	/* lcdchw_set_timings(): (sw-1)[29:20] | (fp-1)[19:10] | (bp-1)[9:0] */
++	return ((sw - 1) & 0x3ff) << 20 | ((fp - 1) & 0x3ff) << 10 | ((bp - 1) & 0x3ff);
++}
++
++static u32 size_val(u32 w, u32 h)
++{
++	return ((h - 1) & 0xfff) << 16 | ((w - 1) & 0xfff);
++}
++
++/* Bits of TIM0 that lcdchw_display_init_lcdc() sets from the panel flags. */
++static u32 tim0_inv(const struct display_timing *t)
++{
++	u32 v = 0;
++
++	if (t->flags & DISPLAY_FLAGS_VSYNC_LOW)
++		v |= BIT(7);
++	if (t->flags & DISPLAY_FLAGS_HSYNC_LOW)
++		v |= BIT(6);
++	if (t->flags & DISPLAY_FLAGS_PIXDATA_NEGEDGE)
++		v |= BIT(5);
++	if (t->flags & DISPLAY_FLAGS_DE_LOW)
++		v |= BIT(4);
++	return v;
++}
++
++static int find_layer(struct atm_disp *d)
++{
++	u32 ctl = readl(d->de + DE_PATH_CTL);
++	int v;
++
++	for (v = 0; v < LAYERS; v++)
++		if (ctl & PATH_LAYER(v))
++			return v;
++	return -1;
++}
++
++/* Vendor de_path_fcr_set() commit, without the critical-config rewrites. */
++static int fcr_latch(struct atm_disp *d, u32 *us)
++{
++	ktime_t t0;
++	u32 val;
++	int ret;
++
++	writel(readl(d->de + DE_PATH_CTL) | PATH_FCR, d->de + DE_PATH_CTL);
++	t0 = ktime_get();
++	ret = readl_poll_timeout(d->de + DE_PATH_CTL, val, !(val & PATH_FCR), 50, 100000);
++	if (us)
++		*us = ktime_us_delta(ktime_get(), t0);
++	if (ret)
++		d->latch_timeouts++;
++	return ret;
++}
++
++static int restore_locked(struct atm_disp *d)
++{
++	int ret;
++
++	if (!d->flipped)
++		return 0;
++	writel(d->saved_ba0, d->de + DE_OVL_BA0(d->layer));
++	ret = fcr_latch(d, &d->last_latch_us);
++	if (ret) {
++		dev_err(d->dev, "display restore unconfirmed; keeping scan-out buffer\n");
++		return ret;
++	}
++	d->flipped = false;
++	d->restores++;
++	return 0;
++}
++
++static void restore_work(struct work_struct *w)
++{
++	struct atm_disp *d = container_of(to_delayed_work(w), struct atm_disp, restore);
++
++	mutex_lock(&d->lock);
++	restore_locked(d);
++	mutex_unlock(&d->lock);
++}
++
++/* Full-height vertical bars: red green blue white cyan magenta yellow black. */
++static void fill_bars(struct atm_disp *d, u32 w, u32 h)
++{
++	static const u32 colours[BAR_COUNT] = {
++		0xffff0000, 0xff00ff00, 0xff0000ff, 0xffffffff,
++		0xff00ffff, 0xffff00ff, 0xffffff00, 0xff000000,
++	};
++	u32 *p = d->bars;
++	u32 x, y, bar_w = w / BAR_COUNT;
++
++	for (y = 0; y < h; y++)
++		for (x = 0; x < w; x++)
++			p[y * (d->fb_stride / 4) + x] =
++				colours[min_t(u32, x / bar_w, BAR_COUNT - 1)];
++}
++
++static int measure_period(struct atm_disp *d)
++{
++	ktime_t t0;
++	int i, ret;
++
++	d->period_us = 0;
++	ret = fcr_latch(d, NULL);	/* align with a frame start */
++	if (ret)
++		return ret;
++	t0 = ktime_get();
++	for (i = 0; i < PERIOD_FRAMES; i++) {
++		ret = fcr_latch(d, NULL);
++		if (ret)
++			return ret;
++	}
++	d->period_us = div_u64(ktime_us_delta(ktime_get(), t0), PERIOD_FRAMES);
++	return 0;
++}
++
++static ssize_t state_show(struct device *dev, struct device_attribute *attr, char *buf)
++{
++	struct atm_disp *d = dev_get_drvdata(dev);
++	const struct display_timing *t = &d->dt;
++	u32 ctl, size, tim0, tim1, tim2, out, path, psize, mmu;
++	u32 cfg = 0, isize = 0, osize = 0, ba0 = 0, str = 0, coor = 0, ustat;
++	u32 w = t->hactive.typ, h = t->vactive.typ;
++	bool lcdc_ok, de_ok;
++	int v, n;
++
++	mutex_lock(&d->lock);
++	ctl = readl(d->lcdc + LCDC_CTL);
++	size = readl(d->lcdc + LCDC_SIZE);
++	tim0 = readl(d->lcdc + LCDC_TIM0);
++	tim1 = readl(d->lcdc + LCDC_TIM1);
++	tim2 = readl(d->lcdc + LCDC_TIM2);
++	out = readl(d->de + DE_OUTPUT_CON);
++	path = readl(d->de + DE_PATH_CTL);
++	psize = readl(d->de + DE_PATH_SIZE);
++	mmu = readl(d->de + DE_MMU_EN);
++	ustat = readl(d->de + DE_OUTPUT_STAT);
++	v = find_layer(d);
++	if (v >= 0) {
++		cfg = readl(d->de + DE_OVL_CFG(v));
++		isize = readl(d->de + DE_OVL_ISIZE(v));
++		osize = readl(d->de + DE_OVL_OSIZE(v));
++		ba0 = readl(d->de + DE_OVL_BA0(v));
++		str = readl(d->de + DE_OVL_STR(v));
++		coor = readl(d->de + DE_OVL_COOR(v));
++	}
++
++	lcdc_ok = d->have_dt && (ctl & BIT(0)) && size == size_val(w, h) &&
++		  tim1 == tim_val(t->hsync_len.typ, t->hfront_porch.typ, t->hback_porch.typ) &&
++		  tim2 == tim_val(t->vsync_len.typ, t->vfront_porch.typ, t->vback_porch.typ) &&
++		  (tim0 & GENMASK(7, 4)) == tim0_inv(t);
++	/* Stride in 8-byte units: vendor de_video_str_set() width / 2 for 32 bpp. */
++	de_ok = d->have_dt && FIELD_GET(OUTPUT_PATH1, out) == OUTPUT_LCD &&
++		(path & PATH_ENABLE) && v >= 0 && !(mmu & BIT(v)) &&
++		FIELD_GET(OVL_FMT, cfg) == OVL_FMT_ARGB32 &&
++		isize == size_val(w, h) && osize == size_val(w, h) && coor == 0 &&
++		psize == size_val(w, h) && str == d->fb_stride / 8 &&
++		(d->flipped ? d->saved_ba0 : ba0) == (u32)d->fb_base;
++
++	n = sysfs_emit(buf, "lcdc %s ctl 0x%08x size 0x%08x tim0 0x%08x tim1 0x%08x tim2 0x%08x\n",
++		       lcdc_ok ? "match" : "differ", ctl, size, tim0, tim1, tim2);
++	n += sysfs_emit_at(buf, n, "expect size 0x%08x tim1 0x%08x tim2 0x%08x inv 0x%02x\n",
++			   size_val(w, h),
++			   tim_val(t->hsync_len.typ, t->hfront_porch.typ, t->hback_porch.typ),
++			   tim_val(t->vsync_len.typ, t->vfront_porch.typ, t->vback_porch.typ),
++			   tim0_inv(t));
++	n += sysfs_emit_at(buf, n, "de %s output 0x%08x path 0x%08x psize 0x%08x mmu 0x%08x layer %d\n",
++			   de_ok ? "match" : "differ", out, path, psize, mmu, v);
++	n += sysfs_emit_at(buf, n, "layer cfg 0x%08x isize 0x%08x osize 0x%08x coor 0x%08x ba0 0x%08x str 0x%08x\n",
++			   cfg, isize, osize, coor, ba0, str);
++	n += sysfs_emit_at(buf, n, "simplefb 0x%08x stride %u bars %s\n",
++			   (u32)d->fb_base, d->fb_stride, d->bars ? "ready" : "none");
++	n += sysfs_emit_at(buf, n, "period_us %u expected_us %u underflow 0x%08x\n",
++			   d->period_us, d->expected_period_us, ustat);
++	n += sysfs_emit_at(buf, n, "flipped %d flips %u restores %u latch_timeouts %u last_latch_us %u hold_ms %u\n",
++			   d->flipped, d->flips, d->restores, d->latch_timeouts,
++			   d->last_latch_us, d->hold_ms);
++	mutex_unlock(&d->lock);
++	return n;
++}
++static DEVICE_ATTR_RO(state);
++
++/* "measure": re-run the period measurement. */
++static ssize_t measure_store(struct device *dev, struct device_attribute *attr,
++			     const char *buf, size_t len)
++{
++	struct atm_disp *d = dev_get_drvdata(dev);
++	int ret;
++
++	mutex_lock(&d->lock);
++	ret = d->flipped ? -EBUSY : measure_period(d);
++	mutex_unlock(&d->lock);
++	return ret ? ret : len;
++}
++static DEVICE_ATTR_WO(measure);
++
++/* "flip": write a hold time in ms (1..10000); 0 restores at once. */
++static ssize_t flip_store(struct device *dev, struct device_attribute *attr,
++			  const char *buf, size_t len)
++{
++	struct atm_disp *d = dev_get_drvdata(dev);
++	unsigned int ms;
++	int ret;
++
++	ret = kstrtouint(buf, 0, &ms);
++	if (ret)
++		return ret;
++	if (ms > HOLD_MS_MAX)
++		return -ERANGE;
++	if (!ms) {
++		mutex_lock(&d->lock);
++		cancel_delayed_work(&d->restore);
++		ret = restore_locked(d);
++		mutex_unlock(&d->lock);
++		return ret ? ret : len;
++	}
++
++	mutex_lock(&d->lock);
++	if (d->flipped || work_busy(&d->restore.work)) {
++		ret = -EBUSY;
++		goto out;
++	}
++	if (!d->bars || d->layer < 0) {
++		ret = -ENODEV;
++		goto out;
++	}
++	/* Require the exact inherited pixel geometry before exposing our buffer. */
++	if (!(readl(d->lcdc + LCDC_CTL) & BIT(0)) ||
++	    !(readl(d->de + DE_PATH_CTL) & PATH_ENABLE) ||
++	    (readl(d->de + DE_MMU_EN) & BIT(d->layer)) ||
++	    FIELD_GET(OVL_FMT, readl(d->de + DE_OVL_CFG(d->layer))) != OVL_FMT_ARGB32 ||
++	    readl(d->de + DE_OVL_ISIZE(d->layer)) !=
++			size_val(d->dt.hactive.typ, d->dt.vactive.typ) ||
++	    readl(d->de + DE_OVL_STR(d->layer)) != d->fb_stride / 8 ||
++	    readl(d->de + DE_OVL_BA0(d->layer)) != (u32)d->fb_base ||
++	    find_layer(d) != d->layer) {
++		ret = -ESTALE;
++		goto out;
++	}
++	/* A stuck commit must be detected before changing the scan-out address. */
++	ret = fcr_latch(d, NULL);
++	if (ret)
++		goto out;
++
++	d->saved_ba0 = (u32)d->fb_base;
++	d->hold_ms = ms;
++	writel((u32)d->bars_dma, d->de + DE_OVL_BA0(d->layer));
++	d->flipped = true;
++	d->flips++;
++	ret = fcr_latch(d, &d->last_latch_us);
++	if (ret) {
++		restore_locked(d);
++		goto out;
++	}
++	schedule_delayed_work(&d->restore, msecs_to_jiffies(ms));
++out:
++	mutex_unlock(&d->lock);
++	return ret ? ret : len;
++}
++static DEVICE_ATTR_WO(flip);
++
++static struct attribute *atm_disp_attrs[] = {
++	&dev_attr_state.attr,
++	&dev_attr_measure.attr,
++	&dev_attr_flip.attr,
++	NULL
++};
++ATTRIBUTE_GROUPS(atm_disp);
++
++static int atm_disp_fb(struct atm_disp *d)
++{
++	struct device_node *np;
++	struct resource res;
++	int ret;
++
++	np = of_parse_phandle(d->dev->of_node, "actions,framebuffer", 0);
++	if (!np)
++		return -ENODEV;
++	ret = of_address_to_resource(np, 0, &res);
++	if (!ret)
++		ret = of_property_read_u32(np, "stride", &d->fb_stride);
++	of_node_put(np);
++	if (ret)
++		return ret;
++	if (res.start > U32_MAX || !IS_ALIGNED(res.start, 8) ||
++	    d->dt.hactive.typ != 640 || d->dt.vactive.typ != 480 ||
++	    d->fb_stride != 2560 || resource_size(&res) < 480 * 2560)
++		return -EINVAL;
++	d->fb_base = res.start;
++	return 0;
++}
++
++static int atm_disp_probe(struct platform_device *pdev)
++{
++	struct device *dev = &pdev->dev;
++	struct atm_disp *d;
++	struct resource *r;
++	u64 htotal, vtotal;
++	int ret;
++
++	d = devm_kzalloc(dev, sizeof(*d), GFP_KERNEL);
++	if (!d)
++		return -ENOMEM;
++	d->dev = dev;
++	d->layer = -1;
++	mutex_init(&d->lock);
++	INIT_DELAYED_WORK(&d->restore, restore_work);
++
++	/*
++	 * Mapped without claiming: simplefb shares the hardware, and nothing
++	 * here may reset or reconfigure it.
++	 */
++	r = platform_get_resource_byname(pdev, IORESOURCE_MEM, "de");
++	if (!r || resource_size(r) < DE_REG_END)
++		return -EINVAL;
++	d->de = devm_ioremap(dev, r->start, resource_size(r));
++	r = platform_get_resource_byname(pdev, IORESOURCE_MEM, "lcdc");
++	if (!r || resource_size(r) < LCDC_TIM2 + 4)
++		return -EINVAL;
++	d->lcdc = devm_ioremap(dev, r->start, resource_size(r));
++	if (!d->de || !d->lcdc)
++		return -ENOMEM;
++
++	ret = of_get_display_timing(dev->of_node, "panel-timing", &d->dt);
++	if (ret)
++		return dev_err_probe(dev, ret, "panel-timing\n");
++	d->have_dt = true;
++	htotal = d->dt.hactive.typ + d->dt.hfront_porch.typ + d->dt.hback_porch.typ +
++		 d->dt.hsync_len.typ;
++	vtotal = d->dt.vactive.typ + d->dt.vfront_porch.typ + d->dt.vback_porch.typ +
++		 d->dt.vsync_len.typ;
++	if (d->dt.pixelclock.typ)
++		d->expected_period_us = div_u64(htotal * vtotal * USEC_PER_SEC,
++						d->dt.pixelclock.typ);
++
++	ret = atm_disp_fb(d);
++	if (ret)
++		return dev_err_probe(dev, ret, "actions,framebuffer\n");
++
++	d->layer = find_layer(d);
++	if (!(readl(d->lcdc + LCDC_CTL) & BIT(0)) || d->layer < 0) {
++		dev_warn(dev, "panel not left running by the bootloader; nothing adopted\n");
++	} else {
++		d->bars_len = (size_t)d->fb_stride * d->dt.vactive.typ;
++		ret = dma_set_mask_and_coherent(dev, DMA_BIT_MASK(32));
++		if (!ret)
++			d->bars = dma_alloc_coherent(dev, d->bars_len, &d->bars_dma, GFP_KERNEL);
++		if (d->bars)
++			fill_bars(d, d->dt.hactive.typ, d->dt.vactive.typ);
++		else
++			dev_warn(dev, "no %zu-byte test buffer; flip disabled\n", d->bars_len);
++	}
++	platform_set_drvdata(pdev, d);
++	dev_info(dev, "layer %d at 0x%08x, frame %u us (DT %u us)\n", d->layer,
++		 d->layer >= 0 ? readl(d->de + DE_OVL_BA0(d->layer)) : 0,
++		 d->period_us, d->expected_period_us);
++	return 0;
++}
++
++static void atm_disp_remove(struct platform_device *pdev)
++{
++	struct atm_disp *d = platform_get_drvdata(pdev);
++
++	cancel_delayed_work_sync(&d->restore);
++	mutex_lock(&d->lock);
++	if (!restore_locked(d) && d->bars)
++		dma_free_coherent(d->dev, d->bars_len, d->bars, d->bars_dma);
++	mutex_unlock(&d->lock);
++}
++
++static const struct of_device_id atm_disp_of_match[] = {
++	{ .compatible = "actions,atm7039s-display" },
++	{ }
++};
++MODULE_DEVICE_TABLE(of, atm_disp_of_match);
++
++static struct platform_driver atm_disp_driver = {
++	.probe = atm_disp_probe,
++	.remove = atm_disp_remove,
++	.driver = {
++		.name = "atm7039s-display",
++		.suppress_bind_attrs = true,
++		.of_match_table = atm_disp_of_match,
++		.dev_groups = atm_disp_groups,
++	},
++};
++module_platform_driver(atm_disp_driver);
++
++MODULE_DESCRIPTION("ATM7039S display engine/LCDC (adopts the bootloader mode)");
++MODULE_LICENSE("GPL");

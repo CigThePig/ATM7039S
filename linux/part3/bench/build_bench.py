@@ -7,8 +7,8 @@ bench driver that runs one variant per request instead of once at probe. The
 recovery stage, boot route, controller screens and Part 3 layout are those of
 the physically tested L0 packages.
 
-    python linux/part3/bench/build_bench.py --oracle PR13/gamepad-v1.json \\
-        --predictions PR13/evidence/tf1-datapath.json --out build/bench
+    python linux/part3/bench/build_bench.py --oracle research/adb/computational/gamepad-v1.json \\
+        --predictions research/adb/computational/evidence/tf1-datapath.json --out build/bench
 """
 import argparse
 import importlib.util
@@ -35,6 +35,9 @@ REQUEST = "approval-request-l0-bench.json"
 GUIDE = "baremetal/recovery/L0-BENCH-PHYSICAL-TEST-GUIDE.md"
 KORIKI_PATCH = HERE / "0003-linux-atm7039s-koriki-gpio.patch"
 TREE = HERE / "atm7039s-rg35xx-l0-bench.dts"
+SMP_TREE = HERE.parent / "dts/atm7039s-rg35xx-smp.dts"
+SMP_FRAGMENT = HERE.parent / "smp.config"
+SMP_PATCH = ROOT / "linux/patches/0002-atm7039s-smp.patch"
 GAMEPAD_TREE = INPUT / "atm7039s-rg35xx-l0-gamepad.dts"
 DRIVER = "atm7039s-tf1-bench"
 KCONFIG = "ATM7039S_TF1_BENCH"
@@ -75,16 +78,19 @@ def classes(oracle, predictions):
     table = predictions["dec6_photograph"]["predictions_for_next_trial"]
     correct = table["CMD17 with no preceding short data transfer"]
     require(correct == oracle["sha256"], "PR #13 no-SCR prediction differs from the TF1 oracle")
-    result = {"correct": oracle["sha256"], **{name: table[key] for name, key in PREDICTIONS.items()},
+    result = {"base-lba": oracle["sha256"], **{name: table[key] for name, key in PREDICTIONS.items()},
               **{name: oracle["controls"][key] for name, key in CONTROLS.items()}}
     require(len(set(result.values())) == len(result), "Digest classes must be distinct")
     return result
 
 
 def oracle_header(oracle, digests):
+    # Put the two expected digests in LBA order; remaining rows diagnose a mismatch.
+    order = ("base-lba", "lba+1", *(name for name in digests if name not in ("base-lba", "lba+1")))
     lines = [f"#define TF1_LBA {oracle['lba']}u", f"#define TF1_SECTOR_BYTES {oracle['size']}u",
              "static const struct { const char *name; u8 sha256[32]; } tf1_classes[] = {"]
-    for name, digest in digests.items():
+    for name in order:
+        digest = digests[name]
         lines.append(f'\t{{ "{name}", {{ ' + ", ".join(f"0x{v:02x}" for v in bytes.fromhex(digest)) + " } },")
     return "\n".join(lines + ["};", ""])
 
@@ -176,6 +182,49 @@ def check_kernel(source, kernel, digests):
     return row(config.read_bytes())
 
 
+def build_smp(source, out, fragment, bench_dtb, jobs, env):
+    part3_build.run(["git", "-C", source, "apply", "--whitespace=nowarn", SMP_PATCH])
+    smp_fragment = out / "smp.fragment"
+    smp_fragment.write_text(fragment.read_text() + SMP_FRAGMENT.read_text())
+    kernel = out / "kernel-smp"
+    smp_env = {**env, "LOCALVERSION": "-atm7039s-smp"}
+    configure(source, kernel, smp_fragment, smp_env)
+    cfg = enabled_config(kernel / ".config")
+    needed = {"CONFIG_SMP": "y", "CONFIG_NR_CPUS": "4", "CONFIG_HAVE_ARM_SCU": "y",
+              "CONFIG_HAVE_ARM_TWD": "y", "CONFIG_ARM_ERRATA_764369": "y"}
+    require(all(cfg.get(k) == v for k, v in needed.items()) and
+            not any(f"CONFIG_{name}" in cfg for name in
+                    (*FORBIDDEN, KCONFIG, "HOTPLUG_CPU", "PM", "PM_GENERIC_DOMAINS")),
+            "SMP candidate resolved an unexpected hardware feature")
+    compile_kernel(source, kernel, jobs, smp_env)
+    require(linux_artifacts.inspect(kernel)["result"] == "PASS", "SMP ARM artifact inspection failed")
+    nm = subprocess.check_output(["llvm-nm", kernel / "vmlinux"], text=True)
+    require(all(f" {s}\n" in nm for s in ("atm7039s_smp_boot_secondary", "atm7039s_smp_secondary_init",
+                                           "atm7039s_smp_prepare_cpus", "secondary_startup")) and
+            " tf1_probe\n" not in nm, "SMP candidate is missing its enable method or links TF1")
+    dtb, warnings = compile_tree(SMP_TREE, out / "smp.dtb")
+    require(not fdt.validate(dtb), "SMP FDT structure is invalid")
+    tree = fdt.parse(dtb).nodes
+    require([fdt.cells(tree[f"/cpus/cpu@{i}"]["reg"]) for i in range(4)] == [[0], [1], [2], [3]] and
+            fdt.strings(tree["/cpus"]["enable-method"]) == ["actions,atm7039s-smp"] and
+            fdt.cells(tree["/soc/scu@b0020000"]["reg"]) == [0xb0020000, 0x100] and
+            fdt.cells(tree["/soc/timer@b0020600"]["reg"]) == [0xb0020600, 0x20] and
+            fdt.cells(tree["/soc/timer@b0020600"]["interrupts"]) == [1, 13, 0xf01] and
+            fdt.cells(tree["/soc/smp-control@b0168050"]["reg"]) ==
+            [0xb0168050, 0x18, 0xb01b0100, 4, 0xb016009c, 4, 0xb01600ac, 4],
+            "SMP tree differs from the reviewed resources")
+    diff = fdt.semantic_diff(fdt.parse(bench_dtb), fdt.parse(dtb))
+    expected = {("property-changed", "/:model"), ("property-added", "/cpus:enable-method"),
+                ("node-removed", DT_PATH), ("node-added", "/soc/scu@b0020000"),
+                ("node-added", "/soc/timer@b0020600"), ("node-added", "/soc/smp-control@b0168050"),
+                *(("node-added", f"/cpus/cpu@{i}") for i in range(1, 4))}
+    require({(r["change"], r["path"]) for r in diff} == expected, f"Unexpected SMP DT changes: {diff}")
+    (out / "smp-checks.json").write_text(json.dumps(
+        dict(scope="offline candidate; no physical package", config=needed, dt_delta_from_bench=diff,
+             dt_warnings=warnings, dtb=row(dtb), zimage=row((kernel / "arch/arm/boot/zImage").read_bytes())),
+        indent=2) + "\n")
+
+
 def recovery_module():
     path = ROOT / "baremetal/recovery"
     sys.path.insert(0, str(path))
@@ -235,8 +284,8 @@ def build(args):
                     GAMEPAD_TREE, PATCH, GAMEPAD_PATCH, CONTENTS, BASE_TREE, SCREEN_FONT,
                     TF1 / "oracle.json"]
     inputs = {part3_build.rel(p): part3_build.fsha(p) for p in source_files}
-    inputs["PR13/computational/gamepad-v1.json"] = part3_build.fsha(args.oracle)
-    inputs["PR13/computational/evidence/tf1-datapath.json"] = part3_build.fsha(args.predictions)
+    inputs["research/adb/computational/gamepad-v1.json"] = part3_build.fsha(args.oracle)
+    inputs["research/adb/computational/evidence/tf1-datapath.json"] = part3_build.fsha(args.predictions)
     patch_set = [PATCH_SHA256, part3_build.fsha(GAMEPAD_PATCH), part3_build.fsha(KORIKI_PATCH)]
     config_sha = part3_build.fsha(kernel / ".config")
     kid = part3_build.short_id("kb-", dict(source=pinned, config=config_sha, patch=patch_set,
@@ -304,15 +353,18 @@ def build(args):
              dt_delta_from_gamepad=dt_diff, dt_warnings=warnings, initramfs_checks=cpio_checks),
         indent=2, sort_keys=True) + "\n")
     request = dict(status="inactive", profile=PROFILE, candidate="test-bench",
-                   experiment="PR12-L0-BENCH-wiring-koriki-sd-variants", procedure=GUIDE,
+                   experiment="L0-BENCH-tf1-consecutive-and-multiblock", procedure=GUIDE,
                    source_revision=revision, package_build=identity, recovery_build=stage["build_id"],
                    kernel_build=kid, userspace_build=init_id,
                    artifact_zip_sha256=part3_build.fsha(archive_path), boot_files=boot_files,
                    limitations=["Use the verified spare Koriki v1.0 card in TF1.",
                                 "Input-only GPIO for all 22 Koriki rows, including five pads L0-GAMEPAD left alone.",
-                                "SD tests read one fixed sector only. A failure disables SD reads until restart.",
+                                "SD tests only read two fixed sectors. A transport failure disables SD reads until restart.",
                                 "Use the established POWER-to-recovery procedure."])
     (args.out / REQUEST).write_text(json.dumps(request, indent=2) + "\n")
+    if args.with_smp:
+        print("[SMP] Compile the isolated offline candidate", flush=True)
+        build_smp(source, args.out, fragment, dtb, args.jobs, env)
     marker.unlink()
     print(f"{identity} | {request['artifact_zip_sha256']} | {archive_path}", flush=True)
 
@@ -325,6 +377,7 @@ def main():
                         help="PR #13 computational/evidence/tf1-datapath.json")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--jobs", type=int, default=min(8, os.cpu_count() or 1))
+    parser.add_argument("--with-smp", action="store_true", help="also cross-build the offline SMP kernel/DT")
     args = parser.parse_args()
     for name in ("linux", "oracle", "predictions", "out"):
         setattr(args, name, getattr(args, name).resolve())

@@ -1,0 +1,224 @@
+diff --git a/arch/arm/mach-actions/platsmp.c b/arch/arm/mach-actions/platsmp.c
+index 7b208e96fbb67edc6d1074124fcfc65f55495443..f2545ae2f09e3c46ea88835b6f6fb78dcd421c4b 100644
+--- a/arch/arm/mach-actions/platsmp.c
++++ b/arch/arm/mach-actions/platsmp.c
+@@ -10,6 +10,8 @@
+  * Copyright (c) 2017 Andreas Färber
+  */
+ 
++#include <linux/completion.h>
++#include <linux/panic.h>
+ #include <linux/delay.h>
+ #include <linux/io.h>
+ #include <linux/of.h>
+@@ -152,3 +154,179 @@ static const struct smp_operations s500_smp_ops __initconst = {
+ 	.smp_boot_secondary = s500_smp_boot_secondary,
+ };
+ CPU_METHOD_OF_DECLARE(s500_smp, "actions,s500-smp", &s500_smp_ops);
++
++/*
++ * RG35XX Koriki 3.10.37 #75 uses the S500 mailboxes and CPU2/CPU3 SPS
++ * bits. Its secondary power-on also sequences the CMU core clock/reset,
++ * and pulses the CPU1 debug reset. The ATM7051 mailboxes and SPS bits
++ * differ. Use Linux's secondary entry and let the GIC manage local IRQs.
++ */
++#define ATM7039S_DBG1_RESET_N	BIT(29)
++#define ATM7039S_CORE_CLOCK(cpu)	BIT(cpu)
++#define ATM7039S_CORE_RESET_N(cpu)	BIT(4 + (cpu))
++
++static void __iomem *atm7039s_boot;
++static void __iomem *atm7039s_sps;
++static void __iomem *atm7039s_corectl;
++static void __iomem *atm7039s_devrst1;
++static DECLARE_COMPLETION(atm7039s_secondary_entered);
++static unsigned int atm7039s_expected_cpu;
++static bool atm7039s_smp_ready;
++
++static int atm7039s_set_bits(void __iomem *reg, u32 mask, bool set)
++{
++	u32 value = readl(reg);
++
++	writel(set ? value | mask : value & ~mask, reg);
++	return !!(readl(reg) & mask) == set ? 0 : -EIO;
++}
++
++static int atm7039s_power_on(unsigned int hwid)
++{
++	u32 power = BIT(3 + hwid);
++	u32 ack = BIT(19 + hwid);
++	u32 reset = ATM7039S_CORE_RESET_N(hwid);
++	u32 clock = ATM7039S_CORE_CLOCK(hwid);
++	int ret;
++
++	/* CPU1 is already powered in the inherited firmware state. */
++	if (hwid == 1)
++		return 0;
++
++	if (readl(atm7039s_sps) & ack)
++		return (readl(atm7039s_corectl) & (clock | reset)) ==
++			(clock | reset) ? 0 : -EIO;
++
++	ret = atm7039s_set_bits(atm7039s_corectl, reset, false);
++	if (ret)
++		return ret;
++	ret = owl_sps_set_pg(atm7039s_sps, power, ack, true);
++	if (ret)
++		return ret; /* Keep the core in reset if power is unconfirmed. */
++
++	ret = atm7039s_set_bits(atm7039s_corectl, clock, true);
++	if (ret)
++		return ret;
++
++	return atm7039s_set_bits(atm7039s_corectl, reset, true);
++}
++
++static int atm7039s_smp_boot_secondary(unsigned int cpu, struct task_struct *idle)
++{
++	unsigned int hwid = cpu_logical_map(cpu);
++	void __iomem *addr, *flag;
++	int ret;
++
++	if (!atm7039s_smp_ready || hwid < 1 || hwid > 3)
++		return -ENODEV;
++
++	addr = atm7039s_boot + (hwid - 1) * 4;
++	flag = addr + (OWL_CPU1_FLAG - OWL_CPU1_ADDR);
++	if (readl(addr) || readl(flag)) {
++		ret = -EBUSY;
++		goto failed;
++	}
++	ret = atm7039s_power_on(hwid);
++	if (ret)
++		goto failed;
++
++	/* Give the secondary time to reach the inherited ROM holding loop. */
++	udelay(200);
++	if (hwid == 1) {
++		ret = atm7039s_set_bits(atm7039s_devrst1, ATM7039S_DBG1_RESET_N, false);
++		if (!ret)
++			ret = atm7039s_set_bits(atm7039s_devrst1, ATM7039S_DBG1_RESET_N, true);
++		if (ret)
++			goto failed;
++		udelay(10);
++	}
++
++	reinit_completion(&atm7039s_secondary_entered);
++	WRITE_ONCE(atm7039s_expected_cpu, cpu);
++	writel(__pa_symbol(secondary_startup), addr);
++	writel(OWL_CPUx_FLAG_BOOT, flag);
++	dsb_sev();
++	mb();
++
++	udelay(10);
++	smp_send_reschedule(cpu);
++
++	ret = wait_for_completion_timeout(&atm7039s_secondary_entered,
++					  msecs_to_jiffies(1000)) ? 0 : -ETIMEDOUT;
++	/* Clear the trigger before retiring the address, including on timeout. */
++	writel(0, flag);
++	writel(0, addr);
++	mb();
++	WRITE_ONCE(atm7039s_expected_cpu, 0);
++	if (!ret)
++		return 0;
++
++	/*
++	 * The core might have sampled the ROM mailbox already. Returning lets
++	 * ARM clear secondary_data while that core could still be reading it.
++	 * Stop this experimental boot with the startup data intact.
++	 */
++	panic("ATM7039S SMP: CPU%u did not acknowledge startup; recover with POWER", cpu);
++
++failed:
++	/* Do not try another core after a failed power or mailbox prerequisite. */
++	atm7039s_smp_ready = false;
++	pr_err("ATM7039S SMP: CPU%u startup failed (%d)\n", cpu, ret);
++	return ret;
++}
++
++static void atm7039s_smp_secondary_init(unsigned int cpu)
++{
++	if (cpu == READ_ONCE(atm7039s_expected_cpu))
++		complete(&atm7039s_secondary_entered);
++}
++
++static void __init atm7039s_smp_prepare_cpus(unsigned int max_cpus)
++{
++	struct device_node *node;
++	void __iomem *scu;
++
++	if (max_cpus < 2 || !of_machine_is_compatible("anbernic,rg35xx-atm7039s") ||
++	    read_cpuid_part() != ARM_CPU_PART_CORTEX_A9)
++		return;
++
++	node = of_find_compatible_node(NULL, NULL, "actions,atm7039s-smp-control");
++	if (!node)
++		return;
++
++	atm7039s_boot = of_iomap(node, 0);
++	atm7039s_sps = of_iomap(node, 1);
++	atm7039s_corectl = of_iomap(node, 2);
++	atm7039s_devrst1 = of_iomap(node, 3);
++	of_node_put(node);
++
++	node = of_find_compatible_node(NULL, NULL, "arm,cortex-a9-scu");
++	scu = node ? of_iomap(node, 0) : NULL;
++	of_node_put(node);
++
++	if (atm7039s_boot && atm7039s_sps && atm7039s_corectl &&
++	    atm7039s_devrst1 && scu && scu_get_core_count(scu) == 4) {
++		scu_enable(scu);
++		atm7039s_smp_ready = true;
++	}
++	if (scu)
++		iounmap(scu);
++	if (!atm7039s_smp_ready) {
++		if (atm7039s_boot)
++			iounmap(atm7039s_boot);
++		if (atm7039s_sps)
++			iounmap(atm7039s_sps);
++		if (atm7039s_corectl)
++			iounmap(atm7039s_corectl);
++		if (atm7039s_devrst1)
++			iounmap(atm7039s_devrst1);
++		pr_err("ATM7039S SMP: missing startup resources or four-core SCU\n");
++	}
++}
++
++static const struct smp_operations atm7039s_smp_ops __initconst = {
++	.smp_prepare_cpus = atm7039s_smp_prepare_cpus,
++	.smp_boot_secondary = atm7039s_smp_boot_secondary,
++	.smp_secondary_init = atm7039s_smp_secondary_init,
++};
++CPU_METHOD_OF_DECLARE(atm7039s_smp, "actions,atm7039s-smp", &atm7039s_smp_ops);
+diff --git a/drivers/Makefile b/drivers/Makefile
+index 45d1c3e630f754672deb5baf1491e57f4ca830d3..de86641ac6eaecddabf2a69701281ff1787ae98a 100644
+--- a/drivers/Makefile
++++ b/drivers/Makefile
+@@ -44,7 +44,9 @@ obj-$(CONFIG_DMADEVICES)	+= dma/
+ 
+ # SOC specific infrastructure drivers.
+ obj-y				+= soc/
+-obj-$(CONFIG_PM_GENERIC_DOMAINS)	+= pmdomain/
++ifneq ($(CONFIG_PM_GENERIC_DOMAINS)$(CONFIG_OWL_PM_DOMAINS_HELPER),)
++obj-y				+= pmdomain/
++endif
+ 
+ obj-y				+= virtio/
+ obj-$(CONFIG_VDPA)		+= vdpa/
+diff --git a/drivers/pmdomain/Makefile b/drivers/pmdomain/Makefile
+index a68ece2f4c68a28bfc5495a532336b369e8a4ff3..26dec6abc42ec2b0abdd37e5ba8563e3a94306f9 100644
+--- a/drivers/pmdomain/Makefile
++++ b/drivers/pmdomain/Makefile
+@@ -1,5 +1,6 @@
+ # SPDX-License-Identifier: GPL-2.0-only
+ obj-y					+= actions/
++ifdef CONFIG_PM_GENERIC_DOMAINS
+ obj-y					+= amlogic/
+ obj-y					+= apple/
+ obj-y					+= arm/
+@@ -17,3 +18,4 @@ obj-y					+= tegra/
+ obj-y					+= ti/
+ obj-y					+= xilinx/
+ obj-y					+= core.o governor.o
++endif

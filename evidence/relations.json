@@ -199,5 +199,40 @@
     ],
     "date": "2026-11-27",
     "basis": "The status ('placeholder does not disprove installed RAM') predates OBS-001. OBS-001 reports 256 MiB of System RAM (iomem 0-0x0fffffff) from the AFI ddr_size U-Boot wrote to /memory, and MEM-011 reconciles that with the early free-page count. Scope: this unit under Koriki v1.0."
+  },
+  {
+    "id": "REL-020",
+    "subject": "baremetal/recovery/L0-SUITE-PHYSICAL-TEST-GUIDE.md",
+    "relation": "has-outcome",
+    "objects": [
+      "OBS-013",
+      "OBS-014",
+      "OBS-015"
+    ],
+    "outcome": "PARTIAL",
+    "date": "2026-12-09",
+    "basis": "Exact corrected suite 9477bc67c02d42acf763c1dfc3274d494b6bcf48: native PASS, peripherals PARTIAL, SMP startup FAIL; all restored."
+  },
+  {
+    "id": "REL-021",
+    "subject": "OBS-012",
+    "relation": "narrowed-by",
+    "objects": [
+      "OBS-013"
+    ],
+    "date": "2026-12-09",
+    "basis": "Earlier post-SCR mismatch remains historical; corrected native Linux path returned matching single-sector and repeated multiblock data."
+  },
+  {
+    "id": "REL-022",
+    "subject": "evidence/linux/part3-suite-guest.json",
+    "relation": "narrowed-by",
+    "objects": [
+      "OBS-013",
+      "OBS-014",
+      "OBS-015"
+    ],
+    "date": "2026-12-09",
+    "basis": "Earlier generic guest package is distinct from the physically tested corrected suite; physical results now establish target-specific outcomes, not a rerun of the old package."
   }
 ]

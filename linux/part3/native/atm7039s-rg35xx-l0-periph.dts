@@ -1,0 +1,178 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/include/ "atm7039s-rg35xx-l0-native.dts"
+
+/*
+ * L0-PERIPH: the L0-NATIVE tree without the TF1 MMC node (the card stays
+ * untouched in this session), plus the forward-ported vendor peripherals of
+ * 0005-linux-atm7039s-pwm-tsensor-twd.patch:
+ *
+ *   PWM        pwm-atm7039s at GPIO_MFP_PWM 0x50 (vendor pwm-owl, chip_type 1)
+ *              with the CMU pwm0-3 clocks (CLK_PWM0 23 .. CLK_PWM3 26).
+ *              Pin muxing is inherited from the bootloader (no pinctrl).
+ *   Backlight  upstream pwm-backlight on PWM0 at 20 kHz (50000 ns), 1024
+ *              steps, default 400: the board DT's owl-pwm-backlight values.
+ *   TSENSOR    atm7039s-tsensor at 0xb01b00e8 (vendor owl_thermal), hwmon
+ *              only; no thermal zone and no trip action.
+ *   Watchdog   atm7039s-twd-wdt: the Cortex-A9 private watchdog (PPI 14) in
+ *              soft timer mode only. It never resets the board. The second
+ *              region is the CMU, read only for COREPLL and BUSCLK. The
+ *              board DT names 0xb0168000 there (the timer block); the vendor
+ *              driver reads COREPLL at offset 0, which is CMU 0xb0160000.
+ *              The board DT also has this node disabled, so the vendor driver
+ *              never ran on this board.
+ *   PMIC       ATC2603C at I2C1 0x65. Read-only RTC and ADC are the only
+ *              children. SIRQ2 is reserved and left disabled.
+ *   Audio/USB  Experimental resource descriptions are kept disabled
+ *              until the DMA PCM and USB PHY/power sequences are reviewed.
+ *   Display    atm7039s-display (0009-linux-atm7039s-display.patch): the DE
+ *              and LCDC of the board's DE/LCD0 nodes. Adopts the mode the
+ *              bootloader left running (simplefb keeps drawing): checks it
+ *              against the panel timing below and the simple-framebuffer,
+ *              measures the frame period, and on request flips the layer
+ *              to colour bars for at most 10 s with an in-kernel restore.
+ *              No clock, PLL, pad, GPIO or power register is written.
+ */
+/ {
+	model = "Anbernic RG35XX (original, Actions ATM7039S) - OpenOyster peripherals";
+
+	aliases {
+		/delete-property/ mmc0;
+	};
+
+	backlight: backlight {
+		compatible = "pwm-backlight";
+		pwms = <&pwm 0 50000 0>;
+		brightness-levels = <0 1024>;
+		num-interpolated-steps = <1024>;
+		default-brightness-level = <400>;
+		phandle = <0x104>;
+	};
+};
+
+&{/soc} {
+	/delete-node/ mmc@b0238000;
+
+	pwm: pwm@b01b0050 {
+		compatible = "actions,atm7039s-pwm";
+		reg = <0xb01b0050 0x10>;
+		clocks = <&losc>, <&hosc>, <&cmu 23>, <&cmu 24>, <&cmu 25>, <&cmu 26>;
+		clock-names = "losc", "hosc", "pwm0", "pwm1", "pwm2", "pwm3";
+		#pwm-cells = <3>;
+		phandle = <0x103>;
+	};
+
+	tsensor@b01b00e8 {
+		compatible = "actions,atm7039s-tsensor";
+		reg = <0xb01b00e8 0x8>;
+	};
+
+	/*
+	 * Playback (0007): I2S0 TX on owl-dma request 7 (vendor I2S_T), clocks
+	 * CLK_I2STX 48, CLK_I2SRX 47, CLK_AUDIO_PLL 9, RESET_AUDIO 15. The
+	 * second region is the GPIO/MFP block, shared with the gamepad GPIO
+	 * driver: mapped, never requested; only GPIOB8 (speaker amplifier)
+	 * is written. The PMIC audio block is reached through actions,pmic.
+	 */
+	audio@b0100000 {
+		compatible = "actions,atm7039s-audio";
+		status = "disabled"; /* PCM fault handling and analog power sequence unresolved. */
+		reg = <0xb0100000 0x34>, <0xb01b0000 0x44>;
+		reg-names = "i2s", "gpio-mfp";
+		clocks = <&cmu 48>, <&cmu 47>, <&cmu 9>;
+		clock-names = "i2stx", "i2srx", "pll";
+		resets = <&cmu 15>;
+		dmas = <&dma 7>;
+		dma-names = "tx";
+		actions,pmic = <&pmic>;
+	};
+
+	/*
+	 * Display (0009). Board DT: DE 0xb02e0000, LCD0 0xb02a0000 (0x20c),
+	 * RGB 640x480, pixclock 50000 ps, margins left 16 right 20 upper 15
+	 * lower 5, hsync 30, vsync 2, vsync/hsync/dclk inversion 1, lde 0.
+	 * The vendor lcdchw_select_video_timings() takes hfp = left_margin,
+	 * hbp = right_margin, vfp = upper_margin, vbp = lower_margin, so the
+	 * porches below reproduce the vendor register values. The polarity
+	 * flags encode the vendor inversion bits (active 0 = inversion 1);
+	 * they are not measured signal polarities.
+	 */
+	display@b02e0000 {
+		compatible = "actions,atm7039s-display";
+		reg = <0xb02e0000 0x1010>, <0xb02a0000 0x20c>;
+		reg-names = "de", "lcdc";
+		actions,framebuffer = <&framebuffer0>;
+
+		panel-timing {
+			clock-frequency = <20000000>;
+			hactive = <640>;
+			vactive = <480>;
+			hfront-porch = <16>;
+			hback-porch = <20>;
+			hsync-len = <30>;
+			vfront-porch = <15>;
+			vback-porch = <5>;
+			vsync-len = <2>;
+			hsync-active = <0>;
+			vsync-active = <0>;
+			de-active = <1>;
+			pixelclk-active = <0>;
+		};
+	};
+
+	/*
+	 * USB device mode (0008): the glue window of the board's
+	 * atm7059tc-usb node (analog PHY at +0xcd00, USB2 PHY strobes at
+	 * +0xce00), CMU_USBPLL, USB3_P0_CTL and SPS_PG_CTL, the last three
+	 * mapped but not requested. RESET_USB3 37. The DWC3 core is the
+	 * board node's first region and interrupt (SPI 23).
+	 */
+	usb-glue@b040cd00 {
+		compatible = "actions,atm7039s-dwc3";
+		status = "disabled"; /* No USB PLL/PHY programming in this package. */
+		reg = <0xb040cd00 0x120>, <0xb0160080 0x4>, <0xb0168080 0x4>, <0xb01b0100 0x4>;
+		reg-names = "phy", "usbpll", "usbecs", "sps";
+		resets = <&cmu 37>;
+		actions,hs-output-strength = <2>;
+		#address-cells = <1>;
+		#size-cells = <1>;
+		ranges;
+
+		usb@b0400000 {
+			compatible = "snps,dwc3";
+			reg = <0xb0400000 0xcd00>;
+			interrupts = <0 23 4>;
+			dr_mode = "peripheral";
+			maximum-speed = "high-speed";
+		};
+	};
+
+	sirq: interrupt-controller@b01b0200 {
+		compatible = "actions,s500-sirq";
+		status = "disabled"; /* Read-only PMIC children do not need SIRQ2. */
+		reg = <0xb01b0200 0x4>;
+		interrupt-controller;
+		#interrupt-cells = <2>;
+		interrupts = <0 13 4>, <0 14 4>, <0 15 4>;
+		phandle = <0x105>;
+	};
+
+	watchdog@b0020600 {
+		compatible = "actions,atm7039s-twd-wdt";
+		reg = <0xb0020600 0x40>, <0xb0160000 0x20>;
+		interrupts = <1 14 0x104>;
+	};
+};
+
+&i2c1 {
+	pmic: pmic@65 {
+		compatible = "actions,atc2603c";
+		reg = <0x65>;
+		actions,diagnostics-only;
+		phandle = <0x106>;
+	};
+};
+
+/* Fixed phandle: the display node refers to the inherited simple-framebuffer. */
+&framebuffer0 {
+	phandle = <0x107>;
+};

@@ -4,7 +4,7 @@
  *
  *   Controller wiring    all 22 Koriki rows, each shown with its own pad
  *   Controller (Koriki)  the 17 controls after the Koriki selection rule
- *   SD reads N, D, S     read-only SD2 variants through /dev/atm7039s-tf1
+ *   SD reads N, D, M     read-only SD2 variants through /dev/atm7039s-tf1
  *   Results              one screen to photograph
  *
  * Reuses the L0-GAMEPAD input, screen and controller headers unchanged.
@@ -281,10 +281,10 @@ enum sd_status { SD_NOT_RUN, SD_UNAVAILABLE, SD_SKIPPED, SD_FAILED, SD_EVIDENCE_
 static const char *const sd_status_names[] = {
 	"not-run", "unavailable", "skipped", "fail", "evidence lost", "done",
 };
-static const char sd_variants[3] = { 'N', 'D', 'S' };
+static const char sd_variants[3] = { 'N', 'D', 'M' };
 static const char *const sd_titles[3] = {
-	"SD read N: no SCR before CMD17", "SD read D: SCR then CMD17 (Dec 6)",
-	"SD read S: SCR, CMD17, CMD17",
+	"SD read N: two CMD17 reads, no SCR", "SD read D: SCR then CMD17",
+	"SD read M: two sectors via CMD18",
 };
 
 struct sd_result {
@@ -422,7 +422,7 @@ static void sd_run(unsigned int index)
 	if (ret != 1) {
 		r->status = SD_FAILED;
 		sd_disabled = 1;
-	} else if (!complete || r->reads != (index == 2 ? 2u : 1u)) {
+	} else if (!complete || r->reads != (sd_variants[index] == 'D' ? 1u : 2u)) {
 		r->status = SD_EVIDENCE_LOST;
 	} else {
 		r->status = SD_DONE;
@@ -440,7 +440,7 @@ static const char *const page_names[] = {
 static const char *const home_items[] = { "Tests", "Results", "About this build" };
 static const char *const test_items[] = {
 	"Controller wiring (22 pads)", "Controller (Koriki rule)", "SD result N",
-	"SD result D", "SD result S", "Run SD reads N, D, then S",
+	"SD result D", "SD result M", "Run SD reads N, D, then M",
 };
 enum { HOME_ITEMS = 3, TEST_ITEMS = 6 };
 

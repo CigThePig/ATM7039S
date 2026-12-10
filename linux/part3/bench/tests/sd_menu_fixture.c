@@ -21,7 +21,7 @@ static ssize_t bench_write(int fd, const void *buffer, size_t size);
 
 #define CORRECT "0b74b6090bb166c54c903ee43bb162059f69ac7c0e657b212803c86834a39ee6"
 #define DEC6 "ea1b18b9ee878c66303adbd15ed4d42ba525b4a23d56dca7f5a68621da06fbdd"
-#define HELD128 "25f4d70e6ca9735656a9cc788b0eec7eeadd0a1c1f3c14193e5531754ece786d"
+#define NEXT "0000000000000000000000000000000000000000000000000000000000000001"
 
 static unsigned int pixels[SCREEN_WIDTH * SCREEN_HEIGHT];
 static const char *reply;
@@ -53,15 +53,16 @@ static ssize_t bench_read(int fd, void *buffer, size_t size)
 static ssize_t bench_write(int fd, const void *buffer, size_t size)
 {
 	static const char *const replies[] = {
-		"variant=N run=1\nread1 class=correct sha256=" CORRECT "\nresult=ok\n",
+		("variant=N run=1\nread1 class=correct sha256=" CORRECT "\n"
+		 "read2 class=correct sha256=" NEXT "\nresult=ok\n"),
 		"variant=D run=2\nread1 class=dec6 sha256=" DEC6 "\nresult=ok\n",
-		("variant=S run=3\nread1 class=dec6 sha256=" DEC6 "\n"
-		 "read2 class=held128 sha256=" HELD128 "\nresult=ok\n"),
+		("variant=M run=3\nread1 class=correct sha256=" CORRECT "\n"
+		 "read2 class=base-lba sha256=" CORRECT "\nresult=ok\n"),
 	};
 
 	if (fd == 1)
 		return write(fd, buffer, size);
-	if (fd != 7 || size != 1 || requests >= 3 || *(const char *)buffer != "NDS"[requests])
+	if (fd != 7 || size != 1 || requests >= 3 || *(const char *)buffer != "NDM"[requests])
 		exit(3);
 	reply = replies[requests++];
 	if (requests != fail_at)
@@ -96,13 +97,13 @@ static int session(unsigned int fail)
 	if (ui.page != P_RESULTS || requests != (fail ? 2 : 3) || sd[0].status != SD_DONE)
 		return 5;
 	choose(&ui, 2);
-	if (ui.page != P_SD || strcmp(sd_verdict(&sd[0], text), "correct"))
+	if (ui.page != P_SD || strcmp(sd_verdict(&sd[0], text), "correct,correct"))
 		return 6;
 	choose(&ui, 5);
 	if (fail && (requests != 2 || sd[1].status != SD_FAILED || sd[2].status != SD_SKIPPED ||
 		     !starts_with(sd[1].text, "variant=D")))
 		return 7;
-	if (!fail && (requests != 3 || strcmp(sd_verdict(&sd[2], text), "dec6,held128")))
+	if (!fail && (requests != 3 || strcmp(sd_verdict(&sd[2], text), "correct,base-lba")))
 		return 8;
 	return 0;
 }

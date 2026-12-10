@@ -1,0 +1,828 @@
+ATM7039S (RG35XX) forward ports of vendor peripheral drivers, part 1.
+
+The RG35XX vendor kernel (s500_kernel, Linux 3.10, as run by Koriki
+3.10.37 #75) drives these blocks with drivers that have no upstream
+equivalent. Each is rewritten against the Linux v6.12 driver model with
+the vendor register sequences:
+
+  pwm-atm7039s, "actions,atm7039s-pwm" (vendor drivers/pwm/pwm-owl.c):
+    - atomic PWM API, four channels at GPIO_MFP_PWM + 0x50;
+    - CTL[9:0] counter-1, CTL[19:10] comparator-1, bit 20 normal polarity;
+    - losc below 512 Hz, else hosc; prescale/counter as the vendor;
+    - channels gate through the CMU pwmN clock; a running bootloader
+      channel stays running.
+  atm7039s-tsensor, "actions,atm7039s-tsensor" (vendor owl_thermal.c):
+    - hwmon temp1_input only, no thermal zone, trips or cooling;
+    - vendor 11-bit sequence, five conversions, median-three average and
+      conversion formula; the ready poll is bounded (10 ms).
+  atm7039s_twd_wdt, "actions,atm7039s-twd-wdt" (vendor owl_wdt.c):
+    - Cortex-A9 private watchdog in soft (timer) mode ONLY: an expiry is
+      logged and counted in sysfs and never resets the board;
+    - stop by the 0x12345678/0x87654321 DISABLE sequence;
+    - tick rate read (never set) from CMU_COREPLL and CMU_BUSCLK;
+    - register access on CPU0 (the TWD is banked per CPU);
+    - a TWD found running at probe is left alone (-EBUSY).
+diff --git a/drivers/hwmon/Kconfig b/drivers/hwmon/Kconfig
+index 08a3c863f..09af396c2 100644
+--- a/drivers/hwmon/Kconfig
++++ b/drivers/hwmon/Kconfig
+@@ -423,6 +423,14 @@ config SENSORS_ASPEED_G6
+ 	  This driver can also be built as a module. If so, the module
+ 	  will be called aspeed_pwm_tacho.
+ 
++config SENSORS_ATM7039S_TSENSOR
++	tristate "Actions ATM7039S on-die temperature sensor"
++	depends on ARCH_ACTIONS || COMPILE_TEST
++	depends on HAS_IOMEM
++	help
++	  The SoC temperature sensor of the Actions ATM7039S, forward-ported
++	  from the vendor kernel. Reports temp1_input only; no thermal action.
++
+ config SENSORS_ATXP1
+ 	tristate "Attansic ATXP1 VID controller"
+ 	depends on I2C
+diff --git a/drivers/hwmon/Makefile b/drivers/hwmon/Makefile
+index 9554d2fdc..edf402d2e 100644
+--- a/drivers/hwmon/Makefile
++++ b/drivers/hwmon/Makefile
+@@ -56,6 +56,7 @@ obj-$(CONFIG_SENSORS_ASC7621)	+= asc7621.o
+ obj-$(CONFIG_SENSORS_ASPEED)	+= aspeed-pwm-tacho.o
+ obj-$(CONFIG_SENSORS_ASPEED_G6) += aspeed-g6-pwm-tach.o
+ obj-$(CONFIG_SENSORS_ASUS_ROG_RYUJIN)	+= asus_rog_ryujin.o
++obj-$(CONFIG_SENSORS_ATM7039S_TSENSOR) += atm7039s-tsensor.o
+ obj-$(CONFIG_SENSORS_ATXP1)	+= atxp1.o
+ obj-$(CONFIG_SENSORS_AXI_FAN_CONTROL) += axi-fan-control.o
+ obj-$(CONFIG_SENSORS_BT1_PVT)	+= bt1-pvt.o
+diff --git a/drivers/hwmon/atm7039s-tsensor.c b/drivers/hwmon/atm7039s-tsensor.c
+new file mode 100644
+index 000000000..4c35f666e
+--- /dev/null
++++ b/drivers/hwmon/atm7039s-tsensor.c
+@@ -0,0 +1,173 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++/*
++ * Actions ATM7039S (S500 family) on-die temperature sensor.
++ *
++ * Forward-ported from the vendor s500 kernel (drivers/thermal/owl_thermal.c,
++ * "actions,atm7059a-thermal"). The register sequence and conversion are the
++ * vendor's: 11-bit mode, five conversions, drop the minimum and maximum,
++ * average the rest, then
++ *
++ *   T[C] = 838.45 * 7.894 / (1024 * 12 / code + 7.894) - 275
++ *
++ * The vendor polled the ready bit without a bound; this driver gives up
++ * after 10 ms per conversion. The sensor is exposed through hwmon only: no
++ * thermal zone, trip point or cooling action is registered.
++ */
++#include <linux/bitfield.h>
++#include <linux/err.h>
++#include <linux/hwmon.h>
++#include <linux/io.h>
++#include <linux/iopoll.h>
++#include <linux/math64.h>
++#include <linux/module.h>
++#include <linux/mutex.h>
++#include <linux/of.h>
++#include <linux/platform_device.h>
++#include <linux/sort.h>
++
++#define TS_CTL			0x0
++#define TS_OUT			0x4
++#define TS_CTL_ENABLE		BIT(0)
++#define TS_CTL_MODE_MASK	GENMASK(17, 16)
++#define TS_CTL_MODE_11BIT	BIT(16)
++#define TS_OUT_ALARM_EN		0x01000000
++#define TS_OUT_READY		BIT(25)
++#define TS_OUT_CLEAR		0x03000000
++#define TS_OUT_CODE		GENMASK(11, 0)
++#define TS_SAMPLES		5
++
++struct atm7039s_ts {
++	void __iomem *base;
++	struct mutex lock;	/* one conversion sequence at a time */
++	u32 last_code;
++};
++
++static int cmp_u32(const void *a, const void *b)
++{
++	u32 x = *(const u32 *)a, y = *(const u32 *)b;
++
++	return x < y ? -1 : x > y;
++}
++
++static int atm7039s_ts_code(struct atm7039s_ts *ts, u32 *code)
++{
++	u32 samples[TS_SAMPLES], ctl, out;
++	int ret = 0;
++
++	ctl = readl(ts->base + TS_CTL);
++	writel((ctl & ~TS_CTL_MODE_MASK) | TS_CTL_MODE_11BIT, ts->base + TS_CTL);
++	writel(TS_OUT_ALARM_EN, ts->base + TS_OUT);
++	for (unsigned int i = 0; i < TS_SAMPLES; i++) {
++		writel(readl(ts->base + TS_CTL) | TS_CTL_ENABLE, ts->base + TS_CTL);
++		ret = readl_poll_timeout(ts->base + TS_OUT, out, out & TS_OUT_READY, 50, 10000);
++		writel(readl(ts->base + TS_CTL) & ~TS_CTL_ENABLE, ts->base + TS_CTL);
++		writel(TS_OUT_CLEAR, ts->base + TS_OUT);
++		if (ret)
++			return ret;
++		samples[i] = FIELD_GET(TS_OUT_CODE, out);
++	}
++	sort(samples, TS_SAMPLES, sizeof(samples[0]), cmp_u32, NULL);
++	*code = (samples[1] + samples[2] + samples[3]) / 3;
++	return *code ? 0 : -EIO;
++}
++
++/* Millidegrees Celsius from a sensor code, using the vendor formula. */
++static long atm7039s_ts_millicelsius(u32 code)
++{
++	/* 838.45 * 7.894 * code / (1228.8 + 0.7894 * code), all scaled by 1e5. */
++	u64 num = (u64)83845 * 7894 * 1000 * code;
++	u64 den = (u64)1228800000 + (u64)789400 * code;
++
++	return (long)div64_u64(num, den) - 275000;
++}
++
++static int atm7039s_ts_read(struct device *dev, enum hwmon_sensor_types type, u32 attr,
++			    int channel, long *val)
++{
++	struct atm7039s_ts *ts = dev_get_drvdata(dev);
++	u32 code;
++	int ret;
++
++	if (type != hwmon_temp || attr != hwmon_temp_input)
++		return -EOPNOTSUPP;
++	mutex_lock(&ts->lock);
++	ret = atm7039s_ts_code(ts, &code);
++	if (!ret)
++		ts->last_code = code;
++	mutex_unlock(&ts->lock);
++	if (ret)
++		return ret;
++	*val = atm7039s_ts_millicelsius(code);
++	return 0;
++}
++
++static umode_t atm7039s_ts_visible(const void *data, enum hwmon_sensor_types type, u32 attr,
++				   int channel)
++{
++	return type == hwmon_temp && attr == hwmon_temp_input ? 0444 : 0;
++}
++
++static const struct hwmon_channel_info *const atm7039s_ts_info[] = {
++	HWMON_CHANNEL_INFO(temp, HWMON_T_INPUT),
++	NULL
++};
++
++static const struct hwmon_ops atm7039s_ts_ops = {
++	.is_visible = atm7039s_ts_visible,
++	.read = atm7039s_ts_read,
++};
++
++static const struct hwmon_chip_info atm7039s_ts_chip = {
++	.ops = &atm7039s_ts_ops,
++	.info = atm7039s_ts_info,
++};
++
++static ssize_t code_show(struct device *dev, struct device_attribute *attr, char *buf)
++{
++	struct atm7039s_ts *ts = dev_get_drvdata(dev);
++
++	return sysfs_emit(buf, "%u\n", ts->last_code);
++}
++static DEVICE_ATTR_RO(code);
++
++static struct attribute *atm7039s_ts_attrs[] = {
++	&dev_attr_code.attr,
++	NULL
++};
++ATTRIBUTE_GROUPS(atm7039s_ts);
++
++static int atm7039s_ts_probe(struct platform_device *pdev)
++{
++	struct device *dev = &pdev->dev;
++	struct atm7039s_ts *ts;
++	struct device *hwmon;
++
++	ts = devm_kzalloc(dev, sizeof(*ts), GFP_KERNEL);
++	if (!ts)
++		return -ENOMEM;
++	ts->base = devm_platform_ioremap_resource(pdev, 0);
++	if (IS_ERR(ts->base))
++		return PTR_ERR(ts->base);
++	mutex_init(&ts->lock);
++	hwmon = devm_hwmon_device_register_with_info(dev, "atm7039s_tsensor", ts, &atm7039s_ts_chip,
++						     atm7039s_ts_groups);
++	return PTR_ERR_OR_ZERO(hwmon);
++}
++
++static const struct of_device_id atm7039s_ts_of_match[] = {
++	{ .compatible = "actions,atm7039s-tsensor" },
++	{ }
++};
++MODULE_DEVICE_TABLE(of, atm7039s_ts_of_match);
++
++static struct platform_driver atm7039s_ts_driver = {
++	.driver = {
++		.name = "atm7039s-tsensor",
++		.of_match_table = atm7039s_ts_of_match,
++	},
++	.probe = atm7039s_ts_probe,
++};
++module_platform_driver(atm7039s_ts_driver);
++
++MODULE_DESCRIPTION("Actions ATM7039S temperature sensor (forward port of owl_thermal)");
++MODULE_LICENSE("GPL");
+diff --git a/drivers/pwm/Kconfig b/drivers/pwm/Kconfig
+index 0915c1e7d..4a6d352a7 100644
+--- a/drivers/pwm/Kconfig
++++ b/drivers/pwm/Kconfig
+@@ -66,6 +66,15 @@ config PWM_APPLE
+ 	  To compile this driver as a module, choose M here: the module
+ 	  will be called pwm-apple.
+ 
++config PWM_ATM7039S
++	tristate "Actions ATM7039S PWM support"
++	depends on ARCH_ACTIONS || COMPILE_TEST
++	depends on HAS_IOMEM && COMMON_CLK
++	help
++	  The four SoC PWM channels of the Actions ATM7039S (S500 family),
++	  forward-ported from the vendor kernel. Used for the RG35XX
++	  backlight.
++
+ config PWM_ATMEL
+ 	tristate "Atmel PWM support"
+ 	depends on ARCH_AT91 || COMPILE_TEST
+diff --git a/drivers/pwm/Makefile b/drivers/pwm/Makefile
+index 9081e0c0e..d9790255b 100644
+--- a/drivers/pwm/Makefile
++++ b/drivers/pwm/Makefile
+@@ -3,6 +3,7 @@ obj-$(CONFIG_PWM)		+= core.o
+ obj-$(CONFIG_PWM_AB8500)	+= pwm-ab8500.o
+ obj-$(CONFIG_PWM_ADP5585)	+= pwm-adp5585.o
+ obj-$(CONFIG_PWM_APPLE)		+= pwm-apple.o
++obj-$(CONFIG_PWM_ATM7039S)	+= pwm-atm7039s.o
+ obj-$(CONFIG_PWM_ATMEL)		+= pwm-atmel.o
+ obj-$(CONFIG_PWM_ATMEL_HLCDC_PWM)	+= pwm-atmel-hlcdc.o
+ obj-$(CONFIG_PWM_ATMEL_TCB)	+= pwm-atmel-tcb.o
+diff --git a/drivers/pwm/pwm-atm7039s.c b/drivers/pwm/pwm-atm7039s.c
+new file mode 100644
+index 000000000..99f6d137e
+--- /dev/null
++++ b/drivers/pwm/pwm-atm7039s.c
+@@ -0,0 +1,195 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++/*
++ * Actions ATM7039S (S500 family) PWM controller.
++ *
++ * Forward-ported from the vendor s500 kernel (drivers/pwm/pwm-owl.c,
++ * "actions,atm7059a-pwm", chip_type 1) to the atomic PWM API. Each channel
++ * has one control register:
++ *
++ *   bits  9:0   counter steps - 1 (period, in PWM clock cycles)
++ *   bits 19:10  comparator steps - 1 (active time)
++ *   bit  20     1: duty is the high time (normal), 0: inversed
++ *
++ * The channel clock comes from the CMU (pwmN_clk: losc or hosc, 10-bit
++ * divider). The vendor driver enables and disables a channel by gating that
++ * clock; this driver does the same. get_state() reads the bootloader state so
++ * consumers such as pwm-backlight take over without a glitch.
++ *
++ * The comparator cannot be zero, so the vendor encoding has no 0% duty: its
++ * smallest output is one active step. An enabled 0% request (pwm-backlight
++ * at brightness 0 without an enable GPIO) is written as the opposite
++ * polarity at 100%, the vendor's full-duty encoding, which holds the output
++ * constantly inactive.
++ */
++#include <linux/bitfield.h>
++#include <linux/clk.h>
++#include <linux/clk-provider.h>
++#include <linux/io.h>
++#include <linux/math64.h>
++#include <linux/module.h>
++#include <linux/of.h>
++#include <linux/platform_device.h>
++#include <linux/pwm.h>
++
++#define ATM7039S_PWM_CHANNELS	4
++#define PWM_COUNTER		GENMASK(9, 0)
++#define PWM_COMPARATOR		GENMASK(19, 10)
++#define PWM_NORMAL		BIT(20)
++#define PWM_MAX_STEPS		1024U
++#define HOSC_MIN_HZ		512U	/* below this the vendor uses the 32 kHz source */
++#define PWM_MAX_HZ		375000U
++
++struct atm7039s_pwm {
++	void __iomem *base;
++	struct clk *clk[ATM7039S_PWM_CHANNELS];
++	struct clk *losc, *hosc;
++	bool enabled[ATM7039S_PWM_CHANNELS];
++	bool zero[ATM7039S_PWM_CHANNELS];	/* 0% written as inverted 100% */
++};
++
++static inline struct atm7039s_pwm *to_apwm(struct pwm_chip *chip)
++{
++	return pwmchip_get_drvdata(chip);
++}
++
++static int atm7039s_pwm_apply(struct pwm_chip *chip, struct pwm_device *pwm,
++			      const struct pwm_state *state)
++{
++	struct atm7039s_pwm *p = to_apwm(chip);
++	struct clk *clk = p->clk[pwm->hwpwm];
++	unsigned long parent_rate, src_rate;
++	u32 hz, whole_div, prescale, counter;
++	u64 comparator;
++	u32 ctl;
++	int ret;
++
++	if (!state->enabled) {
++		if (p->enabled[pwm->hwpwm]) {
++			clk_disable_unprepare(clk);
++			p->enabled[pwm->hwpwm] = false;
++		}
++		return 0;
++	}
++	if (!state->period || state->period > NSEC_PER_SEC)
++		return -EINVAL;
++
++	/* Same source and divider choice as the vendor driver. */
++	hz = (u32)div64_u64(NSEC_PER_SEC, state->period);
++	if (!hz)
++		return -EINVAL;
++	if (hz > PWM_MAX_HZ)
++		hz = PWM_MAX_HZ;
++	ret = clk_set_parent(clk, hz < HOSC_MIN_HZ ? p->losc : p->hosc);
++	if (ret)
++		return ret;
++	parent_rate = clk_get_rate(hz < HOSC_MIN_HZ ? p->losc : p->hosc);
++	whole_div = (parent_rate + hz / 2) / hz;
++	prescale = max_t(u32, 1, DIV_ROUND_UP(whole_div, PWM_MAX_STEPS));
++	counter = min_t(u32, PWM_MAX_STEPS, DIV_ROUND_UP(whole_div, prescale));
++	ret = clk_set_rate(clk, parent_rate / prescale);
++	if (ret)
++		return ret;
++	src_rate = clk_get_rate(clk);
++	if (!src_rate)
++		return -EIO;
++
++	comparator = div64_u64(state->duty_cycle * counter + (state->period >> 1), state->period);
++	p->zero[pwm->hwpwm] = !state->duty_cycle;
++	comparator = p->zero[pwm->hwpwm] ? counter : clamp_t(u64, comparator, 1, counter);
++
++	ctl = FIELD_PREP(PWM_COUNTER, counter - 1) | FIELD_PREP(PWM_COMPARATOR, comparator - 1);
++	if ((state->polarity == PWM_POLARITY_NORMAL) != p->zero[pwm->hwpwm])
++		ctl |= PWM_NORMAL;
++	writel(ctl, p->base + 4 * pwm->hwpwm);
++
++	if (!p->enabled[pwm->hwpwm]) {
++		ret = clk_prepare_enable(clk);
++		if (ret)
++			return ret;
++		p->enabled[pwm->hwpwm] = true;
++	}
++	return 0;
++}
++
++static int atm7039s_pwm_get_state(struct pwm_chip *chip, struct pwm_device *pwm,
++				  struct pwm_state *state)
++{
++	struct atm7039s_pwm *p = to_apwm(chip);
++	u32 ctl = readl(p->base + 4 * pwm->hwpwm);
++	unsigned long rate = clk_get_rate(p->clk[pwm->hwpwm]);
++	u64 counter = FIELD_GET(PWM_COUNTER, ctl) + 1;
++	u64 comparator = FIELD_GET(PWM_COMPARATOR, ctl) + 1;
++	bool zero = p->zero[pwm->hwpwm];
++
++	state->enabled = p->enabled[pwm->hwpwm];
++	state->polarity = !(ctl & PWM_NORMAL) != !zero ? PWM_POLARITY_NORMAL : PWM_POLARITY_INVERSED;
++	if (!rate) {
++		state->period = 0;
++		state->duty_cycle = 0;
++		return 0;
++	}
++	state->period = DIV64_U64_ROUND_UP(counter * NSEC_PER_SEC, rate);
++	state->duty_cycle = zero ? 0 : DIV64_U64_ROUND_UP(min(comparator, counter) * NSEC_PER_SEC, rate);
++	return 0;
++}
++
++static const struct pwm_ops atm7039s_pwm_ops = {
++	.apply = atm7039s_pwm_apply,
++	.get_state = atm7039s_pwm_get_state,
++};
++
++static int atm7039s_pwm_probe(struct platform_device *pdev)
++{
++	struct device *dev = &pdev->dev;
++	struct pwm_chip *chip;
++	struct atm7039s_pwm *p;
++	char name[8];
++
++	chip = devm_pwmchip_alloc(dev, ATM7039S_PWM_CHANNELS, sizeof(*p));
++	if (IS_ERR(chip))
++		return PTR_ERR(chip);
++	p = to_apwm(chip);
++	p->base = devm_platform_ioremap_resource(pdev, 0);
++	if (IS_ERR(p->base))
++		return PTR_ERR(p->base);
++	p->losc = devm_clk_get(dev, "losc");
++	if (IS_ERR(p->losc))
++		return dev_err_probe(dev, PTR_ERR(p->losc), "no losc\n");
++	p->hosc = devm_clk_get(dev, "hosc");
++	if (IS_ERR(p->hosc))
++		return dev_err_probe(dev, PTR_ERR(p->hosc), "no hosc\n");
++	for (unsigned int i = 0; i < ATM7039S_PWM_CHANNELS; i++) {
++		snprintf(name, sizeof(name), "pwm%u", i);
++		p->clk[i] = devm_clk_get_optional(dev, name);
++		if (IS_ERR(p->clk[i]))
++			return dev_err_probe(dev, PTR_ERR(p->clk[i]), "no %s clock\n", name);
++		/* A channel left running by the bootloader stays running. */
++		if (p->clk[i] && __clk_is_enabled(p->clk[i])) {
++			int ret = clk_prepare_enable(p->clk[i]);
++
++			if (ret)
++				return ret;
++			p->enabled[i] = true;
++		}
++	}
++	chip->ops = &atm7039s_pwm_ops;
++	return devm_pwmchip_add(dev, chip);
++}
++
++static const struct of_device_id atm7039s_pwm_of_match[] = {
++	{ .compatible = "actions,atm7039s-pwm" },
++	{ }
++};
++MODULE_DEVICE_TABLE(of, atm7039s_pwm_of_match);
++
++static struct platform_driver atm7039s_pwm_driver = {
++	.driver = {
++		.name = "atm7039s-pwm",
++		.of_match_table = atm7039s_pwm_of_match,
++	},
++	.probe = atm7039s_pwm_probe,
++};
++module_platform_driver(atm7039s_pwm_driver);
++
++MODULE_DESCRIPTION("Actions ATM7039S PWM (forward port of the vendor pwm-owl driver)");
++MODULE_LICENSE("GPL");
+diff --git a/drivers/watchdog/Kconfig b/drivers/watchdog/Kconfig
+index 684b9fe84..e4f3fc120 100644
+--- a/drivers/watchdog/Kconfig
++++ b/drivers/watchdog/Kconfig
+@@ -436,6 +436,16 @@ config ARM_SBSA_WATCHDOG
+ 	  To compile this driver as module, choose M here: The module
+ 	  will be called sbsa_gwdt.
+ 
++config ATM7039S_TWD_WATCHDOG
++	tristate "Actions ATM7039S TWD watchdog (soft mode)"
++	depends on ARCH_ACTIONS || COMPILE_TEST
++	depends on ARM && HAS_IOMEM
++	select WATCHDOG_CORE
++	help
++	  The Cortex-A9 private watchdog of the Actions ATM7039S, forward-
++	  ported from the vendor kernel in its soft (timer) mode only. An
++	  expiry is logged and counted; the system is never reset.
++
+ config ARMADA_37XX_WATCHDOG
+ 	tristate "Armada 37xx watchdog"
+ 	depends on ARCH_MVEBU || COMPILE_TEST
+diff --git a/drivers/watchdog/Makefile b/drivers/watchdog/Makefile
+index ab6f2b41e..e062dbe79 100644
+--- a/drivers/watchdog/Makefile
++++ b/drivers/watchdog/Makefile
+@@ -39,6 +39,7 @@ obj-$(CONFIG_USBPCWATCHDOG) += pcwd_usb.o
+ # ARM Architecture
+ obj-$(CONFIG_ARM_SP805_WATCHDOG) += sp805_wdt.o
+ obj-$(CONFIG_ARM_SBSA_WATCHDOG) += sbsa_gwdt.o
++obj-$(CONFIG_ATM7039S_TWD_WATCHDOG) += atm7039s_twd_wdt.o
+ obj-$(CONFIG_ARMADA_37XX_WATCHDOG) += armada_37xx_wdt.o
+ obj-$(CONFIG_ASM9260_WATCHDOG) += asm9260_wdt.o
+ obj-$(CONFIG_AT91RM9200_WATCHDOG) += at91rm9200_wdt.o
+diff --git a/drivers/watchdog/atm7039s_twd_wdt.c b/drivers/watchdog/atm7039s_twd_wdt.c
+new file mode 100644
+index 000000000..dc3430c72
+--- /dev/null
++++ b/drivers/watchdog/atm7039s_twd_wdt.c
+@@ -0,0 +1,322 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++/*
++ * Actions ATM7039S Cortex-A9 private (TWD) watchdog, soft mode only.
++ *
++ * Forward-ported from the vendor s500 kernel (drivers/watchdog/owl_wdt.c,
++ * "actions,atm7059-wdt"). The vendor driver has two modes: "hard", which
++ * puts the TWD into watchdog mode so that expiry resets the SoC, and "soft",
++ * which runs it as a timer whose interrupt the vendor used to restart the
++ * system. This port has only the soft timer mode and never resets: an
++ * expiry is logged, counted in sysfs (soft_expiries) and the timer stops.
++ *
++ * The TWD is banked per CPU, so every register access runs on CPU0. The
++ * clock is the CPU peripheral clock, derived (read-only) from CMU_COREPLL
++ * and CMU_BUSCLK exactly as the vendor driver does; no clock is changed.
++ * A TWD found running at probe is reported and left alone (-EBUSY).
++ */
++#include <linux/bits.h>
++#include <linux/cpumask.h>
++#include <linux/interrupt.h>
++#include <linux/io.h>
++#include <linux/math64.h>
++#include <linux/module.h>
++#include <linux/of.h>
++#include <linux/percpu.h>
++#include <linux/platform_device.h>
++#include <linux/smp.h>
++#include <linux/watchdog.h>
++
++#define TWD_WDOG_LOAD		0x20
++#define TWD_WDOG_COUNTER	0x24
++#define TWD_WDOG_CONTROL	0x28
++#define TWD_WDOG_INTSTAT	0x2c
++#define TWD_WDOG_RESETSTAT	0x30
++#define TWD_WDOG_DISABLE	0x34
++
++#define TWD_CTL_ENABLE		BIT(0)
++#define TWD_CTL_WDOG_MODE	BIT(3)
++/* prescale 256, timer mode, single shot, interrupt enabled, enabled */
++#define TWD_CTL_SOFT		0x0000ff05
++#define TWD_PRESCALE		256
++
++#define CMU_COREPLL		0x00
++#define CMU_BUSCLK		0x1c
++
++#define DEFAULT_TIMEOUT		30
++
++struct atm7039s_wdt {
++	struct watchdog_device wdd;
++	void __iomem *base;
++	void __iomem *cmu;
++	int irq;
++	struct atm7039s_wdt * __percpu *pcpu;
++	atomic_t expiries;
++	u32 boot_control;
++	u32 boot_resetstat;
++};
++
++struct twd_call {
++	struct atm7039s_wdt *wdt;
++	u32 count;
++	u32 result;
++};
++
++static unsigned long atm7039s_wdt_ticks_per_sec(struct atm7039s_wdt *wdt)
++{
++	u32 corepll = readl(wdt->cmu + CMU_COREPLL) & 0xff;
++	u32 div = ((readl(wdt->cmu + CMU_BUSCLK) >> 20) & 0x7) + 1;
++
++	return (unsigned long)corepll * 12000000UL / div / TWD_PRESCALE;
++}
++
++static void twd_stop_local(struct atm7039s_wdt *wdt)
++{
++	writel(0x12345678, wdt->base + TWD_WDOG_DISABLE);
++	writel(0x87654321, wdt->base + TWD_WDOG_DISABLE);
++	writel(0, wdt->base + TWD_WDOG_CONTROL);
++	writel(1, wdt->base + TWD_WDOG_INTSTAT);
++}
++
++static void twd_start_on_cpu0(void *arg)
++{
++	struct twd_call *c = arg;
++
++	writel(1, c->wdt->base + TWD_WDOG_INTSTAT);
++	writel(c->count, c->wdt->base + TWD_WDOG_LOAD);
++	writel(TWD_CTL_SOFT, c->wdt->base + TWD_WDOG_CONTROL);
++	if (c->wdt->irq > 0)
++		enable_percpu_irq(c->wdt->irq, IRQ_TYPE_NONE);
++}
++
++static void twd_ping_on_cpu0(void *arg)
++{
++	struct twd_call *c = arg;
++
++	writel(c->count, c->wdt->base + TWD_WDOG_LOAD);
++}
++
++static void twd_stop_on_cpu0(void *arg)
++{
++	struct twd_call *c = arg;
++
++	if (c->wdt->irq > 0)
++		disable_percpu_irq(c->wdt->irq);
++	twd_stop_local(c->wdt);
++}
++
++static void twd_read_on_cpu0(void *arg)
++{
++	struct twd_call *c = arg;
++
++	c->result = readl(c->wdt->base + TWD_WDOG_COUNTER);
++	c->count = readl(c->wdt->base + TWD_WDOG_CONTROL);
++	c->wdt->boot_resetstat = readl(c->wdt->base + TWD_WDOG_RESETSTAT);
++}
++
++static int twd_call(struct atm7039s_wdt *wdt, smp_call_func_t fn, struct twd_call *c)
++{
++	c->wdt = wdt;
++	return smp_call_function_single(0, fn, c, 1);
++}
++
++static int atm7039s_wdt_count(struct atm7039s_wdt *wdt, unsigned int timeout, u32 *count)
++{
++	u64 n = (u64)timeout * atm7039s_wdt_ticks_per_sec(wdt);
++
++	if (!n || n > U32_MAX)
++		return -EINVAL;
++	*count = n;
++	return 0;
++}
++
++static int atm7039s_wdt_start(struct watchdog_device *wdd)
++{
++	struct atm7039s_wdt *wdt = watchdog_get_drvdata(wdd);
++	struct twd_call c;
++	int ret = atm7039s_wdt_count(wdt, wdd->timeout, &c.count);
++
++	return ret ?: twd_call(wdt, twd_start_on_cpu0, &c);
++}
++
++static int atm7039s_wdt_ping(struct watchdog_device *wdd)
++{
++	struct atm7039s_wdt *wdt = watchdog_get_drvdata(wdd);
++	struct twd_call c;
++	int ret = atm7039s_wdt_count(wdt, wdd->timeout, &c.count);
++
++	return ret ?: twd_call(wdt, twd_ping_on_cpu0, &c);
++}
++
++static int atm7039s_wdt_stop(struct watchdog_device *wdd)
++{
++	struct twd_call c = {};
++
++	return twd_call(watchdog_get_drvdata(wdd), twd_stop_on_cpu0, &c);
++}
++
++static int atm7039s_wdt_set_timeout(struct watchdog_device *wdd, unsigned int timeout)
++{
++	wdd->timeout = timeout;
++	return watchdog_active(wdd) ? atm7039s_wdt_ping(wdd) : 0;
++}
++
++static unsigned int atm7039s_wdt_get_timeleft(struct watchdog_device *wdd)
++{
++	struct atm7039s_wdt *wdt = watchdog_get_drvdata(wdd);
++	unsigned long tps = atm7039s_wdt_ticks_per_sec(wdt);
++	struct twd_call c = {};
++
++	if (!tps || twd_call(wdt, twd_read_on_cpu0, &c) || !(c.count & TWD_CTL_ENABLE))
++		return 0;
++	return c.result / tps;
++}
++
++static irqreturn_t atm7039s_wdt_irq(int irq, void *dev_id)
++{
++	struct atm7039s_wdt *wdt = *(struct atm7039s_wdt **)dev_id;
++
++	if (!readl(wdt->base + TWD_WDOG_INTSTAT))
++		return IRQ_NONE;
++	twd_stop_local(wdt);
++	atomic_inc(&wdt->expiries);
++	pr_warn("atm7039s-twd-wdt: soft expiry %d (no reset: soft mode)\n",
++		atomic_read(&wdt->expiries));
++	return IRQ_HANDLED;
++}
++
++static ssize_t soft_expiries_show(struct device *dev, struct device_attribute *attr, char *buf)
++{
++	struct watchdog_device *wdd = dev_get_drvdata(dev);
++	struct atm7039s_wdt *wdt = container_of(wdd, struct atm7039s_wdt, wdd);
++
++	return sysfs_emit(buf, "%d\n", atomic_read(&wdt->expiries));
++}
++static DEVICE_ATTR_RO(soft_expiries);
++
++static ssize_t boot_control_show(struct device *dev, struct device_attribute *attr, char *buf)
++{
++	struct watchdog_device *wdd = dev_get_drvdata(dev);
++	struct atm7039s_wdt *wdt = container_of(wdd, struct atm7039s_wdt, wdd);
++
++	return sysfs_emit(buf, "0x%08x 0x%08x\n", wdt->boot_control, wdt->boot_resetstat);
++}
++static DEVICE_ATTR_RO(boot_control);
++
++static struct attribute *atm7039s_wdt_attrs[] = {
++	&dev_attr_soft_expiries.attr,
++	&dev_attr_boot_control.attr,
++	NULL
++};
++ATTRIBUTE_GROUPS(atm7039s_wdt);
++
++static const struct watchdog_info atm7039s_wdt_info = {
++	.options = WDIOF_SETTIMEOUT | WDIOF_KEEPALIVEPING | WDIOF_MAGICCLOSE,
++	.identity = "ATM7039S TWD (soft mode)",
++};
++
++static const struct watchdog_ops atm7039s_wdt_ops = {
++	.owner = THIS_MODULE,
++	.start = atm7039s_wdt_start,
++	.stop = atm7039s_wdt_stop,
++	.ping = atm7039s_wdt_ping,
++	.set_timeout = atm7039s_wdt_set_timeout,
++	.get_timeleft = atm7039s_wdt_get_timeleft,
++};
++
++static int atm7039s_wdt_probe(struct platform_device *pdev)
++{
++	struct device *dev = &pdev->dev;
++	struct atm7039s_wdt *wdt;
++	struct resource *res;
++	struct twd_call c = {};
++	unsigned long tps;
++	int cpu, ret;
++
++	wdt = devm_kzalloc(dev, sizeof(*wdt), GFP_KERNEL);
++	if (!wdt)
++		return -ENOMEM;
++	/* Shared with the private timers and the CMU driver: not exclusive. */
++	res = platform_get_resource(pdev, IORESOURCE_MEM, 0);
++	if (!res)
++		return -EINVAL;
++	wdt->base = devm_ioremap(dev, res->start, resource_size(res));
++	res = platform_get_resource(pdev, IORESOURCE_MEM, 1);
++	if (!res)
++		return -EINVAL;
++	wdt->cmu = devm_ioremap(dev, res->start, resource_size(res));
++	if (!wdt->base || !wdt->cmu)
++		return -ENOMEM;
++
++	tps = atm7039s_wdt_ticks_per_sec(wdt);
++	if (!tps)
++		return dev_err_probe(dev, -EINVAL, "CPU peripheral clock reads as 0\n");
++
++	ret = twd_call(wdt, twd_read_on_cpu0, &c);
++	if (ret)
++		return ret;
++	wdt->boot_control = c.count;
++	if (wdt->boot_control & (TWD_CTL_ENABLE | TWD_CTL_WDOG_MODE))
++		return dev_err_probe(dev, -EBUSY, "TWD already running (control 0x%08x): left alone\n",
++				     wdt->boot_control);
++
++	wdt->irq = platform_get_irq(pdev, 0);
++	if (wdt->irq < 0)
++		return wdt->irq;
++	wdt->pcpu = devm_alloc_percpu(dev, struct atm7039s_wdt *);
++	if (!wdt->pcpu)
++		return -ENOMEM;
++	for_each_possible_cpu(cpu)
++		*per_cpu_ptr(wdt->pcpu, cpu) = wdt;
++	ret = request_percpu_irq(wdt->irq, atm7039s_wdt_irq, "atm7039s-twd-wdt", wdt->pcpu);
++	if (ret)
++		return ret;
++
++	wdt->wdd.info = &atm7039s_wdt_info;
++	wdt->wdd.ops = &atm7039s_wdt_ops;
++	wdt->wdd.groups = atm7039s_wdt_groups;
++	wdt->wdd.parent = dev;
++	wdt->wdd.min_timeout = 1;
++	wdt->wdd.max_timeout = min_t(u64, 3600, U32_MAX / tps);
++	wdt->wdd.timeout = min(DEFAULT_TIMEOUT, wdt->wdd.max_timeout);
++	watchdog_init_timeout(&wdt->wdd, 0, dev);
++	watchdog_set_drvdata(&wdt->wdd, wdt);
++	watchdog_stop_on_reboot(&wdt->wdd);
++	watchdog_stop_on_unregister(&wdt->wdd);
++	platform_set_drvdata(pdev, wdt);
++
++	ret = watchdog_register_device(&wdt->wdd);
++	if (ret) {
++		free_percpu_irq(wdt->irq, wdt->pcpu);
++		return ret;
++	}
++	dev_info(dev, "soft mode only, %lu ticks/s, max timeout %u s, resetstat 0x%x\n",
++		 tps, wdt->wdd.max_timeout, wdt->boot_resetstat);
++	return 0;
++}
++
++static void atm7039s_wdt_remove(struct platform_device *pdev)
++{
++	struct atm7039s_wdt *wdt = platform_get_drvdata(pdev);
++
++	watchdog_unregister_device(&wdt->wdd);
++	free_percpu_irq(wdt->irq, wdt->pcpu);
++}
++
++static const struct of_device_id atm7039s_wdt_of_match[] = {
++	{ .compatible = "actions,atm7039s-twd-wdt" },
++	{ }
++};
++MODULE_DEVICE_TABLE(of, atm7039s_wdt_of_match);
++
++static struct platform_driver atm7039s_wdt_driver = {
++	.driver = {
++		.name = "atm7039s-twd-wdt",
++		.of_match_table = atm7039s_wdt_of_match,
++	},
++	.probe = atm7039s_wdt_probe,
++	.remove = atm7039s_wdt_remove,
++};
++module_platform_driver(atm7039s_wdt_driver);
++
++MODULE_DESCRIPTION("Actions ATM7039S TWD watchdog, soft mode (forward port of owl_wdt)");
++MODULE_LICENSE("GPL");
