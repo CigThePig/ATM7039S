@@ -90,14 +90,26 @@ t0=$(cut -d' ' -f1 /proc/uptime | tr -d .); sleep 2; t1=$(cut -d' ' -f1 /proc/up
 echo "MEDIACTL sleep 2 took $((t1 - t0))0 ms"
 oyster-media audio speaker
 echo "MEDIACTL audio rc $?"
+m() { echo "MEDIACTL $*"; echo "MEDIACTL $*" > /dev/kmsg; }
 OYSTER_FB=/dev/fb0 oyster-media game ltris > /tmp/game.log 2>&1 &
+game=$!
 sleep 10
+m "game log: $(tr '\n' ';' < /tmp/game.log | head -c 300)"
 pid=$(pidof ltris)
-grep -q "PADKEYS ready" /tmp/game.log && echo "MEDIACTL padkeys ready"
-[ -n "$pid" ] && grep -q "OpenOyster pad keyboard" /proc/bus/input/devices && echo "MEDIACTL game alive $pid"
-pkill -TERM ltris; sleep 2; pkill -KILL ltris; pkill -KILL oyster-padkeys; wait
-grep -q "OpenOyster pad keyboard" /proc/bus/input/devices || echo "MEDIACTL uinput removed"
-oyster-fbflip /dev/fb0 30 | sed 's/^/MEDIACTL /'
+grep -q "PADKEYS ready" /tmp/game.log && m "padkeys ready"
+[ -n "$pid" ] && grep -q "OpenOyster pad keyboard" /proc/bus/input/devices && m "game alive $pid"
+# Stop the game only, as the launcher's L1+R1 does after its SIGTERM (which SDL 1.2 games turn
+# into a quit event they may ignore): oyster-padkeys must exit by itself and remove its keyboard.
+[ -n "$pid" ] && kill -KILL $pid
+sleep 3
+left=$(pidof ltris oyster-padkeys)
+[ -z "$left" ] && m "padkeys exited with the game"
+[ -n "$left" ] && { m "still running: $left"; kill -KILL $left; }
+m "processes: $(ps | grep -E 'ltris|padkeys|oyster-media|mount' | grep -v grep | tr -s ' ' | tr '\n' ';')"
+wait $game
+m "game wrapper rc $?"
+grep -q "OpenOyster pad keyboard" /proc/bus/input/devices || m "uinput removed"
+oyster-fbflip /dev/fb0 30 | while read -r line; do m "$line"; done
 echo "MEDIACTL DONE"
 """
 
@@ -454,7 +466,8 @@ def trial_media(d, directory):
     require(lines.get("pa-up") == "N/A" and lines.get("shutdown") == "N/A", f"driver checks not N/A: {out}")
     slept = [int(m) for m in re.findall(r"MEDIACTL sleep 2 took (\d+) ms", "\n".join(out))]
     require(slept and 1900 <= slept[0] <= 4000, f"shell sleep 2: {slept} ms (time32 syscalls?)")
-    for needle in ("MEDIACTL padkeys ready", "MEDIACTL game alive", "MEDIACTL uinput removed",
+    for needle in ("MEDIACTL padkeys ready", "MEDIACTL game alive", "MEDIACTL padkeys exited with the game",
+                   "MEDIACTL uinput removed",
                    "MEDIACTL FBFLIP RESULT FAIL not a double-buffered 32 bpp framebuffer"):
         require(any(line.startswith(needle) for line in out), f"media control lacks {needle!r}: {out}")
     d.press("b", f"OYSTER UI Applications selected={target}")

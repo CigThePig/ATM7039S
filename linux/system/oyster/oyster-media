@@ -111,7 +111,7 @@ audio() {
 	sleep 1
 	if [ "$before" = "state: RUNNING" ] && [ "$running" = 1 ] && [ "$(substatus)" = closed ] && \
 	   { ! driver || { [ "$(field running)" = 0 ] && [ "$(field amp_on)" = 0 ]; }; }; then
-		result interrupt PASS "stream stopped by SIGINT, substream closed$(driver && echo ', amplifier off')"
+		result interrupt PASS "stream stopped by SIGTERM, substream closed$(driver && echo ', amplifier off')"
 	else
 		result interrupt FAIL "before '$before' running $running, substream '$(substatus)'$(driver && echo ", running $(field running), amp_on $(field amp_on)")"
 	fi
