@@ -28,7 +28,7 @@ If the screen shows nothing for one minute, photograph it and do step 4. Linux n
 
 ## Checks
 
-**L0-SYSTEM.** The launcher appears. *Hardware diagnostics → Run all*: photograph *Results* and the details of anything not PASS. The *Display* line now expects about 16.5 ms per frame (21.43 MHz pixel clock); report its period line. *Files/storage → Rescan and mount (read-only), Verify reference files, Read-only checks*. Move through every launcher page with the D-pad.
+**L0-SYSTEM.** The launcher appears. *Hardware diagnostics → Hardware suite* (if its menu does not appear, press a D-pad direction once), then *Run all compatible tests*: photograph *Results* and the details of anything not PASS. The *Display* line now expects about 16.5 ms per frame (21.43 MHz pixel clock); report its period line. *Files/storage → Rescan and mount (read-only), Verify reference files, Read-only checks*. Move through every launcher page with the D-pad.
 Success: launcher, suite results, partitions mounted `ro`, read-only checks PASS, display line PASS (period within 10 % of the timing; report the exact value).
 
 **L0-SMP.** *Run all compatible tests*; photograph coherency and the local timer/IPI details.

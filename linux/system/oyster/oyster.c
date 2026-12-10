@@ -634,7 +634,10 @@ static int run_graphical(const struct app *a)
 	text(16, 166, "hold L1 and R1 together for 2 s.", 2, 2, INK);
 	present();
 	kmsg("OYSTER RUN %s\n", a->name);
-	sleep(1);
+	/* No pause here: the hint stays on screen until the program draws. A pause let the launch
+	 * press end before the program opened the controller, and the suite waits for a first
+	 * controller event before it draws (with time32 syscalls missing, this sleep(1) used to
+	 * return at once, which is the timing every earlier test exercised). */
 	pid = fork();
 	if (pid == 0) {
 		setsid();	/* L1+R1 stops the whole program, wrappers included (see run_text) */
