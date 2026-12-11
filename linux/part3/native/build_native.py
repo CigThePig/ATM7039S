@@ -98,7 +98,8 @@ PROFILES = {
         about=("CPU0, backlight, TSENSOR, PMIC, display", "Soft watchdog: never resets; no card I/O"),
         required=("CLK_OWL_S500", "PWM_ATM7039S", "BACKLIGHT_PWM", "SENSORS_ATM7039S_TSENSOR",
                   "ATM7039S_TWD_WATCHDOG", "WATCHDOG_SYSFS", "DEBUG_FS", "GPIO_RG35XX_DPAD",
-                  "KEYBOARD_GPIO_POLLED", "MFD_ATC260X_I2C", "RTC_DRV_ATC2603C", "ATC2603C_ADC",
+                  "KEYBOARD_GPIO_POLLED", "MFD_ATC260X_I2C", "RTC_DRV_ATC2603C", "RTC_INTF_SYSFS",
+                  "ATC2603C_ADC",
                   "SND_SOC_ATM7039S", "SND_SOC_GENERIC_DMAENGINE_PCM", "USB_DWC3_ATM7039S",
                   "USB_DWC3_GADGET", "USB_G_SERIAL", "ATM7039S_DISPLAY", "FB_SIMPLE"),
         # The MFD core and ASoC are reviewed for this profile; regulator, power-off and onkey stay off,
@@ -140,11 +141,12 @@ PROFILES = {
                   "KEYBOARD_GPIO_POLLED"),
         absent=("MMC", "DMADEVICES", "I2C", "BLOCK", "CLK_OWL_S500", "HOTPLUG_CPU", "DEBUG_FS"),
         symbols=("atm7039s_smp_boot_secondary", "atm7039s_smp_secondary_init", "atm7039s_smp_prepare_cpus",
-                 "secondary_startup"),
+                 "atm7039s_smp_report_init", "secondary_startup"),
         no_symbols=("owl_mmc_probe", "owl_dma_probe", "owl_i2c_probe", "tf1_probe", "write_mem"),
-        strings=(b"actions,atm7039s-smp",),
+        strings=(b"actions,atm7039s-smp", b"rom-wfe-mark"),
         limitations=["Use the verified spare Koriki v1.0 card in TF1. TF2 stays empty.",
-                     "First boot of CPUs 1-3. No storage, DMA or I2C driver in this kernel.",
+                     "Second boot of CPUs 1-3 (OBS-015: CPU0 only). The CPU page shows the startup stage per core.",
+                     "No storage, DMA or I2C driver in this kernel.",
                      "If an armed CPU does not acknowledge entry, the boot halts. Recover with POWER.",
                      "Use the established POWER-to-recovery procedure."]),
 }
@@ -330,12 +332,14 @@ def check_periph_tree(native_blob, blob):
             "USB nodes differ from the reviewed ones (glue, peripheral-only DWC3, SPI 23, no supplies)")
     disp, timing = nodes["/soc/display@b02e0000"], nodes["/soc/display@b02e0000/panel-timing"]
     fb = nodes["/chosen/framebuffer@fc00000"]
-    panel = {"clock-frequency": 20000000, "hactive": 640, "vactive": 480, "hfront-porch": 16, "hback-porch": 20,
-             "hsync-len": 30, "vfront-porch": 15, "vback-porch": 5, "vsync-len": 2, "hsync-active": 0,
+    # Part 3: the OBS-003 handoff mode (CMU_LCDCLK 0x1103 = DEVPLL 600 MHz /7 /4; TIM1/TIM2 porches),
+    # whose 16,539 us frame matches OBS-014's measurement. The previous 20 MHz was unreachable.
+    panel = {"clock-frequency": 21428571, "hactive": 640, "vactive": 480, "hfront-porch": 20, "hback-porch": 16,
+             "hsync-len": 30, "vfront-porch": 5, "vback-porch": 15, "vsync-len": 2, "hsync-active": 0,
              "vsync-active": 0, "de-active": 1, "pixelclk-active": 0}
     require(fdt.strings(disp["compatible"]) == ["actions,atm7039s-display"] and
-            fdt.cells(disp["reg"]) == [0xb02e0000, 0x1010, 0xb02a0000, 0x20c] and
-            fdt.strings(disp["reg-names"]) == ["de", "lcdc"] and
+            fdt.cells(disp["reg"]) == [0xb02e0000, 0x1010, 0xb02a0000, 0x20c, 0xb0160000, 0x28] and
+            fdt.strings(disp["reg-names"]) == ["de", "lcdc", "cmu"] and
             fdt.cells(disp["actions,framebuffer"]) == fdt.cells(fb["phandle"]) and
             fdt.cells(fb["reg"]) == [0x0fc00000, 0x0012c000] and fdt.cells(fb["stride"]) == [2560] and
             all(fdt.cells(timing[k]) == [v] for k, v in panel.items()) and set(timing) <= {*panel, "name"} and
@@ -436,7 +440,7 @@ def build(args):
     base_parts = (lb.FRAGMENT, INPUT / "l0-input.config")
     native_series = [PATCH_SHA256, *(part3_build.fsha(p) for p in (GAMEPAD_PATCH, bench.KORIKI_PATCH, NATIVE_PATCH))]
     periph_series = [*native_series, *(part3_build.fsha(p) for p in (PERIPH_PATCH, PMIC_PATCH, AUDIO_PATCH, USB_PATCH, DISPLAY_PATCH))]
-    smp_series = [*periph_series, part3_build.fsha(bench.SMP_PATCH)]
+    smp_series = [*periph_series, *(part3_build.fsha(p) for p in bench.SMP_PATCHES)]
 
     print("[2/6] Compile the L0-NATIVE kernel and its generic guest; apply 0005-0009; compile L0-PERIPH",
           flush=True)
@@ -461,7 +465,8 @@ def build(args):
     kernels["L0-PERIPH"] = (kernel, periph_series, check_kernel("L0-PERIPH", source, kernel))
 
     print("[3/6] Apply the SMP patch; compile the L0-SMP kernel and its generic guest", flush=True)
-    part3_build.run(["git", "-C", source, "apply", "--whitespace=nowarn", bench.SMP_PATCH])
+    for patch in bench.SMP_PATCHES:
+        part3_build.run(["git", "-C", source, "apply", "--whitespace=nowarn", patch])
     smp_env = {**env, "LOCALVERSION": "-atm7039s-smp"}
     kernel = args.out / "kernel-smp"
     configure(source, kernel, fragment(args.out, "smp", *base_parts, SMP_FRAGMENT), smp_env)
@@ -497,7 +502,7 @@ def build(args):
     stage_info = recovery_stage(args.out)
     inputs_files = [*lb.IDENTITY_INPUTS, *sorted(HERE.glob("*.py")), SUITE, NATIVE_PATCH, NATIVE_TREE,
                     NATIVE_FRAGMENT, PERIPH_PATCH, PMIC_PATCH, AUDIO_PATCH, USB_PATCH, DISPLAY_PATCH, PERIPH_TREE, PERIPH_FRAGMENT, GUEST_FRAGMENT, BENCH / "init.c", bench.KORIKI_PATCH, bench.TREE,
-                    bench.SMP_TREE, SMP_FRAGMENT, bench.SMP_PATCH, *sorted(INPUT.glob("*.h")),
+                    bench.SMP_TREE, SMP_FRAGMENT, *bench.SMP_PATCHES, *sorted(INPUT.glob("*.h")),
                     INPUT / "l0-input.config", bench.GAMEPAD_TREE, PATCH, GAMEPAD_PATCH, CONTENTS,
                     bench.BASE_TREE, SCREEN_FONT, bench.TF1 / "oracle.json", FIRMWARE]
     inputs = {part3_build.rel(p): part3_build.fsha(p) for p in inputs_files}

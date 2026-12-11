@@ -1,0 +1,5 @@
+config BR2_PACKAGE_OYSTER
+	bool "oyster"
+	help
+	  OpenOyster launcher (framebuffer + evdev) and the oyster-storage
+	  read-only storage helper. Source: linux/system/oyster.

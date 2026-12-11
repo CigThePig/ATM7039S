@@ -38,6 +38,8 @@ TREE = HERE / "atm7039s-rg35xx-l0-bench.dts"
 SMP_TREE = HERE.parent / "dts/atm7039s-rg35xx-smp.dts"
 SMP_FRAGMENT = HERE.parent / "smp.config"
 SMP_PATCH = ROOT / "linux/patches/0002-atm7039s-smp.patch"
+# 0003 corrects the inherited-mailbox handling of 0002 and adds the per-stage startup report (OBS-015).
+SMP_PATCHES = (SMP_PATCH, ROOT / "linux/patches/0003-atm7039s-smp-startup-report.patch")
 GAMEPAD_TREE = INPUT / "atm7039s-rg35xx-l0-gamepad.dts"
 DRIVER = "atm7039s-tf1-bench"
 KCONFIG = "ATM7039S_TF1_BENCH"
@@ -183,7 +185,8 @@ def check_kernel(source, kernel, digests):
 
 
 def build_smp(source, out, fragment, bench_dtb, jobs, env):
-    part3_build.run(["git", "-C", source, "apply", "--whitespace=nowarn", SMP_PATCH])
+    for patch in SMP_PATCHES:
+        part3_build.run(["git", "-C", source, "apply", "--whitespace=nowarn", patch])
     smp_fragment = out / "smp.fragment"
     smp_fragment.write_text(fragment.read_text() + SMP_FRAGMENT.read_text())
     kernel = out / "kernel-smp"
@@ -200,7 +203,7 @@ def build_smp(source, out, fragment, bench_dtb, jobs, env):
     require(linux_artifacts.inspect(kernel)["result"] == "PASS", "SMP ARM artifact inspection failed")
     nm = subprocess.check_output(["llvm-nm", kernel / "vmlinux"], text=True)
     require(all(f" {s}\n" in nm for s in ("atm7039s_smp_boot_secondary", "atm7039s_smp_secondary_init",
-                                           "atm7039s_smp_prepare_cpus", "secondary_startup")) and
+                                           "atm7039s_smp_prepare_cpus", "atm7039s_smp_report_init", "secondary_startup")) and
             " tf1_probe\n" not in nm, "SMP candidate is missing its enable method or links TF1")
     dtb, warnings = compile_tree(SMP_TREE, out / "smp.dtb")
     require(not fdt.validate(dtb), "SMP FDT structure is invalid")

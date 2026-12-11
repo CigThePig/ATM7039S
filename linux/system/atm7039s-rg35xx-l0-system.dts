@@ -1,0 +1,48 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/include/ "../part3/native/atm7039s-rg35xx-l0-periph.dts"
+
+/*
+ * L0-SYSTEM: the integrated OpenOyster development profile. The L0-PERIPH
+ * tree (CMU, DMA, I2C1, PWM backlight, TSENSOR, soft TWD watchdog, read-only
+ * ATC2603C RTC/ADC, display adoption, 22-row Koriki gamepad) plus the
+ * L0-NATIVE read-only TF1 host, unchanged from atm7039s-rg35xx-l0-native.dts
+ * (OBS-013 PASS, OBS-014 PARTIAL). CPU0 only.
+ *
+ * Audio and USB are removed rather than left disabled: their drivers are not
+ * built for this profile, and removing the nodes leaves the GPIO/MFP window
+ * (0xb01b0000) to the gamepad and PWM alone. SIRQ stays disabled; the PMIC
+ * remains diagnostics-only without an interrupt.
+ *
+ * Shared register windows, mapped without request_mem_region by the second
+ * user (checked by build_system.py):
+ *   0xb01600a0  gamepad GPIO clock gate, inside the CMU (owl-s500 owns it)
+ *   0xb0160000  TWD soft watchdog COREPLL/BUSCLK reads, inside the CMU
+ */
+/ {
+	model = "Anbernic RG35XX (original, Actions ATM7039S) - OpenOyster system";
+
+	aliases {
+		mmc0 = &mmc2;
+	};
+};
+
+&{/soc} {
+	/delete-node/ audio@b0100000;
+	/delete-node/ usb-glue@b040cd00;
+
+	mmc2: mmc@b0238000 {
+		compatible = "actions,atm7039s-mmc", "actions,owl-mmc";
+		reg = <0xb0238000 0x38>;
+		interrupts = <0 44 4>;
+		clocks = <&cmu 31>;
+		resets = <&cmu 9>;
+		dmas = <&dma 4>;
+		dma-names = "mmc";
+		bus-width = <4>;
+		max-frequency = <25000000>;
+		non-removable;
+		no-sdio;
+		no-mmc;
+		atm7039s,read-only;
+	};
+};

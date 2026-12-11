@@ -1,0 +1,8 @@
+{
+  "status": "not-issued",
+  "profile": "L0-MEDIA",
+  "candidate": "integrated-system-media",
+  "experiment": "L0-MEDIA-playback-and-presentation",
+  "procedure": "linux/system/media/README.md",
+  "note": "PR #16 part 3 builds the L0-MEDIA candidate (L0-SYSTEM plus I2S0/ATC2603C playback and the page-flip framebuffer). The committed file is not an issued request: the exact request for a CI build (status inactive, artifact ZIP and boot-file hashes) is written by linux/system/media/build_media.py and shipped inside that build's Windows tools ZIP. card.py refuses L0-MEDIA with this file."
+}

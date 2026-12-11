@@ -39,7 +39,36 @@ static int bench_main(void);
 #define test_items bench_test_items
 #define HOME_ITEMS BENCH_HOME_ITEMS
 #define TEST_ITEMS BENCH_TEST_ITEMS
+#define header bench_header
 #include "../bench/init.c"
+#undef header
+
+/*
+ * The bench header draws the logo at scale 3 (x 27..267) and the title from
+ * x 222, so the two overlap. The bench keeps its tested drawing; the suite
+ * draws a scale-2 logo (x 27..187) and clips the title to the bar.
+ */
+enum { TITLE_X = 211, TITLE_CHARS = (SCREEN_WIDTH - TITLE_X - 8) / 16 };
+
+static void title_bar(const char *title)
+{
+	char clipped[TITLE_CHARS + 1];
+	unsigned int n = 0;
+
+	for (; title[n] && n < TITLE_CHARS; n++)
+		clipped[n] = title[n];
+	clipped[n] = '\0';
+	screen_rect(0, 0, SCREEN_WIDTH, 58, shell);
+	screen_rect(0, 56, SCREEN_WIDTH, 2, selected_fill);
+	screen_text(27, 21, "OpenOyster", 2, selected_fill, shell);
+	screen_text(TITLE_X, 21, clipped, 2, ink, shell);
+}
+
+static void header(const char *title)
+{
+	screen_rect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, bg);
+	title_bar(title);
+}
 #undef main
 #undef ui
 #undef page
@@ -68,12 +97,18 @@ static int bench_main(void);
 
 /* ---- Results ---- */
 
-enum status { ST_NOT_TESTED, ST_PASS, ST_FAIL, ST_PARTIAL, ST_INCONCLUSIVE, ST_NA, ST_COUNT };
+/*
+ * BLOCKED: a prerequisite this test depends on is unavailable (for example,
+ * secondary CPUs that did not start), so the test did not run. It says nothing
+ * about the tested function itself.
+ */
+enum status { ST_NOT_TESTED, ST_PASS, ST_FAIL, ST_PARTIAL, ST_INCONCLUSIVE, ST_NA, ST_BLOCKED, ST_COUNT };
 static const char *const status_names[ST_COUNT] = {
-	"NOT TESTED", "PASS", "FAIL", "PARTIAL", "INCONCLUSIVE", "N/A",
+	"NOT TESTED", "PASS", "FAIL", "PARTIAL", "INCONCLUSIVE", "N/A", "BLOCKED",
 };
 
-enum { TEXT_BYTES = 760 };
+/* Large enough for the per-CPU startup report; one result still fits one pipe write. */
+enum { TEXT_BYTES = 1600 };
 
 struct result {
 	int status;
@@ -759,11 +794,45 @@ static int t_drivers(struct result *r)
 		       bound == expected ? "all profile drivers bound" : "a driver did not bind");
 }
 
+/*
+ * Appends one kmsg record as "E [  12.345] message": the level letter, the
+ * boot-relative time and the message without its trailing newline.
+ */
+static void log_line(char *out, unsigned int size, const char *record, const char *body, int error)
+{
+	const char *p = strchr(record, ',');
+	unsigned long usec = 0;
+	char digits[21];
+	unsigned int len;
+
+	p = p ? strchr(p + 1, ',') : NULL;
+	if (p)
+		usec = number_after(p + 1);
+	out[0] = '\0';
+	append(out, error ? "E [" : "W [");
+	utoa_r(usec / 1000000, digits);
+	for (len = (unsigned int)strlen(digits); len < 5; len++)
+		append(out, " ");
+	append(out, digits);
+	append(out, ".");
+	utoa_r(usec / 1000 % 1000 + 1000, digits);
+	append(out, digits + 1);
+	append(out, "] ");
+	len = (unsigned int)strlen(out);
+	while (*body && *body != '\n' && len + 1 < size)
+		out[len++] = *body++;
+	out[len] = '\0';
+}
+
+enum { LOG_ERRORS = 10, LOG_WARNINGS = 4, LOG_COLS = 200 };
+
+/* Error-level kernel messages first, then the first warnings, each wrapped on screen. */
 static int t_log(struct result *r)
 {
+	static char errors_seen[LOG_ERRORS][LOG_COLS], warnings_seen[LOG_WARNINGS][LOG_COLS];
 	char line[512];
 	int fd = open("/dev/kmsg", O_RDONLY | O_NONBLOCK | O_CLOEXEC);
-	unsigned int errors = 0, warnings = 0, shown = 0;
+	unsigned int errors = 0, warnings = 0;
 
 	if (fd < 0)
 		return verdict(r, ST_INCONCLUSIVE, "kernel log unavailable");
@@ -781,23 +850,31 @@ static int t_log(struct result *r)
 		body = strchr(line, ';');
 		if (level > 4 || !body)
 			continue;
+		if (level <= 3 && errors < LOG_ERRORS)
+			log_line(errors_seen[errors], LOG_COLS, line, body + 1, 1);
+		else if (level == 4 && warnings < LOG_WARNINGS)
+			log_line(warnings_seen[warnings], LOG_COLS, line, body + 1, 0);
 		if (level <= 3)
 			errors++;
 		else
 			warnings++;
-		if (shown++ < 6) {
-			add(r, level <= 3 ? "E " : "W ");
-			add(r, body + 1);
-		}
 	}
 	close(fd);
 	add(r, "errors ");
 	addu(r, errors);
 	add(r, " warnings ");
 	addu(r, warnings);
-	add(r, "\n");
+	add(r, errors > LOG_ERRORS || warnings > LOG_WARNINGS ? " (first shown)\n" : "\n");
+	for (unsigned int i = 0; i < errors && i < LOG_ERRORS; i++) {
+		add(r, errors_seen[i]);
+		add(r, "\n");
+	}
+	for (unsigned int i = 0; i < warnings && i < LOG_WARNINGS; i++) {
+		add(r, warnings_seen[i]);
+		add(r, "\n");
+	}
 	return verdict(r, errors ? ST_PARTIAL : ST_PASS,
-		       errors ? "kernel reported errors; see lines" : "no error-level kernel messages");
+		       errors ? "kernel reported errors; see E lines" : "no error-level kernel messages");
 }
 
 /* ---- Forward-ported peripherals: backlight, temperature, soft watchdog ---- */
@@ -1025,39 +1102,91 @@ static int t_watchdog(struct result *r)
 
 /* ---- ATC2603C PMIC: MFD core, RTC and auxiliary ADC (read only) ---- */
 
-#define RTC "/sys/class/rtc/rtc0/"
+#define RTC_CLASS "/sys/class/rtc/"
+#define RTC_DRIVER "atc2603c-rtc"
+
+/*
+ * Finds the class device the ATC2603C driver registered, through its parent
+ * device: it is not assumed to be rtc0, since another RTC can register first.
+ * Lists every RTC class device, and returns how many exist; dir is set to
+ * the PMIC one ("/sys/bus/platform/devices/atc2603c-rtc/rtc/rtcN/") or "".
+ */
+static int rtc_find(struct result *r, char *dir, unsigned int size)
+{
+	int seen = 0;
+
+	dir[0] = '\0';
+	for (unsigned int i = 0; i < 8; i++) {
+		char index[2] = { (char)('0' + i), 0 }, path[80];
+
+		path[0] = '\0';
+		append(append(path, RTC_CLASS "rtc"), index);
+		if (!exists(path))
+			continue;
+		seen++;
+		path[0] = '\0';
+		append(append(path, BOUND RTC_DRIVER "/rtc/rtc"), index);
+		add(r, "rtc");
+		add(r, index);
+		add(r, exists(path) ? " is the PMIC RTC\n" : " is another RTC\n");
+		if (exists(path) && !dir[0] && strlen(path) + 2 <= size)
+			append(append(dir, path), "/");
+	}
+	return seen;
+}
+
+static int rtc_attr(const char *dir, const char *name, char *buffer, unsigned int size)
+{
+	char path[96];
+
+	path[0] = '\0';
+	append(append(path, dir), name);
+	return read_text(path, buffer, size);
+}
 
 static int t_rtc(struct result *r)
 {
-	char name[32], first[24], second[24], value[32];
+	char dir[64], name[32], first[24], second[24], value[32];
 	unsigned long t0, t1;
 
 	if (!exists(DT_PMIC))
 		return verdict(r, ST_NA, "profile has no native PMIC");
-	if (read_text(RTC "name", name, sizeof(name)) <= 0)
-		return verdict(r, ST_FAIL, "no RTC device");
+	if (!rtc_find(r, dir, sizeof(dir)) || !dir[0]) {
+		/* Separate a probe failure from a missing class registration. */
+		add(r, "driver " RTC_DRIVER);
+		add(r, exists(BOUND RTC_DRIVER "/driver") ? " bound\n" : " NOT BOUND\n");
+		if (!exists("/sys/bus/i2c/devices/1-0065/driver"))
+			add(r, "ATC2603C MFD core not bound (prerequisite)\n");
+		return verdict(r, ST_FAIL, exists(BOUND RTC_DRIVER "/driver") ? "PMIC RTC bound but not registered"
+										: "no PMIC RTC device");
+	}
+	add(r, "PMIC RTC at ");
+	add(r, dir);
+	add(r, "\n");
+	if (rtc_attr(dir, "name", name, sizeof(name)) <= 0)
+		return verdict(r, ST_INCONCLUSIVE, "RTC registered; no class attributes (kernel lacks RTC_INTF_SYSFS)");
 	add(r, name);
 	add(r, "\n");
-	if (read_text(RTC "rtc_ctl", value, sizeof(value)) > 0) {
+	if (rtc_attr(dir, "rtc_ctl", value, sizeof(value)) > 0) {
 		add(r, "RTC_CTL ");
 		add(r, value);
 		add(r, "\n");
 	}
-	if (read_text(RTC "since_epoch", first, sizeof(first)) <= 0) {
+	if (rtc_attr(dir, "since_epoch", first, sizeof(first)) <= 0) {
 		add(r, "read errno ");
 		addu(r, (unsigned long)errno);
 		add(r, "\n");
 		return verdict(r, ST_INCONCLUSIVE, "RTC registered; no valid time (not running or unset)");
 	}
-	if (read_text(RTC "date", value, sizeof(value)) > 0) {
+	if (rtc_attr(dir, "date", value, sizeof(value)) > 0) {
 		add(r, value);
 		add(r, " ");
 	}
-	if (read_text(RTC "time", value, sizeof(value)) > 0)
+	if (rtc_attr(dir, "time", value, sizeof(value)) > 0)
 		add(r, value);
 	add(r, "\n");
 	msleep(2200);
-	if (read_text(RTC "since_epoch", second, sizeof(second)) <= 0)
+	if (rtc_attr(dir, "since_epoch", second, sizeof(second)) <= 0)
 		return verdict(r, ST_PARTIAL, "second read failed");
 	t0 = number_after(first);
 	t1 = number_after(second);
@@ -1489,9 +1618,32 @@ static unsigned int workers(unsigned int count, int (*body)(unsigned int, void *
 	return ok;
 }
 
+#define SMP_REPORT "/sys/kernel/atm7039s_smp/report"
+
+/*
+ * The per-CPU dependent tests need CPUs 0-3 online. Without them they would
+ * only measure the missing cores again, so they report BLOCKED and name the
+ * prerequisite instead of running (OBS-015: CPU0 only).
+ */
+static int needs_four_cpus(struct result *r)
+{
+	char text[16] = "";
+
+	if (cpus_possible() < 2)
+		return 1; /* The test itself reports N/A. */
+	read_text("/sys/devices/system/cpu/online", text, sizeof(text));
+	if (!strcmp(text, "0-3"))
+		return 1;
+	add(r, "CPUs online ");
+	add(r, text[0] ? text : "?");
+	add(r, ", needs 0-3\nprerequisite: test cpus (secondary CPU startup)\n");
+	verdict(r, ST_BLOCKED, "prerequisite unavailable: CPUs 1-3 not online");
+	return 0;
+}
+
 static int t_cpus(struct result *r)
 {
-	char text[16];
+	char text[16], report[1200];
 	unsigned int possible = cpus_possible();
 
 	if (!smp_profile(r))
@@ -1502,6 +1654,13 @@ static int t_cpus(struct result *r)
 	add(r, " online ");
 	add(r, text);
 	add(r, "\n");
+	/* The kernel's record of each secondary start: stage, result and registers. */
+	if (read_text(SMP_REPORT, report, sizeof(report)) > 0) {
+		add(r, report);
+		add(r, "\n");
+	} else if (exists("/sys/kernel/atm7039s_smp")) {
+		add(r, "startup report unreadable\n");
+	}
 	return verdict(r, !strcmp(text, "0-3") ? ST_PASS : strcmp(text, "0") ? ST_PARTIAL : ST_FAIL,
 		       !strcmp(text, "0-3") ? "four CPUs online" : "not all secondary CPUs started");
 }
@@ -1760,6 +1919,7 @@ enum group { G_NONE, G_STORAGE, G_DMA, G_I2C, G_SMP, G_BACKLIGHT, G_THERMAL, G_W
 struct test {
 	const char *id, *title;
 	int (*run)(struct result *);
+	int (*needs)(struct result *); /* 0: prerequisite unavailable, result set BLOCKED */
 	enum group group;
 	unsigned int timeout_s;
 	struct result result;
@@ -1789,10 +1949,10 @@ static struct test tests[] = {
 	{ .id = "display", .title = "Display mode and frame rate", .run = t_display, .group = G_DISPLAY, .timeout_s = 10 },
 	{ .id = "screen", .title = "Screen check (you answer)", .run = NULL, .group = G_NONE, .timeout_s = 0 },
 	{ .id = "cpus", .title = "CPUs online", .run = t_cpus, .group = G_SMP, .timeout_s = 10 },
-	{ .id = "percpu", .title = "Per-CPU execution", .run = t_percpu, .group = G_SMP, .timeout_s = 20 },
-	{ .id = "coherency", .title = "Cross-CPU coherency", .run = t_coherency, .group = G_SMP, .timeout_s = 40 },
-	{ .id = "irqs", .title = "Local timers and IPIs", .run = t_irqs, .group = G_SMP, .timeout_s = 40 },
-	{ .id = "compute", .title = "Parallel computation", .run = t_compute, .group = G_SMP, .timeout_s = 90 },
+	{ .id = "percpu", .title = "Per-CPU execution", .run = t_percpu, .needs = needs_four_cpus, .group = G_SMP, .timeout_s = 20 },
+	{ .id = "coherency", .title = "Cross-CPU coherency", .run = t_coherency, .needs = needs_four_cpus, .group = G_SMP, .timeout_s = 40 },
+	{ .id = "irqs", .title = "Local timers and IPIs", .run = t_irqs, .needs = needs_four_cpus, .group = G_SMP, .timeout_s = 40 },
+	{ .id = "compute", .title = "Parallel computation", .run = t_compute, .needs = needs_four_cpus, .group = G_SMP, .timeout_s = 90 },
 	{ .id = "log", .title = "Kernel log errors", .run = t_log, .group = G_NONE, .timeout_s = 10 },
 };
 enum { TEST_COUNT = sizeof(tests) / sizeof(tests[0]) };
@@ -1891,6 +2051,10 @@ static void run_test(unsigned int index)
 		log_result(t);
 		return;
 	}
+	if (t->needs && !t->needs(r)) {
+		log_result(t);
+		return;
+	}
 	if (pipe(pipefd) < 0) {
 		verdict(r, ST_INCONCLUSIVE, "no pipe");
 		return;
@@ -1961,12 +2125,13 @@ _Static_assert(RESULT_Y + RESULT_H * TEST_COUNT + 4 + 8 <= 428, "Results rows ov
 
 struct suite {
 	enum spage page;
-	unsigned int selected, test;
+	unsigned int selected, test, scroll; /* scroll: first Details line shown */
 };
 
 static unsigned int status_color(int status)
 {
-	return status == ST_PASS ? selected_fill : status == ST_NOT_TESTED || status == ST_NA ? muted : unknown;
+	return status == ST_PASS ? selected_fill
+	       : status == ST_NOT_TESTED || status == ST_NA || status == ST_BLOCKED ? muted : unknown;
 }
 
 static void list_draw(unsigned int selected)
@@ -1985,38 +2150,92 @@ static void list_draw(unsigned int selected)
 	}
 }
 
-static void text_draw(const char *text, int y, int max_lines)
+enum { WRAP_COLS = 75, DETAIL_Y = 124, DETAIL_LINES = 21, DETAIL_STEP = 10 };
+
+/*
+ * Lays text out in screen lines of at most WRAP_COLS characters (scale 1 from
+ * x 27), breaking long lines at a space where one is near and indenting the
+ * continuation. Draws display lines first .. first + count - 1 from y, and
+ * returns the number of display lines the whole text needs.
+ */
+static unsigned int text_draw(const char *text, unsigned int first, unsigned int count, int y)
 {
-	char line[80];
+	char line[WRAP_COLS + 1];
+	unsigned int index = 0;
 
-	for (int n = 0; *text && n < max_lines; n++, y += 14) {
-		unsigned int len = 0;
+	while (*text) {
+		int continued = 0;
 
-		while (text[len] && text[len] != '\n' && len < sizeof(line) - 1)
-			len++;
-		memcpy(line, text, len);
-		line[len] = '\0';
-		screen_text(27, y, line, 1, ink, bg);
-		text += len;
-		while (*text && *text != '\n')
-			text++;
-		if (*text)
+		for (;;) {
+			unsigned int room = continued ? WRAP_COLS - 2 : WRAP_COLS, len = 0, take;
+
+			while (text[len] && text[len] != '\n')
+				len++;
+			take = len;
+			if (len > room) {
+				take = room;
+				while (take > room / 2 && text[take] != ' ')
+					take--;
+				if (text[take] != ' ')
+					take = room;
+			}
+			if (index >= first && index < first + count) {
+				unsigned int at = 0;
+
+				if (continued) {
+					line[at++] = ' ';
+					line[at++] = ' ';
+				}
+				memcpy(line + at, text, take);
+				line[at + take] = '\0';
+				screen_text(27, y, line, 1, ink, bg);
+				y += 14;
+			}
+			index++;
+			text += take;
+			if (take == len)
+				break;
+			while (*text == ' ')
+				text++;
+			if (!*text || *text == '\n')
+				break;
+			continued = 1;
+		}
+		if (*text == '\n')
 			text++;
 	}
+	return index;
 }
 
-static void detail_draw(unsigned int index)
+static unsigned int detail_lines(unsigned int index)
 {
 	const struct test *t = &tests[index];
+
+	return t->result.status == ST_NOT_TESTED && !t->result.len ? 1 : text_draw(t->result.text, ~0u, 0, 0);
+}
+
+static void detail_draw(unsigned int index, unsigned int scroll)
+{
+	const struct test *t = &tests[index];
+	unsigned int total = detail_lines(index);
 
 	header("Details");
 	screen_text(27, 70, t->title, 2, ink, bg);
 	screen_text(27, 96, status_names[t->result.status], 2, status_color(t->result.status), bg);
 	screen_text(260, 100, "runs", 1, muted, bg);
 	screen_number(300, 100, t->runs, 1, ink, bg);
+	if (total > DETAIL_LINES) {
+		/* "lines a-b of n" */
+		screen_text(380, 100, "lines", 1, muted, bg);
+		screen_number(428, 100, scroll + 1, 1, ink, bg);
+		screen_text(460, 100, "-", 1, muted, bg);
+		screen_number(472, 100, scroll + DETAIL_LINES < total ? scroll + DETAIL_LINES : total, 1, ink, bg);
+		screen_text(504, 100, "of", 1, muted, bg);
+		screen_number(524, 100, total, 1, ink, bg);
+	}
 	text_draw(t->result.status == ST_NOT_TESTED && !t->result.len ? "Not run yet." : t->result.text,
-		  124, 21);
-	footer("A Run again    B Back");
+		  scroll, DETAIL_LINES, DETAIL_Y);
+	footer(total > DETAIL_LINES ? "A Run again  Up/Down Scroll  B Back" : "A Run again    B Back");
 }
 
 static void suite_results_draw(void)
@@ -2191,10 +2410,11 @@ static void suite_draw(const struct suite *s)
 		footer("A Run/open  X Details  B Back");
 		break;
 	case S_DETAIL:
-		detail_draw(s->test);
+		detail_draw(s->test, s->scroll);
 		break;
 	case S_WIRING:
 		wiring_draw();
+		title_bar("Controller wiring"); /* over the bench's overlapping header */
 		break;
 	case S_KORIKI:
 		header("Koriki rule");
@@ -2213,8 +2433,9 @@ static void suite_draw(const struct suite *s)
 	case S_EXPORTED:
 		header("Export results");
 		screen_text(27, 90, "Written to the console and the", 2, ink, bg);
-		screen_text(27, 118, "RAM kernel log as SUITE lines.", 2, ink, bg);
-		screen_text(27, 160, "Photograph the Results page too.", 2, muted, bg);
+		screen_text(27, 118, "RAM kernel log as SUITE lines,", 2, ink, bg);
+		screen_text(27, 146, "and as JSON (SUITE-JSON lines).", 2, ink, bg);
+		screen_text(27, 188, "Photograph the Results page too.", 2, muted, bg);
 		footer("B Back");
 		break;
 	case S_ABOUT:
@@ -2228,6 +2449,12 @@ static void suite_draw(const struct suite *s)
 		footer("B Back");
 		break;
 	}
+}
+
+static void suite_error(const char *message)
+{
+	ui_error(message);
+	title_bar(ATM_SUITE_PROFILE); /* over the bench's overlapping header */
 }
 
 static void suite_report(const struct suite *s)
@@ -2256,8 +2483,10 @@ static void busy(unsigned int index, unsigned int done, unsigned int total)
 
 static int retry_wanted(int status)
 {
-	return status == ST_FAIL || status == ST_PARTIAL || status == ST_INCONCLUSIVE;
+	return status == ST_FAIL || status == ST_PARTIAL || status == ST_INCONCLUSIVE || status == ST_BLOCKED;
 }
+
+static void export_json(void);
 
 /* all: every automatic test; otherwise those whose last result needs another look. */
 static void run_many(int all)
@@ -2272,6 +2501,98 @@ static void run_many(int all)
 		busy(i, done++, total);
 		run_test(i);
 	}
+	export_json();
+}
+
+/* Writes s as a JSON string body to fd: quotes, backslashes and controls escaped. */
+static void json_string(int fd, const char *s, const char *end)
+{
+	static const char hex[] = "0123456789abcdef";
+
+	write(fd, "\"", 1);
+	for (; *s && (!end || s < end); s++) {
+		unsigned char c = (unsigned char)*s;
+
+		if (c == '"' || c == '\\') {
+			char pair[2] = { '\\', (char)c };
+
+			write(fd, pair, 2);
+		} else if (c < 0x20 || c >= 0x7f) {
+			char esc[6] = { '\\', 'u', '0', '0', hex[c >> 4], hex[c & 15] };
+
+			write(fd, esc, 6);
+		} else {
+			write(fd, s, 1);
+		}
+	}
+	write(fd, "\"", 1);
+}
+
+/*
+ * One JSON object per test, on one line: id, title, status, runs, the
+ * verdict summary (last line) and every detail line. Parsed by the host
+ * tools; the SUITE lines stay for photographs and older tools.
+ */
+static void json_test(int fd, const struct test *t)
+{
+	const char *text = t->result.text, *last = text, *p;
+	char digits[21];
+
+	for (p = text; *p; p++)
+		if (*p == '\n' && p[1])
+			last = p + 1;
+	write(fd, "{\"id\":", 6);
+	json_string(fd, t->id, NULL);
+	write(fd, ",\"title\":", 9);
+	json_string(fd, t->title, NULL);
+	write(fd, ",\"status\":", 10);
+	json_string(fd, status_names[t->result.status], NULL);
+	write(fd, ",\"runs\":", 8);
+	utoa_r(t->runs, digits);
+	write(fd, digits, strlen(digits));
+	write(fd, ",\"summary\":", 11);
+	p = strchr(last, '\n');
+	json_string(fd, t->result.len ? last : "", t->result.len && p ? p : NULL);
+	write(fd, ",\"lines\":[", 10);
+	for (p = text; t->result.len && *p && p < last;) {
+		const char *end = strchr(p, '\n');
+
+		json_string(fd, p, end);
+		p = end ? end + 1 : p + strlen(p);
+		if (*p && p < last)
+			write(fd, ",", 1);
+	}
+	write(fd, "]}", 2);
+}
+
+#define JSON_FILE "/run/oyster/suite.json"
+
+/* SUITE-JSON lines on the console, and the same document in RAM for the USB link. */
+static void export_json(void)
+{
+	int fd;
+
+	out("SUITE-JSON-BEGIN {\"schema\":1,\"profile\":\"" ATM_SUITE_PROFILE "\",\"build\":\"" ATM_BUILD_ID "\"}\n");
+	for (unsigned int i = 0; i < TEST_COUNT; i++) {
+		out("SUITE-JSON ");
+		json_test(1, &tests[i]);
+		out("\n");
+	}
+	out("SUITE-JSON-END\n");
+	mkdir("/run", 0755);
+	mkdir("/run/oyster", 0755);
+	fd = open(JSON_FILE, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
+	if (fd < 0)
+		return;
+	write(fd, "{\"schema\":1,\"profile\":\"" ATM_SUITE_PROFILE "\",\"build\":\"" ATM_BUILD_ID "\",\"tests\":[",
+	      sizeof("{\"schema\":1,\"profile\":\"" ATM_SUITE_PROFILE "\",\"build\":\"" ATM_BUILD_ID "\",\"tests\":[") - 1);
+	for (unsigned int i = 0; i < TEST_COUNT; i++) {
+		if (i)
+			write(fd, ",", 1);
+		json_test(fd, &tests[i]);
+	}
+	write(fd, "]}\n", 3);
+	close(fd);
 }
 
 static void export_results(void)
@@ -2280,9 +2601,21 @@ static void export_results(void)
 	out("SUITE export " ATM_SUITE_PROFILE " " ATM_BUILD_ID "\n");
 	for (unsigned int i = 0; i < TEST_COUNT; i++)
 		log_result(&tests[i]);
+	export_json();
 }
 
+static void suite_press_page(struct suite *s, const struct raw_frame *before);
+
 static void suite_press(struct suite *s, const struct raw_frame *before)
+{
+	enum spage page = s->page;
+
+	suite_press_page(s, before);
+	if (s->page != page)
+		s->scroll = 0;
+}
+
+static void suite_press_page(struct suite *s, const struct raw_frame *before)
 {
 	int key = -1;
 
@@ -2368,6 +2701,11 @@ static void suite_press(struct suite *s, const struct raw_frame *before)
 		} else if (key == INPUT_A && tests[s->test].run) {
 			busy(s->test, 0, 1);
 			run_test(s->test);
+			s->scroll = 0;
+		} else if (key == INPUT_UP) {
+			s->scroll = s->scroll > DETAIL_STEP ? s->scroll - DETAIL_STEP : 0;
+		} else if (key == INPUT_DOWN && s->scroll + DETAIL_LINES < detail_lines(s->test)) {
+			s->scroll += DETAIL_STEP;
 		}
 		break;
 	case S_SPEAKER:
@@ -2523,7 +2861,8 @@ static void suite_run(int fd)
 			for (unsigned int i = 0; i < TEST_COUNT; i++)
 				runs_after += tests[i].runs;
 			if (initialised || before.page != s.page || before.selected != s.selected ||
-			    runs_after != runs_before || (changed && suite_interactive(&s)))
+			    before.scroll != s.scroll || runs_after != runs_before ||
+			    (changed && suite_interactive(&s)))
 				suite_draw(&s);
 			if (initialised || before.page != s.page || before.selected != s.selected)
 				suite_report(&s);
@@ -2531,9 +2870,11 @@ static void suite_run(int fd)
 	}
 
 error:
-	ui_error("Input I/O error");
+	suite_error("Input I/O error");
 }
 
+/* tests/suite_selftest.c supplies its own entry point to drive single tests offline. */
+#ifndef ATM_SUITE_SELFTEST
 int main(void)
 {
 	int fd;
@@ -2559,7 +2900,7 @@ int main(void)
 		suite_run(fd);
 		close(fd);
 	} else {
-		ui_error("Controller unavailable");
+		suite_error("Controller unavailable");
 	}
 wait_for_power:
 	out("Linux PMIC shutdown disabled. Waiting in low-activity state.\n");
@@ -2567,3 +2908,4 @@ wait_for_power:
 	for (;;)
 		input_wait(NULL, 0, 60000);
 }
+#endif

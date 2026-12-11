@@ -58,9 +58,14 @@ from part3_build import BOOT_FILES  # noqa: E402
 
 IDS = ("wiring", "koriki", "drivers", "clocks", "dma", "card", "protect", "sectors", "multiblock",
        "repeat", "pmic", "backlight", "thermal", "watchdog", "rtc", "adc", "audio", "speaker", "usb", "display", "screen", "cpus", "percpu", "coherency", "irqs", "compute", "log")
-STATUSES = ("NOT TESTED", "PASS", "FAIL", "PARTIAL", "INCONCLUSIVE", "N/A")
-RESULT = re.compile(r"^SUITE (\w+) (NOT TESTED|PASS|FAIL|PARTIAL|INCONCLUSIVE|N/A)\r?$", re.M)
+STATUSES = ("NOT TESTED", "PASS", "FAIL", "PARTIAL", "INCONCLUSIVE", "N/A", "BLOCKED")
+RESULT = re.compile(r"^SUITE (\w+) (NOT TESTED|PASS|FAIL|PARTIAL|INCONCLUSIVE|N/A|BLOCKED)\r?$", re.M)
+JSON_LINE = re.compile(r"^SUITE-JSON (\{.*\})\r?$", re.M)
+# The tests that need CPUs 0-3 online; with fewer they are BLOCKED, not run (OBS-015).
+SMP_DEPENDENT = ("percpu", "coherency", "irqs", "compute")
+RETRY = ("FAIL", "PARTIAL", "INCONCLUSIVE", "BLOCKED")
 PASS_INK = 0xff9fe5d8
+TITLE_INK = 0xfff1f5f9
 NATIVE_ONLY = dict(clocks="N/A", dma="N/A", pmic="N/A", backlight="N/A", thermal="N/A", watchdog="N/A",
                    rtc="N/A", adc="N/A", audio="N/A", usb="N/A", display="N/A")
 SMP_NA = {k: "N/A" for k in ("cpus", "percpu", "coherency", "irqs", "compute")}
@@ -80,8 +85,9 @@ EXPECTED = {
     "smp4": {**UNTOUCHED, **NATIVE_ONLY, **STORAGE_NA, "cpus": "PASS", "percpu": "PASS",
              "coherency": "PASS", "irqs": "PASS", "compute": "PASS"},
     "periph": {**UNTOUCHED, **NATIVE_ONLY, **SMP_NA, **STORAGE_NA},
-    "smp2": {**UNTOUCHED, **NATIVE_ONLY, **STORAGE_NA, "cpus": "PARTIAL", "percpu": "PARTIAL",
-             "coherency": "FAIL", "irqs": "PARTIAL", "compute": "FAIL"},
+    # Negative control: two CPUs. cpus reports the missing ones; the dependent tests are BLOCKED.
+    "smp2": {**UNTOUCHED, **NATIVE_ONLY, **STORAGE_NA, "cpus": "PARTIAL",
+             **{k: "BLOCKED" for k in SMP_DEPENDENT}},
 }
 CARD_BYTES = 8 << 20
 
@@ -224,6 +230,18 @@ def results(text):
     return found
 
 
+def json_results(text):
+    """The structured export: one SUITE-JSON object per test between BEGIN and END."""
+    require(text.count("SUITE-JSON-BEGIN ") == 1 and text.count("SUITE-JSON-END") == 1, "JSON export framing")
+    begin = text.index("SUITE-JSON-BEGIN ")
+    header = json.loads(text[begin:].split("\n", 1)[0].split(" ", 1)[1].strip())
+    body = text[begin:text.index("SUITE-JSON-END")]
+    tests = [json.loads(m) for m in JSON_LINE.findall(body)]
+    require(header.get("schema") == 1 and [t["id"] for t in tests] == list(IDS), f"JSON export tests {header}")
+    require(all(t["status"] in STATUSES and isinstance(t["lines"], list) for t in tests), "JSON export fields")
+    return header, {t["id"]: t for t in tests}
+
+
 def trial(guest, pins, idle, name, font):
     d = Driver(guest, pins, idle)
     d.wait("BENCH first-poll held=")
@@ -242,14 +260,17 @@ def trial(guest, pins, idle, name, font):
         if first[test] == "PASS":
             shown = screen_text(guest, font, 123, 70 + 12 * index, 4, 1, PASS_INK)
             require(shown == "PASS", f"{name}: Results row {test} shows {shown!r}")
+    # The suite title bar: a scale-2 logo that ends before the title (the bench's overlapped).
+    require(screen_text(guest, font, 27, 21, 10, 2, PASS_INK) == "OpenOyster", f"{name}: logo not at scale 2")
+    require(screen_text(guest, font, 211, 21, 7, 2, TITLE_INK) == "Results", f"{name}: title not clear of logo")
     d.key("b", "Home", 0)
 
-    # Repeat failed: only FAIL, PARTIAL and INCONCLUSIVE tests run again.
+    # Repeat failed: only FAIL, PARTIAL, INCONCLUSIVE and BLOCKED tests run again.
     d.key("down", "Home", 1)
     d.key("down", "Home", 2)
     again = d.key("a", "Results", 0, timeout=400)
     rerun = set(re.findall(r"^SUITE (\w+) running\r?$", again, re.M))
-    retry = {k for k, v in first.items() if v in ("FAIL", "PARTIAL", "INCONCLUSIVE")}
+    retry = {k for k, v in first.items() if v in RETRY}
     require(rerun == retry, f"{name}: repeat-failed ran {sorted(rerun)}, expected {sorted(retry)}")
     second = results(again)
     require(all(second[k] == first[k] for k in retry if k != "log"), f"{name}: repeat verdicts changed {second}")
@@ -260,6 +281,15 @@ def trial(guest, pins, idle, name, font):
         d.key("down", "Home", selected)
     exported = d.key("a", "Exported", 0)  # The SUITE lines precede the page report.
     require("SUITE export " in exported and set(results(exported)) == set(IDS), f"{name}: export incomplete")
+    header, structured = json_results(exported)
+    exported_status = results(exported)
+    require({k: v["status"] for k, v in structured.items()} == exported_status,
+            f"{name}: JSON and SUITE lines disagree")
+    for test in SMP_DEPENDENT:
+        if structured[test]["status"] == "BLOCKED":
+            require("prerequisite" in structured[test]["summary"] and
+                    any("needs 0-3" in line for line in structured[test]["lines"]),
+                    f"{name}: BLOCKED {test} does not name its prerequisite")
     d.key("b", "Home", 0)
 
     # Test list: open details, run one test again, and open an interactive page.
@@ -279,7 +309,8 @@ def trial(guest, pins, idle, name, font):
     d.drive(pins["up"], pins["b"])
     d.wait("UI Tests selected=0", timeout=10)
     d.drive()
-    return dict(first_run=first, repeat_failed=sorted(rerun), exported=True, single_rerun="protect")
+    return dict(first_run=first, repeat_failed=sorted(rerun), exported=True, json_export=header,
+                single_rerun="protect")
 
 
 def run(args):

@@ -63,7 +63,7 @@ DE = 0x6FD50000       # display engine (0x1010)
 FB = 0x6F000000       # the layer address the "bootloader" left (never accessed)
 SIZE = 479 << 16 | 639
 LCDC_REGS = {0x00: 1 | 2 << 6, 0x04: SIZE, 0x0c: 1 << 13 | 8 << 8 | 0b1110 << 4,
-             0x10: 29 << 20 | 15 << 10 | 19, 0x14: 1 << 20 | 14 << 10 | 4}  # vendor (n-1) fields
+             0x10: 0x01d04c0f, 0x14: 0x0010100e}  # TIM1/TIM2 as read on the handheld (OBS-003)
 DE_REGS = {0x1000: 3, 0x100: 1 << 28 | 1 << 20, 0x124: SIZE, 0x400: 1, 0x404: SIZE, 0x408: SIZE,
            0x430: FB, 0x448: 2560 // 8}
 COREPLL, BUSCLK = 25, 2 << 20  # 25 x 12 MHz / (2 + 1) = 100 MHz, QEMU's MPCore timer clock
@@ -147,14 +147,14 @@ OVERLAY = f"""
 		actions,framebuffer = <&emu_fb>;
 
 		panel-timing {{
-			clock-frequency = <20000000>;
+			clock-frequency = <21428571>;
 			hactive = <640>;
 			vactive = <480>;
-			hfront-porch = <16>;
-			hback-porch = <20>;
+			hfront-porch = <20>;
+			hback-porch = <16>;
 			hsync-len = <30>;
-			vfront-porch = <15>;
-			vback-porch = <5>;
+			vfront-porch = <5>;
+			vback-porch = <15>;
 			vsync-len = <2>;
 			hsync-active = <0>;
 			vsync-active = <0>;
@@ -293,11 +293,11 @@ def run(args):
         "pings prevent expiry": got.get("expiries-before") == "0" and got.get("expiries-after-pings") == "0",
         "missed ping: one soft expiry": got.get("expiries-after-no-ping") == "1" and len(expiry) == 1,
         "no reset, no panic": alive and "DONE" in got and not any("Kernel panic" in line for line in klog),
-        "display: LCDC decoded as the vendor values for the panel": any(d.startswith("lcdc match ") for d in disp),
+        "display: the handheld TIM1/TIM2 (OBS-003) decode as the DT mode": any(d.startswith("lcdc match ") for d in disp),
         "display: DE layer decoded as the framebuffer": any(d.startswith("de match ") for d in disp) and
                                                         any(f"ba0 {FB:#010x} str 0x00000140" in d for d in disp),
-        "display: DT frame period 17.7 ms; none measured without hardware": any(
-            "period_us 0 expected_us 17720 " in d for d in disp),
+        "display: DT frame period 16.5 ms (OBS-014 measured 16,534); none measured without hardware": any(
+            "period_us 0 expected_us 16539 " in d for d in disp),
         "display: commit timeout never changes the scan-out address": got.get("display-flip") == "refused" and
                                                                     "flipped 0 flips 0 restores 0 latch_timeouts 1" in after,
         "display: no register written except the commit bit": bool(pages) and changed == expected_changes,
