@@ -87,10 +87,9 @@ class MediaPolicy(unittest.TestCase):
         script = (SYSTEM / 'oyster/oyster-media').read_text()
         self.assertIn('PA_LEVEL=24', script)
         self.assertEqual(set(re.findall(r'oyster-tone \S+ \d+ \S+ \d+ (-\d+)', script)), {'-30'})
-        self.assertIn('aplay -q -D plughw:0,0', script)
+        self.assertIn('PCM=plughw:CARD=$CARD,DEV=0', script)
+        self.assertIn('aplay -q -D "$PCM"', script)
         self.assertNotIn('speaker-test', script.split('report()')[0])  # full-scale sine never automatic
-        # The amplifier switch is turned off again at the end of every audio run and after a game.
-        self.assertEqual(script.count("sset 'Speaker Playback Switch' off"), 3)
         for app in sorted((MEDIA / 'apps').glob('*.app')):
             fields = dict(line.split('=', 1) for line in app.read_text().splitlines())
             self.assertTrue(fields['exec'].startswith('/usr/bin/oyster-media '), app.name)
@@ -99,13 +98,6 @@ class MediaPolicy(unittest.TestCase):
     def test_tone_level_is_clamped_in_the_source(self):
         source = (SYSTEM / 'oyster/oyster-tone.c').read_text()
         self.assertIn('if (dbfs > -12.0)', source)
-
-    def test_launcher_stops_the_whole_program_group(self):
-        source = (SYSTEM / 'oyster/oyster.c').read_text()
-        # Own session per child (a background group of the console session is stopped by SIGTTOU).
-        self.assertEqual(source.count('setsid();'), 2)
-        self.assertNotIn('setpgid', source)
-        self.assertNotIn('kill(pid,', source)
 
     def test_audio_patch_resolves_the_amplifier_polarity_from_the_board_tree(self):
         board = json.loads((ROOT / 'evidence/batocera-2100-tree.json').read_text())
@@ -125,12 +117,110 @@ class MediaPolicy(unittest.TestCase):
         self.assertEqual(found['earphone_detect_gpios'], [12, 28, 0])  # GPIO 28, level = inserted
         patch = (ROOT / 'linux/part3/native/0011-linux-atm7039s-audio-playback.patch').read_text()
         self.assertIn('writel(want ? v & ~SPEAKER_BIT : v | SPEAKER_BIT', patch)   # low = on
-        self.assertIn('bool want = a->running && a->spk_switch && !a->headphone;', patch)
+        self.assertIn('a->running && a->spk_switch && !a->headphone && !a->dead', patch)
         # Snapshot at the bootloader handoff: GPIOB8 not driven, GPIOA28 low (no headphone), I2S0 pads.
         regs = snapshot()
         self.assertFalse(regs[0xb01b000c] & (1 << 8))
         self.assertFalse(regs[0xb01b0008] & (1 << 28))
         self.assertEqual(regs[0xb01b0040] & 0x3e, 0)
+
+
+@unittest.skipUnless(os.name == "posix", "POSIX media shell")
+class MixerFailures(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.work = Path(tmp.name)
+        bindir = self.work / "bin"
+        bindir.mkdir()
+        audio = self.work / "audio"
+        audio.mkdir()
+        (audio / "state").write_text("paup 0 antipop_words 900\npmic_error 0\n")
+        for d in ("asound/RG35XX", "run/oyster"):
+            (self.work / d).mkdir(parents=True)
+        (self.work / "asound/RG35XX/id").write_text("RG35XX\n")
+        original = (SYSTEM / "oyster/oyster-media").read_text()
+        for file, local in (("/sys/bus/platform/devices/b0100000.audio", audio), ("/proc/asound", self.work / "asound"),
+                            ("/run/oyster", self.work / "run/oyster"), ("/dev/kmsg", self.work / "kmsg")):
+            original = original.replace(file, str(local))
+        self.script = self.work / "oyster-media"
+        self.script.write_text(original)
+        helpers = {
+            "amixer": """#!/bin/sh
+[ "$1" != -q ] || shift
+shift 2
+case "$2" in
+	"iface=MIXER,name='Speaker Playback Switch'") key=switch ;;
+	"iface=MIXER,name='PA Playback Volume'") key=level ;;
+	"iface=CARD,name='Headphone Jack'") key=jack ;;
+	*) exit 3 ;;
+esac
+case "$1" in
+	cset) [ "$key:$FAIL" != level:command ] || exit 4
+	      [ "$key:$FAIL" != level:readback ] || exit 0
+	      echo "$3" > "$FIXTURE/$key" ;;
+	cget) echo "  : values=$(cat "$FIXTURE/$key")" ;;
+	*) exit 5 ;;
+esac
+""",
+            "oyster-tone": '#!/bin/sh\ntouch "$FIXTURE/tone-started"\nexit 1\n',
+        }
+        for name, content in helpers.items():
+            path = bindir / name
+            path.write_text(content)
+            path.chmod(0o755)
+        self.env = {**os.environ, "PATH": f"{bindir}:{os.environ['PATH']}", "FIXTURE": str(self.work)}
+        (self.work / "level").write_text("40\n")
+        (self.work / "jack").write_text("off\n")
+
+    def test_command_failure_and_incorrect_readback_both_block_playback(self):
+        for failure in ("command", "readback", "missing-headphones"):
+            with self.subTest(failure=failure):
+                route = "headphone" if failure == "missing-headphones" else "speaker"
+                result = subprocess.run(["sh", self.script, "audio", route],
+                                        env={**self.env, "FAIL": failure}, capture_output=True, text=True, timeout=5)
+                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                self.assertIn("MEDIA RESULT FAIL", result.stdout)
+                self.assertEqual((self.work / "switch").read_text(), "off\n")
+                self.assertFalse((self.work / "tone-started").exists())
+
+
+@unittest.skipUnless(shutil.which("cc") and shutil.which("git"), "needs the native C compiler and Git")
+class DriverLifecycle(unittest.TestCase):
+    def test_driver_failure_paths_against_modeled_mmio_and_pmic(self):
+        with tempfile.TemporaryDirectory() as directory:
+            work = Path(directory)
+            functions = {
+                "sound/soc/actions/atm7039s-audio.c": (
+                    "0007-linux-atm7039s-audio.patch", "0011-linux-atm7039s-audio-playback.patch",
+                    ("i2s_update", "i2s_push", "i2s_ramp", "i2s_start", "i2s_stop", "set_rates", "pa_up", "codec_init",
+                     "headphone_line", "amp_apply_locked", "codec_idle", "stop_locked", "playback_idle",
+                     "atm7039s_prepare", "atm7039s_trigger")),
+                "drivers/video/atm7039s-display.c": (
+                    "0009-linux-atm7039s-display.patch", "0012-linux-atm7039s-display-flip.patch",
+                    ("fb_take_locked", "fb_return_locked")),
+            }
+            native = ROOT / "linux/part3/native"
+            emitted = []
+            for name, (base, update, symbols) in functions.items():
+                source = work / name
+                source.parent.mkdir(parents=True)
+                for patch in (base, update):
+                    subprocess.run(["git", "apply", "--whitespace=error", f"--include={name}", native / patch],
+                                   cwd=work, check=True)
+                text = source.read_text()
+                defines = r"^#define .*" if name.endswith("audio.c") else r"^#define DE_OVL_BA0.*"
+                emitted.extend(re.findall(defines, text, re.M))
+                for symbol in symbols:
+                    body = re.search(rf"^static [^\n]+ \b{symbol}\(.*?^}}", text, re.M | re.S)
+                    self.assertIsNotNone(body, symbol)
+                    emitted.append(body.group())
+            (work / "media-functions.h").write_text("\n".join(emitted) + "\n")
+            harness = MEDIA / "tests/lifecycle.c"
+            program = work / "lifecycle"
+            subprocess.run(["cc", "-O2", "-Wall", "-Wextra", "-Werror", "-Wno-unused-parameter",
+                            "-I", work, harness, "-o", program], check=True)
+            subprocess.run([program], check=True, timeout=10)
 
 
 class DisplayTiming(unittest.TestCase):

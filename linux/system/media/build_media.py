@@ -59,7 +59,7 @@ SPEC = dict(
     strings=(*SYSTEM_SPEC["strings"], b"actions,atm7039s-audio", b"atm7039s-flip", b"Speaker Playback Switch",
              b"Headphone Jack"),
     limitations=["Use the verified spare Koriki v1.0 card in TF1. TF2 stays empty.",
-                 "Everything in L0-SYSTEM applies: CPU0 only, card read-only, PMIC read-only, no USB or networking.",
+                 "CPU0 only, read-only card and PMIC diagnostics, no USB or networking. The PMIC audio block is active.",
                  "Audio: playback only, 44.1/48 kHz. The driver runs the vendor PMIC audio power-up (DAC, PA, "
                  "anti-pop ramp) at boot; the speaker amplifier is enabled only while a stream plays and the "
                  "speaker switch is on. Test tones are -30 dBFS with the PA at 24/63; keep the volume low.",

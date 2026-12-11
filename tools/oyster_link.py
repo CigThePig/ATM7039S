@@ -30,6 +30,10 @@ import sys
 import time
 
 PROTOCOL = "1"
+READ_LIMIT = 8 << 20
+RESPONSE_LIMIT = 6 * READ_LIMIT + 1024
+REQUEST_LIMIT = 1024
+WRITE_TIMEOUT = 5.0
 SNAPSHOT = (
     "/etc/openoyster-profile", "/proc/version", "/proc/cmdline", "/proc/cpuinfo", "/proc/meminfo",
     "/proc/interrupts", "/proc/iomem", "/proc/uptime", "/proc/mounts",
@@ -51,23 +55,31 @@ class PosixPort:
     def __init__(self, path):
         import termios
         self.fd = os.open(path, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
-        attrs = termios.tcgetattr(self.fd)
-        attrs[0] = 0                                    # iflag: no translation
-        attrs[1] = 0                                    # oflag
-        attrs[2] = termios.CS8 | termios.CREAD | termios.CLOCAL
-        attrs[3] = 0                                    # lflag: raw, no echo
-        attrs[4] = attrs[5] = termios.B115200
-        termios.tcsetattr(self.fd, termios.TCSANOW, attrs)
-        termios.tcflush(self.fd, termios.TCIOFLUSH)
+        try:
+            attrs = termios.tcgetattr(self.fd)
+            attrs[0] = attrs[1] = attrs[3] = 0  # raw, no echo
+            attrs[2] = termios.CS8 | termios.CREAD | termios.CLOCAL
+            attrs[4] = attrs[5] = termios.B115200
+            termios.tcsetattr(self.fd, termios.TCSANOW, attrs)
+            termios.tcflush(self.fd, termios.TCIOFLUSH)
+        except BaseException:
+            self.close()
+            raise
 
     def write(self, data):
         import select
+        deadline = time.monotonic() + WRITE_TIMEOUT
         while data:
-            select.select([], [self.fd], [], 1.0)
+            left = deadline - time.monotonic()
+            if left <= 0 or not select.select([], [self.fd], [], left)[1]:
+                raise OSError("serial write timed out")
             try:
-                data = data[os.write(self.fd, data):]
+                count = os.write(self.fd, data)
             except BlockingIOError:
                 continue
+            if not count:
+                raise OSError("serial port accepted no bytes")
+            data = data[count:]
 
     def read(self, timeout):
         import select
@@ -103,44 +115,75 @@ class WindowsPort:
             _fields_ = [(n, wintypes.DWORD) for n in ("ReadIntervalTimeout", "ReadTotalTimeoutMultiplier",
                                                       "ReadTotalTimeoutConstant", "WriteTotalTimeoutMultiplier",
                                                       "WriteTotalTimeoutConstant")]
-        self.k.CreateFileW.restype = wintypes.HANDLE
+        handle, dword, boolean, pointer = wintypes.HANDLE, wintypes.DWORD, wintypes.BOOL, ctypes.c_void_p
+        signatures = {
+            "CreateFileW": (handle, wintypes.LPCWSTR, dword, dword, pointer, dword, dword, handle),
+            "GetCommState": (boolean, handle, ctypes.POINTER(DCB)),
+            "SetCommState": (boolean, handle, ctypes.POINTER(DCB)),
+            "SetCommTimeouts": (boolean, handle, ctypes.POINTER(TIMEOUTS)),
+            "PurgeComm": (boolean, handle, dword),
+            "WriteFile": (boolean, handle, pointer, dword, ctypes.POINTER(dword), pointer),
+            "ReadFile": (boolean, handle, pointer, dword, ctypes.POINTER(dword), pointer),
+            "CloseHandle": (boolean, handle),
+        }
+        for function, (result, *arguments) in signatures.items():
+            api = getattr(self.k, function)
+            api.restype = result
+            api.argtypes = arguments
+
         path = name if name.startswith("\\\\.\\") else "\\\\.\\" + name
-        self.handle = self.k.CreateFileW(path, 0xC0000000, 0, None, 3, 0, None)  # GENERIC_READ|WRITE, OPEN_EXISTING
+        self.handle = self.k.CreateFileW(path, 0xC0000000, 0, None, 3, 0, None)
         if self.handle in (None, wintypes.HANDLE(-1).value):
             raise OSError(ctypes.get_last_error(), f"cannot open {name}")
-        dcb = DCB()
-        dcb.DCBlength = ctypes.sizeof(DCB)
-        if not self.k.GetCommState(self.handle, ctypes.byref(dcb)):
-            self.close()
-            raise OSError(ctypes.get_last_error(), f"{name} is not a serial port")
-        dcb.BaudRate, dcb.ByteSize, dcb.Parity, dcb.StopBits = 115200, 8, 0, 0
-        dcb.flags = 1 | (1 << 4) | (1 << 12)  # fBinary, DTR_CONTROL_ENABLE, RTS_CONTROL_ENABLE
-        self.k.SetCommState(self.handle, ctypes.byref(dcb))
         self.timeouts = TIMEOUTS
-        self._timeouts(100)
-        self.k.PurgeComm(self.handle, 0x000F)
+        try:
+            dcb = DCB()
+            dcb.DCBlength = ctypes.sizeof(DCB)
+            self._check("GetCommState", ctypes.byref(dcb))
+            dcb.BaudRate, dcb.ByteSize, dcb.Parity, dcb.StopBits = 115200, 8, 0, 0
+            dcb.flags = 1 | (1 << 4) | (1 << 12)  # fBinary, DTR and RTS enabled, no flow control
+            self._check("SetCommState", ctypes.byref(dcb))
+            self._timeouts(100)
+            self._check("PurgeComm", 0x000F)
+        except BaseException:
+            try:
+                self.close()
+            except OSError:
+                pass  # preserve the error that prevented initialization
+            raise
 
-    def _timeouts(self, ms):
-        t = self.timeouts(0xFFFFFFFF, 0xFFFFFFFF, max(1, int(ms)), 0, 5000)
-        self.k.SetCommTimeouts(self.handle, self.ctypes.byref(t))
+    def _check(self, function, *args):
+        if not getattr(self.k, function)(self.handle, *args):
+            raise OSError(self.ctypes.get_last_error(), f"{function} failed")
+
+    def _timeouts(self, read_ms, write_ms=5000):
+        t = self.timeouts(0xFFFFFFFF, 0xFFFFFFFF, max(1, int(read_ms)), 0, max(1, int(write_ms)))
+        self._check("SetCommTimeouts", self.ctypes.byref(t))
 
     def write(self, data):
-        written = self.wintypes.DWORD()
+        deadline = time.monotonic() + WRITE_TIMEOUT
         while data:
-            if not self.k.WriteFile(self.handle, data, len(data), self.ctypes.byref(written), None):
-                raise OSError(self.ctypes.get_last_error(), "write failed")
+            left = deadline - time.monotonic()
+            if left <= 0:
+                raise OSError("serial write timed out")
+            self._timeouts(100, left * 1000)
+            written = self.wintypes.DWORD()
+            self._check("WriteFile", self.ctypes.c_char_p(data), len(data), self.ctypes.byref(written), None)
+            if not 0 < written.value <= len(data):
+                raise OSError("serial write made no valid progress")
             data = data[written.value:]
 
     def read(self, timeout):
         self._timeouts(timeout * 1000)
         buf = self.ctypes.create_string_buffer(65536)
         got = self.wintypes.DWORD()
-        if not self.k.ReadFile(self.handle, buf, len(buf), self.ctypes.byref(got), None):
-            raise OSError(self.ctypes.get_last_error(), "read failed")
+        self._check("ReadFile", buf, len(buf), self.ctypes.byref(got), None)
         return buf.raw[:got.value]
 
     def close(self):
-        self.k.CloseHandle(self.handle)
+        if self.handle is not None:
+            self._check("CloseHandle")
+            self.handle = None
 
 
 def open_port(name):
@@ -168,22 +211,34 @@ class Link:
     def __init__(self, port):
         self.port = port
         self.next_id = 1
-        self.pending = b""
+        self.pending = bytearray()
 
     def request(self, verb, argument=None, timeout=20.0):
         if argument is not None and ("\n" in argument or "\r" in argument):
             raise LinkError("argument contains a line break")
+        if argument is not None and "\0" in argument:
+            raise LinkError("argument contains a NUL byte")
         ident = self.next_id
-        self.next_id += 1
-        line = f"{ident} {verb}" + ("" if argument is None else f" {argument}") + "\n"
-        self.port.write(line.encode("utf-8"))
+        self.next_id = 1 if ident == 999999999 else ident + 1
+        line = (f"{ident} {verb}" + ("" if argument is None else f" {argument}")).encode("utf-8")
+        if len(line) > REQUEST_LIMIT:
+            raise LinkError("request exceeds 1024 bytes")
+        self.port.write(line + b"\n")
+        scanned = 0
         deadline = time.monotonic() + timeout
         while True:
-            while b"\n" in self.pending:
-                raw, self.pending = self.pending.split(b"\n", 1)
+            while (end := self.pending.find(b"\n", scanned)) >= 0:
+                if end > RESPONSE_LIMIT:
+                    raise LinkError("response exceeds protocol limit")
+                raw = self.pending[:end]
+                del self.pending[:end + 1]
+                scanned = 0
                 answer = parse_response(raw)
-                if answer is not None and answer.get("id") == ident:
+                if answer is not None and type(answer.get("id")) is int and answer["id"] == ident:
                     return check_response(answer, verb)
+            scanned = len(self.pending)
+            if scanned > RESPONSE_LIMIT:
+                raise LinkError("response exceeds protocol limit")
             left = deadline - time.monotonic()
             if left <= 0:
                 raise LinkError(f"no answer to {verb!r} within {timeout:.0f} s")
@@ -200,7 +255,7 @@ class Link:
 def parse_response(raw):
     try:
         answer = json.loads(raw.decode("ascii").strip())
-    except (UnicodeDecodeError, ValueError):
+    except (UnicodeDecodeError, ValueError, RecursionError):
         return None  # noise, or a line cut off by a reconnect
     return answer if isinstance(answer, dict) else None
 
@@ -212,8 +267,15 @@ def check_response(answer, verb):
         raise LinkError("incomplete answer")
     if answer["ok"] is not True:
         raise LinkError(answer.get("error", "device reported an error"))
-    data = answer["data"].encode("latin-1")
-    if len(data) != answer.get("bytes") or hashlib.sha256(data).hexdigest() != answer.get("sha256"):
+    encoded = answer.get("data")
+    count = answer.get("bytes")
+    if not isinstance(encoded, str) or type(count) is not int or not 0 <= count <= READ_LIMIT:
+        raise LinkError("invalid response data or byte count")
+    try:
+        data = encoded.encode("latin-1")
+    except UnicodeEncodeError as error:
+        raise LinkError("invalid response byte encoding") from error
+    if len(data) != count or hashlib.sha256(data).hexdigest() != answer.get("sha256"):
         raise LinkError("answer failed its length or SHA-256 check")
     return data
 
@@ -232,9 +294,12 @@ def connect(port_name=None, timeout=3.0):
         link = Link(port)
         try:
             return name, link, link.hello(timeout)
-        except LinkError as error:
+        except (OSError, LinkError) as error:
             problems.append(f"{name}: {error}")
-            port.close()
+            try:
+                port.close()
+            except OSError as close_error:
+                problems.append(f"{name}: {close_error}")
     raise LinkError("no OpenOyster device answered: " + "; ".join(problems))
 
 
@@ -261,22 +326,40 @@ def format_kmsg(data):
 
 def snapshot(link, out, hello):
     out.mkdir(parents=True, exist_ok=True)
+    if any(out.iterdir()):
+        raise LinkError("snapshot directory must be empty")
     items = {}
 
     def keep(name, data):
         (out / name).write_bytes(data)
         items[name] = dict(ok=True, bytes=len(data), sha256=hashlib.sha256(data).hexdigest())
 
-    raw = link.request("dmesg", timeout=60)
-    keep("dmesg.raw", raw)
-    keep("dmesg.txt", format_kmsg(raw).encode())
+    disconnected = None
+    try:
+        raw = link.request("dmesg", timeout=60)
+        keep("dmesg.raw", raw)
+        keep("dmesg.txt", format_kmsg(raw).encode())
+    except (OSError, LinkError) as error:
+        items["dmesg.raw"] = dict(ok=False, error=str(error))
+        if isinstance(error, OSError):
+            disconnected = str(error)
     for path in SNAPSHOT:
         name = path.strip("/").replace("/", "__")
+        if disconnected:
+            items[name] = dict(ok=False, path=path, error=disconnected)
+            continue
         try:
             keep(name, link.request("read", path, timeout=60))
-        except LinkError as error:
+        except (OSError, LinkError) as error:
             items[name] = dict(ok=False, path=path, error=str(error))
-    manifest = dict(schema=1, tool="oyster_link.py", protocol=PROTOCOL, device=hello,
+            if isinstance(error, OSError):
+                disconnected = str(error)
+    required = {"/etc/openoyster-profile", "/proc/version", "/proc/interrupts",
+                "/sys/bus/platform/devices/b040cd00.usb-glue/state", "/sys/class/udc/b0400000.usb/state"}
+    missing = [path for path in sorted(required) if not items[path.strip("/").replace("/", "__")]["ok"]]
+    if not items["dmesg.raw"]["ok"]:
+        missing.append("dmesg.raw")
+    manifest = dict(schema=1, tool="oyster_link.py", protocol=PROTOCOL, device=hello, missing_required=missing,
                     taken_utc=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), items=items)
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
     return manifest
@@ -332,12 +415,19 @@ def main(argv=None):
         elif args.command == "snapshot":
             manifest = snapshot(link, args.out, hello)
             ok = sum(1 for v in manifest["items"].values() if v["ok"])
-            print(f"{ok}/{len(manifest['items'])} items -> {args.out}")
-    except LinkError as error:
+            label = "PARTIAL" if ok != len(manifest["items"]) else "PASS"
+            print(f"{label}: {ok}/{len(manifest['items'])} items -> {args.out}")
+            if manifest["missing_required"]:
+                print("Missing required diagnostics: " + ", ".join(manifest["missing_required"]), file=sys.stderr)
+                return 1
+    except (OSError, LinkError) as error:
         print(f"oyster_link: {error}", file=sys.stderr)
         return 1
     finally:
-        link.port.close()
+        try:
+            link.port.close()
+        except OSError as error:
+            print(f"oyster_link: {error}", file=sys.stderr)
     return 0
 
 

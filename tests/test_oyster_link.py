@@ -1,28 +1,32 @@
 # SPDX-License-Identifier: (GPL-2.0+ OR MIT)
 """The L0-USB diagnostics link: host tool checks, and the ARM server end to end on a pty.
 
-The end-to-end cases run the packaged ARM oyster-link under qemu-arm (user mode) on a
-pseudo-terminal in place of /dev/ttyGS0, driven by tools/oyster_link.py. They need the
-binary: OYSTER_LINK_BINARY=path, or build/system-usb/oyster-link from build_usb.py.
-No USB hardware is involved; the gadget, DWC3 and PHY are not exercised here.
+The path and transfer cases use the same server compiled for the Linux host on a pty.
+The packaged ARM binary under qemu-arm is checked separately (qemu-user may not
+implement openat2). Neither trial uses the USB gadget, DWC3 or PHY.
 """
+import ctypes
 import hashlib
 import json
 import os
 from pathlib import Path
-import pty
 import shutil
 import subprocess
 import sys
 import tempfile
-import tty
 import unittest
+from unittest import mock
+
+if os.name == "posix":
+    import pty
+    import tty
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 import oyster_link as ol  # noqa: E402
 
 BINARY = Path(os.environ.get("OYSTER_LINK_BINARY", ROOT / "build/system-usb/oyster-link"))
+HOST_BINARY = Path(os.environ.get("OYSTER_LINK_HOST_BINARY", ROOT / "build/system-usb/oyster-link-host"))
 
 
 def response(ident, verb, data, ok=True, **extra):
@@ -75,19 +79,109 @@ class HostChecks(unittest.TestCase):
             link.request("read", "/proc/version\n1 read /dev/mem")
 
 
+class WindowsSerial(unittest.TestCase):
+    def setUp(self):
+        self.kernel = mock.Mock()
+        self.handle = 0x1F010020F if ctypes.sizeof(ctypes.c_void_p) == 8 else 0x1010020F
+        self.kernel.CreateFileW.return_value = self.handle
+        patcher = mock.patch.object(ctypes, "WinDLL", return_value=self.kernel, create=True)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        patcher = mock.patch.object(ctypes, "get_last_error", return_value=87, create=True)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_pointer_sized_handle_dcb_and_partial_transfer(self):
+        from ctypes import wintypes
+
+        def send(handle, buffer, length, count, overlapped):
+            self.assertEqual(handle, self.handle)
+            count._obj.value = min(length, 2)
+            return 1
+
+        def receive(handle, buffer, length, count, overlapped):
+            buffer[0] = 65
+            count._obj.value = 1
+            return 1
+
+        self.kernel.WriteFile.side_effect = send
+        self.kernel.ReadFile.side_effect = receive
+        port = ol.WindowsPort("COM15")
+        self.assertEqual(self.kernel.CreateFileW.restype, wintypes.HANDLE)
+        for name in ("GetCommState", "SetCommState", "SetCommTimeouts", "PurgeComm",
+                     "WriteFile", "ReadFile", "CloseHandle"):
+            self.assertEqual(getattr(self.kernel, name).argtypes[0], wintypes.HANDLE)
+        self.assertEqual(self.kernel.SetCommState.call_args.args[1]._obj.BaudRate, 115200)
+        if os.name == "nt":
+            self.assertEqual(ctypes.sizeof(self.kernel.SetCommState.call_args.args[1]._obj), 28)
+            self.assertEqual(ctypes.sizeof(self.kernel.SetCommTimeouts.call_args.args[1]._obj), 20)
+        port.write(b"abc")
+        self.assertEqual(self.kernel.WriteFile.call_count, 2)
+        self.assertEqual(port.read(0.5), b"A")
+        port.close()
+        port.close()
+        self.kernel.CloseHandle.assert_called_once_with(self.handle)
+
+    def test_initialization_failures_close_handle(self):
+        for name in ("GetCommState", "SetCommState", "SetCommTimeouts", "PurgeComm"):
+            with self.subTest(api=name):
+                api = getattr(self.kernel, name)
+                api.return_value = 0
+                self.kernel.CloseHandle.reset_mock()
+                with self.assertRaisesRegex(OSError, name) as cm:
+                    ol.WindowsPort("COM15")
+                self.assertEqual(cm.exception.errno, 87)
+                self.kernel.CloseHandle.assert_called_once_with(self.handle)
+                api.return_value = 1
+
+    def test_zero_write_and_io_failure(self):
+        port = ol.WindowsPort("COM15")
+        self.addCleanup(port.close)
+        with self.assertRaisesRegex(OSError, "no valid progress"):
+            port.write(b"abc")
+        self.kernel.ReadFile.return_value = 0
+        with self.assertRaisesRegex(OSError, "ReadFile"):
+            port.read(0.1)
+
+
+class SnapshotChecks(unittest.TestCase):
+    def test_partial_snapshot_preserves_failure_and_hashes(self):
+        link = mock.Mock()
+
+        def request(verb, argument=None, **kwargs):
+            if verb == "dmesg":
+                return b"6,2,1,-;hello\n"
+            if argument == "/proc/interrupts":
+                raise OSError("disconnected")
+            return b"data"
+
+        link.request.side_effect = request
+        with tempfile.TemporaryDirectory() as directory:
+            out = Path(directory)
+            manifest = ol.snapshot(link, out, {})
+            self.assertIn("/proc/interrupts", manifest["missing_required"])
+            on_disk = json.loads((out / "manifest.json").read_text())
+            self.assertEqual(on_disk, manifest)
+            for name, row in manifest["items"].items():
+                if row["ok"]:
+                    self.assertEqual(hashlib.sha256((out / name).read_bytes()).hexdigest(), row["sha256"])
+            with self.assertRaisesRegex(ol.LinkError, "must be empty"):
+                ol.snapshot(link, out, {})
+
+
 class FdPort(ol.PosixPort):
     def __init__(self, fd):
         self.fd = fd
 
 
-@unittest.skipUnless(BINARY.is_file() and shutil.which("qemu-arm"), "needs the ARM oyster-link and qemu-arm")
-class EndToEnd(unittest.TestCase):
+class DeviceTest:
+    command = ()
     def setUp(self):
         # The test keeps the slave open: with no slave open, the master reads EIO.
         self.master, self.slave = pty.openpty()
         tty.setraw(self.master)
         self.slave_path = os.ttyname(self.slave)
-        self.device = subprocess.Popen(["qemu-arm", str(BINARY), self.slave_path, "--once"],
+        self.device = subprocess.Popen([*self.command, self.slave_path, "--once"],
                                        stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
         self.link = ol.Link(FdPort(self.master))
         self.files = tempfile.TemporaryDirectory(dir="/tmp")
@@ -105,6 +199,16 @@ class EndToEnd(unittest.TestCase):
         self.assertEqual(fields["OYSTER_LINK_PROTOCOL"], "1")
         self.assertEqual(fields["OYSTER_LINK_VERBS"], "hello ping read list dmesg")
         self.assertEqual(self.link.request("ping"), b"pong")
+
+@unittest.skipUnless(os.name == "posix" and BINARY.is_file() and shutil.which("qemu-arm"),
+                     "needs the ARM oyster-link and qemu-arm")
+class ArmSmoke(DeviceTest, unittest.TestCase):
+    command = ("qemu-arm", str(BINARY))
+
+
+@unittest.skipUnless(sys.platform.startswith("linux") and HOST_BINARY.is_file(), "needs the Linux host oyster-link")
+class EndToEnd(DeviceTest, unittest.TestCase):
+    command = (str(HOST_BINARY),)
 
     def test_read_is_byte_exact(self):
         path = Path(self.files.name) / "all-bytes.bin"
@@ -127,6 +231,37 @@ class EndToEnd(unittest.TestCase):
         with self.assertRaisesRegex(ol.LinkError, "errno 2"):
             self.link.request("read", "/tmp/oyster-link-test-missing")
 
+    def test_containment_checks_links_and_file_types(self):
+        root = Path(self.files.name)
+        (root / "alias").symlink_to(root / "missing")
+        (root / "directory").symlink_to("/proc")
+        os.mkfifo(root / "pipe")
+        for path in (root / "alias", root / "directory/version", root / "pipe",
+                     Path("/proc/self/fd/0"), Path("/etc/shadow")):
+            with self.subTest(path=path), self.assertRaisesRegex(ol.LinkError, "not allowed"):
+                self.link.request("read", str(path))
+        with self.assertRaisesRegex(ol.LinkError, "not allowed"):
+            self.link.request("list", str(root / "directory"))
+
+    def test_proc_mounts_and_contained_sysfs_links(self):
+        self.assertIn(b" /proc ", self.link.request("read", "/proc/mounts"))
+        candidates = sorted(Path("/sys/class").glob("*/*"))
+        for node in candidates:
+            if node.is_symlink() and node.resolve().is_relative_to("/sys/devices"):
+                self.assertEqual(self.link.request("list", str(node)),
+                                 self.link.request("list", str(node.resolve())))
+                break
+        else:
+            self.skipTest("no contained sysfs class symlink in this environment")
+
+    def test_transfer_limit_and_recovery(self):
+        path = Path(self.files.name) / "large"
+        with path.open("wb") as stream:
+            stream.truncate(ol.READ_LIMIT + 1)
+        with self.assertRaisesRegex(ol.LinkError, "8 MiB"):
+            self.link.request("read", str(path), timeout=60)
+        self.assertEqual(self.link.request("ping"), b"pong")
+
     def test_malformed_unknown_and_overlong_requests(self):
         def raw(line):
             os.write(self.master, line)
@@ -136,6 +271,8 @@ class EndToEnd(unittest.TestCase):
             return json.loads(answer)
 
         self.assertEqual(raw(b"read /proc/version\n")["error"], "malformed request: <id> <verb> [argument]")
+        self.assertEqual(raw(b"01 ping\n")["id"], 0)
+        self.assertEqual(raw(b"2 ping\x00 shell\n")["error"], "malformed request: NUL byte")
         self.assertEqual(raw(b"7 shell ls\n")["error"], "unknown verb or argument")
         self.assertEqual(raw(b"8 " + b"x" * 2000 + b"\n")["error"], "request longer than 1024 bytes")
         # The link still answers after bad input.

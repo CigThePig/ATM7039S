@@ -213,7 +213,7 @@ class UsbPolicy(unittest.TestCase):
         source = (SYSTEM / 'usb/oyster-link.c').read_text()
         for word in ('execve', 'fork(', 'system(', '"/bin/sh"', 'O_WRONLY | O_CREAT', 'unlink(', '/dev/mem'):
             self.assertNotIn(word, source)
-        self.assertIn('static const char *const roots[] = { "/proc/", "/sys/", "/run/", "/tmp/", "/etc/" };', source)
+        self.assertIn('static const char *const roots[] = { "/proc", "/sys", "/run", "/tmp", "/etc" };', source)
 
 
 @unittest.skipUnless(shutil.which('dtc') and shutil.which('cpp'), 'needs dtc')

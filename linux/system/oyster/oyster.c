@@ -59,6 +59,9 @@
 #define OYSTER_PROFILE "L0-SYSTEM"
 #endif
 
+static char profile_name[32] = OYSTER_PROFILE;
+static char profile_build[64] = OYSTER_BUILD_ID;
+
 #define APP_DIR "/usr/share/oyster/apps"
 #define MEDIA "/media"
 #define BACKLIGHT "/sys/class/backlight/backlight/"
@@ -334,6 +337,30 @@ static int read_file(const char *path, char *buf, size_t size)
 	return (int)n;
 }
 
+static void load_profile(void)
+{
+	char buf[512];
+
+	/* Packaged initramfs supplies the identity. An experimental SD root
+	 * inherits the same values from /init. */
+	if (read_file("/etc/openoyster-profile", buf, sizeof(buf)) > 0) {
+		for (char *p = strtok(buf, "\n"); p; p = strtok(NULL, "\n")) {
+			if (!strncmp(p, "OPENOYSTER_PROFILE=", 19))
+				snprintf(profile_name, sizeof(profile_name), "%s", p + 19);
+			if (!strncmp(p, "OPENOYSTER_BUILD=", 17))
+				snprintf(profile_build, sizeof(profile_build), "%s", p + 17);
+		}
+	} else {
+		const char *value = getenv("OPENOYSTER_PROFILE");
+
+		if (value && *value)
+			snprintf(profile_name, sizeof(profile_name), "%s", value);
+		value = getenv("OPENOYSTER_BUILD");
+		if (value && *value)
+			snprintf(profile_build, sizeof(profile_build), "%s", value);
+	}
+}
+
 static int write_file(const char *path, const char *value)
 {
 	int fd = open(path, O_WRONLY | O_CLOEXEC);
@@ -489,11 +516,94 @@ static void echo_output(const char *data, size_t length)
 	}
 }
 
+/*
+ * Keep the session leader unreaped until the group is cleaned up. Its
+ * PID remains reserved and identifies the session's process group, even
+ * if a wrapper exited first or closed its output while still running.
+ */
+static int app_exited(pid_t pid)
+{
+	siginfo_t info = { 0 };
+	int rc;
+
+	do {
+		rc = waitid(P_PID, pid, &info, WEXITED | WNOHANG | WNOWAIT);
+	} while (rc < 0 && errno == EINTR);
+	return rc < 0 ? -1 : info.si_pid != 0;
+}
+
+static int finish_app(pid_t pid)
+{
+	int status;
+	pid_t reaped;
+
+	if (!kill(-pid, SIGTERM)) {
+		struct timespec grace = { .tv_nsec = 300000000 };
+
+		while (nanosleep(&grace, &grace) < 0 && errno == EINTR)
+			;
+		kill(-pid, SIGKILL);
+	}
+	do {
+		reaped = waitpid(pid, &status, 0);
+	} while (reaped < 0 && errno == EINTR);
+	if (reaped < 0)
+		return 125;
+	return WIFEXITED(status) ? WEXITSTATUS(status) : 128 + WTERMSIG(status);
+}
+
+static pid_t start_app(const struct app *a, char **argv, int output)
+{
+	int ready[2], status;
+	char marker;
+	pid_t pid;
+	ssize_t n;
+
+	if (pipe2(ready, O_CLOEXEC) < 0)
+		return -1;
+	pid = fork();
+	if (pid == 0) {
+		close(ready[0]);
+		/* A background process group of the console session gets SIGTTOU. */
+		if (setsid() < 0 || write(ready[1], "1", 1) != 1)
+			_exit(125);
+		close(ready[1]);
+		signal(SIGPIPE, SIG_DFL);
+		if (output >= 0) {
+			int null = open("/dev/null", O_RDONLY | O_CLOEXEC);
+
+			if (dup2(output, STDOUT_FILENO) < 0 || dup2(output, STDERR_FILENO) < 0 ||
+			    null < 0 || dup2(null, STDIN_FILENO) < 0)
+				_exit(125);
+			close(null);
+		}
+		if (!a->dir[0] || !chdir(a->dir))
+			execv(argv[0], argv);
+		dprintf(STDERR_FILENO, "cannot run %s: %s\n", argv[0], strerror(errno));
+		_exit(127);
+	}
+	close(ready[1]);
+	if (pid < 0) {
+		close(ready[0]);
+		return -1;
+	}
+	do {
+		n = read(ready[0], &marker, 1);
+	} while (n < 0 && errno == EINTR);
+	close(ready[0]);
+	if (n == 1)
+		return pid;
+	while (waitpid(pid, &status, 0) < 0 && errno == EINTR)
+		;
+	errno = EIO;
+	return -1;
+}
+
 /* Text program: stdout+stderr into the viewer, with a deadline and B to stop. */
 static int run_text(const struct app *a)
 {
 	char cmd[256], resolved[256], *argv[24], status[96];
-	int pipefd[2], wstatus = 0, stopped = 0;
+	int pipefd[2], rc, stopped = 0;
 	struct timespec start, now;
 	size_t cap = 16384;
 	pid_t pid;
@@ -504,38 +614,31 @@ static int run_text(const struct app *a)
 	free(view.data);
 	view.data = malloc(cap);
 	view.length = 0;
-	if (!view.data)
-		return -1;
-	kmsg("OYSTER RUN %s\n", a->name);
-	pid = fork();
-	if (pid == 0) {
-		/* Own session and process group: stop/timeout signal the whole program, wrappers
-		 * included. A new session, not only a group: a child left in a background group of
-		 * the launcher's console session is stopped by job control (SIGTTOU) when it
-		 * writes to or configures the console, as the suite does. */
-		setsid();
-		dup2(pipefd[1], 1);
-		dup2(pipefd[1], 2);
-		if (a->dir[0] && chdir(a->dir) < 0) { /* run from / */ }
-		execv(argv[0], argv);
-		dprintf(2, "cannot run %s: %s\n", argv[0], strerror(errno));
-		_exit(127);
+	if (!view.data || fcntl(pipefd[0], F_SETFL, O_NONBLOCK) < 0) {
+		close(pipefd[0]);
+		close(pipefd[1]);
+		view_message(a->name, "Cannot prepare application output.");
+		return 125;
 	}
+	kmsg("OYSTER RUN %s\n", a->name);
+	pid = start_app(a, argv, pipefd[1]);
 	close(pipefd[1]);
 	if (pid < 0) {
 		close(pipefd[0]);
-		return -1;
+		kmsg("OYSTER EXIT %s status=125\n", a->name);
+		view_message(a->name, "Cannot start an application session.");
+		return 125;
 	}
 	clock_gettime(CLOCK_MONOTONIC, &start);
-	fcntl(pipefd[0], F_SETFL, O_NONBLOCK);
 	for (;;) {
 		struct pollfd p[1 + MAX_INPUTS];
 		long elapsed;
-		int n = 0, eof = 0;
+		int n = 0;
+		int exited = app_exited(pid);
 		char seconds[48];
 
 		clock_gettime(CLOCK_MONOTONIC, &now);
-		elapsed = now.tv_sec - start.tv_sec;
+		elapsed = now.tv_sec - start.tv_sec - (now.tv_nsec < start.tv_nsec);
 		header(a->name);
 		text(16, 80, "Running...", 2, 2, ACCENT);
 		snprintf(seconds, sizeof(seconds), "%ld s of at most %d s", elapsed, a->timeout);
@@ -547,9 +650,10 @@ static int run_text(const struct app *a)
 		p[n++] = (struct pollfd){ .fd = pipefd[0], .events = POLLIN };
 		for (int i = 0; i < input_count; i++)
 			p[n++] = (struct pollfd){ .fd = inputs[i], .events = POLLIN };
-		poll(p, n, 1000);
+		poll(p, n, exited ? 0 : 100);
 		if (p[0].revents & (POLLIN | POLLHUP)) {
-			for (;;) {
+			/* Limit each drain so a noisy app cannot starve B or the deadline. */
+			for (int blocks = 0; blocks < (exited ? 64 : 8); blocks++) {
 				ssize_t r;
 
 				if (view.length + 4096 + 1 > cap && cap < OUTPUT_LIMIT) {
@@ -569,8 +673,10 @@ static int run_text(const struct app *a)
 					if (r > 0)
 						view.length += r;
 				}
-				if (r == 0)
-					eof = 1;
+				if (r == 0) {
+					close(pipefd[0]);
+					pipefd[0] = -1;
+				}
 				if (r <= 0)
 					break;
 			}
@@ -586,17 +692,14 @@ static int run_text(const struct app *a)
 				if (ev[j].type == EV_KEY && ev[j].value == 1 && translate(ev[j].code) == K_B)
 					stopped = 1;
 		}
-		if (stopped || elapsed >= a->timeout) {
-			kill(-pid, SIGTERM);
-			usleep(300000);
-			kill(-pid, SIGKILL);
-			stopped = stopped ? 1 : 2;
-		}
-		if (eof || stopped)
+		if (!stopped && !exited && elapsed >= a->timeout)
+			stopped = 2;
+		if (exited || stopped)
 			break;
 	}
-	close(pipefd[0]);
-	waitpid(pid, &wstatus, 0);
+	if (pipefd[0] >= 0)
+		close(pipefd[0]);
+	rc = finish_app(pid);
 	view.data[view.length] = 0;
 	echo_output(view.data, view.length);
 	view_split();
@@ -604,13 +707,13 @@ static int run_text(const struct app *a)
 		snprintf(status, sizeof(status), "Stopped by B.");
 	else if (stopped == 2)
 		snprintf(status, sizeof(status), "Stopped after %d s.", a->timeout);
-	else if (WIFEXITED(wstatus))
-		snprintf(status, sizeof(status), "Exit status %d.", WEXITSTATUS(wstatus));
 	else
-		snprintf(status, sizeof(status), "Ended by signal %d.", WIFSIGNALED(wstatus) ? WTERMSIG(wstatus) : 0);
-	kmsg("OYSTER EXIT %s status=%d\n", a->name, WIFEXITED(wstatus) ? WEXITSTATUS(wstatus) : 128 + WTERMSIG(wstatus));
+		snprintf(status, sizeof(status), "Exit status %d.", rc);
+	if (stopped)
+		kmsg("OYSTER STOP %s (%s)\n", a->name, stopped == 1 ? "B" : "timeout");
+	kmsg("OYSTER EXIT %s status=%d\n", a->name, rc);
 	view_show(a->name, status);
-	return 0;
+	return stopped == 2 ? 124 : rc;
 }
 
 /*
@@ -621,7 +724,7 @@ static int run_text(const struct app *a)
 static int run_graphical(const struct app *a)
 {
 	char cmd[256], resolved[256], *argv[24];
-	int wstatus = 0, l = 0, r = 0, chord = 0;
+	int rc, l = 0, r = 0, chord = 0, stopped = 0;
 	struct timespec since = { 0 }, t;
 	pid_t pid;
 
@@ -638,18 +741,15 @@ static int run_graphical(const struct app *a)
 	 * press end before the program opened the controller, and the suite waits for a first
 	 * controller event before it draws (with time32 syscalls missing, this sleep(1) used to
 	 * return at once, which is the timing every earlier test exercised). */
-	pid = fork();
-	if (pid == 0) {
-		setsid();	/* L1+R1 stops the whole program, wrappers included (see run_text) */
-		if (a->dir[0] && chdir(a->dir) < 0) { /* run from / */ }
-		execv(argv[0], argv);
-		_exit(127);
+	pid = start_app(a, argv, -1);
+	if (pid < 0) {
+		kmsg("OYSTER EXIT %s status=125\n", a->name);
+		view_message(a->name, "Cannot start an application session.");
+		return 125;
 	}
-	while (pid > 0) {
+	while (!app_exited(pid)) {
 		struct pollfd p[MAX_INPUTS];
 
-		if (waitpid(pid, &wstatus, WNOHANG) == pid)
-			break;
 		for (int i = 0; i < input_count; i++)
 			p[i] = (struct pollfd){ .fd = inputs[i], .events = POLLIN };
 		poll(p, input_count, 100);
@@ -678,17 +778,21 @@ static int run_graphical(const struct app *a)
 		}
 		if (chord && (t.tv_sec - since.tv_sec) * 1000 + (t.tv_nsec - since.tv_nsec) / 1000000 >= 2000) {
 			kmsg("OYSTER STOP %s (L1+R1)\n", a->name);
-			kill(-pid, SIGTERM);
-			usleep(300000);
-			kill(-pid, SIGKILL);
-			waitpid(pid, &wstatus, 0);
+			stopped = 1;
 			break;
 		}
 	}
+	rc = finish_app(pid);
 	vt_mode(1);
 	input_open(); /* drops events queued while the program ran */
-	kmsg("OYSTER EXIT %s status=%d\n", a->name, WIFEXITED(wstatus) ? WEXITSTATUS(wstatus) : 128 + WTERMSIG(wstatus));
-	return pid > 0 ? 0 : -1;
+	kmsg("OYSTER EXIT %s status=%d\n", a->name, rc);
+	if (rc && !stopped) {
+		char status[80];
+
+		snprintf(status, sizeof(status), "Application exited with status %d.", rc);
+		view_message(a->name, status);
+	}
+	return rc;
 }
 
 static int run_app(const struct app *a)
@@ -1226,8 +1330,8 @@ static void page_info(void)
 		return;
 	view.data[0] = 0;
 #define ADD(...) used += snprintf(view.data + used, 2 * sizeof(buf) - used, __VA_ARGS__)
-	ADD("Profile      %s\n", OYSTER_PROFILE);
-	ADD("Build        %s\n", OYSTER_BUILD_ID);
+	ADD("Profile      %s\n", profile_name);
+	ADD("Build        %s\n", profile_build);
 	if (read_file("/etc/openoyster-release", buf, sizeof(buf)) > 0)
 		ADD("%s\n", buf);
 	if (!uname(&u))
@@ -1245,7 +1349,12 @@ static void page_info(void)
 	ADD("CPUs online  %ld (SMP is not enabled in this profile)\n", sysconf(_SC_NPROCESSORS_ONLN));
 	ADD("Userspace    BusyBox + musl, ARMv7-A Thumb-2, hard-float, NEON\n");
 	ADD("Storage      TF1 read-only (driver); partitions mounted ro\n");
-	ADD("Disabled     SMP, audio, USB, networking, PMIC power control\n");
+	ADD("Audio        %s\n", strcmp(profile_name, "L0-MEDIA") ? "disabled in profile" :
+	    (access("/sys/bus/platform/devices/b0100000.audio/state", R_OK) ? "driver unavailable" :
+	     "ATM7039S playback driver available"));
+	ADD("USB          %s\n", strcmp(profile_name, "L0-USB") ? "disabled in profile" :
+	    (access("/dev/ttyGS0", F_OK) ? "serial gadget unavailable" : "serial gadget available"));
+	ADD("Disabled     networking, PMIC power control\n");
 	ADD("\nThis build is NOT approved for physical execution without\nowner confirmation of its exact files.\n");
 #undef ADD
 	view_split();
@@ -1288,8 +1397,9 @@ int main(int argc, char **argv)
 
 	signal(SIGPIPE, SIG_IGN);
 	setvbuf(stdout, NULL, _IOLBF, 0);
+	load_profile();
 	if (argc > 1 && !strcmp(argv[1], "--version")) {
-		printf("oyster %s %s\n", OYSTER_PROFILE, OYSTER_BUILD_ID);
+		printf("oyster %s %s\n", profile_name, profile_build);
 		return 0;
 	}
 	if (screen_open() < 0) {
@@ -1299,7 +1409,7 @@ int main(int argc, char **argv)
 	}
 	vt_mode(1);
 	input_open();
-	kmsg("OYSTER READY %s %s inputs=%d\n", OYSTER_PROFILE, OYSTER_BUILD_ID, input_count);
+	kmsg("OYSTER READY %s %s inputs=%d\n", profile_name, profile_build, input_count);
 	for (;;) {
 		switch (menu_run(&home, notes)) {
 		case 0: page_apps(); break;

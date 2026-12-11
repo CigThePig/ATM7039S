@@ -67,8 +67,8 @@ SPEC = dict(
                  "networking.",
                  "USB: device mode only, high speed, CDC ACM serial. Connect to a computer, not a charger or "
                  "a host adapter. No host mode, VBUS output, charging or mass storage.",
-                 "oyster-link is read-only: files under /proc, /sys, /run, /tmp, /etc and the kernel log. No "
-                 "shell, command execution or card file transfer.",
+                 "oyster-link serves the kernel log and contained diagnostic files, including selected /proc and "
+                 "/etc entries. It provides read and list operations only.",
                  "The USB glue programs the USB3 power domain, USB PLL, PHY LDO and bias (vendor values); "
                  "unlike L0-SYSTEM, this profile writes those registers.",
                  "Linux power-off is unsupported: use the established POWER-to-recovery procedure."])

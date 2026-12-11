@@ -23,6 +23,7 @@
 #include <linux/uinput.h>
 #include <poll.h>
 #include <signal.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -100,8 +101,10 @@ static void emit(int fd, unsigned short type, unsigned short code, int value)
 
 int main(int argc, char **argv)
 {
-	int pad, ui, status = 0;
-	pid_t pid;
+	int pad, ui, status;
+	pid_t pid, waited = -1;
+	bool held[NMAP] = { 0 };
+	unsigned char pressed[KEY_MAX + 1] = { 0 };
 
 	if (argc < 2) {
 		fprintf(stderr, "usage: oyster-padkeys PROGRAM [ARGS...]\n");
@@ -111,6 +114,8 @@ int main(int argc, char **argv)
 	ui = pad >= 0 ? open_uinput() : -1;
 	if (pad < 0 || ui < 0) {
 		fprintf(stderr, "oyster-padkeys: %s\n", pad < 0 ? "no gamepad event device" : "no /dev/uinput");
+		if (pad >= 0)
+			close(pad);
 		return 3;
 	}
 	fprintf(stderr, "PADKEYS ready (%zu keys)\n", NMAP);
@@ -127,22 +132,43 @@ int main(int argc, char **argv)
 
 		if (poll(&p, 1, 200) <= 0)
 			continue;
+		if (p.revents & (POLLERR | POLLHUP | POLLNVAL)) {
+			kill(pid, SIGKILL);
+			break;
+		}
 		while (read(pad, &ev, sizeof(ev)) == sizeof(ev)) {
-			if (ev.type != EV_KEY || ev.value > 1)
+			if (ev.type == EV_SYN && ev.code == SYN_DROPPED) {
+				for (i = 0; i < NMAP; i++)
+					if (pressed[map[i].to]) {
+						pressed[map[i].to] = 0;
+						emit(ui, EV_KEY, map[i].to, 0);
+					}
+				memset(held, 0, sizeof(held));
+				emit(ui, EV_SYN, SYN_REPORT, 0);
+			}
+			if (ev.type != EV_KEY || ev.value < 0 || ev.value > 1)
 				continue;
-			for (i = 0; i < NMAP; i++)
-				if (map[i].from == ev.code) {
-					emit(ui, EV_KEY, map[i].to, ev.value);
+			for (i = 0; i < NMAP; i++) {
+				unsigned short key = map[i].to;
+
+				if (map[i].from != ev.code || held[i] == ev.value)
+					continue;
+				held[i] = ev.value;
+				if (ev.value ? ++pressed[key] == 1 : --pressed[key] == 0) {
+					emit(ui, EV_KEY, key, ev.value);
 					emit(ui, EV_SYN, SYN_REPORT, 0);
 				}
+			}
 		}
 	}
-	if (pid > 0 && waitpid(pid, &status, 0) < 0)
-		status = 0;
+	if (pid > 0)
+		do {
+			waited = waitpid(pid, &status, 0);
+		} while (waited < 0 && errno == EINTR);
 	ioctl(ui, UI_DEV_DESTROY);
 	close(ui);
 	close(pad);
-	if (pid < 0)
+	if (pid < 0 || waited < 0)
 		return 127;
 	return WIFEXITED(status) ? WEXITSTATUS(status) : 128 + WTERMSIG(status);
 }

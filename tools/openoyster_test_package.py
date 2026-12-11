@@ -69,14 +69,17 @@ def assemble(args):
     if len(revisions) != 1:
         raise PackageError(f"builds come from different revisions: {sorted(revisions)}")
     revision = revisions.pop()
+    head = subprocess.check_output(["git", "-C", ROOT, "rev-parse", "HEAD"], text=True).strip()
+    if revision != head:
+        raise PackageError(f"input builds are from {revision}, checkout is {head}")
     for name, data in zips.items():
         (out / name).write_bytes(data)
     # card.py's own exact-artifact check, for every profile against the copied ZIP.
     for option, name, profiles in BUILDS:
         for profile in profiles:
             _, files, entry, man = card.verified_session_package(requests[profile], out / name)
-            if man["repository"].get("dirty"):
-                raise PackageError(f"{profile}: built from a dirty checkout")
+            if man["repository"].get("dirty") or man["repository"].get("revision") != revision:
+                raise PackageError(f"{profile}: manifest is dirty or names a different source revision")
             rows[profile] = dict(package=name, package_build=requests[profile]["package_build"],
                                  kernel_build=requests[profile]["kernel_build"],
                                  userspace_build=requests[profile]["userspace_build"],

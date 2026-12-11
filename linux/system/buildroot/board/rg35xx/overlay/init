@@ -1,33 +1,51 @@
 #!/bin/sh
 # OpenOyster initramfs entry (rdinit=/init from the stock uEnv.txt).
-# Mount the kernel filesystems, mount the card read-only, then either continue in the
-# initramfs (default) or, when the card carries openoyster/switch-root and the development
-# filesystem, switch to that squashfs as a read-only root. Any failure stays in the initramfs.
 mount -t proc proc /proc
 mount -t sysfs sysfs /sys
 mount -t devtmpfs devtmpfs /dev 2>/dev/null
-mkdir -p /run/oyster /media
+mkdir -p /run /media
 mount -t tmpfs -o mode=0755,nosuid,nodev tmpfs /run
 mkdir -p /run/oyster
 /usr/bin/oyster-storage scan > /run/oyster/scan.log 2>&1
+
+stage_sd_root() {
+	# Duplicate mounts until the final handoff so failure leaves the initramfs intact.
+	mountpoint -q /media/devfs && [ -x /media/devfs/sbin/init ] || return 1
+	for m in dev proc sys run media; do
+		[ -d "/media/devfs/$m" ] && [ ! -L "/media/devfs/$m" ] || return 1
+	done
+	mkdir -p /newroot && mount --bind /media/devfs /newroot || return 1
+	for m in dev proc sys run; do
+		mount --bind "/$m" "/newroot/$m" || return 1
+	done
+	mount -t tmpfs -o mode=0755,nosuid,nodev tmpfs /newroot/media || return 1
+	for m in /media/mmcblk* /media/koriki-rootfs; do
+		mountpoint -q "$m" || continue
+		mkdir -p "/newroot$m" && mount --bind "$m" "/newroot$m" || return 1
+	done
+}
+
+# The card marker alone never triggers an SD-root boot in owner sessions.
+# Both the marker and this explicit kernel command-line opt-in are required.
 for p in /media/mmcblk*; do
-	if [ -e "$p/openoyster/switch-root" ] && [ -x /media/devfs/sbin/init ]; then
-		echo "OpenOyster: switching to the SD root filesystem (read-only squashfs)" > /dev/kmsg
-		mount -t tmpfs -o mode=0755 tmpfs /media/devfs/media 2>/dev/null &&
-		for m in /media/mmcblk* /media/koriki-rootfs; do
-			grep -q " $m " /proc/mounts || continue
-			mkdir -p "/media/devfs$m" && mount --move "$m" "/media/devfs$m"
-		done
-		[ -r /etc/openoyster-profile ] && . /etc/openoyster-profile
-		export OPENOYSTER_PROFILE OPENOYSTER_BUILD
-		mkdir -p /newroot
-		mount --move /media/devfs /newroot &&
-		mount --move /run /newroot/run &&
-		mount --move /dev /newroot/dev &&
-		umount /sys /proc &&
-		exec switch_root /newroot /sbin/init
-		echo "OpenOyster: SD root switch failed; staying in the initramfs" > /dev/kmsg
+	[ -f "$p/openoyster/switch-root" ] || continue
+	if ! grep -qE '(^| )oyster\.experimental_sd_root=1( |$)' /proc/cmdline; then
+		echo "OpenOyster: SD root marker ignored (experimental opt-in absent)" > /dev/kmsg
 		break
 	fi
+	if stage_sd_root; then
+		[ -r /etc/openoyster-profile ] && . /etc/openoyster-profile
+		export OPENOYSTER_PROFILE OPENOYSTER_BUILD
+		echo "OpenOyster: switching to the SD root filesystem (read-only squashfs)" > /dev/kmsg
+		# BusyBox switch_root is an irreversible PID 1 handoff. Qualification
+		# of recovery after this point is outside the four physical sessions.
+		exec switch_root /newroot /sbin/init
+	fi
+	echo "OpenOyster: SD root staging failed; staying in the initramfs" > /dev/kmsg
+	# Clean up only the duplicate mounts. The original mounts were never moved.
+	for m in /newroot/media/* /newroot/media /newroot/run /newroot/sys /newroot/proc /newroot/dev /newroot; do
+		mountpoint -q "$m" && umount "$m"
+	done
+	break
 done
 exec /sbin/init

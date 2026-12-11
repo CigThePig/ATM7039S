@@ -23,7 +23,9 @@ write would reach the image file):
               suite (L1+R1 return) and memory reports. The image hash must be unchanged.
   corrupted   the same card with one byte of kernel.dtb changed: verification must FAIL.
   nocard      no card: the launcher and storage overview still work.
-  switchroot  the card with openoyster/switch-root: boot continues from devfs.squashfs.
+  switchroot  with explicit experimental cmdline opt-in and card marker, boot the squashfs.
+  rootblocked without the cmdline opt-in, a card marker leaves the initramfs active.
+  rootbroken  with the opt-in but no squashfs, staging fails and the initramfs stays usable.
   media       (L0-MEDIA) the card plus a card program that runs the packaged oyster-media audio
               checks with aplay/amixer on an emulated ES1370 PCI card (QEMU records its output to a
               WAV file, analysed here: tones, frequencies, level, durations), an SDL 1.2 game through
@@ -84,37 +86,61 @@ def ext4_image(path, mib, tree, label):
 
 MEDIA_CONTROL = """#!/bin/sh
 # Generic-emulation media control (never on the handheld): ES1370 card, guest framebuffer.
-export OYSTER_MEDIA_CARD=ENS1370
+export OYSTER_MEDIA_CARD=$(cat /proc/asound/card0/id)
 # musl sleeps through the time32 syscalls when the value fits (CONFIG_COMPAT_32BIT_TIME).
+grep -q ENS1370 /proc/asound/cards || exit 1
 t0=$(cut -d' ' -f1 /proc/uptime | tr -d .); sleep 2; t1=$(cut -d' ' -f1 /proc/uptime | tr -d .)
 echo "MEDIACTL sleep 2 took $((t1 - t0))0 ms"
 oyster-media audio speaker
 echo "MEDIACTL audio rc $?"
 m() { echo "MEDIACTL $*"; echo "MEDIACTL $*" > /dev/kmsg; }
-OYSTER_FB=/dev/fb0 oyster-media game ltris > /tmp/game.log 2>&1 &
-game=$!
-sleep 10
-m "game log: $(tr '\n' ';' < /tmp/game.log | head -c 300)"
-pid=$(pidof ltris)
-grep -q "PADKEYS ready" /tmp/game.log && m "padkeys ready"
-[ -n "$pid" ] && grep -q "OpenOyster pad keyboard" /proc/bus/input/devices && m "game alive $pid"
-# Stop the game only, as the launcher's L1+R1 does after its SIGTERM (which SDL 1.2 games turn
-# into a quit event they may ignore): oyster-padkeys must exit by itself and remove its keyboard.
-[ -n "$pid" ] && kill -KILL $pid
-sleep 3
-left=$(pidof ltris oyster-padkeys)
-[ -z "$left" ] && m "padkeys exited with the game"
-[ -n "$left" ] && { m "still running: $left"; kill -KILL $left; }
-m "processes: $(ps | grep -E 'ltris|padkeys|oyster-media|mount' | grep -v grep | tr -s ' ' | tr '\n' ';')"
-wait $game
-m "game wrapper rc $?"
-grep -q "OpenOyster pad keyboard" /proc/bus/input/devices || m "uinput removed"
 oyster-fbflip /dev/fb0 30 | while read -r line; do m "$line"; done
 echo "MEDIACTL DONE"
 """
 
 
-def make_card(work, archive, corrupt=False, switch_root=False, media=False):
+MEDIA_GAME = """#!/bin/sh
+export OYSTER_MEDIA_CARD=$(cat /proc/asound/card0/id) OYSTER_FB=/dev/fb0
+oyster-media game ltris > /tmp/game.log 2>&1 &
+game=$!
+for i in 1 2 3 4 5; do
+	sleep 1
+	if pidof ltris >/dev/null && grep -q "OpenOyster pad keyboard" /proc/bus/input/devices &&
+	   grep -q "PADKEYS ready" /tmp/game.log; then
+		echo "MEDIACTL game alive with padkeys" > /dev/kmsg
+		break
+	fi
+done
+wait "$game"
+"""
+
+MEDIA_CLEAN = """#!/bin/sh
+if pidof ltris oyster-padkeys oyster-media >/dev/null ||
+   grep -q "OpenOyster pad keyboard" /proc/bus/input/devices; then
+	echo "MEDIACTL stale media process or keyboard"
+	exit 1
+fi
+for f in /tmp/oyster-timeout.pid /tmp/oyster-cancel.pid; do
+	[ -f "$f" ] || continue
+	pid=$(cat "$f")
+	if [ -r "/proc/$pid/stat" ] && ! grep -q ') Z ' "/proc/$pid/stat"; then
+		echo "MEDIACTL stale descendant $pid"
+		exit 1
+	fi
+done
+echo "MEDIACTL no residual processes or keyboard"
+"""
+
+MEDIA_TIMEOUT = """#!/bin/sh
+(sh -c 'trap "" TERM; exec sleep 90') &
+echo "$!" > "/tmp/oyster-$1.pid"
+echo "MEDIACTL $1 app alive" > /dev/kmsg
+exec >/dev/null 2>&1
+exec sleep 90
+"""
+
+
+def make_card(work, archive, corrupt=False, switch_root=False, root_broken=False, media=False):
     """MBR card: p1 FAT32 (boot + openoyster), p2 swap signature, p3 ext4 with needs_recovery set."""
     work.mkdir(parents=True)
     p1 = work / "p1"
@@ -134,6 +160,8 @@ def make_card(work, archive, corrupt=False, switch_root=False, media=False):
         (p1 / "kernel.dtb").write_bytes(bytes(data))
     if switch_root:
         (p1 / "openoyster/switch-root").write_bytes(b"")
+    if root_broken:
+        (p1 / "openoyster/devfs.squashfs").unlink()
     # A Koriki-style root image: ext4 as a file on the FAT partition, read through a read-only loop.
     rootfs = work / "rootfs-tree"
     (rootfs / "etc").mkdir(parents=True)
@@ -172,6 +200,16 @@ def make_card(work, archive, corrupt=False, switch_root=False, media=False):
         (folder / "media.app").write_text("name=Media control (generic card)\nexec=media.sh\nmode=text\ntimeout=240\n"
                                           "about=Test card only: oyster-media on the emulated ES1370\n")
         (folder / "media.sh").write_text(MEDIA_CONTROL)
+        for index, title, command, mode, seconds in (
+            ("n", "Graphical lifecycle control", "game.sh", "graphical", 45),
+            ("o", "Media cleanup control", "clean.sh", "text", 5),
+            ("p", "Text timeout control", "timeout.sh timeout", "text", 3),
+            ("q", "Text cancel control", "timeout.sh cancel", "text", 60),
+            ("r", "Missing program control", "does-not-exist", "text", 5),
+        ):
+            (folder / f"{index}.app").write_text(f"name={title}\nexec={command}\nmode={mode}\ntimeout={seconds}\n")
+        for file, script in (("game.sh", MEDIA_GAME), ("clean.sh", MEDIA_CLEAN), ("timeout.sh", MEDIA_TIMEOUT)):
+            (folder / file).write_text(script)
     fat = work / "p1.img"
     run("mkfs.vfat", "-F", "32", "-s", "1", "-n", "OYSTERTEST", "-i", "4f595354", "-C", fat, str(P1_MIB * 1024))
     for item in sorted(p1.iterdir()):
@@ -195,7 +233,7 @@ def make_card(work, archive, corrupt=False, switch_root=False, media=False):
 
 # ----------------------------------------------------------------------------------------- guest
 @contextmanager
-def boot(args, files, ramdisk, rows, directory, card=None):
+def boot(args, files, ramdisk, rows, directory, card=None, sd_root=False):
     directory.mkdir()
     source_dt = directory / "packaged.dtb"
     source_dt.write_bytes(files["kernel.dtb"])
@@ -210,7 +248,8 @@ def boot(args, files, ramdisk, rows, directory, card=None):
     command = [args.qemu, *MACHINE, "-smp", "1", "-serial", "stdio", "-monitor", "none",
                "-chardev", f"pipe,path={fifo},id=test", "-qtest", "chardev:test",
                "-qtest-log", "/dev/null", "-kernel", args.kernel, "-initrd", root, "-dtb", target_dt,
-               "-append", "console=ttyAMA0 loglevel=6 panic=-1 mem=256M rdinit=/init oyster.echo=1"]
+               "-append", "console=ttyAMA0 loglevel=6 panic=-1 mem=256M rdinit=/init oyster.echo=1"
+               + (" oyster.experimental_sd_root=1" if sd_root else "")]
     if PROFILE == "L0-MEDIA":
         command += ["-audiodev", f"wav,id=snd0,path={directory / 'audio.wav'}", "-device", "ES1370,audiodev=snd0"]
     if card is not None:
@@ -295,7 +334,7 @@ def outputs(text):
 
 def boot_report(d, profile_marker=True):
     text = d.wait(f"{PROFILE} build ", 90) if profile_marker else ""
-    text += d.wait("OYSTER READY", 60)
+    text += d.wait(f"OYSTER READY {PROFILE} ", 60)
     return dict(storage=re.findall(r"STORAGE (.*?)\r?$", text, re.M),
                 memory=re.findall(r"MEMORY (.*?)\r?$", text, re.M), log=text)
 
@@ -466,12 +505,48 @@ def trial_media(d, directory):
     require(lines.get("pa-up") == "N/A" and lines.get("shutdown") == "N/A", f"driver checks not N/A: {out}")
     slept = [int(m) for m in re.findall(r"MEDIACTL sleep 2 took (\d+) ms", "\n".join(out))]
     require(slept and 1900 <= slept[0] <= 4000, f"shell sleep 2: {slept} ms (time32 syscalls?)")
-    for needle in ("MEDIACTL padkeys ready", "MEDIACTL game alive", "MEDIACTL padkeys exited with the game",
-                   "MEDIACTL uinput removed",
-                   "MEDIACTL FBFLIP RESULT FAIL not a double-buffered 32 bpp framebuffer"):
+    for needle in ("MEDIACTL audio rc 0", "MEDIACTL FBFLIP RESULT FAIL not a double-buffered 32 bpp framebuffer"):
         require(any(line.startswith(needle) for line in out), f"media control lacks {needle!r}: {out}")
     d.press("b", f"OYSTER UI Applications selected={target}")
-    return dict(lines=out, results=lines)
+
+    def select(offset):
+        d.press("down", f"OYSTER UI Applications selected={target + offset}")
+
+    # Exit the actual SDL launch through the launcher's group signal and shoulder chord.
+    select(1)
+    d.press("a", "OYSTER RUN Graphical lifecycle control")
+    d.wait("MEDIACTL game alive with padkeys", 20)
+    d.drive("l1", "r1")
+    d.wait("OYSTER STOP Graphical lifecycle control (L1+R1)", 10)
+    d.drive()
+    d.wait(f"OYSTER UI Applications selected={target + 1}", 15)
+    select(2)
+    cleanup = "MEDIACTL no residual processes or keyboard"
+    d.run_text("Media cleanup control", cleanup, 10)
+    d.press("b", f"OYSTER UI Applications selected={target + 2}")
+
+    select(3)
+    d.press("a", "MEDIACTL timeout app alive")
+    d.wait("OYSTER STOP Text timeout control (timeout)", 10)
+    d.wait("OYSTER UI Viewer", 10)
+    d.press("b", f"OYSTER UI Applications selected={target + 3}")
+
+    select(4)
+    d.press("a", "MEDIACTL cancel app alive")
+    d.drive("b")
+    d.wait("OYSTER STOP Text cancel control (B)", 10)
+    d.drive()
+    d.wait("OYSTER UI Viewer", 10)
+    d.press("b", f"OYSTER UI Applications selected={target + 4}")
+
+    select(5)
+    missing = d.run_text("Missing program control", "cannot run ", 15)
+    require("Missing program control status=127" in missing, f"failed exec did not return 127: {missing}")
+    d.press("b", f"OYSTER UI Applications selected={target + 5}")
+    for offset in (4, 3, 2):
+        d.press("up", f"OYSTER UI Applications selected={target + offset}")
+    d.run_text("Media cleanup control", cleanup, 10)
+    return dict(lines=out, results=lines, lifecycle=["SDL chord", "closed-output timeout", "B cancel", "failed exec"])
 
 
 def check_recording(directory):
@@ -522,6 +597,19 @@ def trial_switchroot(d):
     return dict(overview=out)
 
 
+def trial_root_fallback(d, marker):
+    d.wait(marker, 90)
+    report = boot_report(d)
+    require("switching to the SD root" not in report["log"], report["log"])
+    d.wait("OYSTER UI OpenOyster selected=0", 20)
+    d.home(1)
+    out = outputs(d.run_text("Storage overview", "DEVICE", 30))
+    require(any("mmcblk0p1" in line and "/media/mmcblk0p1" in line for line in out),
+            f"fallback lost the card mount: {out}")
+    require(not any(re.search(r"^loop\d+ .* squashfs\s+/$", line) for line in out), out)
+    return dict(overview=out, fallback=marker)
+
+
 def unpack(zip_path):
     with zipfile.ZipFile(zip_path) as z:
         manifest = json.loads(z.read("profiles.json"))
@@ -541,7 +629,7 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--qemu", default="qemu-system-arm")
     parser.add_argument("--qemu-data")
-    parser.add_argument("--only", nargs="*", choices=("card", "corrupted", "nocard", "switchroot", "media"))
+    parser.add_argument("--only", nargs="*", choices=("card", "corrupted", "nocard", "switchroot", "rootblocked", "rootbroken", "media"))
     parser.add_argument("--profile", default=PROFILE, choices=("L0-SYSTEM", "L0-USB", "L0-MEDIA"),
                         help="L0-USB: the same userspace plus oyster-link (QEMU has no USB device controller); "
                              "L0-MEDIA: adds the media trial on an emulated ES1370 card")
@@ -553,21 +641,30 @@ def main():
     pins, _ = wiring(oracle, "primary")
     manifest, entry, files, ramdisk = unpack(args.zip)
     trials = {}
-    default = ("card", "corrupted", "nocard", "switchroot") + (("media",) if PROFILE == "L0-MEDIA" else ())
+    default = ("card", "corrupted", "nocard", "switchroot")
+    if PROFILE == "L0-SYSTEM":
+        default += ("rootblocked", "rootbroken")
+    elif PROFILE == "L0-MEDIA":
+        default += ("media",)
     for name in args.only or default:
         card = None
         if name != "nocard":
             card = make_card(args.out / f"{name}-card", args.zip, corrupt=name == "corrupted",
-                             switch_root=name == "switchroot", media=name == "media")
+                             switch_root=name in ("switchroot", "rootblocked", "rootbroken"),
+                             root_broken=name == "rootbroken", media=name == "media")
         before = sha(card) if card else None
         start = time.monotonic()
-        with boot(args, files, ramdisk, rows, args.out / name, card) as (guest, idle):
+        with boot(args, files, ramdisk, rows, args.out / name, card,
+                  sd_root=name in ("switchroot", "rootbroken")) as (guest, idle):
             d = Driver(guest, pins, idle)
             try:
                 if name == "card":
                     result = trial_card(d, entry)
                 elif name == "media":
                     result = trial_media(d, args.out / name)
+                elif name in ("rootblocked", "rootbroken"):
+                    marker = ("SD root marker ignored" if name == "rootblocked" else "SD root staging failed")
+                    result = trial_root_fallback(d, marker)
                 else:
                     result = dict(corrupted=trial_corrupted, nocard=trial_nocard, switchroot=trial_switchroot)[name](d)
             finally:

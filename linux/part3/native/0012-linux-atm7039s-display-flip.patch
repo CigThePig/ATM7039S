@@ -33,7 +33,7 @@ index 37c3d4c8c..6e04fb188 100644
  
 +config ATM7039S_DISPLAY_FLIP
 +	bool "ATM7039S driver-owned double-buffered framebuffer"
-+	depends on ATM7039S_DISPLAY && FB
++	depends on ATM7039S_DISPLAY = y && FB = y && !OF_DYNAMIC
 +	select FB_DMAMEM_HELPERS
 +	help
 +	  Registers a second framebuffer with two driver-owned pages in
@@ -46,7 +46,6 @@ index 37c3d4c8c..6e04fb188 100644
  
  if VT
 diff --git a/drivers/video/atm7039s-display.c b/drivers/video/atm7039s-display.c
-index fcd80e4a0..935620d7a 100644
 --- a/drivers/video/atm7039s-display.c
 +++ b/drivers/video/atm7039s-display.c
 @@ -28,11 +28,33 @@
@@ -96,7 +95,7 @@ index fcd80e4a0..935620d7a 100644
  #define BAR_COUNT		8
  #define PERIOD_FRAMES		8
  #define HOLD_MS_MAX		10000
-@@ -100,6 +128,18 @@ struct atm_disp {
+@@ -100,6 +128,18 @@
  	u32 last_latch_us;
  	u32 period_us;		/* measured, 0 = not measured */
  	u32 expected_period_us;
@@ -115,7 +114,7 @@ index fcd80e4a0..935620d7a 100644
  };
  
  static u32 tim_val(u32 sw, u32 fp, u32 bp)
-@@ -218,6 +258,52 @@ static int measure_period(struct atm_disp *d)
+@@ -218,6 +258,52 @@
  	return 0;
  }
  
@@ -168,7 +167,7 @@ index fcd80e4a0..935620d7a 100644
  static ssize_t state_show(struct device *dev, struct device_attribute *attr, char *buf)
  {
  	struct atm_disp *d = dev_get_drvdata(dev);
-@@ -279,6 +365,18 @@ static ssize_t state_show(struct device *dev, struct device_attribute *attr, cha
+@@ -279,6 +365,18 @@
  	n += sysfs_emit_at(buf, n, "flipped %d flips %u restores %u latch_timeouts %u last_latch_us %u hold_ms %u\n",
  			   d->flipped, d->flips, d->restores, d->latch_timeouts,
  			   d->last_latch_us, d->hold_ms);
@@ -187,7 +186,7 @@ index fcd80e4a0..935620d7a 100644
  	mutex_unlock(&d->lock);
  	return n;
  }
-@@ -292,13 +390,27 @@ static ssize_t measure_store(struct device *dev, struct device_attribute *attr,
+@@ -292,13 +390,27 @@
  	int ret;
  
  	mutex_lock(&d->lock);
@@ -216,7 +215,7 @@ index fcd80e4a0..935620d7a 100644
  static ssize_t flip_store(struct device *dev, struct device_attribute *attr,
  			  const char *buf, size_t len)
  {
-@@ -320,7 +432,7 @@ static ssize_t flip_store(struct device *dev, struct device_attribute *attr,
+@@ -320,7 +432,7 @@
  	}
  
  	mutex_lock(&d->lock);
@@ -225,7 +224,7 @@ index fcd80e4a0..935620d7a 100644
  		ret = -EBUSY;
  		goto out;
  	}
-@@ -329,15 +441,7 @@ static ssize_t flip_store(struct device *dev, struct device_attribute *attr,
+@@ -329,15 +441,7 @@
  		goto out;
  	}
  	/* Require the exact inherited pixel geometry before exposing our buffer. */
@@ -242,7 +241,7 @@ index fcd80e4a0..935620d7a 100644
  		ret = -ESTALE;
  		goto out;
  	}
-@@ -371,6 +475,266 @@ static struct attribute *atm_disp_attrs[] = {
+@@ -371,6 +475,279 @@
  };
  ATTRIBUTE_GROUPS(atm_disp);
  
@@ -255,9 +254,7 @@ index fcd80e4a0..935620d7a 100644
 +{
 +	int ret;
 +
-+	if (d->fb_owns)
-+		return 0;
-+	if (d->flipped || work_busy(&d->restore.work) || d->fb_stuck)
++	if (d->flipped || d->fb_owns || d->fb_stuck || work_busy(&d->restore.work))
 +		return -EBUSY;
 +	if (!inherited_ok(d))
 +		return -ESTALE;
@@ -311,10 +308,9 @@ index fcd80e4a0..935620d7a 100644
 +	if (!user)
 +		return -EINVAL;	/* never bind fbcon to the page-flip buffer */
 +	mutex_lock(&d->lock);
-+	if (!d->fb_users)
-+		ret = fb_take_locked(d);
++	ret = d->fb_users ? -EBUSY : fb_take_locked(d);
 +	if (!ret)
-+		d->fb_users++;
++		d->fb_users = 1;
 +	mutex_unlock(&d->lock);
 +	return ret;
 +}
@@ -323,11 +319,18 @@ index fcd80e4a0..935620d7a 100644
 +{
 +	struct atm_disp *d = info->par;
 +
++	int ret = 0;
++
++	if (!user)
++		return 0;
++	/* mmap retains a file reference, including across fork and fd close. */
 +	mutex_lock(&d->lock);
-+	if (d->fb_users && !--d->fb_users)
-+		fb_return_locked(d);
++	if (d->fb_users) {
++		d->fb_users = 0;
++		ret = fb_return_locked(d);
++	}
 +	mutex_unlock(&d->lock);
-+	return 0;
++	return ret;
 +}
 +
 +static int atm_fb_check_var(struct fb_var_screeninfo *var, struct fb_info *info)
@@ -341,7 +344,7 @@ index fcd80e4a0..935620d7a 100644
 +	u32 yoffset = var->yoffset;
 +
 +	*var = info->var;
-+	if (yoffset % info->var.yres == 0 && yoffset + info->var.yres <= info->var.yres_virtual)
++	if (yoffset % info->var.yres == 0 && yoffset <= info->var.yres_virtual - info->var.yres)
 +		var->yoffset = yoffset;
 +	return 0;
 +}
@@ -349,21 +352,29 @@ index fcd80e4a0..935620d7a 100644
 +static int atm_fb_pan(struct fb_var_screeninfo *var, struct fb_info *info)
 +{
 +	struct atm_disp *d = info->par;
-+	int ret = 0;
++	u32 val;
++	int ret;
 +
 +	if (var->xoffset || var->yoffset % info->var.yres ||
-+	    var->yoffset + info->var.yres > info->var.yres_virtual)
++	    var->yoffset > info->var.yres_virtual - info->var.yres)
 +		return -EINVAL;
 +	mutex_lock(&d->lock);
-+	if (d->fb_owns) {
-+		/* Latched by the hardware at the next frame start. */
-+		writel((u32)d->pages_dma + var->yoffset * info->fix.line_length,
-+		       d->de + DE_OVL_BA0(d->layer));
-+		writel(readl(d->de + DE_PATH_CTL) | PATH_FCR, d->de + DE_PATH_CTL);
-+		d->fb_pans++;
-+	} else if (d->fb_users) {
++	if (!d->fb_owns || d->fb_stuck || !d->fb_users) {
 +		ret = -EIO;
++		goto out;
 +	}
++	/* Wait for an outstanding pan before replacing its pending address. */
++	ret = readl_poll_timeout(d->de + DE_PATH_CTL, val, !(val & PATH_FCR), 200,
++				 WAIT_TIMEOUT_US);
++	if (ret) {
++		d->latch_timeouts++;
++		goto out;
++	}
++	writel((u32)d->pages_dma + var->yoffset * info->fix.line_length,
++	       d->de + DE_OVL_BA0(d->layer));
++	writel(readl(d->de + DE_PATH_CTL) | PATH_FCR, d->de + DE_PATH_CTL);
++	d->fb_pans++;
++out:
 +	mutex_unlock(&d->lock);
 +	return ret;
 +}
@@ -376,7 +387,7 @@ index fcd80e4a0..935620d7a 100644
 +	int ret;
 +
 +	mutex_lock(&d->lock);
-+	if (!d->fb_owns) {
++	if (!d->fb_owns || d->fb_stuck || !d->fb_users) {
 +		mutex_unlock(&d->lock);
 +		return -EIO;
 +	}
@@ -440,7 +451,7 @@ index fcd80e4a0..935620d7a 100644
 +
 +	d->pages_len = (size_t)d->fb_stride * h * FLIP_PAGES;
 +	d->pages = dma_alloc_coherent(d->dev, d->pages_len, &d->pages_dma, GFP_KERNEL);
-+	if (!d->pages || upper_32_bits(d->pages_dma + d->pages_len - 1)) {
++	if (!d->pages || upper_32_bits((u64)d->pages_dma + d->pages_len - 1)) {
 +		dev_warn(d->dev, "no %zu-byte page-flip buffer\n", d->pages_len);
 +		goto free_pages;
 +	}
@@ -495,6 +506,7 @@ index fcd80e4a0..935620d7a 100644
 +	mutex_lock(&d->lock);
 +	fb_return_locked(d);
 +	mutex_unlock(&d->lock);
++	/* Flip is built-in on a static DT, with platform unbind suppressed. */
 +	unregister_framebuffer(d->fb);
 +	framebuffer_release(d->fb);
 +	d->fb = NULL;
@@ -509,7 +521,7 @@ index fcd80e4a0..935620d7a 100644
  static int atm_disp_fb(struct atm_disp *d)
  {
  	struct device_node *np;
-@@ -425,6 +789,11 @@ static int atm_disp_probe(struct platform_device *pdev)
+@@ -425,6 +802,11 @@
  	if (!d->de || !d->lcdc)
  		return -ENOMEM;
  
@@ -521,7 +533,7 @@ index fcd80e4a0..935620d7a 100644
  	ret = of_get_display_timing(dev->of_node, "panel-timing", &d->dt);
  	if (ret)
  		return dev_err_probe(dev, ret, "panel-timing\n");
-@@ -455,6 +824,8 @@ static int atm_disp_probe(struct platform_device *pdev)
+@@ -455,6 +837,8 @@
  			dev_warn(dev, "no %zu-byte test buffer; flip disabled\n", d->bars_len);
  	}
  	platform_set_drvdata(pdev, d);
@@ -530,7 +542,7 @@ index fcd80e4a0..935620d7a 100644
  	dev_info(dev, "layer %d at 0x%08x, frame %u us (DT %u us)\n", d->layer,
  		 d->layer >= 0 ? readl(d->de + DE_OVL_BA0(d->layer)) : 0,
  		 d->period_us, d->expected_period_us);
-@@ -465,6 +836,7 @@ static void atm_disp_remove(struct platform_device *pdev)
+@@ -465,6 +849,7 @@
  {
  	struct atm_disp *d = platform_get_drvdata(pdev);
  

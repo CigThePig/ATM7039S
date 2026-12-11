@@ -173,6 +173,7 @@ jobs:
       - run: python -m unittest discover -s tests -p test_baremetal_diag.py -v
       # PR #12 part 3 operator workflow (prepare-part3 approval gate, four-file install and restore; simulated card).
       - run: python -m unittest discover -s tests -p test_part3_operator.py -v
+      - run: python -m unittest tests.test_oyster_link.WindowsSerial -v
       # PR #12 part 4 recovery qualification workflow (approve-recovery / prepare-recovery; simulated card).
       - run: python -m unittest discover -s tests -p test_part4_operator.py -v
       # Test-suite registry, plans and simulated prepare/restore run without a compiler.
@@ -677,10 +678,15 @@ jobs:
             --kernel build/system-usb/kernel-guest-system/arch/arm/boot/zImage --out build/system-usb/guest
       - name: Linked USB glue PHY programming and removal (synthetic MMIO)
         run: python linux/system/usb/tests/verify_usb.py build/system-usb/kernel-system/vmlinux --out build/system-usb/usb-linked.json
-      - name: oyster-link protocol (packaged ARM server under qemu-arm on a pty, host tool)
+      - name: oyster-link (ARM framing smoke test and Linux-kernel path/protocol tests on a pty)
         env:
           OYSTER_LINK_BINARY: build/system-usb/oyster-link
-        run: python -m unittest tests.test_oyster_link -v
+          OYSTER_LINK_HOST_BINARY: build/system-usb/oyster-link-host
+        run: |
+          cc -Os -static -nostdlib -ffreestanding -fno-stack-protector -Wall -Wextra -Werror \
+            -isystem build/cache/linux-src/tools/include/nolibc \
+            -isystem linux/part3/input/nolibc-compat linux/system/usb/oyster-link.c -o "$OYSTER_LINK_HOST_BINARY"
+          python -m unittest tests.test_oyster_link -v
       - name: L0-MEDIA (L0-SYSTEM plus ALSA playback, the page-flip framebuffer and SDL 1.2 workloads)
         run: |
           python linux/system/media/build_media.py --userspace build/userspace --out build/system-media \

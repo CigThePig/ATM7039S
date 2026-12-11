@@ -374,8 +374,10 @@ static int cmd_scan(void)
 			if (block_ro(device) != 1) {
 				printf("  %-14s block device writable: setting the disk read-only (BLKROSET, no I/O)\n",
 				       e->d_name);
-				if (set_block_ro(device) || block_ro(device) != 1)
+				if (set_block_ro(device) || block_ro(device) != 1) {
 					printf("  %-14s could not set the disk read-only\n", e->d_name);
+					failed++;
+				}
 			}
 			/* A whole disk is mounted only if it has no partitions (superfloppy). */
 			DIR *sub;
@@ -393,8 +395,15 @@ static int cmd_scan(void)
 		snprintf(device, sizeof(device), "/dev/%s", e->d_name);
 		snprintf(target, sizeof(target), MEDIA "/%s", e->d_name);
 		if (!mount_of(device, existing, sizeof(existing), NULL, 0)) {
-			printf("  %-14s already mounted at %s\n", e->d_name, existing);
-			mounted++;
+			struct statvfs v;
+
+			if (block_ro(device) == 1 && !statvfs(existing, &v) && (v.f_flag & ST_RDONLY)) {
+				printf("  %-14s already mounted read-only at %s\n", e->d_name, existing);
+				mounted++;
+			} else {
+				printf("  %-14s unqualified existing mount at %s\n", e->d_name, existing);
+				failed++;
+			}
 			continue;
 		}
 		type = probe(device);
@@ -674,17 +683,21 @@ static int cmd_rotest(void)
 			snprintf(what, sizeof(what), "%s mounted with noload", dir);
 			check(strstr(options, "norecovery") || strstr(options, "noload"), what, options);
 		}
-		/* The VFS refuses creation on a read-only mount before the filesystem is reached. */
-		snprintf(probe_file, sizeof(probe_file), "%s/.oyster-write-probe", dir);
-		fd = open(probe_file, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0644);
+		/* Never attempt creation on a mount the read-only checks did not qualify. */
+		ro = block_ro(dev);
 		snprintf(what, sizeof(what), "%s file creation refused", dir);
-		check(fd < 0 && errno == EROFS, what, fd < 0 ? strerror(errno) : "CREATED");
-		if (fd >= 0) {
-			close(fd);
-			unlink(probe_file);
+		if (ro == 1 && !statvfs(dir, &v) && (v.f_flag & ST_RDONLY)) {
+			snprintf(probe_file, sizeof(probe_file), "%s/.oyster-write-probe", dir);
+			fd = open(probe_file, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0644);
+			check(fd < 0 && errno == EROFS, what, fd < 0 ? strerror(errno) : "CREATED");
+			if (fd >= 0) {
+				close(fd);
+				unlink(probe_file);
+			}
+		} else {
+			check(0, what, "skipped: mount or block device did not report read-only");
 		}
 		/* A rw remount is attempted only over a read-only block device, which refuses it. */
-		ro = block_ro(dev);
 		snprintf(what, sizeof(what), "%s read-write remount refused", dir);
 		if (ro == 1) {
 			int rc = mount(NULL, dir, NULL, MS_REMOUNT | MS_NOSUID | MS_NODEV | MS_NOATIME, NULL);
@@ -701,7 +714,7 @@ static int cmd_rotest(void)
 	if (!checks)
 		printf("No card devices or mounts to check.\n");
 	printf("ROTEST %s checks=%d failures=%d\n", !checks ? "NONE" : failures ? "FAIL" : "PASS", checks, failures);
-	return failures ? 1 : 0;
+	return failures || !checks ? 1 : 0;
 }
 
 /* ------------------------------------------------------------------ bench */

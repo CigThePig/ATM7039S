@@ -21,10 +21,12 @@ and macOS.
    Add --port COM5 (or /dev/ttyACM0) to choose the port; otherwise each
    candidate port is asked and the first OpenOyster device answers.
 
-The device side is read-only. It only reads files under /proc, /sys, /run,
-/tmp and /etc and the kernel log. It cannot run commands, change settings or
-copy files from the card. Every answer is checked against its length and
-SHA-256, and an answer cut off by unplugging the cable is rejected.
+The device serves read-only diagnostic files and the kernel log. It
+restricts procfs and /etc to diagnostic entries, and follows sysfs links
+only within sysfs. Every answer is checked against its length and SHA-256.
+Use a new output folder for each snapshot. The manifest records hashes and
+any missing items. A required item missing gives the snapshot a nonzero
+exit code. Optional items depend on the hardware and which tests have run.
 
 After the hardware suite has run (launcher, Hardware suite, "Run all"), its
 results are in /run/oyster/suite.json; "snapshot" includes them.
