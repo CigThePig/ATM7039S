@@ -115,15 +115,22 @@ wait "$game"
 """
 
 MEDIA_CLEAN = """#!/bin/sh
-if pidof ltris oyster-padkeys oyster-media >/dev/null ||
-   grep -q "OpenOyster pad keyboard" /proc/bus/input/devices; then
-	echo "MEDIACTL stale media process or keyboard"
+left=$(pidof ltris oyster-padkeys oyster-media)
+if [ -n "$left" ]; then
+	for pid in $left; do
+		[ ! -r "/proc/$pid/stat" ] || echo "MEDIACTL residual: $(cut -d' ' -f1-8 "/proc/$pid/stat")"
+	done
+	echo "MEDIACTL stale process IDs: $left"
+	exit 1
+fi
+if grep -q "OpenOyster pad keyboard" /proc/bus/input/devices; then
+	echo "MEDIACTL stale virtual keyboard"
 	exit 1
 fi
 for f in /tmp/oyster-timeout.pid /tmp/oyster-cancel.pid; do
 	[ -f "$f" ] || continue
 	pid=$(cat "$f")
-	if [ -r "/proc/$pid/stat" ] && ! grep -q ') Z ' "/proc/$pid/stat"; then
+	if [ -r "/proc/$pid/stat" ]; then
 		echo "MEDIACTL stale descendant $pid"
 		exit 1
 	fi
@@ -537,6 +544,7 @@ def trial_media(d, directory):
     d.wait("OYSTER STOP Text cancel control (B)", 10)
     d.drive()
     d.wait("OYSTER UI Viewer", 10)
+    time.sleep(0.15)                  # allow the debounced release before pressing B again
     d.press("b", f"OYSTER UI Applications selected={target + 4}")
 
     select(5)

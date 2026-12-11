@@ -41,6 +41,7 @@
 #include <string.h>
 #include <sys/ioctl.h>
 #include <sys/mman.h>
+#include <sys/prctl.h>
 #include <sys/stat.h>
 #include <sys/statvfs.h>
 #include <sys/sysinfo.h>
@@ -534,7 +535,7 @@ static int app_exited(pid_t pid)
 
 static int finish_app(pid_t pid)
 {
-	int status;
+	int status, result = 125;
 	pid_t reaped;
 
 	if (!kill(-pid, SIGTERM)) {
@@ -544,12 +545,14 @@ static int finish_app(pid_t pid)
 			;
 		kill(-pid, SIGKILL);
 	}
-	do {
-		reaped = waitpid(pid, &status, 0);
-	} while (reaped < 0 && errno == EINTR);
-	if (reaped < 0)
-		return 125;
-	return WIFEXITED(status) ? WEXITSTATUS(status) : 128 + WTERMSIG(status);
+	/* Adopt and reap children of killed wrappers before returning to the UI. */
+	for (;;) {
+		reaped = waitpid(-pid, &status, 0);
+		if (reaped == pid)
+			result = WIFEXITED(status) ? WEXITSTATUS(status) : 128 + WTERMSIG(status);
+		if (reaped < 0 && errno != EINTR)
+			return result;
+	}
 }
 
 static pid_t start_app(const struct app *a, char **argv, int output)
@@ -1401,6 +1404,11 @@ int main(int argc, char **argv)
 	if (argc > 1 && !strcmp(argv[1], "--version")) {
 		printf("oyster %s %s\n", profile_name, profile_build);
 		return 0;
+	}
+	if (prctl(PR_SET_CHILD_SUBREAPER, 1, 0, 0, 0) < 0) {
+		kmsg("OYSTER ERROR cannot supervise applications: %s\n", strerror(errno));
+		sleep(5);
+		return 1;
 	}
 	if (screen_open() < 0) {
 		kmsg("OYSTER ERROR framebuffer unavailable: %s\n", strerror(errno));
