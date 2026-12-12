@@ -38,6 +38,8 @@
 		#clock-cells = <0>;
 		clock-frequency = <75000000>;
 		clock-output-names = "periphclk";
+		/* Explicit: an automatic phandle would renumber the bench tree's (gpio, framebuffer). */
+		phandle = <0x120>;
 	};
 };
 
