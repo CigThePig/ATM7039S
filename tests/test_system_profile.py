@@ -320,7 +320,6 @@ int main(void)
     read_doc(reader, held);
     close(reader);
     assert(!strcmp(previous, held));
-    printf("%s", actual);
     return 0;
 }
 '''
@@ -329,8 +328,16 @@ int main(void)
             exe = Path(work) / 'export'
             src.write_text(harness)
             subprocess.run(['cc', '-Wall', '-Wextra', '-o', exe, src], check=True)
-            document = json.loads(subprocess.check_output([exe], cwd=work, timeout=5))
-            self.assertEqual(document['tests'][0]['runs'], 2)
+            # export_json() also emits per-test console JSON on fd 1. Those
+            # records are not the atomically published snapshot document.
+            subprocess.run([exe], cwd=work, timeout=5, check=True, stdout=subprocess.DEVNULL)
+            document = json.loads((Path(work) / 'oyster' / 'suite.json').read_bytes())
+            self.assertEqual(document, {
+                'schema': 1, 'profile': 'FIXTURE', 'build': 'fixture',
+                'tests': [{'id': 'sample', 'title': 'Sample', 'status': 'PASS',
+                           'runs': 2, 'summary': 'PASS', 'lines': []}],
+            })
+            self.assertEqual(sorted(p.name for p in (Path(work) / 'oyster').iterdir()), ['suite.json'])
 
 
 class InitramfsSplit(unittest.TestCase):
