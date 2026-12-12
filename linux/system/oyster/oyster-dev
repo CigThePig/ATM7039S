@@ -1,0 +1,23 @@
+#!/bin/sh
+# Run a tool from the optional development filesystem (openoyster/devfs.squashfs on the card,
+# mounted read-only at /media/devfs by oyster-storage scan). Same Buildroot build and musl ABI.
+DEV=/media/devfs
+if [ $# -eq 0 ]; then
+	echo "usage: oyster-dev TOOL [ARGS...]"
+	[ -d "$DEV/usr/bin" ] && ls "$DEV/usr/bin"
+	exit 2
+fi
+if [ ! -d "$DEV/usr/bin" ]; then
+	echo "Development filesystem not mounted."
+	echo "Copy openoyster/devfs.squashfs to the card's first partition and rescan storage."
+	exit 1
+fi
+tool=$1
+shift
+for dir in usr/bin usr/sbin bin sbin; do
+	if [ -x "$DEV/$dir/$tool" ]; then
+		LD_LIBRARY_PATH=$DEV/usr/lib:$DEV/lib exec "$DEV/$dir/$tool" "$@"
+	fi
+done
+echo "$tool is not in the development filesystem"
+exit 127

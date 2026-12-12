@@ -1,0 +1,26 @@
+{
+ "schema_version": 1,
+ "id": "openoyster-userspace-lock",
+ "status": "PR #16 part 1: every input of the OpenOyster userspace. Read by linux/system/build_userspace.py.",
+ "buildroot": {
+  "version": "2026.02.3",
+  "series": "2026.02 long-term support",
+  "url": "https://buildroot.org/downloads/buildroot-2026.02.3.tar.xz",
+  "sha256": "5a59e7501b0b4ec52c41f4bfa79412320e0b37eae5f719605a258e8d0c6fc7fb",
+  "sha256_source": "buildroot-2026.02.3.tar.xz.sign (SHA256 line); the PGP signature itself is not checked by the build",
+  "external": "linux/system/buildroot",
+  "defconfig": "openoyster_rg35xx_defconfig",
+  "package_sources": "Buildroot's own .hash files check every downloaded source tarball (BR2_DL_DIR=build/cache/buildroot/dl)"
+ },
+ "target": {
+  "cpu": "Cortex-A9 r4p1 (OBS-001 /proc/cpuinfo: part 0xc09, variant 0x4, features swp half thumb fastmult vfp edsp thumbee neon vfpv3 tls)",
+  "abi": "ARM EABI5, hard-float (aapcs-linux, VFP register arguments), Thumb-2 code, -mfpu=neon (VFPv3-D32 + Advanced SIMD v1)",
+  "libc": "musl (Buildroot internal toolchain, GCC 14, kernel headers 6.12 = the pinned kernel)",
+  "dynamic_loader": "/lib/ld-musl-armhf.so.1"
+ },
+ "reproducibility": {
+  "BR2_REPRODUCIBLE": "y (SOURCE_DATE_EPOCH from the Buildroot release, no build paths in the target)",
+  "GIT_CEILING_DIRECTORIES": "set to build/cache/buildroot so Buildroot's setlocalversion does not read this repository's commit into BR2_VERSION_FULL (it is also GCC's --with-pkgversion)",
+  "identity": "us-<hash> over the Buildroot tarball hash, every file under linux/system/buildroot and linux/system/oyster, and the screen font"
+ }
+}

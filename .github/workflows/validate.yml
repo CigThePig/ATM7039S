@@ -173,6 +173,7 @@ jobs:
       - run: python -m unittest discover -s tests -p test_baremetal_diag.py -v
       # PR #12 part 3 operator workflow (prepare-part3 approval gate, four-file install and restore; simulated card).
       - run: python -m unittest discover -s tests -p test_part3_operator.py -v
+      - run: python -m unittest tests.test_oyster_link.WindowsSerial -v
       # PR #12 part 4 recovery qualification workflow (approve-recovery / prepare-recovery; simulated card).
       - run: python -m unittest discover -s tests -p test_part4_operator.py -v
       # Test-suite registry, plans and simulated prepare/restore run without a compiler.
@@ -582,6 +583,10 @@ jobs:
         run: |
           python linux/part3/native/tests/dma_faults.py --linux-src build/native/linux-src
           python linux/part3/bench/tests/verify_smp.py build/native/kernel-smp/vmlinux
+      - name: Suite RTC, CPU-prerequisite and JSON diagnostics (suite.c under qemu-arm, synthetic sysfs)
+        env:
+          ATM7039S_SUITE_OUTPUT: build/native
+        run: python -m unittest tests.test_suite_diagnostics -v
       - name: Exact package and Windows tools (simulated spare install and restore)
         env:
           ATM7039S_SUITE_OUTPUT: build/native
@@ -615,3 +620,165 @@ jobs:
             build/native/guest/*/serial.log
             build/native/periph-emulation/result.json
             build/native/periph-emulation/kernel-log.txt
+
+  openoyster-system:
+    name: OpenOyster L0-SYSTEM (integrated profile, Buildroot userspace)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install the Part 3 toolchain, Buildroot host requirements, card tools and generic ARM guest
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends clang-18 lld-18 llvm-18 flex bison make bc device-tree-compiler qemu-system-arm qemu-user \
+            build-essential rsync cpio unzip file wget patch perl libncurses-dev dosfstools mtools e2fsprogs fdisk
+          sudo ln -sf /usr/bin/clang-18 /usr/local/bin/clang && sudo ln -sf /usr/bin/ld.lld-18 /usr/local/bin/ld.lld
+          for t in llvm-ar llvm-nm llvm-objcopy llvm-objdump llvm-readelf llvm-strip; do sudo ln -sf /usr/bin/$t-18 /usr/local/bin/$t; done
+      - run: python -m pip install -r requirements-dev.txt -r requirements-firmware.txt
+      - uses: actions/cache@v4
+        with:
+          path: build/cache/linux-src
+          key: linux-src-adc218676eef25575469234709c2d87185ca223a
+      - uses: actions/cache@v4
+        with:
+          path: build/cache/buildroot/dl
+          key: buildroot-dl-${{ hashFiles('linux/system/userspace-lock.json', 'linux/system/buildroot/configs/*') }}
+          restore-keys: buildroot-dl-
+      - run: python tools/linux_build.py fetch
+      - name: Userspace (pinned Buildroot, musl, Cortex-A9 hard-float)
+        run: python linux/system/build_userspace.py --out build/userspace
+      - name: L0-SYSTEM kernel, device tree, initramfs and package
+        run: |
+          python linux/system/build_system.py --userspace build/userspace --out build/system \
+            --oracle research/adb/computational/gamepad-v1.json \
+            --predictions research/adb/computational/evidence/tf1-datapath.json
+      - name: Policy, split, resource review and simulated operator install/restore
+        env:
+          ATM7039S_SYSTEM_OUTPUT: build/system
+        run: python -m unittest tests.test_system_profile -v
+      - name: Generic ARM guest (launcher, read-only storage, card application, journal-replay and integrity controls)
+        run: |
+          python linux/system/tests/system_guest.py --zip build/system/ATM7039S-OPENOYSTER-SYSTEM.zip \
+            --oracle research/adb/computational/gamepad-v1.json \
+            --kernel build/system/kernel-guest-system/arch/arm/boot/zImage --out build/system/guest
+      - name: L0-USB (L0-SYSTEM plus USB device mode and the oyster-link diagnostics server)
+        run: |
+          python linux/system/usb/build_usb.py --userspace build/userspace --out build/system-usb \
+            --oracle research/adb/computational/gamepad-v1.json \
+            --predictions research/adb/computational/evidence/tf1-datapath.json
+      - name: L0-USB in the generic ARM guest (same userspace trials; oyster-link starts, no USB controller in QEMU)
+        run: |
+          python linux/system/tests/system_guest.py --profile L0-USB --zip build/system-usb/ATM7039S-OPENOYSTER-USB.zip \
+            --oracle research/adb/computational/gamepad-v1.json \
+            --kernel build/system-usb/kernel-guest-system/arch/arm/boot/zImage --out build/system-usb/guest
+      - name: Linked USB glue PHY programming and removal (synthetic MMIO)
+        run: python linux/system/usb/tests/verify_usb.py build/system-usb/kernel-system/vmlinux --out build/system-usb/usb-linked.json
+      - name: oyster-link (ARM framing smoke test and Linux-kernel path/protocol tests on a pty)
+        env:
+          OYSTER_LINK_BINARY: build/system-usb/oyster-link
+          OYSTER_LINK_HOST_BINARY: build/system-usb/oyster-link-host
+        run: |
+          cc -Os -static -nostdlib -ffreestanding -fno-stack-protector -Wall -Wextra -Werror \
+            -isystem build/cache/linux-src/tools/include/nolibc \
+            -isystem linux/part3/input/nolibc-compat linux/system/usb/oyster-link.c -o "$OYSTER_LINK_HOST_BINARY"
+          python -m unittest tests.test_oyster_link -v
+      - name: L0-MEDIA (L0-SYSTEM plus ALSA playback, the page-flip framebuffer and SDL 1.2 workloads)
+        run: |
+          python linux/system/media/build_media.py --userspace build/userspace --out build/system-media \
+            --oracle research/adb/computational/gamepad-v1.json \
+            --predictions research/adb/computational/evidence/tf1-datapath.json
+      - name: L0-MEDIA policy, display timing, helpers and simulated operator install/restore
+        env:
+          ATM7039S_MEDIA_OUTPUT: build/system-media
+        run: python -m unittest tests.test_media_profile -v
+      - name: L0-MEDIA in the generic ARM guest (oyster-media on an emulated ES1370 with WAV capture, SDL game, flip refusal)
+        run: |
+          python linux/system/tests/system_guest.py --profile L0-MEDIA --zip build/system-media/ATM7039S-OPENOYSTER-MEDIA.zip \
+            --oracle research/adb/computational/gamepad-v1.json \
+            --kernel build/system-media/kernel-guest-system/arch/arm/boot/zImage --out build/system-media/guest
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: atm7039s-OPENOYSTER-MEDIA-NOT-FOR-PHYSICAL-EXECUTION
+          if-no-files-found: warn
+          retention-days: 90
+          path: |
+            build/system-media/ATM7039S-OPENOYSTER-MEDIA.zip
+            build/system-media/approval-request-l0-media.json
+            build/system-media/profiles.json
+            build/system-media/system-checks.json
+            build/system-media/guest/result.json
+            build/system-media/guest/*/serial.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: atm7039s-OPENOYSTER-USB-NOT-FOR-PHYSICAL-EXECUTION
+          if-no-files-found: warn
+          retention-days: 90
+          path: |
+            build/system-usb/ATM7039S-OPENOYSTER-USB.zip
+            build/system-usb/approval-request-l0-usb.json
+            build/system-usb/profiles.json
+            build/system-usb/system-checks.json
+            build/system-usb/usb-linked.json
+            build/system-usb/guest/result.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: atm7039s-OPENOYSTER-SYSTEM-NOT-FOR-PHYSICAL-EXECUTION
+          if-no-files-found: warn
+          retention-days: 90
+          path: |
+            build/system/ATM7039S-OPENOYSTER-SYSTEM.zip
+            build/system/approval-request-l0-system.json
+            build/system/profiles.json
+            build/system/system-checks.json
+            build/system/guest/result.json
+            build/system/guest/*/serial.log
+            build/userspace/userspace.json
+            build/userspace/buildroot.log
+
+  openoyster-test-package:
+    name: OpenOyster PR #16 physical test package (one exact-revision download)
+    needs: [openoyster-suite, openoyster-system]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r requirements-dev.txt -r requirements-firmware.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: atm7039s-OPENOYSTER-SUITE-opt-in
+          path: build/native
+      - uses: actions/download-artifact@v4
+        with:
+          name: atm7039s-OPENOYSTER-SYSTEM-NOT-FOR-PHYSICAL-EXECUTION
+          path: build/dl-system
+      - uses: actions/download-artifact@v4
+        with:
+          name: atm7039s-OPENOYSTER-USB-NOT-FOR-PHYSICAL-EXECUTION
+          path: build/system-usb
+      - uses: actions/download-artifact@v4
+        with:
+          name: atm7039s-OPENOYSTER-MEDIA-NOT-FOR-PHYSICAL-EXECUTION
+          path: build/system-media
+      - name: Assemble and cross-check the package (card.py verification of every request against its ZIP)
+        run: |
+          python tools/openoyster_test_package.py --suite build/native --system build/dl-system/system \
+            --usb build/system-usb --media build/system-media --out build/test-package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: atm7039s-OPENOYSTER-PART3-TEST-PACKAGE
+          if-no-files-found: error
+          retention-days: 90
+          path: build/test-package

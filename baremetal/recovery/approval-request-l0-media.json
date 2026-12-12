@@ -1,0 +1,8 @@
+{
+  "status": "not-issued",
+  "profile": "L0-MEDIA",
+  "candidate": "integrated-system-media",
+  "experiment": "L0-MEDIA-playback-and-presentation",
+  "procedure": "linux/system/media/README.md",
+  "note": "OBS-019: L0-MEDIA failed to reach a visible Linux console/launcher. No owner execution request is issued. New consolidated packages retain this not-issued placeholder, not the generated inactive offline-build request. Historical downloads cannot be revoked locally; do not reuse them for MEDIA. Corrective development must explicitly review and re-enable a new candidate."
+}

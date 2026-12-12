@@ -1,0 +1,20 @@
+#!/bin/sh
+# OpenOyster system start. Idempotent: /init may already have mounted some of these.
+mountpoint -q /proc || mount -t proc proc /proc
+mountpoint -q /sys || mount -t sysfs sysfs /sys
+mountpoint -q /dev || mount -t devtmpfs devtmpfs /dev
+mountpoint -q /run || mount -t tmpfs -o mode=0755,nosuid,nodev tmpfs /run
+mkdir -p /dev/pts /dev/shm /run/oyster
+mountpoint -q /dev/pts || mount -t devpts devpts /dev/pts
+mountpoint -q /dev/shm || mount -t tmpfs -o mode=1777,nosuid,nodev tmpfs /dev/shm
+mountpoint -q /tmp || mount -t tmpfs -o mode=1777,nosuid,nodev tmpfs /tmp
+mountpoint -q /sys/kernel/debug || mount -t debugfs debugfs /sys/kernel/debug 2>/dev/null
+mountpoint -q /sys/kernel/tracing || mount -t tracefs tracefs /sys/kernel/tracing 2>/dev/null
+hostname -F /etc/hostname 2>/dev/null
+[ -r /etc/openoyster-release ] && . /etc/openoyster-release
+[ -r /etc/openoyster-profile ] && . /etc/openoyster-profile
+echo "ATM7039S-USERSPACE-OK (CP9) ${OPENOYSTER_PROFILE:-L0-SYSTEM} build ${OPENOYSTER_BUILD:-unknown}" > /dev/kmsg
+echo "NOT approved for physical execution without owner confirmation" > /dev/kmsg
+[ -s /run/oyster/scan.log ] || /usr/bin/oyster-storage scan > /run/oyster/scan.log 2>&1
+while read -r line; do echo "STORAGE $line" > /dev/kmsg; done < /run/oyster/scan.log
+free -k | while read -r line; do echo "MEMORY $line" > /dev/kmsg; done

@@ -1,0 +1,76 @@
+# OpenOyster userspace for the original RG35XX (ATM7039S). Built by linux/system/build_userspace.py.
+# CPU: Cortex-A9 r4p1 (part 0xc09, variant 0x4); OBS-001 /proc/cpuinfo features
+# "swp half thumb fastmult vfp edsp thumbee neon vfpv3 tls". Hard-float EABI, NEON (VFPv3-D32).
+BR2_arm=y
+BR2_cortex_a9=y
+BR2_ARM_ENABLE_NEON=y
+BR2_ARM_ENABLE_VFP=y
+BR2_ARM_EABIHF=y
+BR2_ARM_FPU_NEON=y
+BR2_ARM_INSTRUCTIONS_THUMB2=y
+# Reproducibility: pinned release tarball, no host timestamps or paths in the target.
+BR2_REPRODUCIBLE=y
+# Toolchain: built from source by Buildroot; musl for a small static footprint; headers match the
+# pinned kernel (v6.12) so new ioctls/syscalls the kernel lacks are never assumed.
+BR2_TOOLCHAIN_BUILDROOT_MUSL=y
+BR2_KERNEL_HEADERS_6_12=y
+BR2_GCC_VERSION_14_X=y
+BR2_TOOLCHAIN_BUILDROOT_CXX=n
+BR2_OPTIMIZE_S=y
+BR2_ENABLE_LTO=n
+BR2_STRIP_strip=y
+# System: BusyBox init, devtmpfs (kernel-mounted), no getty (console is the framebuffer VT).
+BR2_TARGET_GENERIC_HOSTNAME="openoyster"
+BR2_TARGET_GENERIC_ISSUE="OpenOyster development userspace"
+BR2_INIT_BUSYBOX=y
+BR2_ROOTFS_DEVICE_CREATION_DYNAMIC_DEVTMPFS=y
+BR2_TARGET_GENERIC_GETTY=n
+BR2_SYSTEM_DHCP=""
+BR2_TARGET_GENERIC_REMOUNT_ROOTFS_RW=n
+BR2_ROOTFS_OVERLAY="$(BR2_EXTERNAL_OPENOYSTER_PATH)/board/rg35xx/overlay"
+BR2_PACKAGE_BUSYBOX_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_OPENOYSTER_PATH)/board/rg35xx/busybox.fragment"
+# Packages: storage, system information, input, tracing, benchmarks.
+BR2_PACKAGE_OYSTER=y
+BR2_PACKAGE_EVTEST=y
+BR2_PACKAGE_STRACE=y
+BR2_PACKAGE_E2FSPROGS=y
+BR2_PACKAGE_E2FSPROGS_FSCK=n
+BR2_PACKAGE_DOSFSTOOLS=y
+BR2_PACKAGE_DOSFSTOOLS_FSCK_FAT=y
+BR2_PACKAGE_DOSFSTOOLS_MKFS_FAT=n
+BR2_PACKAGE_DOSFSTOOLS_FATLABEL=n
+BR2_PACKAGE_UTIL_LINUX=y
+BR2_PACKAGE_UTIL_LINUX_LIBBLKID=y
+BR2_PACKAGE_UTIL_LINUX_LIBMOUNT=y
+BR2_PACKAGE_UTIL_LINUX_LIBSMARTCOLS=y
+BR2_PACKAGE_UTIL_LINUX_BINARIES=y
+BR2_PACKAGE_HTOP=y
+BR2_PACKAGE_STRESS_NG=y
+BR2_PACKAGE_FIO=y
+BR2_PACKAGE_MEMTESTER=y
+BR2_PACKAGE_COREMARK=y
+BR2_PACKAGE_DHRYSTONE=y
+BR2_PACKAGE_WHETSTONE=y
+BR2_PACKAGE_PV=y
+# Root filesystem images: a tarball for the split into initramfs and development tree, and a
+# squashfs (read-only by construction) for the optional SD-resident development filesystem.
+BR2_TARGET_ROOTFS_TAR=y
+BR2_TARGET_ROOTFS_SQUASHFS=y
+BR2_TARGET_ROOTFS_SQUASHFS4_XZ=y
+BR2_ROOTFS_POST_BUILD_SCRIPT="$(BR2_EXTERNAL_OPENOYSTER_PATH)/board/rg35xx/post-build.sh"
+# PR #16 part 3, multimedia: standard ALSA playback tools (aplay, amixer, speaker-test) in the
+# initramfs; SDL 1.2 with its framebuffer-console driver (no GPU, no DRM/GBM needed) and two
+# SDL games as graphical/input workloads in the development filesystem; fb-test-app for the
+# panning/double-buffered framebuffer.
+BR2_PACKAGE_ALSA_LIB=y
+BR2_PACKAGE_ALSA_UTILS=y
+BR2_PACKAGE_ALSA_UTILS_ALSACTL=n
+BR2_PACKAGE_ALSA_UTILS_ALSAMIXER=y
+BR2_PACKAGE_ALSA_UTILS_AMIXER=y
+BR2_PACKAGE_ALSA_UTILS_APLAY=y
+BR2_PACKAGE_ALSA_UTILS_SPEAKER_TEST=y
+BR2_PACKAGE_SDL=y
+BR2_PACKAGE_SDL_FBCON=y
+BR2_PACKAGE_LTRIS=y
+BR2_PACKAGE_LBREAKOUT2=y
+BR2_PACKAGE_FB_TEST_APP=y

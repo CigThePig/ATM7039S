@@ -1,0 +1,4 @@
+# OpenOyster: BusyBox init. The console is the framebuffer VT (console=tty0 from the stock uEnv.txt).
+::sysinit:/etc/init.d/rcS
+tty1::respawn:/usr/bin/oyster
+::shutdown:/bin/sync

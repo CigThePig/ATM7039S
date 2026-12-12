@@ -1,0 +1,28 @@
+# OpenOyster BusyBox policy, merged over Buildroot's package/busybox/busybox.config.
+# Storage is read-only in L0-SYSTEM (owl-mmc atm7039s,read-only); creation and discard tools are
+# left out anyway so the default environment offers no write path to a card.
+# CONFIG_MKE2FS is not set
+# CONFIG_MKDOSFS is not set
+# CONFIG_MKFS_VFAT is not set
+# CONFIG_MKSWAP is not set
+# CONFIG_SWAPON is not set
+# CONFIG_SWAPOFF is not set
+# CONFIG_FDISK is not set
+# CONFIG_FSTRIM is not set
+# CONFIG_PARTPROBE is not set
+# CONFIG_EJECT is not set
+# CONFIG_UBIRENAME is not set
+# No raw register or PMIC bus access from the shell: /dev/mem is not built (CONFIG_DEVMEM=n) and the
+# PMIC on I2C1 is owned by the read-only ATC2603C MFD; i2c applets could still force an address.
+# CONFIG_DEVMEM is not set
+# CONFIG_I2CGET is not set
+# CONFIG_I2CSET is not set
+# CONFIG_I2CDUMP is not set
+# CONFIG_I2CDETECT is not set
+# CONFIG_I2CTRANSFER is not set
+# The soft TWD watchdog is exercised by the suite only.
+# CONFIG_WATCHDOG is not set
+# No network in this kernel.
+# CONFIG_DNSD is not set
+# CONFIG_INETD is not set
+# CONFIG_CROND is not set

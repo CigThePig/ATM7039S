@@ -1,0 +1,8 @@
+{
+  "status": "not-issued",
+  "profile": "L0-USB",
+  "candidate": "integrated-system-usb",
+  "experiment": "L0-USB-device-mode-and-diagnostics-link",
+  "procedure": "linux/system/usb/README.md",
+  "note": "PR #16 part 2 builds the L0-USB candidate (L0-SYSTEM plus USB device mode and the read-only oyster-link server) for offline verification only. No exact artifact has been issued for owner confirmation; card.py refuses to install L0-USB until a later part replaces this file with an inactive request naming the exact CI artifact ZIP, boot files and identities (written by linux/system/usb/build_usb.py as approval-request-l0-usb.json)."
+}

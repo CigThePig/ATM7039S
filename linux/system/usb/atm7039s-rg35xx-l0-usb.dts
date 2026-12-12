@@ -1,0 +1,46 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/include/ "../atm7039s-rg35xx-l0-system.dts"
+
+/*
+ * L0-USB: the L0-SYSTEM tree with the USB device controller restored and
+ * enabled. Everything else is L0-SYSTEM unchanged (checked by build_usb.py).
+ *
+ * The glue (0008 + 0010) powers the USB3 domain, enables the USB PLL, PHY
+ * LDO and bias, and is the core's USB2 PHY: the core powers the PHY on after
+ * its own soft reset and, through actions,phy-calibrate-after-soft-reset,
+ * programs it again after the soft reset at every gadget connect. Device
+ * mode, high speed. The VBUS/ID overrides are never written.
+ *
+ * The glue maps three single registers inside other blocks, without
+ * requesting them (reviewed in build_usb.py): CMU_USBPLL (CMU), USB3_P0_CTL
+ * (timer block) and SPS_PG_CTL, where it changes only the USB3 power bit.
+ */
+/ {
+	model = "Anbernic RG35XX (original, Actions ATM7039S) - OpenOyster USB";
+};
+
+&{/soc} {
+	usb_glue: usb-glue@b040cd00 {
+		compatible = "actions,atm7039s-dwc3";
+		reg = <0xb040cd00 0x120>, <0xb0160080 0x4>, <0xb0168080 0x4>, <0xb01b0100 0x4>;
+		reg-names = "phy", "usbpll", "usbecs", "sps";
+		resets = <&cmu 37>;
+		actions,hs-output-strength = <2>;
+		#phy-cells = <0>;
+		phandle = <0x200>; /* fixed: other phandles keep their L0-SYSTEM values */
+		#address-cells = <1>;
+		#size-cells = <1>;
+		ranges;
+
+		usb@b0400000 {
+			compatible = "snps,dwc3";
+			reg = <0xb0400000 0xcd00>;
+			interrupts = <0 23 4>;
+			dr_mode = "peripheral";
+			maximum-speed = "high-speed";
+			phys = <&usb_glue>;
+			phy-names = "usb2-phy";
+			actions,phy-calibrate-after-soft-reset;
+		};
+	};
+};

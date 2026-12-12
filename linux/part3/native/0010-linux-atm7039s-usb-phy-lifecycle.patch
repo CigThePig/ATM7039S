@@ -1,0 +1,304 @@
+ATM7039S (RG35XX) USB device mode, part 2: PHY lifecycle, reset ordering
+and cleanup for the 0008 DWC3 glue. Applied after 0008, only for L0-USB;
+the PERIPH and SYSTEM kernels keep 0008 alone (their USB node is disabled
+or removed).
+
+0008 wrote the vendor analog values and the device-mode USB2 PHY settings
+once, straight after of_platform_populate(). That is not the vendor order
+and is not reliable with the upstream core:
+
+  - The upstream core resets itself (DCTL.CSFTRST) in dwc3_core_init()
+    and again in dwc3_gadget_soft_connect() whenever the gadget pulls up.
+    The vendor core.c rewrites the analog block after its soft reset, so
+    the settings are assumed not to survive one. After 0008 alone, the
+    reset at pull-up would leave the PHY at its reset values.
+  - A deferred or asynchronous core probe can run its soft reset after
+    the glue has written the PHY.
+
+Here the glue is a generic PHY provider: the core's "usb2-phy"
+(phys = <&glue>). The upstream core calls phy_power_on() in
+dwc3_core_init() after DCTL.CSFTRST, as the vendor does, and again on
+resume. A small DWC3 core change, enabled only by the
+"actions,phy-calibrate-after-soft-reset" property, calls phy_calibrate()
+after the soft reset in dwc3_gadget_soft_connect(); the glue programs
+the same settings there. sysfs "state" counts both.
+
+Removal and probe failure share one cleanup: USB3 reset held, the USB
+PLL enables, PHY LDO, reference select, pull-ups and bias restored to
+what probe found, and the power domain switched off only if the glue
+switched it on.
+
+Not changed: device mode only, high speed, no VBUS/ID override, no
+charger or VBUS supply access. Open, for physical evidence: whether
+DCTL.CSFTRST really clears the glue analog block (the reprogramming is
+harmless if it does not); the vendor's extra GCTL.CORESOFTRESET pulse
+after the analog writes, which upstream does not do; whether the USB3
+SuperSpeed PHY/PIPE side needs anything in HS-only device mode; and
+whether USB3_P0_CTL VBUS/BVALID follow the cable.
+diff --git a/drivers/usb/dwc3/Kconfig b/drivers/usb/dwc3/Kconfig
+index 05fe80f6f..759b90013 100644
+--- a/drivers/usb/dwc3/Kconfig
++++ b/drivers/usb/dwc3/Kconfig
+@@ -121,6 +121,7 @@ config USB_DWC3_OF_SIMPLE
+ config USB_DWC3_ATM7039S
+ 	tristate "Actions ATM7039S (Anbernic RG35XX) glue"
+ 	depends on (ARCH_ACTIONS || COMPILE_TEST) && OF
++	select GENERIC_PHY
+ 	help
+ 	  Glue for the DWC3 on the original Anbernic RG35XX: USB3 power
+ 	  domain, USB PLL enables and the vendor PHY settings, forward-
+diff --git a/drivers/usb/dwc3/core.c b/drivers/usb/dwc3/core.c
+index 98114c282..4e0d227bf 100644
+--- a/drivers/usb/dwc3/core.c
++++ b/drivers/usb/dwc3/core.c
+@@ -1771,6 +1771,8 @@ static void dwc3_get_properties(struct dwc3 *dwc)
+ 				"snps,dis_rxdet_inp3_quirk");
+ 	dwc->dis_u2_freeclk_exists_quirk = device_property_read_bool(dev,
+ 				"snps,dis-u2-freeclk-exists-quirk");
++	dwc->phy_calibrate_after_reset = device_property_read_bool(dev,
++				"actions,phy-calibrate-after-soft-reset");
+ 	dwc->dis_del_phy_power_chg_quirk = device_property_read_bool(dev,
+ 				"snps,dis-del-phy-power-chg-quirk");
+ 	dwc->dis_tx_ipgap_linecheck_quirk = device_property_read_bool(dev,
+diff --git a/drivers/usb/dwc3/core.h b/drivers/usb/dwc3/core.h
+index eab81dfdc..85fb64d6a 100644
+--- a/drivers/usb/dwc3/core.h
++++ b/drivers/usb/dwc3/core.h
+@@ -1122,6 +1122,8 @@ struct dwc3_scratchpad_array {
+  * @dis_rxdet_inp3_quirk: set if we disable Rx.Detect in P3
+  * @async_callbacks: if set, indicate that async callbacks will be used.
+  *
++ * @phy_calibrate_after_reset: set if the USB2 PHYs must be calibrated
++ *			(phy_calibrate()) after the gadget connect soft reset
+  * @dis_u2_freeclk_exists_quirk : set if we clear u2_freeclk_exists
+  *			in GUSB2PHYCFG, specify that USB2 PHY doesn't
+  *			provide a free-running PHY clock.
+@@ -1366,6 +1368,7 @@ struct dwc3 {
+ 	unsigned		dis_u2_entry_quirk:1;
+ 	unsigned		dis_rxdet_inp3_quirk:1;
+ 	unsigned		dis_u2_freeclk_exists_quirk:1;
++	unsigned		phy_calibrate_after_reset:1;
+ 	unsigned		dis_del_phy_power_chg_quirk:1;
+ 	unsigned		dis_tx_ipgap_linecheck_quirk:1;
+ 	unsigned		resume_hs_terminations:1;
+diff --git a/drivers/usb/dwc3/dwc3-atm7039s.c b/drivers/usb/dwc3/dwc3-atm7039s.c
+index 995573502..620af034c 100644
+--- a/drivers/usb/dwc3/dwc3-atm7039s.c
++++ b/drivers/usb/dwc3/dwc3-atm7039s.c
+@@ -21,6 +21,13 @@
+  *     the vendor device-mode USB2 PHY settings on both ports through the
+  *     VDCTRL strobe interface, slew rate from usb_hs_output_strength (2).
+  *
++ * Step 5 is a generic PHY provided by this glue (the core's "usb2-phy").
++ * The upstream core powers it on in dwc3_core_init() after its DCTL soft
++ * reset, which is the vendor's order, and on every resume. The gadget
++ * connect path resets the core again (dwc3_gadget_soft_connect()); with
++ * "actions,phy-calibrate-after-soft-reset" on the core node it then calls
++ * phy_calibrate(), which repeats step 5. Removal undoes steps 1-3.
++ *
+  * The VBUS/ID soft overrides in USB3_P0_CTL are not written: the vendor
+  * tree has no code that sets them. Their sensed state is in sysfs
+  * "state". Nothing here touches the ATC2603C charger or VBUS supply.
+@@ -32,6 +39,7 @@
+ #include <linux/module.h>
+ #include <linux/of.h>
+ #include <linux/of_platform.h>
++#include <linux/phy/phy.h>
+ #include <linux/platform_device.h>
+ #include <linux/reset.h>
+ 
+@@ -63,7 +71,9 @@ struct atm7039s_dwc3 {
+ 	struct device *dev;
+ 	void __iomem *phy, *usbpll, *usbecs, *sps;
+ 	struct reset_control *reset;
+-	u32 slew, initial_usbpll, initial_usbecs;
++	struct phy *usb2;
++	u32 slew, initial_usbpll, initial_usbecs, initial_debug_ldo;
++	unsigned int programmed_power_on, programmed_after_reset;
+ 	bool powered_here;
+ };
+ 
+@@ -127,6 +137,40 @@ static void analog_init(struct atm7039s_dwc3 *d)
+ 	writel(BIT(14), d->phy + ANA0F);
+ }
+ 
++/* Step 5: the vendor analog values, then device mode on both PHY ports. */
++static void phy_program(struct atm7039s_dwc3 *d)
++{
++	analog_init(d);
++	phy_init_device(d, 0);
++	phy_init_device(d, 1);
++}
++
++/* dwc3_core_init(): after the core's DCTL soft reset (and on resume). */
++static int atm7039s_usb2_power_on(struct phy *phy)
++{
++	struct atm7039s_dwc3 *d = phy_get_drvdata(phy);
++
++	phy_program(d);
++	d->programmed_power_on++;
++	return 0;
++}
++
++/* dwc3_gadget_soft_connect(): after the soft reset that precedes run/stop. */
++static int atm7039s_usb2_calibrate(struct phy *phy)
++{
++	struct atm7039s_dwc3 *d = phy_get_drvdata(phy);
++
++	phy_program(d);
++	d->programmed_after_reset++;
++	return 0;
++}
++
++static const struct phy_ops atm7039s_usb2_ops = {
++	.power_on = atm7039s_usb2_power_on,
++	.calibrate = atm7039s_usb2_calibrate,
++	.owner = THIS_MODULE,
++};
++
+ static int power_on(struct atm7039s_dwc3 *d)
+ {
+ 	u32 initial = readl(d->sps), v;
+@@ -163,6 +207,7 @@ static int clk_init(struct atm7039s_dwc3 *d)
+ 	if (ret)
+ 		return ret;
+ 	udelay(100);
++	d->initial_debug_ldo = readl(d->phy + DEBUG_LDO);
+ 	rmw(d->phy + DEBUG_LDO, 0, DEBUG_LDO_BIAS);
+ 	rmw(d->usbecs, P0_LDOVREFSEL, P0_PLLLDOEN | FIELD_PREP(P0_LDOVREFSEL, 3));
+ 	udelay(100);
+@@ -178,10 +223,12 @@ static ssize_t state_show(struct device *dev, struct device_attribute *attr, cha
+ 
+ 	return sysfs_emit(buf,
+ 		"sps_pg_ctl %#x powered_here %d\nusbpll %#x usb3_p0_ctl %#x\n"
+-		"vbus %d bvalid %d id %d softvbus_en %d softid_en %d\nana0f %#x debug_ldo %#x\n",
++		"vbus %d bvalid %d id %d softvbus_en %d softid_en %d\nana0f %#x debug_ldo %#x\n"
++		"phy_programmed power_on %u after_reset %u\n",
+ 		readl(d->sps), d->powered_here, readl(d->usbpll), e,
+ 		!!(e & P0_VBUS), !!(e & P0_BVALID), !!(e & P0_ID), !!(e & P0_SOFTVBUSEN),
+-		!!(e & P0_SOFTIDEN), readl(d->phy + ANA0F), readl(d->phy + DEBUG_LDO));
++		!!(e & P0_SOFTIDEN), readl(d->phy + ANA0F), readl(d->phy + DEBUG_LDO),
++		d->programmed_power_on, d->programmed_after_reset);
+ }
+ static DEVICE_ATTR_RO(state);
+ 
+@@ -201,9 +248,30 @@ static void __iomem *map(struct platform_device *pdev, const char *name, resourc
+ 	return devm_ioremap(&pdev->dev, res->start, resource_size(res)) ?: IOMEM_ERR_PTR(-ENOMEM);
+ }
+ 
++/*
++ * Undoes probe: the USB3 module reset held, the PLL enables, PHY LDO,
++ * reference select, pull-ups and bias as they were found, and the power
++ * domain off only if this driver switched it on. Nothing is touched if the
++ * reset cannot be held, since the PHY must not run without its supplies.
++ */
++static void glue_cleanup(struct atm7039s_dwc3 *d)
++{
++	if (reset_control_assert(d->reset))
++		return;
++	rmw(d->usbpll, USBPLL_EN, d->initial_usbpll & USBPLL_EN);
++	rmw(d->usbecs, P0_PLLLDOEN | P0_LDOVREFSEL | P0_DPPUEN | P0_DMPUEN,
++	    d->initial_usbecs & (P0_PLLLDOEN | P0_LDOVREFSEL | P0_DPPUEN | P0_DMPUEN));
++	if (!d->powered_here)
++		rmw(d->phy + DEBUG_LDO, DEBUG_LDO_BIAS, d->initial_debug_ldo & DEBUG_LDO_BIAS);
++	else
++		rmw(d->sps, SPS_USB3_PWR, 0);
++	d->powered_here = false;
++}
++
+ static int atm7039s_dwc3_probe(struct platform_device *pdev)
+ {
+ 	struct device *dev = &pdev->dev;
++	struct phy_provider *provider;
+ 	struct atm7039s_dwc3 *d;
+ 	int ret;
+ 
+@@ -224,6 +292,15 @@ static int atm7039s_dwc3_probe(struct platform_device *pdev)
+ 		d->slew = 2;
+ 	platform_set_drvdata(pdev, d);
+ 
++	/* The core's "usb2-phy" (phys = <&glue>), registered before the core probes. */
++	d->usb2 = devm_phy_create(dev, dev->of_node, &atm7039s_usb2_ops);
++	if (IS_ERR(d->usb2))
++		return dev_err_probe(dev, PTR_ERR(d->usb2), "USB2 PHY not created\n");
++	phy_set_drvdata(d->usb2, d);
++	provider = devm_of_phy_provider_register(dev, of_phy_simple_xlate);
++	if (IS_ERR(provider))
++		return dev_err_probe(dev, PTR_ERR(provider), "USB2 PHY provider not registered\n");
++
+ 	d->initial_usbpll = readl(d->usbpll);
+ 	d->initial_usbecs = readl(d->usbecs);
+ 	ret = power_on(d);
+@@ -238,32 +315,25 @@ static int atm7039s_dwc3_probe(struct platform_device *pdev)
+ 	if (ret)
+ 		goto cleanup;
+ 
+-	/* This still needs a DWC3 reset/PHY lifecycle integration before use. */
+-	analog_init(d);
+-	phy_init_device(d, 0);
+-	phy_init_device(d, 1);
+-
+-	dev_info(dev, "USB3 domain %s, USBPLL %#x, P0_CTL %#x (VBUS %d, BVALID %d, ID %d)\n",
++	/* Step 5 runs from the core through the PHY callbacks, not from here. */
++	dev_info(dev, "USB3 domain %s, USBPLL %#x, P0_CTL %#x (VBUS %d, BVALID %d, ID %d), PHY programmed %u\n",
+ 		 d->powered_here ? "powered here" : "already requested",
+ 		 readl(d->usbpll), readl(d->usbecs), !!(readl(d->usbecs) & P0_VBUS),
+-		 !!(readl(d->usbecs) & P0_BVALID), !!(readl(d->usbecs) & P0_ID));
++		 !!(readl(d->usbecs) & P0_BVALID), !!(readl(d->usbecs) & P0_ID), d->programmed_power_on);
+ 	return 0;
+ 
+ cleanup:
+ 	of_platform_depopulate(dev);
+-	if (!reset_control_assert(d->reset)) {
+-		rmw(d->usbpll, USBPLL_EN, d->initial_usbpll & USBPLL_EN);
+-		rmw(d->usbecs, P0_PLLLDOEN | P0_LDOVREFSEL | P0_DPPUEN | P0_DMPUEN,
+-		    d->initial_usbecs & (P0_PLLLDOEN | P0_LDOVREFSEL | P0_DPPUEN | P0_DMPUEN));
+-		if (d->powered_here)
+-			rmw(d->sps, SPS_USB3_PWR, 0);
+-	}
++	glue_cleanup(d);
+ 	return dev_err_probe(dev, ret, "USB glue initialization failed\n");
+ }
+ 
+ static void atm7039s_dwc3_remove(struct platform_device *pdev)
+ {
++	struct atm7039s_dwc3 *d = platform_get_drvdata(pdev);
++
+ 	of_platform_depopulate(&pdev->dev);
++	glue_cleanup(d);
+ }
+ 
+ static const struct of_device_id atm7039s_dwc3_match[] = {
+diff --git a/drivers/usb/dwc3/gadget.c b/drivers/usb/dwc3/gadget.c
+index 4959c26d3..1ea91a780 100644
+--- a/drivers/usb/dwc3/gadget.c
++++ b/drivers/usb/dwc3/gadget.c
+@@ -2692,7 +2692,7 @@ static int dwc3_gadget_soft_disconnect(struct dwc3 *dwc)
+ 
+ static int dwc3_gadget_soft_connect(struct dwc3 *dwc)
+ {
+-	int ret;
++	int ret, i;
+ 
+ 	/*
+ 	 * In the Synopsys DWC_usb31 1.90a programming guide section
+@@ -2704,6 +2704,19 @@ static int dwc3_gadget_soft_connect(struct dwc3 *dwc)
+ 	if (ret)
+ 		return ret;
+ 
++	/*
++	 * Some glue PHYs lose their analog settings in the soft reset (the
++	 * Actions ATM7039S vendor driver rewrites them after every DCTL
++	 * soft reset); let the PHY program them again.
++	 */
++	if (dwc->phy_calibrate_after_reset) {
++		for (i = 0; i < dwc->num_usb2_ports; i++) {
++			ret = phy_calibrate(dwc->usb2_generic_phy[i]);
++			if (ret)
++				return ret;
++		}
++	}
++
+ 	dwc3_event_buffers_setup(dwc);
+ 	__dwc3_gadget_start(dwc);
+ 	return dwc3_gadget_run_stop(dwc, true);

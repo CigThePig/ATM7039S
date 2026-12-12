@@ -1,0 +1,8 @@
+{
+  "status": "not-issued",
+  "profile": "L0-SYSTEM",
+  "candidate": "integrated-system",
+  "experiment": "L0-SYSTEM-integrated-development",
+  "procedure": "linux/system/README.md",
+  "note": "PR #16 part 1 builds the L0-SYSTEM candidate for offline verification only. No exact artifact has been issued for owner confirmation; card.py refuses to install L0-SYSTEM until a later part replaces this file with an inactive request naming the exact CI artifact ZIP, boot files and identities (written by linux/system/build_system.py as approval-request-l0-system.json)."
+}

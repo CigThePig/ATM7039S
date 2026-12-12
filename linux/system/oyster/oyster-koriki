@@ -1,0 +1,15 @@
+#!/bin/sh
+# Run the Koriki v1.0 BusyBox from the card, unmodified: its own glibc loader and libraries
+# from the read-only Koriki root image (/media/koriki-rootfs). Demonstrates executing an
+# existing ARM Linux application from the microSD card without writing anything.
+R=/media/koriki-rootfs
+if [ ! -x "$R/bin/busybox" ]; then
+	echo "Koriki root image not mounted (needs the Koriki v1.0 card; see Storage overview)."
+	exit 1
+fi
+echo "Koriki BusyBox: $(sha256sum "$R/bin/busybox" | cut -c1-16)... (catalogue d43cac34bdffb5d8...)"
+echo "Loader: $R/lib/ld-linux-armhf.so.3 (glibc, hard-float)"
+"$R/lib/ld-linux-armhf.so.3" --library-path "$R/lib:$R/usr/lib" "$R/bin/busybox" uname -a
+"$R/lib/ld-linux-armhf.so.3" --library-path "$R/lib:$R/usr/lib" "$R/bin/busybox" 2>&1 | head -n 2
+"$R/lib/ld-linux-armhf.so.3" --library-path "$R/lib:$R/usr/lib" "$R/bin/busybox" ls -l "$R/usr/bin/simplemenu"
+echo "KORIKI-EXEC status $?"

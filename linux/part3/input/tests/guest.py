@@ -129,8 +129,18 @@ class Guest:
                 raise RuntimeError(f"qtest {cmd}: {response}")
         raise TimeoutError(f"qtest command {cmd}")
 
-    def wait(self, marker, timeout=8):
+    def wait(self, marker, timeout=8, kick=None):
+        """Wait for marker on the serial console.
+
+        kick (seconds) sends a read-only qtest query after that long without
+        console output. QEMU 8.2 TCG occasionally leaves an idle guest asleep
+        (pending timers and sdhci-pci completions not delivered) until some
+        host-side event wakes its main loop; the query is such an event and
+        touches no guest state. It cannot rescue a guest that is genuinely
+        hung, and every marker is still required within the same timeout.
+        """
         start = len(self.output)
+        quiet = time.monotonic()
         while True:
             chunk = bytes(self.output[start:])
             found = chunk.find(marker)
@@ -155,6 +165,11 @@ class Guest:
                 if not data:
                     raise RuntimeError("guest exited")
                 self.output.extend(data)
+                quiet = time.monotonic()
+            elif kick is not None and time.monotonic() - quiet >= kick:
+                self.command("endianness")
+                self.kicks = getattr(self, "kicks", 0) + 1
+                quiet = time.monotonic()
             timeout -= time.monotonic() - began
 
 

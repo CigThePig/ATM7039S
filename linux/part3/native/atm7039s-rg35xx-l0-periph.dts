@@ -87,30 +87,42 @@
 	};
 
 	/*
-	 * Display (0009). Board DT: DE 0xb02e0000, LCD0 0xb02a0000 (0x20c),
+	 * Display (0009, 0012). Board DT: DE 0xb02e0000, LCD0 0xb02a0000 (0x20c),
 	 * RGB 640x480, pixclock 50000 ps, margins left 16 right 20 upper 15
 	 * lower 5, hsync 30, vsync 2, vsync/hsync/dclk inversion 1, lde 0.
-	 * The vendor lcdchw_select_video_timings() takes hfp = left_margin,
-	 * hbp = right_margin, vfp = upper_margin, vbp = lower_margin, so the
-	 * porches below reproduce the vendor register values. The polarity
-	 * flags encode the vendor inversion bits (active 0 = inversion 1);
-	 * they are not measured signal polarities.
+	 *
+	 * The timing below is the mode the bootloader actually leaves running
+	 * (PR #16 part 3, from the OBS-003 register snapshot), not the vendor
+	 * kernel's reading of the board DT:
+	 *  - LCDC TIM1 0x01d04c0f / TIM2 0x0010100e hold front porch 20 / 5 in
+	 *    bits 19:10 and back porch 16 / 15 in bits 9:0, i.e. the fbdev
+	 *    convention (left_margin = back porch). The vendor kernel's
+	 *    lcdchw_select_video_timings() would write them swapped; that is
+	 *    why OBS-014 reported "LCDC timing differs".
+	 *  - CMU_LCDCLK 0x1103 selects DEV_CLK (DEVPLL 0x1164: 600 MHz), /7,
+	 *    /4: 21428571 Hz. 20 MHz is not reachable with these dividers.
+	 *    706 x 502 clocks give 16539 us; OBS-014 measured 16534/16545 us.
+	 * Nothing here is programmed: the driver only compares and reports.
+	 * The polarity flags encode the vendor inversion bits (active 0 =
+	 * inversion 1); they are not measured signal polarities. The "cmu"
+	 * window is read only (pixel clock readback, 0012), shared with the
+	 * clock controller.
 	 */
 	display@b02e0000 {
 		compatible = "actions,atm7039s-display";
-		reg = <0xb02e0000 0x1010>, <0xb02a0000 0x20c>;
-		reg-names = "de", "lcdc";
+		reg = <0xb02e0000 0x1010>, <0xb02a0000 0x20c>, <0xb0160000 0x28>;
+		reg-names = "de", "lcdc", "cmu";
 		actions,framebuffer = <&framebuffer0>;
 
 		panel-timing {
-			clock-frequency = <20000000>;
+			clock-frequency = <21428571>;
 			hactive = <640>;
 			vactive = <480>;
-			hfront-porch = <16>;
-			hback-porch = <20>;
+			hfront-porch = <20>;
+			hback-porch = <16>;
 			hsync-len = <30>;
-			vfront-porch = <15>;
-			vback-porch = <5>;
+			vfront-porch = <5>;
+			vback-porch = <15>;
 			vsync-len = <2>;
 			hsync-active = <0>;
 			vsync-active = <0>;

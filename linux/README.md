@@ -2,6 +2,8 @@
 
 ## Current development baseline
 
+[OBS-016–019](../baremetal/physical/2026-12-12-openoyster/README.md) (2026-12-12): L0-SYSTEM and L0-USB passed executed checks, including RTC readback, corrected display timing and read-only filesystem access. L0-SMP brought all four cores online with correct coherency and computation; grouped timer/IPI check PARTIAL, individual PASS, missing TWD clock error remains. L0-MEDIA failed at the visible handoff and is excluded from new operator packages. Final restored Koriki boot reported. The older table below retains historical trial outcomes.
+
 The original ATM7039S RG35XX booted Linux 6.12 with CPU0, userspace, inherited 640×480 framebuffer and timer IRQ progression in [OBS-007](../baremetal/physical/2026-12-03-linux-L0/README.md). The latest integrated trial confirmed all 17 controller inputs using the Koriki selection rule and a correct single-sector TF1 read without SCR. Reads after SCR returned corrupted data in [OBS-012](../baremetal/physical/2026-12-07-linux-L0-bench/README.md). The corrected native Linux path subsequently passed single-sector, multiblock and repeat reads after SCR in [OBS-013](../baremetal/physical/2026-12-09-openoyster-suite/README.md).
 
 | Profile | Use now | Remaining evidence |
@@ -12,7 +14,7 @@ The original ATM7039S RG35XX booted Linux 6.12 with CPU0, userspace, inherited 6
 | L0-DEV | Minimal CPU0 Linux for functional experiments; initial completion/exit trial completed. [Owner guide](../baremetal/recovery/L0-DEV-PHYSICAL-TEST-GUIDE.md) | Completion photographed; successful exit owner-reported, restoration verified. Preserve as the no-PMIC fallback. |
 | L1 | Available when a concrete regression stops before the framebuffer console. CP4–CP7 markers separate early kernel, GIC setup and timer delivery. | Existing isolated, firmware-backed and generic evidence is retained. Review the exact L1 variant against the failure and recovery needed. A no-termination instrumented derivative could be reviewed if useful. |
 | L2 | Optional diagnostic infrastructure. Reuse record and optical export code for specific questions. | Bulk physical capture is deferred. Firmware-backed L2 hits an unmodeled S0 read. Isolated and generic controls cover their declared models. |
-| SMP development | Separate kernel and DT with four Cortex-A9 cores and the Koriki-derived startup sequence. [SMP build](patches/README.md) · [Related Owl comparison](../reports/linux-compatibility.md#related-owl-ports) | Cross-built and tested with synthetic MMIO. Physical trial OBS-015 reached CPU0 userspace only; secondary startup failed, so dependent timer/coherency checks remain unqualified. |
+| SMP development | Separate kernel and DT with four Cortex-A9 cores and the Koriki-derived startup sequence. [SMP build](patches/README.md) · [Related Owl comparison](../reports/linux-compatibility.md#related-owl-ports) | Cross-built and tested with synthetic MMIO. OBS-015 reached CPU0 only; OBS-017 supersedes that startup result with four cores and coherency PASS. Timer/clock issue remains. |
 
 L0-DEV uses the L0 recovery stage, descriptor and legacy image name, unchanged Part 2 Linux zImage, CPU0-only DT, inherited reservations and boot arguments. Its distinct `ramdisk.img` carries the new init. The recovery screen therefore identifies L0; the Linux screen identifies L0-DEV and its exact init and kernel. Build with `python tools/part3_build.py build`; `--skip-l1-kernel` omits L1/L2 when working on L0 or L0-DEV. Inputs and profile differences are in the [profile specification](../specifications/part3-profiles.json).
 
@@ -38,7 +40,7 @@ The [L0-BENCH package](part3/bench/README.md) adds all 22 Koriki controller pads
 
 ## Physical update: 2026-12-06 and 2026-12-07
 
-[OBS-010/011](../baremetal/physical/2026-12-06-linux-L0-gamepad-and-tf1/README.md): L0-GAMEPAD worked for 12/17 controls with the interactive UI PASS; the five failures were the A-group pads. TF1 completed discovery, SCR, IRQ and DMA but failed the CMD17 sector hash. [OBS-012](../baremetal/physical/2026-12-07-linux-L0-bench/README.md): L0-BENCH confirmed the C-group alternates and the Koriki `drop-A` rule (17/17). A CMD17 without a preceding SCR returned the correct sector; reads after SCR were corrupted with digests no preregistered model predicted. Carry the 17-control implementation and the bench forward. The subsequent native suite qualified sampled consecutive and multi-sector reads after SCR (OBS-013); filesystem and writes remain unqualified.
+[OBS-010/011](../baremetal/physical/2026-12-06-linux-L0-gamepad-and-tf1/README.md): L0-GAMEPAD worked for 12/17 controls with the interactive UI PASS; the five failures were the A-group pads. TF1 completed discovery, SCR, IRQ and DMA but failed the CMD17 sector hash. [OBS-012](../baremetal/physical/2026-12-07-linux-L0-bench/README.md): L0-BENCH confirmed the C-group alternates and the Koriki `drop-A` rule (17/17). A CMD17 without a preceding SCR returned the correct sector; reads after SCR were corrupted with digests no preregistered model predicted. Carry the 17-control implementation and the bench forward. The subsequent native suite qualified sampled consecutive and multi-sector reads after SCR (OBS-013); filesystem reads were subsequently qualified in OBS-016; writes remain unqualified.
 
 ## Experiment record
 
