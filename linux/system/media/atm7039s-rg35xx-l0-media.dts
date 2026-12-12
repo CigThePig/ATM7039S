@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: (GPL-2.0+ OR MIT)
-/include/ "../atm7039s-rg35xx-l0-system.dts"
+/include/ "../usb/atm7039s-rg35xx-l0-usb.dts"
 
 /*
- * L0-MEDIA: the L0-SYSTEM tree with the I2S0/ATC2603C playback node restored
- * and enabled (0007 + 0011). Everything else is L0-SYSTEM unchanged (checked
- * by build_media.py); the display node is shared and already carries the
- * read-only CMU window used for the pixel-clock readback and page flipping
- * (0012).
+ * L0-MEDIA: the L0-USB tree (L0-SYSTEM plus the USB device controller, used
+ * here for the oyster-link diagnostics, PR #17) with the I2S0/ATC2603C
+ * playback node restored and enabled (0007 + 0011). Everything else is L0-USB
+ * unchanged (checked by build_media.py); the display node is shared and
+ * already carries the read-only CMU window used for the pixel-clock readback
+ * and page flipping (0012, 0013).
  *
  * Audio: I2S0 TX on owl-dma request 7, CLK_I2STX/I2SRX, AUDIOPLL (only the
  * vendor 45.1584/49.152 MHz rates), RESET_AUDIO. The GPIO/MFP block is

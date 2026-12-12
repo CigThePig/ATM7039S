@@ -1,0 +1,182 @@
+ATM7039S (RG35XX) PR #17: console framebuffer order and registration
+error path for the 0012 page-flip framebuffer (OBS-019 correction).
+
+OBS-019: L0-MEDIA stayed on "R3: STARTING LINUX". In the tested kernel
+(kn-228c3e4bf4704) atm7039s-display.o links before drivers/video/fbdev/
+and both drivers register at device_initcall, so the display probe
+registered "atm7039s-flip" first and it became fb0. fbcon takes over only
+the framebuffer registered as fb0 (con2fb_map_boot defaults to 0) and the
+flip framebuffer refuses fb_open(info, 0), so the take-over failed and
+simplefb (fb1) was never taken over: no kernel console. register_framebuffer()
+returned the take-over error although fb0 stayed registered; the error
+path freed fb_info and the DMA pages, leaving registered_fb[0] dangling.
+The launcher's open("/dev/fb0") then reached freed memory and, after the
+commit latch (hardware), a NULL d->fb in fb_take_locked(). Reproduced with
+the exact tested zImage on QEMU vexpress-a9 (media_emulation.py
+--expect-defect): fb0 atm7039s-flip, fb1 simple, only the dummy console.
+
+  - With CONFIG_ATM7039S_DISPLAY_FLIP the probe defers until the
+    simple-framebuffer named by "actions,framebuffer" is bound and reads
+    its node (simplefb's driver data is its fb_info). Kernels without the
+    flip framebuffer (L0-SYSTEM, L0-USB) keep their probe order.
+  - The flip framebuffer is registered only when the console framebuffer
+    is fb0, and is unregistered if it lands on or before it.
+  - A registration error unregisters a framebuffer that was registered
+    (fb_info->count set) before fb_info and the pages are freed.
+  - sysfs "state" reports the flip and console framebuffer nodes.
+
+No register access changes.
+
+diff --git a/drivers/video/atm7039s-display.c b/drivers/video/atm7039s-display.c
+index ebf041472..a78fc74f3 100644
+--- a/drivers/video/atm7039s-display.c
++++ b/drivers/video/atm7039s-display.c
+@@ -49,6 +49,23 @@
+  *    restore cannot be confirmed the buffer is kept, never freed while it
+  *    may still be scanned out. The colour-bar flip and the framebuffer
+  *    exclude each other.
++ *
++ * PR #17 correction (OBS-019, L0-MEDIA stayed on "R3: STARTING LINUX"):
++ * this driver links before drivers/video/fbdev/ and both register at
++ * device_initcall, so in the tested build the page-flip framebuffer was
++ * registered before simplefb and became fb0. fbcon takes over only the
++ * framebuffer that registers as fb0 (con2fb_map_boot defaults to 0) and
++ * this driver refuses fbcon's fb_open(info, 0), so the take-over failed,
++ * and simplefb (fb1) was never bound either: no kernel console could
++ * appear. register_framebuffer() returned that take-over error although
++ * fb0 stayed registered, and the error path freed fb_info and the pages:
++ * the launcher's open("/dev/fb0") then reached freed memory and, once the
++ * hardware latched the commit, a NULL d->fb in fb_take_locked().
++ * With the page-flip framebuffer built in, probe now waits (deferred
++ * probe) until the inherited simple-framebuffer device is bound, the
++ * page-flip framebuffer is registered only after it (never as fb0), and a
++ * registration error unregisters a framebuffer that was registered before
++ * anything is freed.
+  */
+ 
+ #include <linux/bitfield.h>
+@@ -62,6 +79,7 @@
+ #include <linux/mutex.h>
+ #include <linux/of.h>
+ #include <linux/of_address.h>
++#include <linux/of_platform.h>
+ #include <linux/platform_device.h>
+ #include <linux/workqueue.h>
+ #include <video/display_timing.h>
+@@ -131,6 +149,7 @@ struct atm_disp {
+ 	void __iomem *cmu;	/* optional, read only */
+ 	/* driver-owned double-buffered framebuffer (ATM7039S_DISPLAY_FLIP) */
+ 	struct fb_info *fb;
++	int console_node;	/* inherited simple-framebuffer (fbcon's fb0) */
+ 	void *pages;
+ 	dma_addr_t pages_dma;
+ 	size_t pages_len;
+@@ -373,10 +392,11 @@ static ssize_t state_show(struct device *dev, struct device_attribute *attr, cha
+ 		n += sysfs_emit_at(buf, n, "pixclk_hz %lu lcdclk 0x%08x htotal %u vtotal %u register_period_us %u dt_pixclk_hz %u\n",
+ 				   pix, lcdclk, ht, vt, reg_us, d->dt.pixelclock.typ);
+ 	}
+-	n += sysfs_emit_at(buf, n, "fb %s users %d owns %d stuck %d takeovers %u returns %u pans %u waits %u wait_timeouts %u last_wait_us %u\n",
++	n += sysfs_emit_at(buf, n, "fb %s users %d owns %d stuck %d takeovers %u returns %u pans %u waits %u wait_timeouts %u last_wait_us %u node %d console_node %d\n",
+ 			   d->fb ? d->fb->fix.id : "none", d->fb_users, d->fb_owns, d->fb_stuck,
+ 			   d->fb_takeovers, d->fb_returns, d->fb_pans, d->fb_waits,
+-			   d->fb_wait_timeouts, d->fb_last_wait_us);
++			   d->fb_wait_timeouts, d->fb_last_wait_us, d->fb ? d->fb->node : -1,
++			   d->console_node);
+ 	mutex_unlock(&d->lock);
+ 	return n;
+ }
+@@ -714,14 +734,38 @@ static void atm_fb_init(struct atm_disp *d)
+ 	info->var.height = info->var.width = -1;
+ 	info->var.pixclock = d->dt.pixelclock.typ ?
+ 		div_u64(1000000000000ULL, d->dt.pixelclock.typ) : 0;
++	/* Never the first framebuffer: fbcon binds fb0 and fb_open refuses it. */
++	if (d->console_node != 0) {
++		dev_warn(d->dev, "console framebuffer is fb%d, not fb0; page-flip framebuffer not registered\n",
++			 d->console_node);
++		framebuffer_release(info);
++		goto free_pages;
++	}
+ 	d->fb = info;
+ 	ret = register_framebuffer(info);
+ 	if (ret) {
+-		dev_warn(d->dev, "page-flip framebuffer not registered: %d\n", ret);
++		/*
++		 * register_framebuffer() also returns fbcon's take-over error for a
++		 * framebuffer it has already registered (fb_info->count set). The
++		 * tested OBS-019 build freed fb_info and the pages here while they
++		 * stayed registered: /dev/fb0 then reached freed memory.
++		 */
++		dev_warn(d->dev, "page-flip framebuffer registration failed: %d\n", ret);
++		if (refcount_read(&info->count))
++			unregister_framebuffer(info);
++		d->fb = NULL;
++		framebuffer_release(info);
++		goto free_pages;
++	}
++	if (info->node <= d->console_node) {
++		dev_err(d->dev, "page-flip framebuffer became fb%d; unregistered\n", info->node);
++		unregister_framebuffer(info);
+ 		d->fb = NULL;
+ 		framebuffer_release(info);
+ 		goto free_pages;
+ 	}
++	dev_info(d->dev, "page-flip framebuffer fb%d; console framebuffer fb%d\n", info->node,
++		 d->console_node);
+ 	return;
+ free_pages:
+ 	if (d->pages)
+@@ -743,9 +787,39 @@ static void atm_fb_exit(struct atm_disp *d)
+ 	if (!d->fb_stuck)
+ 		dma_free_coherent(d->dev, d->pages_len, d->pages, d->pages_dma);
+ }
++
++/*
++ * The inherited simple-framebuffer named by "actions,framebuffer" must be
++ * bound, that is registered as the console framebuffer (simplefb's driver
++ * data is its fb_info), before the page-flip framebuffer is registered
++ * after it. Returns the console framebuffer node or a negative error.
++ */
++static int atm_console_fb_bound(struct device *dev)
++{
++	struct device_node *np = of_parse_phandle(dev->of_node, "actions,framebuffer", 0);
++	struct platform_device *fbdev;
++	struct fb_info *console;
++	int node = -EPROBE_DEFER;
++
++	if (!np)
++		return -ENODEV;
++	fbdev = of_find_device_by_node(np);
++	of_node_put(np);
++	if (!fbdev)
++		return dev_err_probe(dev, -EPROBE_DEFER, "simple-framebuffer device not created yet\n");
++	if (device_is_bound(&fbdev->dev)) {
++		console = platform_get_drvdata(fbdev);
++		node = console ? console->node : -ENODEV;
++	}
++	put_device(&fbdev->dev);
++	if (node == -EPROBE_DEFER)
++		return dev_err_probe(dev, node, "waiting for the console framebuffer\n");
++	return node;
++}
+ #else
+ static void atm_fb_init(struct atm_disp *d) { }
+ static void atm_fb_exit(struct atm_disp *d) { }
++static int atm_console_fb_bound(struct device *dev) { return 0; }
+ #endif
+ 
+ static int atm_disp_fb(struct atm_disp *d)
+@@ -779,9 +853,14 @@ static int atm_disp_probe(struct platform_device *pdev)
+ 	u64 htotal, vtotal;
+ 	int ret;
+ 
++	ret = atm_console_fb_bound(dev);
++	if (ret < 0)
++		return ret;
++
+ 	d = devm_kzalloc(dev, sizeof(*d), GFP_KERNEL);
+ 	if (!d)
+ 		return -ENOMEM;
++	d->console_node = ret;
+ 	d->dev = dev;
+ 	d->layer = -1;
+ 	mutex_init(&d->lock);

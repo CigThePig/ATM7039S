@@ -4,5 +4,5 @@
   "candidate": "integrated-system-media",
   "experiment": "L0-MEDIA-playback-and-presentation",
   "procedure": "linux/system/media/README.md",
-  "note": "OBS-019: L0-MEDIA failed to reach a visible Linux console/launcher. No owner execution request is issued. New consolidated packages retain this not-issued placeholder, not the generated inactive offline-build request. Historical downloads cannot be revoked locally; do not reuse them for MEDIA. Corrective development must explicitly review and re-enable a new candidate."
+  "note": "OBS-019: the PR #16 L0-MEDIA build failed to reach a visible Linux console/launcher; do not reuse that download. PR #17 corrects the cause (0013 console framebuffer order) and builds a new execution candidate. card.py refuses L0-MEDIA with this placeholder; the PR #17 consolidated test package replaces it with the inactive request naming the exact corrected ZIP, boot files and identities (written by linux/system/media/build_media.py)."
 }

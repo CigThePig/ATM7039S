@@ -1,14 +1,27 @@
-# OpenOyster L0-MEDIA (candidate, not approved for physical execution)
+# OpenOyster L0-MEDIA (PR #17 corrective execution candidate, not validated)
 
-**Physical update (OBS-019): FAIL at visible Linux handoff.** Playback and page flipping are blocked; do not install the failed candidate. New consolidated operator packages omit MEDIA and its installable request. Offline implementation/build retained for corrective development.
-See [physical record](../../../baremetal/physical/2026-12-12-openoyster/README.md). Historical pre-test text below is retained for provenance.
+**OBS-019 (PR #16 build `p3-system-f9521691ab4f2`): FAIL at visible Linux handoff.** Do not reuse that package. PR #17 identifies the cause and corrects it (below); the corrected build is issued to the owner as an execution candidate. Nothing about the correction is physically confirmed until that session. See the [physical record](../../../baremetal/physical/2026-12-12-openoyster/README.md).
 
-L0-MEDIA is [L0-SYSTEM](../README.md) with audio playback, a driver-owned double-buffered framebuffer and the first standard multimedia workloads. Everything else is L0-SYSTEM unchanged: CPU0, read-only card and PMIC (except the audio block), no USB, no networking. `build_media.py` checks that the device tree differs from L0-SYSTEM only by the model string and the audio node, which must equal the reviewed L0-PERIPH node apart from `status`. **It has not run on the handheld.**
+L0-MEDIA is [L0-USB](../usb/README.md) (L0-SYSTEM plus USB device mode and the read-only `oyster-link` server, OBS-018 PASS) with audio playback, a driver-owned double-buffered framebuffer and the first standard multimedia workloads. PR #17 moved it onto L0-USB so that a MEDIA run can be collected over USB even if the screen shows nothing. CPU0, read-only card and PMIC (except the audio block), no networking. `build_media.py` checks that the device tree differs from L0-USB only by the model string and the audio node, which must equal the reviewed L0-PERIPH node apart from `status`.
+
+## OBS-019 cause and correction (PR #17)
+
+The tested kernel froze the screen at `R3: STARTING LINUX` with no console and no launcher. Memory layout and the audio probe were checked and ruled out (the inflated image ends below the stage area; audio waits are bounded). The cause is the framebuffer order:
+
+1. `atm7039s-display.o` is linked before `simplefb`, and both are `device_initcall`s, so the 0012 page-flip framebuffer registered first and became **fb0**.
+2. fbcon takes over only fb0 (`con2fb_map_boot` default 0). Its takeover opens the framebuffer, which the flip driver refuses outside an owning file, so fbcon bound nothing: no kernel text on the screen.
+3. `register_framebuffer()` returned that fbcon error *after* fb0 was already registered. The driver treated it as a registration failure and freed the `fb_info` and its DMA pages while fb0 still pointed to them. The launcher then opens `/dev/fb0` (`oyster.c`) on freed memory. On the handheld the following commit latches, so the flip driver's state is gone mid-operation; either way no launcher appears.
+
+[0013](../../part3/native/0013-linux-atm7039s-display-console-order.patch) fixes both parts in the driver, without changing the console, delays or kernel messages. Probe defers until the console framebuffer (`actions,framebuffer`) is bound, records its node, and registers the page-flip framebuffer only after it (refusing if the console is not fb0). If registration reports an error after the framebuffer was registered, it unregisters before freeing. The console and launcher stay on the inherited buffer, as the PR #16 design intended.
+
+[tests/media_emulation.py](tests/media_emulation.py) boots the **target** zImage (not a guest build) on QEMU vexpress-a9 with the display registers on RAM pages and a nolibc [`/init`](tests/media_init.c) that reports fb order, console binding and the driver `state`. Against the tested PR #16 kernel (rebuilt byte-identically, zImage `78bd31d6…`) its `--expect-defect` mode reproduces the fault: fb0 = `atm7039s-flip`, fbcon unbound, no text, fb0 still registered after the driver released it, and the kernel's own `framebuffer_release` refcount warning ([log](evidence/obs019-tested-kernel/kernel-log.txt)). The corrected kernel passes all nine checks ([result](evidence/pr17-corrected-kernel/result.json); local build `0e5e8549…`, the CI step reruns it on every build). This is generic ARM emulation, not hardware validation: it proves the registration order and error path, not the ATM7039S display engine.
+
+Why PR #16 missed it: the peripheral emulation keeps `simple-framebuffer` disabled and has no flip driver; the generic guest uses a different kernel and tree; `lifecycle.c` exercises individual functions. None ran the target kernel's probe and registration order. The CI step closes that gap.
 
 | Part | What it is |
 | --- | --- |
-| Kernel | [0007](../../part3/native/0007-linux-atm7039s-audio.patch) I2S0 + ATC2603C ASoC driver and [0011](../../part3/native/0011-linux-atm7039s-audio-playback.patch) playback lifecycle; [0009](../../part3/native/0009-linux-atm7039s-display.patch) display adoption and [0012](../../part3/native/0012-linux-atm7039s-display-flip.patch) pixel-clock readback and page-flip framebuffer; ALSA, uinput ([media.config](media.config)) |
-| Tree | [atm7039s-rg35xx-l0-media.dts](atm7039s-rg35xx-l0-media.dts): L0-SYSTEM plus the audio node (I2S0 window, GPIO/MFP window, DMA request 7 → `tx`) |
+| Kernel | L0-USB, plus [0007](../../part3/native/0007-linux-atm7039s-audio.patch) I2S0 + ATC2603C ASoC driver and [0011](../../part3/native/0011-linux-atm7039s-audio-playback.patch) playback lifecycle; [0009](../../part3/native/0009-linux-atm7039s-display.patch) display adoption, [0012](../../part3/native/0012-linux-atm7039s-display-flip.patch) pixel-clock readback and page-flip framebuffer, [0013](../../part3/native/0013-linux-atm7039s-display-console-order.patch) console order; ALSA, uinput ([media.config](media.config), merged after `usb.config`) |
+| Tree | [atm7039s-rg35xx-l0-media.dts](atm7039s-rg35xx-l0-media.dts): L0-USB plus the audio node (I2S0 window, GPIO/MFP window, DMA request 7 → `tx`) |
 | Userspace | alsa-utils (`aplay`, `amixer`, `speaker-test`), SDL 1.2 (fbcon), LTris, LBreakout2, fb-test-app; [oyster-media](../oyster/oyster-media), [oyster-tone](../oyster/oyster-tone.c), [oyster-fbflip](../oyster/oyster-fbflip.c), [oyster-padkeys](../oyster/oyster-padkeys.c) |
 | Launcher | [apps/](apps/): audio checks (speaker, headphones), audio/display report, page flip, two games |
 
@@ -45,10 +58,11 @@ No emulator is included: the candidates need SDL 2 or C++ toolchains, which are 
 
 | Class | What | Result |
 | --- | --- | --- |
-| Build | Config/symbol/string checks, DT diff from L0-SYSTEM, resource review (GPIO/MFP sharing with the gamepad), initramfs split and budget, ABI of every ELF | see `system-checks.json` |
+| Build | Config/symbol/string checks, DT diff from L0-USB, resource review (GPIO/MFP sharing with the gamepad), initramfs split and budget, ABI of every ELF | see `system-checks.json` |
 | Synthetic | [tests/test_media_profile.py](../../../tests/test_media_profile.py): script policy (levels, speaker off on every exit path), tone clamp, launcher process groups, amplifier polarity against board tree and snapshot, display timing against the OBS-003 registers and OBS-014 measurement, DT negative controls, host-built helpers, operator refusal/install/restore | PASS |
-| Emulation | [system_guest.py](../tests/system_guest.py) `--profile L0-MEDIA` (QEMU virt with an ES1370 PCI sound card recorded to WAV): every L0-SYSTEM trial plus `oyster-media audio` with the real aplay/amixer and an analysis of the recording (tone durations at 440/660/330 Hz, level about -30 dBFS), LTris started through `oyster-padkeys` on the guest framebuffer and stopped, and `oyster-fbflip` refusing a single-buffered framebuffer | see CI `guest/result.json` |
-| Physical | none | not tested |
+| Target-kernel emulation | [media_emulation.py](tests/media_emulation.py): fb order, fbcon binding, console text and fb error path of the target zImage (OBS-019 regression; negative control on the PR #16 kernel) | PASS (CI `media-emulation/result.json`) |
+| Guest emulation | [system_guest.py](../tests/system_guest.py) `--profile L0-MEDIA` (QEMU virt with an ES1370 PCI sound card recorded to WAV): every L0-SYSTEM trial plus `oyster-media audio` with the real aplay/amixer and an analysis of the recording (tone durations at 440/660/330 Hz, level about -30 dBFS), LTris started through `oyster-padkeys` on the guest framebuffer and stopped, and `oyster-fbflip` refusing a single-buffered framebuffer | see CI `guest/result.json` |
+| Physical | OBS-019 (PR #16 build): FAIL at handoff. PR #17 build: not yet run | pending owner session |
 
 The emulation exercises userspace, ALSA and SDL, not the ATM7039S I2S, DMA routing, PMIC, amplifier or display engine. The driver-specific checks (`pa-up`, `shutdown`) report N/A there.
 
@@ -60,9 +74,11 @@ python linux/system/media/build_media.py --userspace build/userspace --out build
   --oracle research/adb/computational/gamepad-v1.json \
   --predictions research/adb/computational/evidence/tf1-datapath.json
 ATM7039S_MEDIA_OUTPUT=build/system-media python -m unittest tests.test_media_profile
+python linux/system/media/tests/media_emulation.py --kernel build/system-media/kernel-system \
+  --linux-src build/system-media/linux-src --out build/system-media/media-emulation
 python linux/system/tests/system_guest.py --profile L0-MEDIA --zip build/system-media/ATM7039S-OPENOYSTER-MEDIA.zip \
   --oracle research/adb/computational/gamepad-v1.json \
   --kernel build/system-media/kernel-guest-system/arch/arm/boot/zImage --out build/system-media/guest
 ```
 
-`approval-request-l0-media.json` is generated inactive. The physical session is in [the Part 3 guide](../../../baremetal/recovery/OPENOYSTER-PART3-PHYSICAL-TEST-GUIDE.md).
+`approval-request-l0-media.json` is generated inactive; the consolidated package carries it for the owner. The physical session is in [the Part 3 guide](../../../baremetal/recovery/OPENOYSTER-PART3-PHYSICAL-TEST-GUIDE.md).
