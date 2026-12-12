@@ -327,15 +327,17 @@ def reference_manifest(boot_files):
 
 
 # ------------------------------------------------------------------------------------- build
+def verify_userspace_file(path, recorded):
+    require(path.is_file(), f"Missing userspace artifact {path.name}; build userspace first")
+    require(path.stat().st_size == recorded["size"], f"Userspace artifact {path.name} size mismatch")
+    require(part3_build.fsha(path) == recorded["sha256"], f"Userspace artifact {path.name} SHA-256 mismatch")
+
+
 def verify_userspace(directory):
     """Do not advertise the checked userspace identity for changed output bytes."""
     manifest = load(directory / "userspace.json")
     for name in ("rootfs.tar", "devfs.squashfs"):
-        path = directory / name
-        recorded = manifest["outputs"][name]
-        require(path.is_file(), f"Missing userspace artifact {name}; build userspace first")
-        require(path.stat().st_size == recorded["size"], f"Userspace artifact {name} size mismatch")
-        require(part3_build.fsha(path) == recorded["sha256"], f"Userspace artifact {name} SHA-256 mismatch")
+        verify_userspace_file(directory / name, manifest["outputs"][name])
     return manifest
 
 
@@ -399,7 +401,11 @@ def build(args):
     boot_rows = {"uImage": row(image), "kernel.dtb": row(dtb), "uEnv.txt": row(uenv)}
 
     print("[5/7] Initramfs from the Buildroot target", flush=True)
-    members = tar_members(args.userspace / "rootfs.tar")
+    # Recheck against the original manifest after the long kernel build.
+    rootfs = args.userspace / "rootfs.tar"
+    verify_userspace_file(rootfs, userspace["outputs"]["rootfs.tar"])
+    members = tar_members(rootfs)
+    verify_userspace_file(rootfs, userspace["outputs"]["rootfs.tar"])
     selection = load(SELECTION)
     paths, broken = select(members, selection)
     reference = reference_manifest(boot_rows).encode()
@@ -432,7 +438,9 @@ def build(args):
     files = {"uImage": image, "ramdisk.img": ramdisk, "kernel.dtb": dtb, "uEnv.txt": uenv}
     for name, data in files.items():
         (boot / name).write_bytes(data)
-    card = {"openoyster/devfs.squashfs": (args.userspace / "devfs.squashfs").read_bytes(),
+    devfs = (args.userspace / "devfs.squashfs").read_bytes()
+    require(row(devfs) == userspace["outputs"]["devfs.squashfs"], "Userspace artifact devfs.squashfs changed before packaging")
+    card = {"openoyster/devfs.squashfs": devfs,
             "openoyster/README.txt": (HERE / "card-README.txt").read_bytes()}
     for path, m in members.items():
         if path.startswith("/usr/share/oyster/card/") and m["type"] == "file":

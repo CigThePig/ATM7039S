@@ -295,12 +295,24 @@ static enum key key_wait(int timeout_ms)
 				struct input_event ev;
 				enum key k;
 
-				if (!(p[i].revents & POLLIN))
+				if (!(p[i].revents & POLLIN)) {
+					if (p[i].revents & (POLLHUP | POLLERR | POLLNVAL)) {
+						close(inputs[i]);
+						inputs[i] = -1;
+						held = K_NONE;
+					}
 					continue;
+				}
 				/* Read exactly one event: the next call can still see the
 				 * release and subsequent presses in the kernel queue. */
-				if (read(inputs[i], &ev, sizeof(ev)) != sizeof(ev))
+				if (read(inputs[i], &ev, sizeof(ev)) != sizeof(ev)) {
+					if (p[i].revents & (POLLHUP | POLLERR | POLLNVAL)) {
+						close(inputs[i]);
+						inputs[i] = -1;
+						held = K_NONE;
+					}
 					continue;
+				}
 				if (ev.type != EV_KEY || (k = translate(ev.code)) == K_NONE)
 					continue;
 				if (ev.value == 1) {
@@ -311,7 +323,10 @@ static enum key key_wait(int timeout_ms)
 				if (ev.value == 0 && held == k)
 					held = K_NONE;
 			}
-			/* Drain pending events before synthesizing any repeat. */
+			/* Drain pending events before synthesizing any repeat, but
+			 * bound a finite wait even if non-key events keep arriving. */
+			if (deadline >= 0 && key_now() >= deadline)
+				return K_NONE;
 			continue;
 		}
 		now = key_now();

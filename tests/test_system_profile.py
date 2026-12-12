@@ -172,6 +172,8 @@ int main(void)
     assert(key_wait(800) == K_DOWN);
     send_key(p[1], KEY_DOWN, 0);
     assert(key_wait(50) == K_NONE);
+    close(p[1]);
+    assert(key_wait(50) == K_NONE);
     return 0;
 }
 '''
