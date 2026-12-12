@@ -243,6 +243,96 @@ int main(void)
             subprocess.run([exe], check=True, timeout=10)
 
 
+@unittest.skipUnless(sys.platform.startswith("linux") and shutil.which("cc"), 'needs Linux and a host C compiler')
+class SuiteAtomicExport(unittest.TestCase):
+    def test_old_document_survives_failed_write_and_open_reader_survives_rename(self):
+        source = (ROOT / 'linux/part3/native/suite.c').read_text()
+        code = source[source.index("static int json_write"):source.index("static void export_results")]
+        # Redirect only the RAM export path to a temporary test directory.
+        code = code.replace('"/run/oyster/', '"./oyster/').replace('"/run/oyster"', '"./oyster"').replace('"/run"', '"."')
+        harness = r'''
+#define _GNU_SOURCE
+#include <assert.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#define ATM_SUITE_PROFILE "FIXTURE"
+#define ATM_BUILD_ID "fixture"
+#define TEST_COUNT 1
+#define my_syscall4(n,a,b,c,d) renameat(a,b,c,d)
+#define my_syscall3(n,a,b,c) unlinkat(a,b,c)
+struct result { int status; unsigned int len; char text[1600]; };
+struct test { const char *id, *title; struct result result; unsigned int runs; };
+static struct test tests[] = {{.id="sample", .title="Sample", .result={.status=0,.len=5,.text="PASS\n"}, .runs=1}};
+static const char *status_names[] = {"PASS"};
+static void utoa_r(unsigned long n, char *buf) { sprintf(buf, "%lu", n); }
+static void append(char *dest, const char *src) { strcat(dest, src); }
+static void out(const char *s) { (void)s; }
+static int fail_after = -1;
+static ssize_t fixture_write(int fd, const void *data, size_t len)
+{
+    if (fd > 2 && fail_after >= 0) {
+        if (fail_after == 0) { errno = ENOSPC; return -1; }
+        if (len > (size_t)fail_after) len = (size_t)fail_after;
+        fail_after -= (int)len;
+    }
+    return write(fd, data, len);
+}
+#define write fixture_write
+''' + code + r'''
+#undef write
+static void read_doc(int fd, char *buf)
+{
+    ssize_t n = read(fd, buf, 1023);
+    assert(n > 0);
+    buf[n] = 0;
+}
+int main(void)
+{
+    char previous[1024], actual[1024], held[1024];
+    int reader, fd;
+    export_json();
+    reader = open(JSON_FILE, O_RDONLY);
+    assert(reader >= 0);
+    fd = open(JSON_FILE, O_RDONLY);
+    assert(fd >= 0);
+    read_doc(fd, previous);
+    close(fd);
+    assert(strstr(previous, "\"runs\":1"));
+    tests[0].runs = 2;
+    fail_after = 30;
+    export_json();
+    fd = open(JSON_FILE, O_RDONLY);
+    assert(fd >= 0);
+    read_doc(fd, actual);
+    close(fd);
+    assert(!strcmp(previous, actual));
+    fail_after = -1;
+    export_json();
+    fd = open(JSON_FILE, O_RDONLY);
+    assert(fd >= 0);
+    read_doc(fd, actual);
+    close(fd);
+    assert(strstr(actual, "\"runs\":2"));
+    read_doc(reader, held);
+    close(reader);
+    assert(!strcmp(previous, held));
+    printf("%s", actual);
+    return 0;
+}
+'''
+        with tempfile.TemporaryDirectory() as work:
+            src = Path(work) / 'export.c'
+            exe = Path(work) / 'export'
+            src.write_text(harness)
+            subprocess.run(['cc', '-Wall', '-Wextra', '-o', exe, src], check=True)
+            document = json.loads(subprocess.check_output([exe], cwd=work, timeout=5))
+            self.assertEqual(document['tests'][0]['runs'], 2)
+
+
 class InitramfsSplit(unittest.TestCase):
     """select() and cpio_archive() on a synthetic Buildroot-shaped tarball (no ELF files)."""
 
