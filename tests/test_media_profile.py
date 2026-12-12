@@ -239,7 +239,8 @@ class ConsoleOrder(unittest.TestCase):
                         series.index('0013-linux-atm7039s-display-console-order.patch'))
         self.assertIn(MEDIA / 'media.config', media.bs.FRAGMENTS)
         self.assertIn(SYSTEM / 'usb/usb.config', media.bs.FRAGMENTS)
-        self.assertIn('atm_console_fb_bound', media.SPEC['symbols'])
+        # The 0013 helper is static and inlined: its log string is the build-time marker.
+        self.assertIn(b'waiting for the console framebuffer', media.SPEC['strings'])
 
     def test_patch_defers_probe_and_never_frees_a_registered_framebuffer(self):
         patch = (ROOT / 'linux/part3/native/0013-linux-atm7039s-display-console-order.patch').read_text()

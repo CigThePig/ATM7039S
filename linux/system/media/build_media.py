@@ -68,7 +68,7 @@ def media_spec(base):
         absent=(*(s for s in base["absent"] if s not in ("SOUND", "SND_SOC_ATM7039S")),
                 "SND_USB", "SND_SOC_ALL_CODECS"),
         symbols=(*base["symbols"], "atm7039s_audio_probe", "atm7039s_trigger", "amp_apply_locked",
-                 "atm_fb_pan", "atm_fb_ioctl", "fb_return_locked", "atm_console_fb_bound",
+                 "atm_fb_pan", "atm_fb_ioctl", "fb_return_locked",
                  "snd_dmaengine_pcm_trigger"),
         no_symbols=tuple(s for s in base["no_symbols"] if s != "atm7039s_audio_probe"),
         strings=(*base["strings"], b"actions,atm7039s-audio", b"atm7039s-flip", b"Speaker Playback Switch",

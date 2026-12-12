@@ -232,8 +232,10 @@ def check_kernel(profile, source, kernel):
     require(not missing and not present, f"{profile} config: missing {missing}, forbidden {present}")
     nm = subprocess.check_output(["llvm-nm", kernel / "vmlinux"], text=True)
     linked = {line.split()[-1] for line in nm.splitlines()}
-    require(all(s in linked for s in spec["symbols"]) and not any(s in linked for s in spec["no_symbols"]),
-            f"{profile} linked symbols differ from the reviewed set")
+    lacking = [s for s in spec["symbols"] if s not in linked]
+    extra = [s for s in spec["no_symbols"] if s in linked]
+    require(not lacking and not extra,
+            f"{profile} linked symbols differ from the reviewed set: missing {lacking}, unexpected {extra}")
     vmlinux = (kernel / "vmlinux").read_bytes()
     require(all(s in vmlinux for s in spec["strings"]), f"{profile} lacks a reviewed match string")
     return dict(config=row(config.read_bytes()), required=spec["required"], absent=[*forbidden, *spec["absent"]])
