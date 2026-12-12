@@ -1504,5 +1504,391 @@
       "session_date_source": "Host confirmation and restore timestamps (EST), owner report.",
       "device_clock": "Not recorded."
     }
+  },
+  {
+    "id": "OBS-016",
+    "record_kind": "physical-record",
+    "date": "2026-12-12",
+    "plan_test": "L0-SYSTEM",
+    "approval": {
+      "approved_by": "device owner (operator)",
+      "date": "2026-12-12",
+      "scope": "Owner-operated L0-SYSTEM session; no additional physical work authorized.",
+      "reference": "Owner report and request to incorporate results; local confirmation log not supplied."
+    },
+    "device": {
+      "model": "Anbernic RG35XX (original, ATM7039S)",
+      "board_revision": "unknown"
+    },
+    "firmware": {
+      "source": "koriki-v1.0-release",
+      "image_sha256": "d5bd300740884d80faee2fd3ae70d91f86e6a316610c56efc0e1f7545539d6ae",
+      "boot_kernel": "uImage",
+      "dtb": "kernel.dtb",
+      "modifications": [
+        "Profile boot files installed by the owner using the reviewed spare-card procedure; exact installed and restored hashes not independently checked."
+      ]
+    },
+    "media": {
+      "description": "Spare Koriki v1.0 card per procedure; identity not independently checked.",
+      "excluded_owner_card": false
+    },
+    "procedure": {
+      "tool": "OpenOyster p3-system-4f4f3c0c39725; source 4a28c643ce245388fc730b4e15e6e1cbd67c836c; consolidated Actions artifact 16476461982",
+      "tool_sha256": "b75cd4056a276cbeea8ae8afe9c3b45934322e9c0d5fb704e61c723f3f872662",
+      "launch": "Owner-operated prepare-part3 and recovery handoff; final Koriki boot after restoration reported."
+    },
+    "capture": {
+      "record": "baremetal/physical/2026-12-12-openoyster/README.md",
+      "artifacts": [
+        {
+          "role": "historical consolidated Actions package (GitHub digest)",
+          "sha256": "b75cd4056a276cbeea8ae8afe9c3b45934322e9c0d5fb704e61c723f3f872662",
+          "source": "baremetal/physical/2026-12-12-openoyster/README.md"
+        }
+      ],
+      "raw_location": "Original owner photos and USB archive retained privately; card-data logs not supplied."
+    },
+    "result": "15 automated PASS, no FAIL/PARTIAL; RTC advances, display 16535 vs 16539 us, 33/33 reference files, 20/20 read-only checks, native benchmark 4.20/10.12/10.95 MiB/s.",
+    "limitations": "Manual suite checks not tested; one unit/card, no write qualification or cold display init.",
+    "attestations": {
+      "owner-cards-excluded": {
+        "status": "inferred",
+        "basis": "Spare Koriki procedure and owner reports; card identity not independently verified."
+      },
+      "tf2-empty": {
+        "status": "not-recorded",
+        "basis": "No contemporaneous host card-data log or completed checklist supplied for this session."
+      },
+      "charger-disconnected": {
+        "status": "not-recorded",
+        "basis": "No contemporaneous host card-data log or completed checklist supplied for this session."
+      },
+      "overclocking-unset": {
+        "status": "not-recorded",
+        "basis": "No contemporaneous host card-data log or completed checklist supplied for this session."
+      },
+      "raw-boot-region-check": {
+        "status": "not-recorded",
+        "basis": "No contemporaneous host card-data log or completed checklist supplied for this session."
+      },
+      "prepared-card-check": {
+        "status": "not-recorded",
+        "basis": "No contemporaneous host card-data log or completed checklist supplied for this session."
+      },
+      "post-capture-card-check": {
+        "status": "not-recorded",
+        "basis": "No contemporaneous host card-data log or completed checklist supplied for this session."
+      },
+      "shutdown": {
+        "status": "not-recorded",
+        "basis": "Final Koriki boot after restoration reported; separate shutdown and intermediate restoration records not supplied."
+      },
+      "board-revision": {
+        "status": "not-recorded",
+        "basis": "No contemporaneous host card-data log or completed checklist supplied for this session."
+      },
+      "approval-record": {
+        "status": "operator-reported",
+        "basis": "Owner performed the session and requested incorporation; local exact-hash confirmation log not supplied; no further authorization."
+      }
+    },
+    "dates": {
+      "session_date": "2026-12-12",
+      "session_date_source": "Owner report; USB snapshot UTC timestamp corroborates date.",
+      "device_clock": "Not recorded."
+    }
+  },
+  {
+    "id": "OBS-017",
+    "record_kind": "physical-record",
+    "date": "2026-12-12",
+    "plan_test": "L0-SMP",
+    "approval": {
+      "approved_by": "device owner (operator)",
+      "date": "2026-12-12",
+      "scope": "Owner-operated L0-SMP session; no additional physical work authorized.",
+      "reference": "Owner report and request to incorporate results; local confirmation log not supplied."
+    },
+    "device": {
+      "model": "Anbernic RG35XX (original, ATM7039S)",
+      "board_revision": "unknown"
+    },
+    "firmware": {
+      "source": "koriki-v1.0-release",
+      "image_sha256": "d5bd300740884d80faee2fd3ae70d91f86e6a316610c56efc0e1f7545539d6ae",
+      "boot_kernel": "uImage",
+      "dtb": "kernel.dtb",
+      "modifications": [
+        "Profile boot files installed by the owner using the reviewed spare-card procedure; exact installed and restored hashes not independently checked."
+      ]
+    },
+    "media": {
+      "description": "Spare Koriki v1.0 card per procedure; identity not independently checked.",
+      "excluded_owner_card": false
+    },
+    "procedure": {
+      "tool": "OpenOyster p3-suite-841f3dd63501f; source 4a28c643ce245388fc730b4e15e6e1cbd67c836c; consolidated Actions artifact 16476461982",
+      "tool_sha256": "b75cd4056a276cbeea8ae8afe9c3b45934322e9c0d5fb704e61c723f3f872662",
+      "launch": "Owner-operated prepare-part3 and recovery handoff; final Koriki boot after restoration reported."
+    },
+    "capture": {
+      "record": "baremetal/physical/2026-12-12-openoyster/README.md",
+      "artifacts": [
+        {
+          "role": "historical consolidated Actions package (GitHub digest)",
+          "sha256": "b75cd4056a276cbeea8ae8afe9c3b45934322e9c0d5fb704e61c723f3f872662",
+          "source": "baremetal/physical/2026-12-12-openoyster/README.md"
+        }
+      ],
+      "raw_location": "Original owner photos and USB archive retained privately; card-data logs not supplied."
+    },
+    "result": "Four CPUs online, per-CPU execution, 400000 atomic adds and 16000 handoffs with no errors, parallel compute PASS. Initial timer/IPI PARTIAL; individual repeat PASS. Kernel log PARTIAL (smp_twd: clock not found -2).",
+    "limitations": "No first-run per-core counters, root cause or combined SMP/peripheral qualification; no speedup measured.",
+    "attestations": {
+      "owner-cards-excluded": {
+        "status": "inferred",
+        "basis": "Spare Koriki procedure and owner reports; card identity not independently verified."
+      },
+      "tf2-empty": {
+        "status": "not-recorded",
+        "basis": "No contemporaneous host card-data log or completed checklist supplied for this session."
+      },
+      "charger-disconnected": {
+        "status": "not-recorded",
+        "basis": "No contemporaneous host card-data log or completed checklist supplied for this session."
+      },
+      "overclocking-unset": {
+        "status": "not-recorded",
+        "basis": "No contemporaneous host card-data log or completed checklist supplied for this session."
+      },
+      "raw-boot-region-check": {
+        "status": "not-recorded",
+        "basis": "No contemporaneous host card-data log or completed checklist supplied for this session."
+      },
+      "prepared-card-check": {
+        "status": "not-recorded",
+        "basis": "No contemporaneous host card-data log or completed checklist supplied for this session."
+      },
+      "post-capture-card-check": {
+        "status": "not-recorded",
+        "basis": "No contemporaneous host card-data log or completed checklist supplied for this session."
+      },
+      "shutdown": {
+        "status": "not-recorded",
+        "basis": "Final Koriki boot after restoration reported; separate shutdown and intermediate restoration records not supplied."
+      },
+      "board-revision": {
+        "status": "not-recorded",
+        "basis": "No contemporaneous host card-data log or completed checklist supplied for this session."
+      },
+      "approval-record": {
+        "status": "operator-reported",
+        "basis": "Owner performed the session and requested incorporation; local exact-hash confirmation log not supplied; no further authorization."
+      }
+    },
+    "dates": {
+      "session_date": "2026-12-12",
+      "session_date_source": "Owner report; USB snapshot UTC timestamp corroborates date.",
+      "device_clock": "Not recorded."
+    }
+  },
+  {
+    "id": "OBS-018",
+    "record_kind": "physical-record",
+    "date": "2026-12-12",
+    "plan_test": "L0-USB",
+    "approval": {
+      "approved_by": "device owner (operator)",
+      "date": "2026-12-12",
+      "scope": "Owner-operated L0-USB session; no additional physical work authorized.",
+      "reference": "Owner report and request to incorporate results; local confirmation log not supplied."
+    },
+    "device": {
+      "model": "Anbernic RG35XX (original, ATM7039S)",
+      "board_revision": "unknown"
+    },
+    "firmware": {
+      "source": "koriki-v1.0-release",
+      "image_sha256": "d5bd300740884d80faee2fd3ae70d91f86e6a316610c56efc0e1f7545539d6ae",
+      "boot_kernel": "uImage",
+      "dtb": "kernel.dtb",
+      "modifications": [
+        "Profile boot files installed by the owner using the reviewed spare-card procedure; exact installed and restored hashes not independently checked."
+      ]
+    },
+    "media": {
+      "description": "Spare Koriki v1.0 card per procedure; identity not independently checked.",
+      "excluded_owner_card": false
+    },
+    "procedure": {
+      "tool": "OpenOyster p3-system-09870f367e802; source 4a28c643ce245388fc730b4e15e6e1cbd67c836c; consolidated Actions artifact 16476461982",
+      "tool_sha256": "b75cd4056a276cbeea8ae8afe9c3b45934322e9c0d5fb704e61c723f3f872662",
+      "launch": "Owner-operated prepare-part3 and recovery handoff; final Koriki boot after restoration reported."
+    },
+    "capture": {
+      "record": "baremetal/physical/2026-12-12-openoyster/README.md",
+      "artifacts": [
+        {
+          "role": "historical consolidated Actions package (GitHub digest)",
+          "sha256": "b75cd4056a276cbeea8ae8afe9c3b45934322e9c0d5fb704e61c723f3f872662",
+          "source": "baremetal/physical/2026-12-12-openoyster/README.md"
+        },
+        {
+          "role": "owner USB snapshot archive",
+          "sha256": "97a279de347a847381e1cfb2f828b8c41cfa1a07bd2821949b18ee8d33f1fd03",
+          "source": "baremetal/physical/2026-12-12-openoyster/README.md"
+        }
+      ],
+      "raw_location": "Original owner photos and USB archive retained privately; card-data logs not supplied."
+    },
+    "result": "16 automated PASS; UDC high-speed/configured; Windows oyster-link snapshot, 23 verified files/58093 bytes, no missing required files, 0 kernel errors. Display 16538 us; RTC advances, date incorrect.",
+    "limitations": "CPU0 only; no throughput, reconnect campaign, charging, host mode, remote execution or combined SMP qualification.",
+    "attestations": {
+      "owner-cards-excluded": {
+        "status": "inferred",
+        "basis": "Spare Koriki procedure and owner reports; card identity not independently verified."
+      },
+      "tf2-empty": {
+        "status": "not-recorded",
+        "basis": "No contemporaneous host card-data log or completed checklist supplied for this session."
+      },
+      "charger-disconnected": {
+        "status": "not-recorded",
+        "basis": "No contemporaneous host card-data log or completed checklist supplied for this session."
+      },
+      "overclocking-unset": {
+        "status": "not-recorded",
+        "basis": "No contemporaneous host card-data log or completed checklist supplied for this session."
+      },
+      "raw-boot-region-check": {
+        "status": "not-recorded",
+        "basis": "No contemporaneous host card-data log or completed checklist supplied for this session."
+      },
+      "prepared-card-check": {
+        "status": "not-recorded",
+        "basis": "No contemporaneous host card-data log or completed checklist supplied for this session."
+      },
+      "post-capture-card-check": {
+        "status": "not-recorded",
+        "basis": "No contemporaneous host card-data log or completed checklist supplied for this session."
+      },
+      "shutdown": {
+        "status": "not-recorded",
+        "basis": "Final Koriki boot after restoration reported; separate shutdown and intermediate restoration records not supplied."
+      },
+      "board-revision": {
+        "status": "not-recorded",
+        "basis": "No contemporaneous host card-data log or completed checklist supplied for this session."
+      },
+      "approval-record": {
+        "status": "operator-reported",
+        "basis": "Owner performed the session and requested incorporation; local exact-hash confirmation log not supplied; no further authorization."
+      },
+      "snapshot-integrity": {
+        "status": "verified-by-tool",
+        "basis": "23 successful manifest items match byte counts and SHA-256; no required item missing."
+      }
+    },
+    "dates": {
+      "session_date": "2026-12-12",
+      "session_date_source": "Owner report; USB snapshot UTC timestamp corroborates date.",
+      "device_clock": "RTC 2022-01-21, not authoritative."
+    }
+  },
+  {
+    "id": "OBS-019",
+    "record_kind": "physical-record",
+    "date": "2026-12-12",
+    "plan_test": "L0-MEDIA",
+    "approval": {
+      "approved_by": "device owner (operator)",
+      "date": "2026-12-12",
+      "scope": "Owner-operated L0-MEDIA session; no additional physical work authorized.",
+      "reference": "Owner report and request to incorporate results; local confirmation log not supplied."
+    },
+    "device": {
+      "model": "Anbernic RG35XX (original, ATM7039S)",
+      "board_revision": "unknown"
+    },
+    "firmware": {
+      "source": "koriki-v1.0-release",
+      "image_sha256": "d5bd300740884d80faee2fd3ae70d91f86e6a316610c56efc0e1f7545539d6ae",
+      "boot_kernel": "uImage",
+      "dtb": "kernel.dtb",
+      "modifications": [
+        "Profile boot files installed by the owner using the reviewed spare-card procedure; exact installed and restored hashes not independently checked.",
+        "Optional openoyster folder placement/retention uncertain."
+      ]
+    },
+    "media": {
+      "description": "Spare Koriki v1.0 card per procedure; identity not independently checked.",
+      "excluded_owner_card": false
+    },
+    "procedure": {
+      "tool": "OpenOyster p3-system-f9521691ab4f2; source 4a28c643ce245388fc730b4e15e6e1cbd67c836c; consolidated Actions artifact 16476461982",
+      "tool_sha256": "b75cd4056a276cbeea8ae8afe9c3b45934322e9c0d5fb704e61c723f3f872662",
+      "launch": "Owner-operated prepare-part3 and recovery handoff; final Koriki boot after restoration reported."
+    },
+    "capture": {
+      "record": "baremetal/physical/2026-12-12-openoyster/README.md",
+      "artifacts": [
+        {
+          "role": "historical consolidated Actions package (GitHub digest)",
+          "sha256": "b75cd4056a276cbeea8ae8afe9c3b45934322e9c0d5fb704e61c723f3f872662",
+          "source": "baremetal/physical/2026-12-12-openoyster/README.md"
+        }
+      ],
+      "raw_location": "Original owner photos and USB archive retained privately; card-data logs not supplied."
+    },
+    "result": "FAIL: last visible screen R3 STARTING LINUX, no visible Linux console/launcher. Playback/page flip/SDL blocked. Owner reports final restored Koriki boots.",
+    "limitations": "Unknown actual kernel execution boundary; root cause and exact optional card folder/attempt count unknown. No playback, flip or game result.",
+    "attestations": {
+      "owner-cards-excluded": {
+        "status": "inferred",
+        "basis": "Spare Koriki procedure and owner reports; card identity not independently verified."
+      },
+      "tf2-empty": {
+        "status": "not-recorded",
+        "basis": "No contemporaneous host card-data log or completed checklist supplied for this session."
+      },
+      "charger-disconnected": {
+        "status": "not-recorded",
+        "basis": "No contemporaneous host card-data log or completed checklist supplied for this session."
+      },
+      "overclocking-unset": {
+        "status": "not-recorded",
+        "basis": "No contemporaneous host card-data log or completed checklist supplied for this session."
+      },
+      "raw-boot-region-check": {
+        "status": "not-recorded",
+        "basis": "No contemporaneous host card-data log or completed checklist supplied for this session."
+      },
+      "prepared-card-check": {
+        "status": "not-recorded",
+        "basis": "No contemporaneous host card-data log or completed checklist supplied for this session."
+      },
+      "post-capture-card-check": {
+        "status": "not-recorded",
+        "basis": "No contemporaneous host card-data log or completed checklist supplied for this session."
+      },
+      "shutdown": {
+        "status": "not-recorded",
+        "basis": "Final Koriki boot after restoration reported; separate shutdown and intermediate restoration records not supplied."
+      },
+      "board-revision": {
+        "status": "not-recorded",
+        "basis": "No contemporaneous host card-data log or completed checklist supplied for this session."
+      },
+      "approval-record": {
+        "status": "operator-reported",
+        "basis": "Owner performed the session and requested incorporation; local exact-hash confirmation log not supplied; no further authorization."
+      }
+    },
+    "dates": {
+      "session_date": "2026-12-12",
+      "session_date_source": "Owner report; USB snapshot UTC timestamp corroborates date.",
+      "device_clock": "Not recorded."
+    }
   }
 ]

@@ -1,5 +1,8 @@
 # OpenOyster L0-USB (candidate, not approved for physical execution)
 
+**Physical update (OBS-018):** high-speed USB enumeration and Windows oyster-link snapshot PASS; 23 files independently verified, no required missing.
+See [physical record](../../../baremetal/physical/2026-12-12-openoyster/README.md). Historical pre-test text below is retained for provenance.
+
 L0-USB is [L0-SYSTEM](../README.md) with USB device mode and a read-only diagnostics link, so results can be copied to a computer instead of photographed. Everything else is L0-SYSTEM unchanged: CPU0, read-only card and PMIC, the launcher and the hardware suite. `build_usb.py` checks that the device tree differs from L0-SYSTEM only by the USB nodes.
 
 | Part | What it is |

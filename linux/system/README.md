@@ -1,5 +1,8 @@
 # OpenOyster L0-SYSTEM (PR #16 Part 1)
 
+**Physical update (OBS-016):** executed automated suite, read-only mounting/reference/protection and benchmark checks PASS; RTC and display fixes validated. Manual checks and writes not qualified.
+See [physical record](../../baremetal/physical/2026-12-12-openoyster/README.md). Historical pre-test text below is retained for provenance.
+
 L0-SYSTEM is the first integrated OpenOyster candidate. It combines the drivers that passed in L0-NATIVE (OBS-013) with the L0-PERIPH drivers (OBS-014). It boots a small Buildroot userspace and the `oyster` launcher. **It has not run on the handheld.** The package and its approval request are inactive. `baremetal/card.py` refuses L0-SYSTEM until a later part issues an exact request.
 
 L0-NATIVE, L0-PERIPH and L0-SMP stay separate, isolated profiles. In Part 1 their boot files matched the OBS-013–015 hashes byte for byte. Part 2 changes them on purpose: the suite (`suite.c`) gains BLOCKED results, wrapping, a fixed title bar, RTC enumeration and JSON export, so every suite `ramdisk.img` is new; L0-PERIPH gains `CONFIG_RTC_INTF_SYSFS` (OBS-014); L0-SMP gains the 0003 startup fix (OBS-015). The L0-NATIVE kernel is still byte-identical. The OBS-013–015 packages remain the physical reference (hashes in `evidence/observations.json`); the rebuilt ones need new approval requests.

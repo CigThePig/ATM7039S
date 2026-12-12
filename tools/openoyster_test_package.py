@@ -10,9 +10,8 @@ The output directory holds one download:
   ATM7039S-OPENOYSTER-SUITE.zip    L0-NATIVE, L0-PERIPH, L0-SMP (build_native.py)
   ATM7039S-OPENOYSTER-SYSTEM.zip   L0-SYSTEM (build_system.py)
   ATM7039S-OPENOYSTER-USB.zip      L0-USB (build_usb.py)
-  ATM7039S-OPENOYSTER-MEDIA.zip    L0-MEDIA (build_media.py)
-  ATM7039S-OPENOYSTER-WINDOWS.zip  the operator tools of this exact revision (git archive) with every
-                                   profile's inactive request for exactly these ZIPs
+  ATM7039S-OPENOYSTER-WINDOWS.zip  the operator tools of this exact revision (git archive) with installable
+                                   requests only for the non-blocked profiles
   PACKAGE.json                     revision, identities and SHA-256 of everything above
 
 Every request is checked with card.py's own verified_session_package() against its ZIP, and all
@@ -37,8 +36,9 @@ BUILDS = (("suite", "ATM7039S-OPENOYSTER-SUITE.zip", ("L0-NATIVE", "L0-PERIPH", 
           ("system", "ATM7039S-OPENOYSTER-SYSTEM.zip", ("L0-SYSTEM",)),
           ("usb", "ATM7039S-OPENOYSTER-USB.zip", ("L0-USB",)),
           ("media", "ATM7039S-OPENOYSTER-MEDIA.zip", ("L0-MEDIA",)))
-# The four primary sessions of the part 3 test plan, in order; the others stay available.
-SESSIONS = ("L0-SYSTEM", "L0-SMP", "L0-USB", "L0-MEDIA")
+# OBS-019: preserve offline build verification but do not distribute an installable MEDIA candidate.
+SESSIONS = ("L0-SYSTEM", "L0-SMP", "L0-USB")
+BLOCKED = {"L0-MEDIA": "OBS-019: failed to reach visible Linux console/launcher; corrective review required"}
 GUIDE = "baremetal/recovery/OPENOYSTER-PART3-PHYSICAL-TEST-GUIDE.md"
 
 
@@ -72,12 +72,17 @@ def assemble(args):
     head = subprocess.check_output(["git", "-C", ROOT, "rev-parse", "HEAD"], text=True).strip()
     if revision != head:
         raise PackageError(f"input builds are from {revision}, checkout is {head}")
+    blocked_zips = {name for _, name, profiles in BUILDS if any(p in BLOCKED for p in profiles)}
+    for name in blocked_zips:
+        if (out / name).exists():
+            raise PackageError(f"stale blocked ZIP {name} in output directory; use a fresh output directory")
     for name, data in zips.items():
-        (out / name).write_bytes(data)
+        if name not in blocked_zips:
+            (out / name).write_bytes(data)
     # card.py's own exact-artifact check, for every profile against the copied ZIP.
     for option, name, profiles in BUILDS:
         for profile in profiles:
-            _, files, entry, man = card.verified_session_package(requests[profile], out / name)
+            _, files, entry, man = card.verified_session_package(requests[profile], getattr(args, option) / name)
             if man["repository"].get("dirty") or man["repository"].get("revision") != revision:
                 raise PackageError(f"{profile}: manifest is dirty or names a different source revision")
             rows[profile] = dict(package=name, package_build=requests[profile]["package_build"],
@@ -86,7 +91,7 @@ def assemble(args):
                                  boot_files={n: r["sha256"] for n, r in requests[profile]["boot_files"].items()})
     tracked = subprocess.check_output(["git", "-C", ROOT, "archive", "--format=zip", revision])
     request_files = {f"baremetal/recovery/approval-request-{p.lower()}.json":
-                     (json.dumps(r, indent=2) + "\n").encode() for p, r in requests.items()}
+                     (json.dumps(r, indent=2) + "\n").encode() for p, r in requests.items() if p not in BLOCKED}
     buffer = io.BytesIO()
     with zipfile.ZipFile(io.BytesIO(tracked)) as source, zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as target:
         names = source.namelist()
@@ -101,11 +106,17 @@ def assemble(args):
     with zipfile.ZipFile(out / WINDOWS) as check:
         if check.testzip() is not None or any(check.read(p) != d for p, d in request_files.items()):
             raise PackageError("Windows tools ZIP failed its read-back check")
+        for profile in BLOCKED:
+            path = f"baremetal/recovery/approval-request-{profile.lower()}.json"
+            if json.loads(check.read(path)).get("status") != "not-issued":
+                raise PackageError(f"{profile}: blocked profile has an executable request")
     manifest = dict(schema_version=1, id="openoyster-part3-test-package", source_revision=revision,
                     sessions=list(SESSIONS), guide=GUIDE,
                     files={n: dict(size=(out / n).stat().st_size, sha256=sha256((out / n).read_bytes()))
-                           for n in [*zips, WINDOWS]},
-                    profiles=rows)
+                           for n in [*(n for n in zips if n not in blocked_zips), WINDOWS]},
+                    profiles={p: row for p, row in rows.items() if p not in BLOCKED},
+                    blocked_profiles={p: dict(reason=reason, package_build=rows[p]["package_build"],
+                                              kernel_build=rows[p]["kernel_build"]) for p, reason in BLOCKED.items()})
     (out / "PACKAGE.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
     print(f"OpenOyster test package for {revision}")
     for name, row in manifest["files"].items():

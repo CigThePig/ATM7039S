@@ -1,6 +1,6 @@
 # OpenOyster PR #16 Part 3: multimedia, storage review and final integration
 
-Part 3 is offline work. Nothing in it has run on the handheld. Physical statements come from OBS-003 and OBS-013–015 only. The owner session is in [the Part 3 guide](../baremetal/recovery/OPENOYSTER-PART3-PHYSICAL-TEST-GUIDE.md).
+This report describes historical offline development. Subsequent [OBS-016–019](../baremetal/physical/2026-12-12-openoyster/README.md) physically validated SYSTEM/USB, partially validated SMP, and recorded the MEDIA boot failure. MEDIA is excluded from new consolidated operator packages pending corrective work. The owner session is in [the Part 3 guide](../baremetal/recovery/OPENOYSTER-PART3-PHYSICAL-TEST-GUIDE.md).
 
 ## Profiles
 

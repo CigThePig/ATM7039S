@@ -1,5 +1,8 @@
 # OpenOyster L0-MEDIA (candidate, not approved for physical execution)
 
+**Physical update (OBS-019): FAIL at visible Linux handoff.** Playback and page flipping are blocked; do not install the failed candidate. New consolidated operator packages omit MEDIA and its installable request. Offline implementation/build retained for corrective development.
+See [physical record](../../../baremetal/physical/2026-12-12-openoyster/README.md). Historical pre-test text below is retained for provenance.
+
 L0-MEDIA is [L0-SYSTEM](../README.md) with audio playback, a driver-owned double-buffered framebuffer and the first standard multimedia workloads. Everything else is L0-SYSTEM unchanged: CPU0, read-only card and PMIC (except the audio block), no USB, no networking. `build_media.py` checks that the device tree differs from L0-SYSTEM only by the model string and the audio node, which must equal the reviewed L0-PERIPH node apart from `status`. **It has not run on the handheld.**
 
 | Part | What it is |

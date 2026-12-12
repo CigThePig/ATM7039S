@@ -19,8 +19,13 @@
 | [OBS-014](../../baremetal/physical/2026-12-09-openoyster-suite/README.md) | 2026-12-09 | L0-PERIPH: 8 automated PASS, RTC FAIL, display PARTIAL; manual scanout flip PASS. |
 | [OBS-015](../../baremetal/physical/2026-12-09-openoyster-suite/README.md) | 2026-12-09 | L0-SMP: CPU0 booted; secondary CPU startup FAIL. |
 
+| [OBS-016](../../baremetal/physical/2026-12-12-openoyster/README.md) | 2026-12-12 | L0-SYSTEM: 15 automated PASS, no FAIL/PARTIAL; RTC advances, display 16535 vs 16539 us, 33/33 reference files, 20/20 read-only checks, native benchmark 4.20/10.12/10.95 MiB/s. |
+| [OBS-017](../../baremetal/physical/2026-12-12-openoyster/README.md) | 2026-12-12 | L0-SMP: Four CPUs online, per-CPU execution, 400000 atomic adds and 16000 handoffs with no errors, parallel compute PASS. Initial timer/IPI PARTIAL; individual repeat PASS. Kernel log PARTIAL (smp_twd: clock not found -2). |
+| [OBS-018](../../baremetal/physical/2026-12-12-openoyster/README.md) | 2026-12-12 | L0-USB: 16 automated PASS; UDC high-speed/configured; Windows oyster-link snapshot, 23 verified files/58093 bytes, no missing required files, 0 kernel errors. Display 16538 us; RTC advances, date incorrect. |
+| [OBS-019](../../baremetal/physical/2026-12-12-openoyster/README.md) | 2026-12-12 | L0-MEDIA: FAIL: last visible screen R3 STARTING LINUX, no visible Linux console/launcher. Playback/page flip/SDL blocked. Owner reports final restored Koriki boots. |
+
 ## Machine-readable evidence
 
-The [observation ledger](../observations.json) covers OBS-001 through OBS-015. Each record links to its supporting evidence and describes its limits. [Evidence relations](../relations.json) link preliminary reviews to recorded outcomes and point readers to newer findings.
+The [observation ledger](../observations.json) covers OBS-001 through OBS-019. Each record links to its supporting evidence and describes its limits. [Evidence relations](../relations.json) link preliminary reviews to recorded outcomes and point readers to newer findings.
 
 Capture-summary records require an authenticated live-device capture. Capture script version 3 uses `format_version` 2 and records whether its capture is authenticated, partial or quarantined. Physical-record entries use the linked owner trial and artifact hashes as evidence. `python tools/research.py validate` checks the backing evidence for each record type.

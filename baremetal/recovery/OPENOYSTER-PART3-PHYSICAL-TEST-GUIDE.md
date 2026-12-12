@@ -1,6 +1,8 @@
 # OpenOyster PR #16 physical test session (L0-SYSTEM, L0-SMP, L0-USB, L0-MEDIA)
 
-Use only the download named **atm7039s-OPENOYSTER-PART3-TEST-PACKAGE** linked from [PR #16](https://github.com/CigThePig/ATM7039S/pull/16). Extract the Actions archive. Keep the four inner profile ZIPs intact, and extract **ATM7039S-OPENOYSTER-WINDOWS.zip** into a new folder. That folder holds the tools and the requests for exactly these ZIPs (`PACKAGE.json` lists every hash and the source revision). Use the verified spare Koriki v1.0 card, never the original card. TF2 stays empty in every session.
+**Historical procedure — 2026-12-12 session complete.** See [OBS-016–019](../physical/2026-12-12-openoyster/README.md). Do not re-run L0-MEDIA: it failed at visible handoff. New consolidated packages contain only SYSTEM, SMP suite and USB for operator use; the MEDIA build is offline-only. The original four-session instructions below are retained to interpret evidence, not to authorize a new session.
+
+Use only the download named **atm7039s-OPENOYSTER-PART3-TEST-PACKAGE** linked from [PR #16](https://github.com/CigThePig/ATM7039S/pull/16). Extract the Actions archive. For the historical package, keep the four inner profile ZIPs intact, and extract **ATM7039S-OPENOYSTER-WINDOWS.zip** into a new folder. That folder holds the tools and the requests for exactly these ZIPs (`PACKAGE.json` lists every hash and the source revision). Use the verified spare Koriki v1.0 card, never the original card. TF2 stays empty in every session.
 
 None of these profiles has run on the handheld before. Each session is a separate boot, prepared and restored on its own. Run them in this order and stop the series if a session needs the recovery step twice.
 
