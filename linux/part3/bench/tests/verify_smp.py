@@ -137,34 +137,43 @@ def verify(vmlinux):
     for hwid in (1, 2, 3):
         dev.values[MAILBOX + 12 + (hwid - 1) * 4] = ROM_WFE
     assert dev.boot(1) == 0
-    assert dev.writes == [(DEVRST1, 0xdfefffff), (DEVRST1, 0xffefffff)] + dev.expected_mailbox(1)
-    assert dev.report(1)["flag1"] == ROM_WFE and dev.report(1)["stage"] == "armed"
+    assert dev.writes == [(MAILBOX + 12, 0), (DEVRST1, 0xdfefffff), (DEVRST1, 0xffefffff)] + dev.expected_mailbox(1)
+    assert dev.report(1)["flag1"] == 0 and dev.report(1)["stage"] == "armed"
     dev.writes.clear()
     assert dev.boot(2) == 0
-    assert dev.writes == [(CORECTL, 0xbf), (SPS, 0x00113321), (CORECTL, 0xbf),
+    assert dev.writes == [(MAILBOX + 16, 0), (CORECTL, 0xbf), (SPS, 0x00113321), (CORECTL, 0xbf),
                           (CORECTL, 0xff)] + dev.expected_mailbox(2)
     assert dev.report(2)["sps"] == (0x00113301, 0x00313321) and dev.report(2)["corectl"] == (0xff, 0xff)
     dev.writes.clear()
     assert dev.boot(3) == 0
-    assert dev.writes == [(CORECTL, 0x7f), (SPS, 0x00313361), (CORECTL, 0x7f),
+    assert dev.writes == [(MAILBOX + 20, 0), (CORECTL, 0x7f), (SPS, 0x00313361), (CORECTL, 0x7f),
                           (CORECTL, 0xff)] + dev.expected_mailbox(3)
     assert dev.ipis == [1, 2, 3]
     passed.append("three cores from the OBS-003 handoff state with a ROM ready marker in every flag slot")
 
-    # A stale boot flag is disarmed before the new address is written.
-    dev = Launch(vmlinux)
-    dev.values[MAILBOX + 12] = 0x55aa
-    dev.values[MAILBOX] = 0x1234
-    assert dev.boot(1) == 0 and dev.writes[2:] == dev.expected_mailbox(1)
-    passed.append("stale boot flag and address are disarmed, rewritten in order and retired")
+    # Stale BOOT flags must be cleared before ANY power/reset release, including
+    # CPU2/3 when powered off or acknowledged but held in reset.
+    for hwid in (1, 2, 3):
+        for powered in ((False, True) if hwid > 1 else (True,)):
+            dev = Launch(vmlinux)
+            slot = MAILBOX + (hwid - 1) * 4
+            dev.values[slot + 12] = 0x55aa
+            dev.values[slot] = 0x1234
+            if powered and hwid > 1:
+                dev.values[SPS] |= 1 << (19 + hwid)
+                dev.values[CORECTL] &= ~(1 << (4 + hwid))
+            assert dev.boot(hwid) == 0
+            assert dev.writes[0] == (slot + 12, 0)
+            assert dev.writes[-5:] == dev.expected_mailbox(hwid)
+    passed.append("stale flags cleared before power/reset release on every secondary")
 
     # Negative: power acknowledgement timeout keeps that core in reset; the next core is still attempted.
     dev = Launch(vmlinux)
     dev.power_ack = False
     assert dev.boot(2) == -110
-    assert dev.writes == [(CORECTL, 0xbf), (SPS, 0x00113321)] and not dev.ipis
+    assert dev.writes == [(MAILBOX + 16, 0), (CORECTL, 0xbf), (SPS, 0x00113321)] and not dev.ipis
     assert dev.report(2)["stage"] == "power" and dev.report(2)["result"] == -110
-    assert dev.boot(3) == -110 and dev.writes[2:] == [(CORECTL, 0x3f), (SPS, 0x00113361)] and not dev.ipis
+    assert dev.boot(3) == -110 and dev.writes[3:] == [(MAILBOX + 20, 0), (CORECTL, 0x3f), (SPS, 0x00113361)] and not dev.ipis
     passed.append("SPS acknowledgement timeout: core held in reset, never armed, reported at the power stage")
 
     # Already acknowledged but held in reset: the vendor post-power release, no SPS write.
@@ -172,7 +181,7 @@ def verify(vmlinux):
     dev.values[SPS] = 0x00313321
     dev.values[CORECTL] = 0xbb
     assert dev.boot(2) == 0
-    assert dev.writes[:2] == [(CORECTL, 0xbf), (CORECTL, 0xff)] and dev.report(2)["powered_before"]
+    assert dev.writes[:3] == [(MAILBOX + 16, 0), (CORECTL, 0xbf), (CORECTL, 0xff)] and dev.report(2)["powered_before"]
     passed.append("powered core held in reset is released with clock first")
 
     # Negative: a flag slot that cannot be cleared is never armed.
@@ -182,7 +191,15 @@ def verify(vmlinux):
     assert dev.boot(1) == -5 and not dev.ipis
     assert (MAILBOX, dev.symbols["secondary_startup"] - 0xc0000000) not in dev.writes
     assert dev.report(1)["stage"] == "mailbox"
-    passed.append("unclearable flag slot: not armed, reported at the mailbox stage")
+    assert dev.writes == [(MAILBOX + 12, 0)]
+    for hwid in (2, 3):
+        dev = Launch(vmlinux)
+        slot = MAILBOX + 12 + (hwid - 1) * 4
+        dev.values[slot] = 0x55aa
+        dev.stuck.add(slot)
+        assert dev.boot(hwid) == -5 and not dev.ipis
+        assert dev.writes == [(slot, 0)]
+    passed.append("unclearable flag slot: no power/reset writes or arming")
 
     # Negative: an address slot that does not read back is retired and not flagged.
     dev = Launch(vmlinux)

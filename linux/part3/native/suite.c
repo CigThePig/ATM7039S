@@ -1285,7 +1285,7 @@ static int t_adc(struct result *r)
 #define AUDIO_STATE BOUND "b0100000.audio/state"
 #define AUDIO_PCM "/dev/snd/pcmC0D0p"
 #define AUDIO_CTL "/dev/snd/controlC0"
-#define AUDIO_AMP 0x10000000 /* -18 dBFS square wave */
+#define AUDIO_AMP 0x04000000 /* approximately -30 dBFS square wave */
 
 static int audio_ctl(const char *name, long value)
 {
@@ -1410,8 +1410,10 @@ static int t_audio(struct result *r)
 	setup_ok = find(state, "i2s0_pads i2s0") && p && p[5] == '0' && p[6] == ' ';
 	if (!exists(AUDIO_PCM))
 		return verdict(r, ST_FAIL, "no ALSA playback device");
-	/* The vendor link driver's amplifier-on value; the speaker test asks. */
-	audio_ctl("Speaker Enable Line", 1);
+	/* Keep automatic DMA timing silent; the manual speaker page tests routing. */
+	if (audio_ctl("Speaker Playback Switch", 0) < 0 ||
+	    audio_ctl("PA Playback Volume", 24) < 0)
+		return verdict(r, ST_FAIL, "cannot set quiet playback controls");
 	for (unsigned int i = 0; i < sizeof(runs) / sizeof(runs[0]); i++) {
 		unsigned int ms = 0;
 
@@ -1428,7 +1430,8 @@ static int t_audio(struct result *r)
 		add(r, " ms\n");
 		good += audio_on_time(ms, runs[i].rate, runs[i].frames);
 	}
-	audio_ctl("Speaker Enable Line", 0);
+	if (audio_ctl("Speaker Playback Switch", 0) < 0)
+		return verdict(r, ST_FAIL, "cannot disable speaker switch");
 	if (failed)
 		return verdict(r, ST_FAIL, "playback did not complete");
 	if (good != 2)
@@ -1439,7 +1442,7 @@ static int t_audio(struct result *r)
 }
 
 /* Owner-answered speaker page: plays in a child bounded to 10 s. */
-static int audio_tone(int line, unsigned int half)
+static int audio_tone(int enabled, unsigned int half)
 {
 	unsigned int start, now;
 	int status = -1;
@@ -1450,21 +1453,27 @@ static int audio_tone(int line, unsigned int half)
 		const char *why;
 		int ok;
 
-		audio_ctl("Speaker Enable Line", line);
-		ok = audio_play(48000, half, 72000, &ms, &why) == 0;
-		audio_ctl("Speaker Enable Line", 0);
+		ok = audio_ctl("Speaker Playback Switch", 0) >= 0 &&
+		     audio_ctl("PA Playback Volume", 24) >= 0 &&
+		     audio_ctl("Speaker Playback Switch", enabled) >= 0 &&
+		     audio_play(48000, half, 72000, &ms, &why) == 0;
+		if (audio_ctl("Speaker Playback Switch", 0) < 0)
+			ok = 0;
 		exit(ok ? 0 : 1);
 	}
 	if (pid < 0)
 		return -1;
 	clock_ms(&start);
 	for (;;) {
-		if (waitpid(pid, &status, WNOHANG) == pid)
-			return WIFEXITED(status) && !WEXITSTATUS(status) ? 0 : -1;
+		if (waitpid(pid, &status, WNOHANG) == pid) {
+			int off = audio_ctl("Speaker Playback Switch", 0);
+			return WIFEXITED(status) && !WEXITSTATUS(status) && off >= 0 ? 0 : -1;
+		}
 		clock_ms(&now);
 		if (now - start > 10000) {
 			kill(pid, SIGKILL);
 			waitpid(pid, NULL, 0);
+			(void)audio_ctl("Speaker Playback Switch", 0);
 			return -1;
 		}
 		input_wait(NULL, 0, 50);
@@ -2285,8 +2294,8 @@ static struct {
 static void speaker_draw(void)
 {
 	header("Speaker check (you answer)");
-	screen_text(27, 70, "A  Play tone 1: LOW pitch, speaker line 0", 2, ink, bg);
-	screen_text(27, 98, "X  Play tone 2: HIGH pitch, speaker line 1", 2, ink, bg);
+	screen_text(27, 70, "A  Play tone 1: LOW pitch, speaker OFF", 2, ink, bg);
+	screen_text(27, 98, "X  Play tone 2: HIGH pitch, speaker ON", 2, ink, bg);
 	screen_text(27, 132, "Tone 1", 2, muted, bg);
 	screen_text(130, 132, !speaker.played[0] ? "not played" : speaker.ok[0] ? "played" : "FAILED", 2,
 		    speaker.played[0] && !speaker.ok[0] ? unknown : ink, bg);
@@ -2298,7 +2307,7 @@ static void speaker_draw(void)
 	screen_text(27, 254, "DOWN   heard only tone 2 (high)", 2, ink, bg);
 	screen_text(27, 280, "LEFT   heard both", 2, ink, bg);
 	screen_text(27, 306, "RIGHT  heard neither", 2, ink, bg);
-	screen_text(27, 340, "Unplug earphones. Volume is moderate.", 2, muted, bg);
+	screen_text(27, 340, "Unplug earphones. Quiet test tones.", 2, muted, bg);
 	footer("A/X Play    D-pad Answer    B Back");
 }
 
@@ -2306,7 +2315,7 @@ static void speaker_draw(void)
 static void speaker_answer(struct test *t, int key)
 {
 	static const char *const heard[] = {
-		"owner heard only tone 1 (line 0)\n", "owner heard only tone 2 (line 1)\n",
+		"owner heard only muted tone 1\n", "owner heard only enabled tone 2\n",
 		"owner heard both tones\n", "owner heard neither tone\n",
 	};
 	struct result *r = &t->result;
@@ -2324,11 +2333,11 @@ static void speaker_answer(struct test *t, int key)
 		}
 	}
 	if (key == INPUT_UP)
-		verdict(r, ST_PASS, "speaker plays; amplifier on at line level 0");
+		verdict(r, ST_FAIL, "muted tone audible; speaker routing incorrect");
 	else if (key == INPUT_DOWN)
-		verdict(r, ST_PASS, "speaker plays; amplifier on at line level 1");
+		verdict(r, ST_PASS, "speaker plays only with logical switch on");
 	else if (key == INPUT_LEFT)
-		verdict(r, ST_PARTIAL, "speaker plays; line 40 does not switch it");
+		verdict(r, ST_FAIL, "speaker audible with logical switch off");
 	else
 		verdict(r, ST_FAIL, "no sound from the speaker");
 	log_result(t);
@@ -2718,6 +2727,13 @@ static void suite_press_page(struct suite *s, const struct raw_frame *before)
 			busy(s->test, 0, 1);
 			speaker.played[line] = 1;
 			speaker.ok[line] = audio_tone(line, line ? 27 : 73) == 0;
+			if (!speaker.ok[line]) {
+				struct test *t = &tests[s->test];
+
+				memset(&t->result, 0, sizeof(t->result));
+				verdict(&t->result, ST_INCONCLUSIVE, "mixer, playback or cleanup failed; hearing not assessed");
+				log_result(t);
+			}
 			tests[s->test].runs++; /* drains keys pressed while the tone played */
 		} else if (key >= INPUT_UP && key <= INPUT_RIGHT && speaker.ok[0] && speaker.ok[1]) {
 			speaker_answer(&tests[s->test], key);

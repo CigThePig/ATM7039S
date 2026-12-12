@@ -5,6 +5,7 @@ the initramfs split and reference manifest on synthetic data, the device-tree re
 with a negative control (needs dtc), card.py's refusal of the not-yet-issued request, and, when
 ATM7039S_SYSTEM_OUTPUT names a finished build, a simulated install and restore of the exact
 package. None of this is a hardware test."""
+import hashlib
 import io
 import json
 import os
@@ -100,6 +101,86 @@ class SystemPolicy(unittest.TestCase):
         import fnmatch
         for required in sel['required']:
             self.assertFalse(any(fnmatch.fnmatchcase(required, f) for f in sel['forbidden']), required)
+
+
+class UserspaceIdentity(unittest.TestCase):
+    def test_both_userspace_outputs_are_verified(self):
+        bs = system_module()
+        with tempfile.TemporaryDirectory() as work:
+            directory = Path(work)
+            outputs = {}
+            for name in ("rootfs.tar", "devfs.squashfs"):
+                data = name.encode()
+                (directory / name).write_bytes(data)
+                outputs[name] = dict(size=len(data), sha256=hashlib.sha256(data).hexdigest())
+            manifest = dict(identity="fixture", outputs=outputs)
+            (directory / "userspace.json").write_text(json.dumps(manifest))
+            self.assertEqual(bs.verify_userspace(directory), manifest)
+            for name in outputs:
+                path = directory / name
+                original = path.read_bytes()
+                for changed, message in ((original + b"x", "size mismatch"),
+                                         (b"x" + original[1:], "SHA-256 mismatch")):
+                    with self.subTest(name=name, message=message):
+                        path.write_bytes(changed)
+                        with self.assertRaisesRegex(Exception, message):
+                            bs.verify_userspace(directory)
+                path.write_bytes(original)
+
+
+@unittest.skipUnless(shutil.which('cc'), 'needs a host C compiler')
+class LauncherInput(unittest.TestCase):
+    def test_queued_release_and_subsequent_press_survive(self):
+        source = (SYSTEM / 'oyster/oyster.c').read_text()
+        # Exercise the real input loop against a pipe with evdev-shaped events.
+        code = source[source.index("enum key {"):source.index("static void input_close")]
+        code += source[source.index("static enum key translate"):source.index("/* -------------------------------------------------------------- utilities */")]
+        harness = r'''
+#include <errno.h>
+#include <linux/input.h>
+#include <poll.h>
+#include <time.h>
+#include <unistd.h>
+#include <assert.h>
+#define MAX_INPUTS 4
+''' + code + r'''
+static void send_key(int fd, unsigned short key, int value)
+{
+    struct input_event ev = {.type=EV_KEY, .code=key, .value=value};
+    assert(write(fd, &ev, sizeof(ev)) == sizeof(ev));
+}
+int main(void)
+{
+    int p[2];
+    assert(pipe(p) == 0);
+    inputs[0] = p[0]; input_count = 1;
+    send_key(p[1], KEY_DOWN, 1);
+    send_key(p[1], KEY_DOWN, 0);
+    send_key(p[1], KEY_UP, 1);
+    send_key(p[1], KEY_UP, 0);
+    assert(key_wait(50) == K_DOWN);
+    usleep(450000);
+    assert(key_wait(50) == K_UP);
+    assert(key_wait(50) == K_NONE);
+    send_key(p[1], KEY_DOWN, 1);
+    send_key(p[1], KEY_DOWN, 0);
+    assert(key_wait(50) == K_DOWN);
+    usleep(450000);
+    assert(key_wait(50) == K_NONE);
+    send_key(p[1], KEY_DOWN, 1);
+    assert(key_wait(50) == K_DOWN);
+    assert(key_wait(800) == K_DOWN);
+    send_key(p[1], KEY_DOWN, 0);
+    assert(key_wait(50) == K_NONE);
+    return 0;
+}
+'''
+        with tempfile.TemporaryDirectory() as work:
+            src = Path(work) / 'input.c'
+            exe = Path(work) / 'input'
+            src.write_text(harness)
+            subprocess.run(['cc', '-Wall', '-Wextra', '-o', exe, src], check=True)
+            subprocess.run([exe], check=True, timeout=5)
 
 
 class InitramfsSplit(unittest.TestCase):

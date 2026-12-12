@@ -200,12 +200,14 @@ static void footer(const char *hint)
 /* ------------------------------------------------------------------- input */
 enum key { K_NONE, K_UP, K_DOWN, K_LEFT, K_RIGHT, K_A, K_B, K_X, K_Y, K_L, K_R };
 static int inputs[MAX_INPUTS], input_count;
+static enum key held;
 
 static void input_close(void)
 {
 	for (int i = 0; i < input_count; i++)
 		close(inputs[i]);
 	input_count = 0;
+	held = K_NONE;
 }
 
 static void input_open(void)
@@ -253,70 +255,72 @@ static enum key translate(unsigned int code)
 	}
 }
 
-/* Next key press, or K_NONE after timeout_ms (-1 waits forever). Auto-repeat on held D-pad. */
+/* Millisecond monotonic deadlines; queued releases take priority over repeat. */
+static long long key_now(void)
+{
+	struct timespec now;
+	clock_gettime(CLOCK_MONOTONIC, &now);
+	return (long long)now.tv_sec * 1000 + now.tv_nsec / 1000000;
+}
+
+/* Next key press, or K_NONE after timeout_ms (-1 waits forever). */
 static enum key key_wait(int timeout_ms)
 {
-	static enum key held;
-	static struct timespec held_since;
 	struct pollfd p[MAX_INPUTS];
-	struct timespec start, now;
+	long long deadline = timeout_ms < 0 ? -1 : key_now() + timeout_ms;
+	static long long repeat_ms;
 
-	clock_gettime(CLOCK_MONOTONIC, &start);
 	for (;;) {
-		int wait = timeout_ms;
+		long long now = key_now();
+		int wait = deadline < 0 ? -1 : now >= deadline ? 0 : (int)(deadline - now);
+		int directional = held >= K_UP && held <= K_RIGHT;
+		int ready;
 
-		if (held >= K_UP && held <= K_RIGHT) {
-			long ms;
-
-			clock_gettime(CLOCK_MONOTONIC, &now);
-			ms = (now.tv_sec - held_since.tv_sec) * 1000 + (now.tv_nsec - held_since.tv_nsec) / 1000000;
-			if (ms >= 400) {
-				held_since = now;
-				held_since.tv_nsec -= 280 * 1000000L; /* repeat every 120 ms */
-				return held;
-			}
-			if (wait < 0 || wait > 400 - ms)
-				wait = 400 - ms;
+		if (directional) {
+			int until = now >= repeat_ms ? 0 : (int)(repeat_ms - now);
+			if (wait < 0 || wait > until)
+				wait = until;
 		}
 		for (int i = 0; i < input_count; i++)
 			p[i] = (struct pollfd){ .fd = inputs[i], .events = POLLIN };
-		if (poll(p, input_count, wait) <= 0) {
-			if (held >= K_UP && held <= K_RIGHT)
+		ready = poll(p, input_count, wait);
+		if (ready < 0) {
+			if (errno == EINTR)
 				continue;
-			clock_gettime(CLOCK_MONOTONIC, &now);
-			if (timeout_ms >= 0 && (now.tv_sec - start.tv_sec) * 1000 +
-			    (now.tv_nsec - start.tv_nsec) / 1000000 >= timeout_ms)
-				return K_NONE;
-			if (!input_count && timeout_ms < 0)
-				sleep(1);
-			continue;
+			held = K_NONE;
+			return K_NONE;
 		}
-		for (int i = 0; i < input_count; i++) {
-			struct input_event ev[16];
-			ssize_t n;
-
-			if (!(p[i].revents & POLLIN))
-				continue;
-			n = read(inputs[i], ev, sizeof(ev));
-			for (int j = 0; j < n / (ssize_t)sizeof(ev[0]); j++) {
+		if (ready > 0) {
+			for (int i = 0; i < input_count; i++) {
+				struct input_event ev;
 				enum key k;
 
-				if (ev[j].type != EV_KEY || (k = translate(ev[j].code)) == K_NONE)
+				if (!(p[i].revents & POLLIN))
 					continue;
-				if (ev[j].value == 1) {
+				/* Read exactly one event: the next call can still see the
+				 * release and subsequent presses in the kernel queue. */
+				if (read(inputs[i], &ev, sizeof(ev)) != sizeof(ev))
+					continue;
+				if (ev.type != EV_KEY || (k = translate(ev.code)) == K_NONE)
+					continue;
+				if (ev.value == 1) {
 					held = k;
-					clock_gettime(CLOCK_MONOTONIC, &held_since);
+					repeat_ms = key_now() + 400;
 					return k;
 				}
-				if (ev[j].value == 0 && held == k)
+				if (ev.value == 0 && held == k)
 					held = K_NONE;
 			}
+			/* Drain pending events before synthesizing any repeat. */
+			continue;
 		}
-		if (timeout_ms >= 0) {
-			clock_gettime(CLOCK_MONOTONIC, &now);
-			if ((now.tv_sec - start.tv_sec) * 1000 + (now.tv_nsec - start.tv_nsec) / 1000000 >= timeout_ms)
-				return K_NONE;
+		now = key_now();
+		if (held >= K_UP && held <= K_RIGHT && now >= repeat_ms) {
+			repeat_ms = now + 120;
+			return held;
 		}
+		if (deadline >= 0 && now >= deadline)
+			return K_NONE;
 	}
 }
 

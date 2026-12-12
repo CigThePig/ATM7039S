@@ -327,13 +327,24 @@ def reference_manifest(boot_files):
 
 
 # ------------------------------------------------------------------------------------- build
+def verify_userspace(directory):
+    """Do not advertise the checked userspace identity for changed output bytes."""
+    manifest = load(directory / "userspace.json")
+    for name in ("rootfs.tar", "devfs.squashfs"):
+        path = directory / name
+        recorded = manifest["outputs"][name]
+        require(path.is_file(), f"Missing userspace artifact {name}; build userspace first")
+        require(path.stat().st_size == recorded["size"], f"Userspace artifact {name} size mismatch")
+        require(part3_build.fsha(path) == recorded["sha256"], f"Userspace artifact {name} SHA-256 mismatch")
+    return manifest
+
+
 def build(args):
     args.out.mkdir(parents=True, exist_ok=True)
     require(not any(args.out.iterdir()), "Choose a fresh or empty output directory")
     marker = args.out / "BUILD-INCOMPLETE"
     marker.touch()
-    userspace = load(args.userspace / "userspace.json")
-    require((args.userspace / "rootfs.tar").exists(), "Build the userspace first (build_userspace.py)")
+    userspace = verify_userspace(args.userspace)
     oracle = load(bench.TF1 / "oracle.json")
     digests = bench.classes(oracle, load(args.predictions))
     spans = native.regions()
