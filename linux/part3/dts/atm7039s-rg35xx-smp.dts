@@ -23,6 +23,22 @@
 			reg = <3>;
 		};
 	};
+
+	/*
+	 * PR #17 (OBS-017 "smp_twd: clock not found -2"): the Cortex-A9 PERIPHCLK that clocks the TWD.
+	 * Vendor 3.10 clock tree (s500_kernel arch/arm/mach-owl/clock-owl.c): CORE_CLK = COREPLL when
+	 * CMU_BUSCLK[1:0] = 2, and PERIPH_CLK = CORE_CLK / (CMU_BUSCLK[22:20] + 1); the vendor binds the
+	 * smp_twd clkdev to PERIPH_CLK. Inherited registers (OBS-003): CMU_COREPLL = 0x332 (50 x 12 MHz =
+	 * 600 MHz), CMU_BUSCLK = 0x1c710002 ([1:0] = 2, [22:20] = 7), so 600 / 8 = 75 MHz. No cpufreq:
+	 * the rate does not change. Previously the driver calibrated against jiffies after the clock
+	 * lookup failed; the suite's local-timer check measures the tick rate to catch a wrong value.
+	 */
+	twd_periphclk: twd-periphclk {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <75000000>;
+		clock-output-names = "periphclk";
+	};
 };
 
 &{/soc} {
@@ -34,11 +50,12 @@
 		reg = <0xb0020000 0x100>;
 	};
 
-	/* Linux calibrates the TWD against the existing Owl timer. */
+	/* Per-CPU TWD clock events, clocked by PERIPHCLK (above). */
 	timer@b0020600 {
 		compatible = "arm,cortex-a9-twd-timer";
 		reg = <0xb0020600 0x20>;
 		interrupts = <1 13 0xf01>;
+		clocks = <&twd_periphclk>;
 	};
 
 	smp-control@b0168050 {

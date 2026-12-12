@@ -1778,7 +1778,7 @@ static int t_coherency(struct result *r)
 }
 
 struct irq_counts {
-	unsigned long twd[4], resched[4];
+	unsigned long twd[4], resched[4], call[4];
 	int have_twd, have_resched;
 };
 
@@ -1822,48 +1822,217 @@ static void irq_snapshot(struct irq_counts *c)
 		} else if (find(line, "Rescheduling")) {
 			count_columns(line, c->resched);
 			c->have_resched = 1;
+		} else if (find(line, "Function call")) {
+			/* Remote wake-ups queued on the target CPU arrive as function-call IPIs. */
+			count_columns(line, c->call);
 		}
 		if (end)
 			*end = '\n';
 	}
 }
 
+/*
+ * The kernel's view of the local timer from /proc/timer_list: the clock event rate it was
+ * configured with (mult/shift; PR #17: the TWD rate now comes from the device tree, not from
+ * calibration) and jiffies, which the tick code derives from the clocksource, so the jiffies
+ * rate over a measured interval is HZ independently of the TWD.
+ */
+struct timer_view {
+	unsigned long jiffies, rate_hz;
+};
+
+static void timer_view(struct timer_view *v)
+{
+	static char text[32768];
+	const char *p;
+	int fd = open("/proc/timer_list", O_RDONLY | O_CLOEXEC), total = 0, n;
+
+	memset(v, 0, sizeof(*v));
+	if (fd < 0)
+		return;
+	while (total + 1 < (int)sizeof(text) && (n = read(fd, text + total, sizeof(text) - 1 - total)) > 0)
+		total += n;
+	close(fd);
+	text[total] = '\0';
+	p = find(text, "jiffies: ");
+	if (p)
+		v->jiffies = number_after(p + 9);
+	p = find(text, "Clock Event Device: local_timer");
+	if (!p)
+		p = find(text, "Clock Event Device: arch_sys_timer");
+	if (p) {
+		const char *mult = find(p, " mult:"), *shift = find(p, " shift:");
+
+		if (mult && shift) {
+			unsigned long long m = number_after(mult + 6);
+			unsigned int sh = (unsigned int)number_after(shift + 7);
+
+			if (sh && sh < 64)
+				v->rate_hz = (unsigned long)((m * 1000000000ull + (1ull << (sh - 1))) >> sh);
+		}
+	}
+}
+
+enum { IRQ_BUSY_MS = 1000, IPI_ROUNDS = 200 };
+
+/* No divider in this libc (no __aeabi_uidiv): shift-subtract, b != 0. */
+static unsigned long udiv(unsigned long a, unsigned long b)
+{
+	unsigned long q = 0, bit = 1;
+
+	while (b <= (a >> 1) && !(b & (1ul << (sizeof(b) * 8 - 1)))) {
+		b <<= 1;
+		bit <<= 1;
+	}
+	for (; bit; b >>= 1, bit >>= 1)
+		if (a >= b) {
+			a -= b;
+			q |= bit;
+		}
+	return q;
+}
+
+/* Keeps its CPU busy, so NO_HZ_IDLE cannot stop that CPU's tick during the window. */
+static int busy_worker(unsigned int cpu, void *arg)
+{
+	unsigned int start, now;
+	volatile unsigned int spin = 0;
+
+	(void)cpu;
+	(void)arg;
+	if (clock_ms(&start) < 0)
+		return 2;
+	do {
+		for (unsigned int i = 0; i < 10000; i++)
+			spin += i;
+		if (clock_ms(&now) < 0)
+			return 2;
+	} while ((int)(now - start) < IRQ_BUSY_MS);
+	return 0;
+}
+
+/*
+ * One byte bounces IPI_ROUNDS times between a process pinned to `cpu` and one pinned to the
+ * next CPU. Each side sleeps in read() between rounds, so every wake-up of the other CPU needs
+ * an inter-processor interrupt (rescheduling or function call). Run for every CPU in turn, each
+ * CPU is woken about 2 * IPI_ROUNDS times.
+ */
+static int ipi_pair(unsigned int cpu)
+{
+	int ping[2], pong[2], status = 0, ok = 1;
+	unsigned int peer = (cpu + 1) % 4;
+	pid_t pid;
+	char byte = 0;
+
+	if (pipe(ping) < 0)
+		return 0;
+	if (pipe(pong) < 0) {
+		close(ping[0]);
+		close(ping[1]);
+		return 0;
+	}
+	pid = fork();
+	if (pid == 0) {
+		int fail = pin(peer) ? 90 : 0;
+
+		for (unsigned int i = 0; !fail && i < IPI_ROUNDS; i++)
+			if (read(ping[0], &byte, 1) != 1 || write(pong[1], &byte, 1) != 1)
+				fail = 91;
+		exit(fail);
+	}
+	if (pid < 0 || pin(cpu))
+		ok = 0;
+	for (unsigned int i = 0; ok && i < IPI_ROUNDS; i++)
+		if (write(ping[1], &byte, 1) != 1 || read(pong[0], &byte, 1) != 1)
+			ok = 0;
+	close(ping[0]);
+	close(ping[1]);
+	close(pong[0]);
+	close(pong[1]);
+	if (pid > 0 && (waitpid(pid, &status, 0) != pid || !WIFEXITED(status) || WEXITSTATUS(status)))
+		ok = 0;
+	return ok;
+}
+
 static int t_irqs(struct result *r)
 {
-	struct irq_counts before, after;
-	unsigned int ticking = 0, ipi = 0, until;
+	struct irq_counts before, mid, after;
+	struct timer_view v0, v1;
+	unsigned int t0, t1, ticking = 0, in_range = 0, woken = 0, pairs = 0, busy;
+	unsigned long hz = 0, low, high;
+	unsigned long mask = 0xful;
 
 	if (!smp_profile(r))
 		return r->status;
+	/* Phase 1: every CPU busy for IRQ_BUSY_MS; each must tick at about HZ. */
+	timer_view(&v0);
 	irq_snapshot(&before);
-	/* Keep every CPU busy for about a second; yields raise rescheduling IPIs. */
-	clock_ms(&until);
-	until += 1000;
-	{
-		struct ring *ring = shared_page(4096);
-
-		if (ring)
-			workers(4, ring_worker, ring);
-	}
-	for (unsigned int now = 0; !clock_ms(&now) && (int)(now - until) < 0;)
-		input_wait(NULL, 0, 50);
-	irq_snapshot(&after);
+	if (clock_ms(&t0) < 0)
+		return verdict(r, ST_INCONCLUSIVE, "no monotonic clock");
+	busy = workers(4, busy_worker, NULL);
+	clock_ms(&t1);
+	irq_snapshot(&mid);
+	timer_view(&v1);
+	if (t1 != t0 && v1.jiffies != v0.jiffies)
+		hz = udiv((v1.jiffies - v0.jiffies) * 1000ul + ((t1 - t0) >> 1), t1 - t0);
+	add(r, "timer ");
+	addu(r, udiv(v1.rate_hz, 1000));
+	add(r, " kHz, HZ ");
+	addu(r, hz);
+	add(r, " (jiffies over ");
+	addu(r, t1 - t0);
+	add(r, " ms)\n");
+	/* A busy CPU takes HZ ticks a second; a wrong TWD rate scales this (early or late events). */
+	low = udiv(hz * IRQ_BUSY_MS * 8, 10000);
+	high = udiv(hz * (t1 - t0) * 13, 10000) + 2;
 	for (unsigned int i = 0; i < 4; i++) {
+		unsigned long d = mid.twd[i] - before.twd[i];
+
 		add(r, "CPU");
 		addu(r, i);
-		add(r, " twd +");
-		addu(r, after.twd[i] - before.twd[i]);
-		add(r, " resched ");
-		addu(r, after.resched[i]);
-		add(r, "\n");
-		ticking += after.twd[i] > before.twd[i];
-		ipi += after.resched[i] > 0;
+		add(r, " busy twd +");
+		addu(r, d);
+		add(r, d >= low && d <= high ? "\n" : " (out of range)\n");
+		ticking += d > 0;
+		in_range += hz && d >= low && d <= high;
 	}
-	if (!after.have_twd || !after.have_resched)
+	add(r, "expected ");
+	addu(r, low);
+	add(r, "-");
+	addu(r, high);
+	add(r, " ticks per CPU\n");
+	/* Phase 2: deliberate cross-CPU wake-ups; count the IPIs each CPU received. */
+	for (unsigned int i = 0; i < 4; i++)
+		pairs += ipi_pair(i);
+	irq_snapshot(&after);
+	my_syscall3(__NR_sched_setaffinity, 0, sizeof(mask), &mask);
+	for (unsigned int i = 0; i < 4; i++) {
+		unsigned long resched = after.resched[i] - mid.resched[i], call = after.call[i] - mid.call[i];
+
+		add(r, "CPU");
+		addu(r, i);
+		add(r, " IPI resched +");
+		addu(r, resched);
+		add(r, " call +");
+		addu(r, call);
+		add(r, "\n");
+		woken += resched + call >= IPI_ROUNDS / 2;
+	}
+	add(r, "ping-pong pairs ");
+	addu(r, pairs);
+	add(r, "/4, ");
+	addu(r, IPI_ROUNDS);
+	add(r, " rounds each, need ");
+	addu(r, IPI_ROUNDS / 2);
+	add(r, " IPIs per CPU\n");
+	if (!mid.have_twd || !after.have_resched)
 		return verdict(r, ST_INCONCLUSIVE, "twd or IPI line missing in /proc/interrupts");
-	return verdict(r, ticking == 4 && ipi == 4 ? ST_PASS : ticking && ipi ? ST_PARTIAL : ST_FAIL,
-		       ticking == 4 && ipi == 4 ? "local timers tick and IPIs arrive on all CPUs"
-						: "a CPU lacks local timer ticks or IPIs");
+	if (!hz || busy != 4 || pairs != 4)
+		return verdict(r, ST_INCONCLUSIVE, !hz ? "no jiffies in /proc/timer_list" : "a worker failed");
+	if (in_range == 4 && woken == 4)
+		return verdict(r, ST_PASS, "local timers tick at HZ and IPIs arrive on all CPUs");
+	return verdict(r, ticking && woken ? ST_PARTIAL : ST_FAIL,
+		       in_range != 4 ? "a CPU's local timer rate differs from HZ" : "a CPU received too few IPIs");
 }
 
 static void stream_hash(unsigned int seed, unsigned char digest[32])
@@ -2129,8 +2298,12 @@ static const char *const suite_home[] = {
 	"Tests", "Run all compatible tests", "Repeat failed tests", "Results", "Export results",
 	"About this build",
 };
-enum { SUITE_HOME_ITEMS = 6, LIST_Y = 66, ROW_H = 20, LIST_ROWS = 18, RESULT_Y = 70, RESULT_H = 12 };
+enum { SUITE_HOME_ITEMS = 6, LIST_Y = 66, ROW_H = 20, LIST_ROWS = 18, RESULT_Y = 70, RESULT_H = 12,
+       RESULT_LABEL_Y = 60 };
 _Static_assert(RESULT_Y + RESULT_H * TEST_COUNT + 4 + 8 <= 428, "Results rows overlap the footer");
+/* PR #17 (OBS-016): the 8-pixel profile/build label at y 64 overlapped the first row at y 70. */
+_Static_assert(RESULT_LABEL_Y >= 58 && RESULT_LABEL_Y + 8 + 2 <= RESULT_Y,
+	       "Results build label overlaps the title bar or the first row");
 
 struct suite {
 	enum spage page;
@@ -2252,7 +2425,7 @@ static void suite_results_draw(void)
 	unsigned int counts[ST_COUNT] = { 0 };
 
 	header("Results");
-	screen_text(27, 64, ATM_SUITE_PROFILE "  " ATM_BUILD_ID, 1, muted, bg);
+	screen_text(27, RESULT_LABEL_Y, ATM_SUITE_PROFILE "  " ATM_BUILD_ID, 1, muted, bg);
 	for (unsigned int i = 0; i < TEST_COUNT; i++) {
 		int y = RESULT_Y + RESULT_H * (int)i;
 		const char *first = tests[i].result.text;

@@ -295,7 +295,7 @@ def check_periph_tree(native_blob, blob):
             "Temperature sensor node differs from the reviewed resources")
     require(fdt.strings(wdt["compatible"]) == ["actions,atm7039s-twd-wdt"] and
             fdt.cells(wdt["reg"]) == [0xb0020600, 0x40, 0xb0160000, 0x20] and
-            fdt.cells(wdt["interrupts"]) == [1, 14, 0x104], "Watchdog node differs from the reviewed resources")
+            fdt.cells(wdt["interrupts"]) == [1, 14, 0x101], "Watchdog node differs from the reviewed resources")
     sirq, pmic = nodes["/soc/interrupt-controller@b01b0200"], nodes["/soc/i2c@b0174000/pmic@65"]
     require(fdt.strings(sirq["compatible"]) == ["actions,s500-sirq"] and
             fdt.strings(sirq["status"]) == ["disabled"] and
@@ -495,7 +495,8 @@ def build(args):
             {("property-changed", "/:model"), ("property-added", "/cpus:enable-method"),
              ("node-removed", bench.DT_PATH), ("node-added", "/soc/scu@b0020000"),
              ("node-added", "/soc/timer@b0020600"), ("node-added", "/soc/smp-control@b0168050"),
-             *(("node-added", f"/cpus/cpu@{i}") for i in range(1, 4))}, f"Unexpected SMP DT changes: {smp_diff}")
+             ("node-added", bench.TWD_CLOCK), *(("node-added", f"/cpus/cpu@{i}") for i in range(1, 4))},
+            f"Unexpected SMP DT changes: {smp_diff}")
     trees["L0-SMP"] = (blob, smp_diff, warnings)
 
     print("[5/6] Suite init, recovery stage and boot files", flush=True)
