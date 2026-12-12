@@ -2513,28 +2513,50 @@ static void run_many(int all)
 	export_json();
 }
 
+/* Retry partial writes and never publish a truncated JSON document. */
+static int json_write(int fd, const char *data, size_t size)
+{
+	while (size) {
+		ssize_t n = write(fd, data, size);
+
+		if (n < 0 && errno == EINTR)
+			continue;
+		if (n <= 0)
+			return -1;
+		data += n;
+		size -= (size_t)n;
+	}
+	return 0;
+}
+
 /* Writes s as a JSON string body to fd: quotes, backslashes and controls escaped. */
-static void json_string(int fd, const char *s, const char *end)
+static int json_string(int fd, const char *s, const char *end)
 {
 	static const char hex[] = "0123456789abcdef";
 
-	write(fd, "\"", 1);
+	if (json_write(fd, "\"", 1) < 0)
+		return -1;
 	for (; *s && (!end || s < end); s++) {
 		unsigned char c = (unsigned char)*s;
 
 		if (c == '"' || c == '\\') {
 			char pair[2] = { '\\', (char)c };
 
-			write(fd, pair, 2);
+			if (json_write(fd, pair, 2) < 0)
+				return -1;
 		} else if (c < 0x20 || c >= 0x7f) {
 			char esc[6] = { '\\', 'u', '0', '0', hex[c >> 4], hex[c & 15] };
 
-			write(fd, esc, 6);
+			if (json_write(fd, esc, 6) < 0)
+				return -1;
 		} else {
-			write(fd, s, 1);
+			if (json_write(fd, s, 1) < 0)
+				return -1;
 		}
 	}
-	write(fd, "\"", 1);
+	if (json_write(fd, "\"", 1) < 0)
+		return -1;
+	return 0;
 }
 
 /*
@@ -2542,7 +2564,7 @@ static void json_string(int fd, const char *s, const char *end)
  * verdict summary (last line) and every detail line. Parsed by the host
  * tools; the SUITE lines stay for photographs and older tools.
  */
-static void json_test(int fd, const struct test *t)
+static int json_test(int fd, const struct test *t)
 {
 	const char *text = t->result.text, *last = text, *p;
 	char digits[21];
@@ -2550,28 +2572,43 @@ static void json_test(int fd, const struct test *t)
 	for (p = text; *p; p++)
 		if (*p == '\n' && p[1])
 			last = p + 1;
-	write(fd, "{\"id\":", 6);
-	json_string(fd, t->id, NULL);
-	write(fd, ",\"title\":", 9);
-	json_string(fd, t->title, NULL);
-	write(fd, ",\"status\":", 10);
-	json_string(fd, status_names[t->result.status], NULL);
-	write(fd, ",\"runs\":", 8);
+	if (json_write(fd, "{\"id\":", 6) < 0)
+		return -1;
+	if (json_string(fd, t->id, NULL) < 0)
+		return -1;
+	if (json_write(fd, ",\"title\":", 9) < 0)
+		return -1;
+	if (json_string(fd, t->title, NULL) < 0)
+		return -1;
+	if (json_write(fd, ",\"status\":", 10) < 0)
+		return -1;
+	if (json_string(fd, status_names[t->result.status], NULL) < 0)
+		return -1;
+	if (json_write(fd, ",\"runs\":", 8) < 0)
+		return -1;
 	utoa_r(t->runs, digits);
-	write(fd, digits, strlen(digits));
-	write(fd, ",\"summary\":", 11);
+	if (json_write(fd, digits, strlen(digits)) < 0)
+		return -1;
+	if (json_write(fd, ",\"summary\":", 11) < 0)
+		return -1;
 	p = strchr(last, '\n');
-	json_string(fd, t->result.len ? last : "", t->result.len && p ? p : NULL);
-	write(fd, ",\"lines\":[", 10);
+	if (json_string(fd, t->result.len ? last : "", t->result.len && p ? p : NULL) < 0)
+		return -1;
+	if (json_write(fd, ",\"lines\":[", 10) < 0)
+		return -1;
 	for (p = text; t->result.len && *p && p < last;) {
 		const char *end = strchr(p, '\n');
 
-		json_string(fd, p, end);
+		if (json_string(fd, p, end) < 0)
+			return -1;
 		p = end ? end + 1 : p + strlen(p);
 		if (*p && p < last)
-			write(fd, ",", 1);
+			if (json_write(fd, ",", 1) < 0)
+				return -1;
 	}
-	write(fd, "]}", 2);
+	if (json_write(fd, "]}", 2) < 0)
+		return -1;
+	return 0;
 }
 
 #define JSON_FILE "/run/oyster/suite.json"
@@ -2579,7 +2616,9 @@ static void json_test(int fd, const struct test *t)
 /* SUITE-JSON lines on the console, and the same document in RAM for the USB link. */
 static void export_json(void)
 {
-	int fd;
+	int fd, ok;
+	char temporary[64] = "/run/oyster/.suite-";
+	char digits[21];
 
 	out("SUITE-JSON-BEGIN {\"schema\":1,\"profile\":\"" ATM_SUITE_PROFILE "\",\"build\":\"" ATM_BUILD_ID "\"}\n");
 	for (unsigned int i = 0; i < TEST_COUNT; i++) {
@@ -2590,18 +2629,29 @@ static void export_json(void)
 	out("SUITE-JSON-END\n");
 	mkdir("/run", 0755);
 	mkdir("/run/oyster", 0755);
-	fd = open(JSON_FILE, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
+	utoa_r((unsigned long)getpid(), digits);
+	append(temporary, digits);
+	fd = open(temporary, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0644);
 	if (fd < 0)
 		return;
-	write(fd, "{\"schema\":1,\"profile\":\"" ATM_SUITE_PROFILE "\",\"build\":\"" ATM_BUILD_ID "\",\"tests\":[",
-	      sizeof("{\"schema\":1,\"profile\":\"" ATM_SUITE_PROFILE "\",\"build\":\"" ATM_BUILD_ID "\",\"tests\":[") - 1);
-	for (unsigned int i = 0; i < TEST_COUNT; i++) {
-		if (i)
-			write(fd, ",", 1);
-		json_test(fd, &tests[i]);
+	ok = json_write(fd, "{\"schema\":1,\"profile\":\"" ATM_SUITE_PROFILE "\",\"build\":\"" ATM_BUILD_ID "\",\"tests\":[",
+	      sizeof("{\"schema\":1,\"profile\":\"" ATM_SUITE_PROFILE "\",\"build\":\"" ATM_BUILD_ID "\",\"tests\":[") - 1) == 0;
+	for (unsigned int i = 0; ok && i < TEST_COUNT; i++) {
+		if (i && json_write(fd, ",", 1) < 0)
+			ok = 0;
+		if (ok && json_test(fd, &tests[i]) < 0)
+			ok = 0;
 	}
-	write(fd, "]}\n", 3);
-	close(fd);
+	if (ok && json_write(fd, "]}\n", 3) < 0)
+		ok = 0;
+	if (close(fd) < 0)
+		ok = 0;
+	/* Same RAM filesystem: readers see either complete old or new JSON.
+	 * Use the raw *at syscalls for the freestanding nolibc build. */
+	if (ok && my_syscall4(__NR_renameat, AT_FDCWD, temporary, AT_FDCWD, JSON_FILE) == 0)
+		return;
+	my_syscall3(__NR_unlinkat, AT_FDCWD, temporary, 0);
+	out("SUITE export JSON failed; previous document retained\n");
 }
 
 static void export_results(void)

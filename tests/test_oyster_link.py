@@ -5,7 +5,9 @@ The path and transfer cases use the same server compiled for the Linux host on a
 The packaged ARM binary under qemu-arm is checked separately (qemu-user may not
 implement openat2). Neither trial uses the USB gadget, DWC3 or PHY.
 """
+import contextlib
 import ctypes
+import io
 import hashlib
 import json
 import os
@@ -145,6 +147,34 @@ class WindowsSerial(unittest.TestCase):
 
 
 class SnapshotChecks(unittest.TestCase):
+    def test_wait_activity_and_timeout(self):
+        clock = [0.0]
+        port = mock.Mock()
+        def read(timeout):
+            clock[0] += timeout
+            return b""
+        port.read.side_effect = read
+        activity = mock.Mock()
+        with mock.patch.object(ol.time, "monotonic", side_effect=lambda: clock[0]):
+            with self.assertRaisesRegex(ol.LinkError, "no answer"):
+                ol.Link(port).request("read", "/proc/version", timeout=12, activity=activity)
+        self.assertEqual(activity.call_args_list, [mock.call(5.0, 0), mock.call(10.0, 0)])
+
+    def test_snapshot_progress_and_invalid_suite_json(self):
+        link = mock.Mock()
+        def request(verb, argument=None, **kwargs):
+            kwargs["activity"](5, 20)
+            return b'{"schema":1,"tests":[' if argument == "/run/oyster/suite.json" else b"data"
+        link.request.side_effect = request
+        log = io.StringIO()
+        with tempfile.TemporaryDirectory() as directory, contextlib.redirect_stderr(log):
+            manifest = ol.snapshot(link, Path(directory), {})
+        self.assertFalse(manifest["items"]["run__oyster__suite.json"]["ok"])
+        self.assertIn("invalid suite JSON", manifest["items"]["run__oyster__suite.json"]["error"])
+        self.assertIn("waiting 5s, 20 response bytes", log.getvalue())
+        self.assertIn("23/23 (100%)", log.getvalue())
+        self.assertIn("manifest written", log.getvalue())
+
     def test_partial_snapshot_preserves_failure_and_hashes(self):
         link = mock.Mock()
 

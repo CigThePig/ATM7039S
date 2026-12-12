@@ -552,26 +552,83 @@ static int app_exited(pid_t pid)
 	return rc < 0 ? -1 : info.si_pid != 0;
 }
 
+/* The launcher is a subreaper and supervises exactly one application at a
+ * time. Suite workers have their own groups; once a parent dies they are
+ * adopted here. Signal direct children without relying on their group ID.
+ * An unreaped child PID cannot be reused while we inspect and signal it.
+ */
+static void signal_app_children(int sig)
+{
+	DIR *dir = opendir("/proc");
+	struct dirent *ent;
+
+	if (!dir)
+		return;
+	while ((ent = readdir(dir))) {
+		char *end, path[64], statline[512], *tail;
+		long n = strtol(ent->d_name, &end, 10);
+		long parent;
+		char state;
+		FILE *fp;
+
+		if (*end || n <= 0)
+			continue;
+		snprintf(path, sizeof(path), "/proc/%ld/stat", n);
+		fp = fopen(path, "r");
+		if (!fp)
+			continue;
+		tail = fgets(statline, sizeof(statline), fp) ? strrchr(statline, ')') : NULL;
+		fclose(fp);
+		if (tail && sscanf(tail + 1, " %c %ld", &state, &parent) == 2 &&
+		    parent == (long)getpid())
+			kill((pid_t)n, sig);
+	}
+	closedir(dir);
+}
+
+/* Return -1 if descendants cannot be confirmed gone. The caller then
+ * holds the recovery screen rather than allowing a second workload.
+ */
 static int finish_app(pid_t pid)
 {
 	int status, result = 125;
 	pid_t reaped;
+	long long deadline;
+	struct timespec grace = { .tv_nsec = 300000000 };
 
-	if (!kill(-pid, SIGTERM)) {
-		struct timespec grace = { .tv_nsec = 300000000 };
-
-		while (nanosleep(&grace, &grace) < 0 && errno == EINTR)
-			;
-		kill(-pid, SIGKILL);
-	}
-	/* Adopt and reap children of killed wrappers before returning to the UI. */
+	kill(-pid, SIGTERM);
+	signal_app_children(SIGTERM);
+	while (nanosleep(&grace, &grace) < 0 && errno == EINTR)
+		;
+	kill(-pid, SIGKILL); /* leader has not been reaped, so its group is still reserved */
+	deadline = key_now() + 5000;
 	for (;;) {
-		reaped = waitpid(-pid, &status, 0);
-		if (reaped == pid)
-			result = WIFEXITED(status) ? WEXITSTATUS(status) : 128 + WTERMSIG(status);
-		if (reaped < 0 && errno != EINTR)
+		/* Repeatedly kill newly adopted descendants, even those in
+		 * separate groups or sessions. No other launcher jobs are active. */
+		signal_app_children(SIGKILL);
+		do {
+			reaped = waitpid(-1, &status, WNOHANG);
+			if (reaped == pid)
+				result = WIFEXITED(status) ? WEXITSTATUS(status) : 128 + WTERMSIG(status);
+		} while (reaped > 0 || (reaped < 0 && errno == EINTR));
+		if (reaped < 0 && errno == ECHILD)
 			return result;
+		if (key_now() >= deadline)
+			return -1;
+		usleep(20000);
 	}
+}
+
+static void cleanup_blocked(void)
+{
+	vt_mode(1);
+	header("Recovery required");
+	text(16, 100, "Application cleanup could not be confirmed.", 2, 2, INK);
+	text(16, 150, "Hold POWER to recover; do not launch another test.", 1, 2, INK);
+	present();
+	kmsg("OYSTER ERROR application descendants remain; recover with POWER\n");
+	for (;;)
+		sleep(1);
 }
 
 static pid_t start_app(const struct app *a, char **argv, int output)
@@ -722,6 +779,8 @@ static int run_text(const struct app *a)
 	if (pipefd[0] >= 0)
 		close(pipefd[0]);
 	rc = finish_app(pid);
+	if (rc < 0)
+		cleanup_blocked();
 	view.data[view.length] = 0;
 	echo_output(view.data, view.length);
 	view_split();
@@ -805,6 +864,8 @@ static int run_graphical(const struct app *a)
 		}
 	}
 	rc = finish_app(pid);
+	if (rc < 0)
+		cleanup_blocked();
 	vt_mode(1);
 	input_open(); /* drops events queued while the program ran */
 	kmsg("OYSTER EXIT %s status=%d\n", a->name, rc);

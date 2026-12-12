@@ -185,6 +185,64 @@ int main(void)
             subprocess.run([exe], check=True, timeout=5)
 
 
+@unittest.skipUnless(sys.platform.startswith("linux") and shutil.which("cc"), 'needs Linux and a host C compiler')
+class LauncherCleanup(unittest.TestCase):
+    def test_separate_worker_group_is_terminated_and_reaped(self):
+        source = (SYSTEM / 'oyster/oyster.c').read_text()
+        now = source[source.index("static long long key_now"):source.index("/* Next key press")]
+        cleanup = source[source.index("static void signal_app_children"):source.index("static void cleanup_blocked")]
+        harness = r'''
+#define _GNU_SOURCE
+#include <assert.h>
+#include <dirent.h>
+#include <errno.h>
+#include <signal.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/prctl.h>
+#include <sys/wait.h>
+#include <time.h>
+#include <unistd.h>
+''' + now + cleanup + r'''
+int main(void)
+{
+    int ready[2], status;
+    pid_t leader, worker;
+    assert(prctl(PR_SET_CHILD_SUBREAPER, 1, 0, 0, 0) == 0);
+    assert(pipe(ready) == 0);
+    leader = fork();
+    assert(leader >= 0);
+    if (!leader) {
+        close(ready[0]);
+        assert(setsid() >= 0);
+        pid_t child = fork();
+        assert(child >= 0);
+        if (!child) {
+            assert(setpgid(0, 0) == 0);
+            pid_t self = getpid();
+            assert(write(ready[1], &self, sizeof(self)) == sizeof(self));
+            for (;;) pause();
+        }
+        for (;;) pause();
+    }
+    close(ready[1]);
+    assert(read(ready[0], &worker, sizeof(worker)) == sizeof(worker));
+    close(ready[0]);
+    assert(finish_app(leader) == 143);
+    assert(waitpid(-1, &status, WNOHANG) == -1 && errno == ECHILD);
+    assert(kill(worker, 0) == -1 && errno == ESRCH);
+    return 0;
+}
+'''
+        with tempfile.TemporaryDirectory() as work:
+            src = Path(work) / 'cleanup.c'
+            exe = Path(work) / 'cleanup'
+            src.write_text(harness)
+            subprocess.run(['cc', '-Wall', '-Wextra', '-o', exe, src], check=True)
+            subprocess.run([exe], check=True, timeout=10)
+
+
 class InitramfsSplit(unittest.TestCase):
     """select() and cpio_archive() on a synthetic Buildroot-shaped tarball (no ELF files)."""
 

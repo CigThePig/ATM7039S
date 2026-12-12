@@ -213,7 +213,7 @@ class Link:
         self.next_id = 1
         self.pending = bytearray()
 
-    def request(self, verb, argument=None, timeout=20.0):
+    def request(self, verb, argument=None, timeout=20.0, activity=None):
         if argument is not None and ("\n" in argument or "\r" in argument):
             raise LinkError("argument contains a line break")
         if argument is not None and "\0" in argument:
@@ -225,7 +225,10 @@ class Link:
             raise LinkError("request exceeds 1024 bytes")
         self.port.write(line + b"\n")
         scanned = 0
-        deadline = time.monotonic() + timeout
+        started = time.monotonic()
+        deadline = started + timeout
+        next_activity = started + 5.0
+        received = 0
         while True:
             while (end := self.pending.find(b"\n", scanned)) >= 0:
                 if end > RESPONSE_LIMIT:
@@ -239,10 +242,16 @@ class Link:
             scanned = len(self.pending)
             if scanned > RESPONSE_LIMIT:
                 raise LinkError("response exceeds protocol limit")
-            left = deadline - time.monotonic()
+            now = time.monotonic()
+            left = deadline - now
             if left <= 0:
                 raise LinkError(f"no answer to {verb!r} within {timeout:.0f} s")
-            self.pending += self.port.read(min(left, 0.5))
+            if activity is not None and now >= next_activity:
+                activity(now - started, received)
+                next_activity = now + 5.0
+            chunk = self.port.read(min(left, 0.5))
+            self.pending += chunk
+            received += len(chunk)
 
     def hello(self, timeout=5.0):
         text = self.request("hello", timeout=timeout).decode("utf-8", "replace")
@@ -329,6 +338,21 @@ def snapshot(link, out, hello):
     if any(out.iterdir()):
         raise LinkError("snapshot directory must be empty")
     items = {}
+    started = time.monotonic()
+    total = 1 + len(SNAPSHOT)
+    completed = 0
+
+    def progress(stage, detail=""):
+        elapsed = time.monotonic() - started
+        print(f"[snapshot {completed}/{total} ({100 * completed / total:.0f}%), "
+              f"{elapsed:.1f}s elapsed] {stage}{detail}", file=sys.stderr, flush=True)
+
+    def collect(verb, path=None):
+        stage = path or "kernel log"
+        progress(stage, " — requesting")
+        return link.request(verb, path, timeout=60,
+                            activity=lambda elapsed, received: progress(
+                                stage, f" — waiting {elapsed:.0f}s, {received} response bytes"))
 
     def keep(name, data):
         (out / name).write_bytes(data)
@@ -336,24 +360,37 @@ def snapshot(link, out, hello):
 
     disconnected = None
     try:
-        raw = link.request("dmesg", timeout=60)
+        raw = collect("dmesg")
         keep("dmesg.raw", raw)
         keep("dmesg.txt", format_kmsg(raw).encode())
     except (OSError, LinkError) as error:
         items["dmesg.raw"] = dict(ok=False, error=str(error))
         if isinstance(error, OSError):
             disconnected = str(error)
+    completed += 1
+    progress("kernel log", " — PASS" if items["dmesg.raw"]["ok"] else " — FAILED")
     for path in SNAPSHOT:
         name = path.strip("/").replace("/", "__")
         if disconnected:
             items[name] = dict(ok=False, path=path, error=disconnected)
-            continue
-        try:
-            keep(name, link.request("read", path, timeout=60))
-        except (OSError, LinkError) as error:
-            items[name] = dict(ok=False, path=path, error=str(error))
-            if isinstance(error, OSError):
-                disconnected = str(error)
+        else:
+            try:
+                data = collect("read", path)
+                if path == "/run/oyster/suite.json":
+                    try:
+                        document = json.loads(data)
+                        if not isinstance(document, dict) or document.get("schema") != 1 or not isinstance(document.get("tests"), list):
+                            raise ValueError("invalid suite document structure")
+                    except (ValueError, UnicodeError, RecursionError) as error:
+                        raise LinkError(f"invalid suite JSON: {error}") from error
+                keep(name, data)
+            except (OSError, LinkError) as error:
+                items[name] = dict(ok=False, path=path, error=str(error))
+                if isinstance(error, OSError):
+                    disconnected = str(error)
+        completed += 1
+        progress(path, " — PASS" if items[name]["ok"] else
+                 f" — {'SKIPPED (disconnected)' if disconnected else 'FAILED'}: {items[name]['error']}")
     required = {"/etc/openoyster-profile", "/proc/version", "/proc/interrupts",
                 "/sys/bus/platform/devices/b040cd00.usb-glue/state", "/sys/class/udc/b0400000.usb/state"}
     missing = [path for path in sorted(required) if not items[path.strip("/").replace("/", "__")]["ok"]]
@@ -362,6 +399,7 @@ def snapshot(link, out, hello):
     manifest = dict(schema=1, tool="oyster_link.py", protocol=PROTOCOL, device=hello, missing_required=missing,
                     taken_utc=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), items=items)
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
+    progress("manifest written", " — PARTIAL" if any(not row["ok"] for row in items.values()) else " — PASS")
     return manifest
 
 
