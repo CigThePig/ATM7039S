@@ -1,0 +1,85 @@
+{
+  "classification": "generic ARM emulation (QEMU vexpress-a9 running the L0-MEDIA target zImage with a separate device tree; display registers on reserved RAM pages); NOT ATM7039S hardware validation",
+  "qemu": "QEMU emulator version 8.2.2 (Debian 1:8.2.2+ds-0ubuntu1.20)",
+  "mode": "corrected",
+  "kernel_zimage_sha256": "0e5e8549d5ec130ef6411bf14377f817d277254b4b09dec60fbf5c37fb2c4aa7",
+  "dtb_sha256": "bb830e51f616a8517c6daba63d3a6479ec106d4b69c810b1389fa17b97ea2a30",
+  "observations": {
+    "vexpress-a9": [
+      "running the ATM7039S part 3 profiles (generic ARM emulation only)"
+    ],
+    "start": [
+      ""
+    ],
+    "fb0-name": [
+      "simple"
+    ],
+    "fb1-name": [
+      "atm7039s-flip"
+    ],
+    "vtcon0-name": [
+      "(S) dummy device"
+    ],
+    "vtcon0-bind": [
+      "0"
+    ],
+    "vtcon1-name": [
+      "(M) frame buffer device"
+    ],
+    "vtcon1-bind": [
+      "1"
+    ],
+    "display": [
+      "lcdc match ctl 0x00000081 size 0x01df027f tim0 0x000028e0 tim1 0x01d04c0f tim2 0x0010100e",
+      "expect size 0x01df027f tim1 0x01d04c0f tim2 0x0010100e inv 0xe0",
+      "de match output 0x00000003 path 0x10100000 psize 0x01df027f mmu 0x00000000 layer 0",
+      "layer cfg 0x00000001 isize 0x01df027f osize 0x01df027f coor 0x00000000 ba0 0x6fc00000 str 0x00000140",
+      "simplefb 0x6fc00000 stride 2560 bars ready",
+      "period_us 0 expected_us 16539 underflow 0x00000000",
+      "flipped 0 flips 0 restores 0 latch_timeouts 0 last_latch_us 0 hold_ms 0",
+      "pixclk_hz 0 lcdclk 0x00000000 htotal 706 vtotal 502 register_period_us 0 dt_pixclk_hz 21428571",
+      "fb atm7039s-flip users 0 owns 0 stuck 0 takeovers 0 returns 0 pans 0 waits 0 wait_timeouts 0 last_wait_us 0 node 1 console_node 0"
+    ],
+    "open-fb0": [
+      "id simple"
+    ],
+    "open-fb1": [
+      "error 110"
+    ],
+    "display-after": [
+      "lcdc match ctl 0x00000081 size 0x01df027f tim0 0x000028e0 tim1 0x01d04c0f tim2 0x0010100e",
+      "expect size 0x01df027f tim1 0x01d04c0f tim2 0x0010100e inv 0xe0",
+      "de match output 0x00000003 path 0x30100000 psize 0x01df027f mmu 0x00000000 layer 0",
+      "layer cfg 0x00000001 isize 0x01df027f osize 0x01df027f coor 0x00000000 ba0 0x6fc00000 str 0x00000140",
+      "simplefb 0x6fc00000 stride 2560 bars ready",
+      "period_us 0 expected_us 16539 underflow 0x00000000",
+      "flipped 0 flips 0 restores 0 latch_timeouts 1 last_latch_us 0 hold_ms 0",
+      "pixclk_hz 0 lcdclk 0x00000000 htotal 706 vtotal 502 register_period_us 0 dt_pixclk_hz 21428571",
+      "fb atm7039s-flip users 0 owns 0 stuck 0 takeovers 0 returns 0 pans 0 waits 0 wait_timeouts 0 last_wait_us 0 node 1 console_node 0"
+    ],
+    "DONE": [
+      ""
+    ]
+  },
+  "screen_text_rows": 27,
+  "screen_head": [
+    "[    0.308626] EMU display simplefb 0x6fc00000 stride 2560 bars ready",
+    "[    0.309483] EMU display period_us 0 expected_us 16539 underflow 0x00000000",
+    "[    0.310326] EMU display flipped 0 flips 0 restores 0 latch_timeouts 0 last_la",
+    "tch_us 0 hold_ms 0",
+    "[    0.311905] EMU display pixclk_hz 0 lcdclk 0x00000000 htotal 706 vtotal 502 r",
+    "egister_period_us 0 dt_pixclk_hz 21428571"
+  ],
+  "checks": {
+    "the target kernel reached /init and reported": true,
+    "no kernel panic, oops or BUG": true,
+    "simplefb (the inherited framebuffer) is fb0": true,
+    "the page-flip framebuffer is fb1": true,
+    "fbcon took over simplefb": true,
+    "kernel console text drawn on the inherited framebuffer": true,
+    "display driver registered the page-flip framebuffer after the console framebuffer": true,
+    "/dev/fb0 opens as the inherited framebuffer": true,
+    "/dev/fb1 refuses when the commit cannot latch (RAM), scan-out address kept": true
+  },
+  "result": "PASS"
+}

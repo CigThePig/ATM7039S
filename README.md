@@ -2,7 +2,7 @@
 
 A source-controlled research foundation for the Actions ATM7039S, using the **original 2022–2023 Anbernic RG35XX** as the board reference. Newer H700-based RG35XX models are outside scope.
 
-The original RG35XX has booted Linux 6.12 on hardware. All 17 controls were verified in OBS-012. The latest OpenOyster trials validated the integrated CPU0 system, native read-only filesystem access, RTC readback, corrected display timing and USB diagnostic export. Four-core startup and coherency passed in the isolated SMP profile; timer/clock issues remain. MEDIA failed to reach a visible Linux console and is excluded from new operator packages pending correction. Final Koriki restoration succeeded. See the [Linux baseline](linux/README.md) and [OBS-016–019](baremetal/physical/2026-12-12-openoyster/README.md).
+The original RG35XX has booted Linux 6.12 on hardware. All 17 controls were verified in OBS-012. The latest OpenOyster trials validated the integrated CPU0 system, native read-only filesystem access, RTC readback, corrected display timing and USB diagnostic export. Four-core startup and coherency passed in the isolated SMP profile; timer/clock issues remain. MEDIA failed to reach a visible Linux console (OBS-019); PR #17 identifies the cause (framebuffer registration order) and issues a corrected MEDIA execution candidate, not yet tested on hardware. Final Koriki restoration succeeded. See the [Linux baseline](linux/README.md) and [OBS-016–019](baremetal/physical/2026-12-12-openoyster/README.md).
 
 ## Project guides
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: (GPL-2.0+ OR MIT)
-"""Assemble the PR #16 part 3 OpenOyster physical testing package from finished builds.
+"""Assemble the part 3 OpenOyster physical testing package (PR #17 corrective session) from finished builds.
 
     python tools/openoyster_test_package.py --suite build/native --system build/system \\
         --usb build/system-usb --media build/system-media --out build/test-package
@@ -10,6 +10,7 @@ The output directory holds one download:
   ATM7039S-OPENOYSTER-SUITE.zip    L0-NATIVE, L0-PERIPH, L0-SMP (build_native.py)
   ATM7039S-OPENOYSTER-SYSTEM.zip   L0-SYSTEM (build_system.py)
   ATM7039S-OPENOYSTER-USB.zip      L0-USB (build_usb.py)
+  ATM7039S-OPENOYSTER-MEDIA.zip    L0-MEDIA (build_media.py; L0-USB plus audio, page flip and SDL games)
   ATM7039S-OPENOYSTER-WINDOWS.zip  the operator tools of this exact revision (git archive) with installable
                                    requests only for the non-blocked profiles
   PACKAGE.json                     revision, identities and SHA-256 of everything above
@@ -36,9 +37,13 @@ BUILDS = (("suite", "ATM7039S-OPENOYSTER-SUITE.zip", ("L0-NATIVE", "L0-PERIPH", 
           ("system", "ATM7039S-OPENOYSTER-SYSTEM.zip", ("L0-SYSTEM",)),
           ("usb", "ATM7039S-OPENOYSTER-USB.zip", ("L0-USB",)),
           ("media", "ATM7039S-OPENOYSTER-MEDIA.zip", ("L0-MEDIA",)))
-# OBS-019: preserve offline build verification but do not distribute an installable MEDIA candidate.
-SESSIONS = ("L0-SYSTEM", "L0-SMP", "L0-USB")
-BLOCKED = {"L0-MEDIA": "OBS-019: failed to reach visible Linux console/launcher; corrective review required"}
+# Owner sessions in priority order. PR #17: L0-MEDIA is re-issued as a corrective execution candidate
+# (0013 console order fix for OBS-019, checked by media_emulation.py on the target kernel), then the
+# corrected L0-SMP (TWD clock, timer/IPI test), then L0-SYSTEM as a targeted regression. L0-USB stays
+# packaged (L0-MEDIA contains it) for an optional isolated retest.
+SESSIONS = ("L0-MEDIA", "L0-SMP", "L0-SYSTEM")
+# Profiles built and verified offline but not issued to the owner: {profile: reason}.
+BLOCKED = {}
 GUIDE = "baremetal/recovery/OPENOYSTER-PART3-PHYSICAL-TEST-GUIDE.md"
 
 

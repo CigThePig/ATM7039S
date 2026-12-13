@@ -232,8 +232,10 @@ def check_kernel(profile, source, kernel):
     require(not missing and not present, f"{profile} config: missing {missing}, forbidden {present}")
     nm = subprocess.check_output(["llvm-nm", kernel / "vmlinux"], text=True)
     linked = {line.split()[-1] for line in nm.splitlines()}
-    require(all(s in linked for s in spec["symbols"]) and not any(s in linked for s in spec["no_symbols"]),
-            f"{profile} linked symbols differ from the reviewed set")
+    lacking = [s for s in spec["symbols"] if s not in linked]
+    extra = [s for s in spec["no_symbols"] if s in linked]
+    require(not lacking and not extra,
+            f"{profile} linked symbols differ from the reviewed set: missing {lacking}, unexpected {extra}")
     vmlinux = (kernel / "vmlinux").read_bytes()
     require(all(s in vmlinux for s in spec["strings"]), f"{profile} lacks a reviewed match string")
     return dict(config=row(config.read_bytes()), required=spec["required"], absent=[*forbidden, *spec["absent"]])
@@ -295,7 +297,7 @@ def check_periph_tree(native_blob, blob):
             "Temperature sensor node differs from the reviewed resources")
     require(fdt.strings(wdt["compatible"]) == ["actions,atm7039s-twd-wdt"] and
             fdt.cells(wdt["reg"]) == [0xb0020600, 0x40, 0xb0160000, 0x20] and
-            fdt.cells(wdt["interrupts"]) == [1, 14, 0x104], "Watchdog node differs from the reviewed resources")
+            fdt.cells(wdt["interrupts"]) == [1, 14, 0x101], "Watchdog node differs from the reviewed resources")
     sirq, pmic = nodes["/soc/interrupt-controller@b01b0200"], nodes["/soc/i2c@b0174000/pmic@65"]
     require(fdt.strings(sirq["compatible"]) == ["actions,s500-sirq"] and
             fdt.strings(sirq["status"]) == ["disabled"] and
@@ -495,7 +497,8 @@ def build(args):
             {("property-changed", "/:model"), ("property-added", "/cpus:enable-method"),
              ("node-removed", bench.DT_PATH), ("node-added", "/soc/scu@b0020000"),
              ("node-added", "/soc/timer@b0020600"), ("node-added", "/soc/smp-control@b0168050"),
-             *(("node-added", f"/cpus/cpu@{i}") for i in range(1, 4))}, f"Unexpected SMP DT changes: {smp_diff}")
+             ("node-added", bench.TWD_CLOCK), *(("node-added", f"/cpus/cpu@{i}") for i in range(1, 4))},
+            f"Unexpected SMP DT changes: {smp_diff}")
     trees["L0-SMP"] = (blob, smp_diff, warnings)
 
     print("[5/6] Suite init, recovery stage and boot files", flush=True)

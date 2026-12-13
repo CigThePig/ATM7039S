@@ -131,10 +131,10 @@ class UserspaceIdentity(unittest.TestCase):
 @unittest.skipUnless(shutil.which('cc'), 'needs a host C compiler')
 class LauncherInput(unittest.TestCase):
     def test_queued_release_and_subsequent_press_survive(self):
-        source = (SYSTEM / 'oyster/oyster.c').read_text()
+        source = (SYSTEM / 'oyster/evdev.h').read_text()
         # Exercise the real input loop against a pipe with evdev-shaped events.
         code = source[source.index("enum key {"):source.index("static void input_close")]
-        code += source[source.index("static enum key translate"):source.index("/* -------------------------------------------------------------- utilities */")]
+        code += source[source.index("static enum key translate"):len(source)]
         harness = r'''
 #include <errno.h>
 #include <linux/input.h>
@@ -188,8 +188,9 @@ int main(void)
 @unittest.skipUnless(sys.platform.startswith("linux") and shutil.which("cc"), 'needs Linux and a host C compiler')
 class LauncherCleanup(unittest.TestCase):
     def test_separate_worker_group_is_terminated_and_reaped(self):
-        source = (SYSTEM / 'oyster/oyster.c').read_text()
+        source = (SYSTEM / 'oyster/evdev.h').read_text()
         now = source[source.index("static long long key_now"):source.index("/* Next key press")]
+        source = (SYSTEM / "oyster/oyster.c").read_text()
         cleanup = source[source.index("static void signal_app_children"):source.index("static void cleanup_blocked")]
         harness = r'''
 #define _GNU_SOURCE

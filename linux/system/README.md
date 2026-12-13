@@ -7,7 +7,7 @@ L0-SYSTEM is the first integrated OpenOyster candidate. It combines the drivers 
 
 L0-NATIVE, L0-PERIPH and L0-SMP stay separate, isolated profiles. In Part 1 their boot files matched the OBS-013–015 hashes byte for byte. Part 2 changes them on purpose: the suite (`suite.c`) gains BLOCKED results, wrapping, a fixed title bar, RTC enumeration and JSON export, so every suite `ramdisk.img` is new; L0-PERIPH gains `CONFIG_RTC_INTF_SYSFS` (OBS-014); L0-SMP gains the 0003 startup fix (OBS-015). The L0-NATIVE kernel is still byte-identical. The OBS-013–015 packages remain the physical reference (hashes in `evidence/observations.json`); the rebuilt ones need new approval requests.
 
-[L0-USB](usb/README.md) is L0-SYSTEM plus USB device mode and the read-only `oyster-link` diagnostics link. [L0-MEDIA](media/README.md) is L0-SYSTEM plus audio playback, a page-flip framebuffer and SDL 1.2 workloads (Part 3).
+[L0-USB](usb/README.md) is L0-SYSTEM plus USB device mode and the read-only `oyster-link` diagnostics link. [L0-MEDIA](media/README.md) is L0-USB plus audio playback, a page-flip framebuffer and SDL 1.2 workloads (Part 3; built on L0-USB since PR #17).
 
 ## Composition
 

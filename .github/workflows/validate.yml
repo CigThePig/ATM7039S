@@ -687,11 +687,15 @@ jobs:
             -isystem build/cache/linux-src/tools/include/nolibc \
             -isystem linux/part3/input/nolibc-compat linux/system/usb/oyster-link.c -o "$OYSTER_LINK_HOST_BINARY"
           python -m unittest tests.test_oyster_link -v
-      - name: L0-MEDIA (L0-SYSTEM plus ALSA playback, the page-flip framebuffer and SDL 1.2 workloads)
+      - name: L0-MEDIA (L0-USB plus ALSA playback, the page-flip framebuffer and SDL 1.2 workloads)
         run: |
           python linux/system/media/build_media.py --userspace build/userspace --out build/system-media \
             --oracle research/adb/computational/gamepad-v1.json \
             --predictions research/adb/computational/evidence/tf1-datapath.json
+      - name: L0-MEDIA target kernel console handoff (target zImage on QEMU vexpress-a9; OBS-019 regression)
+        run: |
+          python linux/system/media/tests/media_emulation.py --kernel build/system-media/kernel-system \
+            --linux-src build/system-media/linux-src --out build/system-media/media-emulation
       - name: L0-MEDIA policy, display timing, helpers and simulated operator install/restore
         env:
           ATM7039S_MEDIA_OUTPUT: build/system-media
@@ -714,6 +718,9 @@ jobs:
             build/system-media/system-checks.json
             build/system-media/guest/result.json
             build/system-media/guest/*/serial.log
+            build/system-media/media-emulation/result.json
+            build/system-media/media-emulation/kernel-log.txt
+            build/system-media/media-emulation/screen-final.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -744,7 +751,7 @@ jobs:
             build/userspace/buildroot.log
 
   openoyster-test-package:
-    name: OpenOyster PR #16 physical test package (one exact-revision download)
+    name: OpenOyster PR #17 physical test package (one exact-revision download)
     needs: [openoyster-suite, openoyster-system]
     runs-on: ubuntu-24.04
     timeout-minutes: 15

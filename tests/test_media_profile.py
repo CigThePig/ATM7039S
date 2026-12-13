@@ -1,4 +1,4 @@
-"""PR #16 part 3: OpenOyster L0-MEDIA build logic, display-timing reconciliation and helpers, without hardware.
+"""PR #16 part 3 and PR #17: OpenOyster L0-MEDIA build logic, display-timing reconciliation and helpers, without hardware.
 
 - Policy of the media kernel fragment and launcher programs.
 - The display panel timing in the shared device tree reproduces the LCDC and CMU registers the
@@ -192,20 +192,21 @@ class DriverLifecycle(unittest.TestCase):
             work = Path(directory)
             functions = {
                 "sound/soc/actions/atm7039s-audio.c": (
-                    "0007-linux-atm7039s-audio.patch", "0011-linux-atm7039s-audio-playback.patch",
+                    ("0007-linux-atm7039s-audio.patch", "0011-linux-atm7039s-audio-playback.patch"),
                     ("i2s_update", "i2s_push", "i2s_ramp", "i2s_start", "i2s_stop", "set_rates", "pa_up", "codec_init",
                      "headphone_line", "amp_apply_locked", "codec_idle", "stop_locked", "playback_idle",
                      "atm7039s_prepare", "atm7039s_trigger")),
                 "drivers/video/atm7039s-display.c": (
-                    "0009-linux-atm7039s-display.patch", "0012-linux-atm7039s-display-flip.patch",
+                    ("0009-linux-atm7039s-display.patch", "0012-linux-atm7039s-display-flip.patch",
+                     "0013-linux-atm7039s-display-console-order.patch"),
                     ("fb_take_locked", "fb_return_locked")),
             }
             native = ROOT / "linux/part3/native"
             emitted = []
-            for name, (base, update, symbols) in functions.items():
+            for name, (patches, symbols) in functions.items():
                 source = work / name
                 source.parent.mkdir(parents=True)
-                for patch in (base, update):
+                for patch in patches:
                     subprocess.run(["git", "apply", "--whitespace=error", f"--include={name}", native / patch],
                                    cwd=work, check=True)
                 text = source.read_text()
@@ -221,6 +222,35 @@ class DriverLifecycle(unittest.TestCase):
             subprocess.run(["cc", "-O2", "-Wall", "-Wextra", "-Werror", "-Wno-unused-parameter",
                             "-I", work, harness, "-o", program], check=True)
             subprocess.run([program], check=True, timeout=10)
+
+
+class ConsoleOrder(unittest.TestCase):
+    """PR #17 (OBS-019): the page-flip framebuffer must never take fb0 from the console framebuffer.
+
+    Source-level checks only; tests/../media/tests/media_emulation.py runs the target kernel in CI."""
+
+    def test_media_is_built_on_usb_with_the_console_order_correction(self):
+        media = media_module()
+        series = [p.name for p in media.bs.SERIES]
+        for name in ('0010-linux-atm7039s-usb-phy-lifecycle.patch', '0011-linux-atm7039s-audio-playback.patch',
+                     '0012-linux-atm7039s-display-flip.patch', '0013-linux-atm7039s-display-console-order.patch'):
+            self.assertIn(name, series)
+        self.assertLess(series.index('0012-linux-atm7039s-display-flip.patch'),
+                        series.index('0013-linux-atm7039s-display-console-order.patch'))
+        self.assertIn(MEDIA / 'media.config', media.bs.FRAGMENTS)
+        self.assertIn(SYSTEM / 'usb/usb.config', media.bs.FRAGMENTS)
+        # The 0013 helper is static and inlined: its log string is the build-time marker.
+        self.assertIn(b'waiting for the console framebuffer', media.SPEC['strings'])
+
+    def test_patch_defers_probe_and_never_frees_a_registered_framebuffer(self):
+        patch = (ROOT / 'linux/part3/native/0013-linux-atm7039s-display-console-order.patch').read_text()
+        added = '\n'.join(l[1:] for l in patch.splitlines() if l.startswith('+') and not l.startswith('+++'))
+        self.assertIn('device_is_bound', added)
+        self.assertIn('-EPROBE_DEFER', added)
+        self.assertIn('d->console_node = ret', added)
+        # register_framebuffer() can fail after registration (fbcon): unregister before freeing.
+        self.assertRegex(added, r'refcount_read\(&info->count\)\)\s*\n\s*unregister_framebuffer\(info\)')
+        self.assertRegex(added, r'info->node <= d->console_node')
 
 
 class DisplayTiming(unittest.TestCase):
@@ -264,8 +294,8 @@ class MediaTree(unittest.TestCase):
         blob, _ = media.bs.compile_tree(media.bs.TREE, tmp / 'media.dtb')
         diff, review = media.check_tree(*blobs, blob)
         self.assertEqual(review['result'], 'PASS')
-        self.assertEqual({(r['change'], r['path']) for r in diff['from_system']}, media.DT_CHANGES_FROM_SYSTEM)
-        # Negative controls: a different DMA request, a requested PMIC IRQ, and a USB controller.
+        self.assertEqual({(r['change'], r['path']) for r in diff['from_usb']}, media.DT_CHANGES_FROM_USB)
+        # Negative controls: a different DMA request, a requested PMIC IRQ, and an extra audio register window.
         for name, change in (('dma', '&{/soc/audio@b0100000} { dmas = <&dma 8>; };'),
                              ('pmicirq', '&{/soc/i2c@b0174000/pmic@65} { interrupts = <0 32 4>; };'),
                              ('extra', '&{/soc/audio@b0100000} { reg = <0xb0100000 0x100>, <0xb01b0000 0x44>; };')):

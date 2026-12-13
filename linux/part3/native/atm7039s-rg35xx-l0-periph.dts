@@ -168,10 +168,16 @@
 		phandle = <0x105>;
 	};
 
+	/*
+	 * PPI14 (ID30) is the Cortex-A9 private watchdog interrupt, fixed rising-edge in the GIC
+	 * (Cortex-A9 MPCore TRM, ICDICFR: ID29/ID30 edge, ID28/ID31 level); its configuration bits are
+	 * read-only. PR #17: level-high (0x104) made the GIC write fail and log "GIC: PPI14 is secure or
+	 * misconfigured" (OBS-016/018); the type now matches the hardware. CPU0 only (mask 0x01).
+	 */
 	watchdog@b0020600 {
 		compatible = "actions,atm7039s-twd-wdt";
 		reg = <0xb0020600 0x40>, <0xb0160000 0x20>;
-		interrupts = <1 14 0x104>;
+		interrupts = <1 14 0x101>;
 	};
 };
 

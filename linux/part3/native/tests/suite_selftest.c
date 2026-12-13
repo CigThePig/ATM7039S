@@ -4,11 +4,12 @@
  * entry point instead of the interactive one. tests/test_suite_diagnostics.py
  * runs it under qemu-arm against a synthetic sysfs tree.
  *
- *   suite-selftest rtc|cpus|blocked|json ROOT
+ *   suite-selftest rtc|cpus|blocked|json|timer ROOT
  *
- * Every open() of a /sys/ path is redirected to ROOT/sys/..., so a file
- * missing from the synthetic tree is missing for the test (the host's /sys
- * is never read). Prints "STATUS <name>" and the result text.
+ * Every open() of a /sys/ path, /proc/timer_list or /proc/interrupts is
+ * redirected to ROOT/..., so a file missing from the synthetic tree is
+ * missing for the test (the host's files are never read). Prints
+ * "STATUS <name>" and the result text.
  */
 #include "nolibc.h"
 
@@ -18,7 +19,8 @@ static int selftest_open(const char *path, int flags, ...)
 {
 	char moved[512];
 
-	if (strncmp(path, "/sys/", 5) || strlen(selftest_root) + strlen(path) >= sizeof(moved))
+	if ((strncmp(path, "/sys/", 5) && strcmp(path, "/proc/timer_list") && strcmp(path, "/proc/interrupts")) ||
+	    strlen(selftest_root) + strlen(path) >= sizeof(moved))
 		return open(path, flags, 0644);
 	strcpy(moved, selftest_root);
 	strcpy(moved + strlen(moved), path);
@@ -58,8 +60,29 @@ int main(int argc, char **argv)
 		json_test(1, t);
 		out("\n");
 		return 0;
+	} else if (!strcmp(which, "timer")) {
+		/* The local-timer test's parsers (PR #17): clock event rate, jiffies, IRQ columns. */
+		struct timer_view v;
+		struct irq_counts c;
+
+		timer_view(&v);
+		irq_snapshot(&c);
+		add(&r, "rate_hz ");
+		addu(&r, v.rate_hz);
+		add(&r, "\njiffies ");
+		addu(&r, v.jiffies);
+		for (unsigned int i = 0; i < 4; i++) {
+			add(&r, "\ncpu ");
+			addu(&r, c.twd[i]);
+			add(&r, " ");
+			addu(&r, c.resched[i]);
+			add(&r, " ");
+			addu(&r, c.call[i]);
+		}
+		add(&r, "\n");
+		verdict(&r, c.have_twd && c.have_resched ? ST_PASS : ST_INCONCLUSIVE, "parsed");
 	} else {
-		out("usage: suite-selftest rtc|cpus|blocked|json ROOT\n");
+		out("usage: suite-selftest rtc|cpus|blocked|json|timer ROOT\n");
 		return 2;
 	}
 	out("STATUS ");

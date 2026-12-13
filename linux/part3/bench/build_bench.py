@@ -47,6 +47,9 @@ DEVICE = b"/dev/atm7039s-tf1"
 GPIO_PATH, KEYS_PATH = "/gpio@b01b0000", "/gpio-keys"
 POLL_PROPERTY = "anbernic,rg35xx-bench-polls"
 DT_PATH = "/soc/tf1-bench@b0238000"
+# PR #17: PERIPHCLK fixed clock for the TWD (OBS-017 "smp_twd: clock not found -2"); derivation in the SMP tree.
+TWD_CLOCK = "/twd-periphclk"
+TWD_CLOCK_HZ = 75_000_000
 REG = [0xb0238000, 0x38, 0xb0260100, 0x50, 0xb0160004, 4, 0xb0160058, 4,
        0xb01600a0, 0x0c, 0xb01b004c, 0x20, 0xb01b0100, 4]
 REG_NAMES = ["sd2", "dma0", "devpll", "sd2clk", "gates-reset", "pads", "power-status"]
@@ -213,6 +216,9 @@ def build_smp(source, out, fragment, bench_dtb, jobs, env):
             fdt.cells(tree["/soc/scu@b0020000"]["reg"]) == [0xb0020000, 0x100] and
             fdt.cells(tree["/soc/timer@b0020600"]["reg"]) == [0xb0020600, 0x20] and
             fdt.cells(tree["/soc/timer@b0020600"]["interrupts"]) == [1, 13, 0xf01] and
+            fdt.strings(tree[TWD_CLOCK]["compatible"]) == ["fixed-clock"] and
+            fdt.cells(tree[TWD_CLOCK]["clock-frequency"]) == [TWD_CLOCK_HZ] and
+            fdt.cells(tree["/soc/timer@b0020600"]["clocks"]) == fdt.cells(tree[TWD_CLOCK]["phandle"]) and
             fdt.cells(tree["/soc/smp-control@b0168050"]["reg"]) ==
             [0xb0168050, 0x18, 0xb01b0100, 4, 0xb016009c, 4, 0xb01600ac, 4],
             "SMP tree differs from the reviewed resources")
@@ -220,7 +226,7 @@ def build_smp(source, out, fragment, bench_dtb, jobs, env):
     expected = {("property-changed", "/:model"), ("property-added", "/cpus:enable-method"),
                 ("node-removed", DT_PATH), ("node-added", "/soc/scu@b0020000"),
                 ("node-added", "/soc/timer@b0020600"), ("node-added", "/soc/smp-control@b0168050"),
-                *(("node-added", f"/cpus/cpu@{i}") for i in range(1, 4))}
+                ("node-added", TWD_CLOCK), *(("node-added", f"/cpus/cpu@{i}") for i in range(1, 4))}
     require({(r["change"], r["path"]) for r in diff} == expected, f"Unexpected SMP DT changes: {diff}")
     (out / "smp-checks.json").write_text(json.dumps(
         dict(scope="offline candidate; no physical package", config=needed, dt_delta_from_bench=diff,

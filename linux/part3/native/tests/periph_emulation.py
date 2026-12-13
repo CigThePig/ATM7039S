@@ -166,7 +166,7 @@ OVERLAY = f"""
 	watchdog@1e000600 {{
 		compatible = "actions,atm7039s-twd-wdt";
 		reg = <0x1e000600 0x40>, <{CMU_SIM:#x} 0x20>;
-		interrupts = <1 14 0x104>;
+		interrupts = <1 14 0x101>;
 	}};
 }};
 """

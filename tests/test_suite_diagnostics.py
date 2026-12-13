@@ -189,6 +189,32 @@ class SuiteDiagnostics(unittest.TestCase):
         self.cpus("0", "0")
         self.assertEqual(self.run_test("cpus")[0], "N/A")
 
+    # ---- Local timer and IPI test parsers (PR #17, OBS-017) ----
+    def test_timer_view_reads_the_local_timer_rate_and_ipi_columns(self):
+        # Shaped like kernel/time/timer_list.c: a broadcast device first, then the per-CPU TWD.
+        self.put("proc/timer_list",
+                 "now at 1 nsecs\n\ncpu: 0\n  .last_jiffies   : 4294938529\njiffies: 4294938530\n\n"
+                 "Tick Device: mode:     1\nBroadcast device\nClock Event Device: owl_tick\n"
+                 " max_delta_ns:   1\n mult:           103079215\n shift:          32\n\n"
+                 "Tick Device: mode:     1\nPer CPU device: 0\nClock Event Device: local_timer\n"
+                 " max_delta_ns:   1\n mult:           322122547\n shift:          32\n")
+        self.put("proc/interrupts",
+                 "           CPU0       CPU1       CPU2       CPU3\n"
+                 " 16:       1203        987       1100        940     GIC-0  29 Edge      twd\n"
+                 "IPI2:        310        420        515        612  Rescheduling interrupts\n"
+                 "IPI3:         17         28         39         41  Function call interrupts\n")
+        status, text = self.run_test("timer")
+        self.assertEqual(status, "PASS", text)
+        self.assertIn("rate_hz 75000000\njiffies 4294938530\n", text)
+        self.assertIn("cpu 1203 310 17\ncpu 987 420 28\ncpu 1100 515 39\ncpu 940 612 41\n", text)
+
+    def test_timer_view_without_a_local_timer(self):
+        self.put("proc/timer_list", "now at 1 nsecs\n")
+        self.put("proc/interrupts", "           CPU0\n")
+        status, text = self.run_test("timer")
+        self.assertEqual(status, "INCONCLUSIVE")
+        self.assertIn("rate_hz 0\njiffies 0\n", text)
+
     # ---- Structured export ----
     def test_json_export_carries_every_byte(self):
         out = subprocess.run(["qemu-arm", str(self.binary), "json", str(self.root)], capture_output=True,

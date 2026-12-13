@@ -43,7 +43,17 @@ SNAPSHOT = (
     "/sys/class/udc/b0400000.usb/current_speed", "/sys/class/rtc/rtc0/name", "/sys/class/rtc/rtc0/date",
     "/sys/class/rtc/rtc0/time", "/sys/class/rtc/rtc0/since_epoch", "/run/oyster/scan.log",
     "/run/oyster/suite.json",
+    # PR #17 (L0-MEDIA, OBS-019): console and framebuffer order, display and audio driver state (OPTIONAL).
+    "/sys/class/graphics/fb0/name", "/sys/class/graphics/fb1/name", "/sys/class/vtconsole/vtcon1/name",
+    "/sys/class/vtconsole/vtcon1/bind", "/sys/bus/platform/devices/b02e0000.display/state",
+    "/sys/bus/platform/devices/b0100000.audio/state", "/proc/asound/cards", "/run/oyster/home.json",
 )
+# Present only in some profiles (L0-MEDIA): a refusal from the device is recorded as absent, not as a failure.
+OPTIONAL = frozenset(SNAPSHOT[SNAPSHOT.index("/sys/class/graphics/fb0/name"):])
+
+
+def incomplete(items):
+    return [name for name, row in items.items() if not row["ok"] and not row.get("optional")]
 
 
 class LinkError(Exception):
@@ -388,9 +398,11 @@ def snapshot(link, out, hello):
                 items[name] = dict(ok=False, path=path, error=str(error))
                 if isinstance(error, OSError):
                     disconnected = str(error)
+                elif path in OPTIONAL:
+                    items[name]["optional"] = True
         completed += 1
         progress(path, " — PASS" if items[name]["ok"] else
-                 f" — {'SKIPPED (disconnected)' if disconnected else 'FAILED'}: {items[name]['error']}")
+                 f" — {'SKIPPED (disconnected)' if disconnected else 'ABSENT (optional)' if items[name].get('optional') else 'FAILED'}: {items[name]['error']}")
     required = {"/etc/openoyster-profile", "/proc/version", "/proc/interrupts",
                 "/sys/bus/platform/devices/b040cd00.usb-glue/state", "/sys/class/udc/b0400000.usb/state"}
     missing = [path for path in sorted(required) if not items[path.strip("/").replace("/", "__")]["ok"]]
@@ -399,7 +411,7 @@ def snapshot(link, out, hello):
     manifest = dict(schema=1, tool="oyster_link.py", protocol=PROTOCOL, device=hello, missing_required=missing,
                     taken_utc=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), items=items)
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
-    progress("manifest written", " — PARTIAL" if any(not row["ok"] for row in items.values()) else " — PASS")
+    progress("manifest written", " — PARTIAL" if incomplete(items) else " — PASS")
     return manifest
 
 
@@ -453,8 +465,9 @@ def main(argv=None):
         elif args.command == "snapshot":
             manifest = snapshot(link, args.out, hello)
             ok = sum(1 for v in manifest["items"].values() if v["ok"])
-            label = "PARTIAL" if ok != len(manifest["items"]) else "PASS"
-            print(f"{label}: {ok}/{len(manifest['items'])} items -> {args.out}")
+            absent = sum(1 for v in manifest["items"].values() if v.get("optional"))
+            label = "PARTIAL" if incomplete(manifest["items"]) else "PASS"
+            print(f"{label}: {ok}/{len(manifest['items'])} items ({absent} optional absent) -> {args.out}")
             if manifest["missing_required"]:
                 print("Missing required diagnostics: " + ", ".join(manifest["missing_required"]), file=sys.stderr)
                 return 1

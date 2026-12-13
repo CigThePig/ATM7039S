@@ -1,0 +1,136 @@
+[    0.000000] Booting Linux on physical CPU 0x0
+[    0.000000] Linux version 6.12.0-atm7039s-system (atm7039s@reproducible) (Ubuntu clang version 18.1.3 (1ubuntu1), Ubuntu LLD 18.1.3) #atm7039s-system Sun Nov 17 22:15:08 UTC 2024
+[    0.000000] CPU: ARMv7 Processor [414fc091] revision 1 (ARMv7), cr=10c53c7d
+[    0.000000] CPU: PIPT / VIPT nonaliasing data cache, VIPT nonaliasing instruction cache
+[    0.000000] OF: fdt: Machine model: QEMU vexpress-a9 running the ATM7039S part 3 profiles (generic ARM emulation only)
+[    0.000000] Memory policy: Data cache writeback
+[    0.000000] OF: reserved mem: 0x6fc00000..0x6fd2bfff (1200 KiB) nomap non-reusable framebuffer@6fc00000
+[    0.000000] OF: reserved mem: 0x6fd2c000..0x6fd3bfff (64 KiB) nomap non-reusable diag-record@6fd2c000
+[    0.000000] OF: reserved mem: 0x6fd4c000..0x6fd4cfff (4 KiB) nomap non-reusable lcdc-page@6fd4c000
+[    0.000000] OF: reserved mem: 0x6fd50000..0x6fd51fff (8 KiB) nomap non-reusable de-page@6fd50000
+[    0.000000] Zone ranges:
+[    0.000000]   Normal   [mem 0x0000000060000000-0x000000006fffffff]
+[    0.000000] Movable zone start for each node
+[    0.000000] Early memory node ranges
+[    0.000000]   node   0: [mem 0x0000000060000000-0x000000006fbfffff]
+[    0.000000]   node   0: [mem 0x000000006fc00000-0x000000006fd3bfff]
+[    0.000000]   node   0: [mem 0x000000006fd3c000-0x000000006fd4bfff]
+[    0.000000]   node   0: [mem 0x000000006fd4c000-0x000000006fd4cfff]
+[    0.000000]   node   0: [mem 0x000000006fd4d000-0x000000006fd4ffff]
+[    0.000000]   node   0: [mem 0x000000006fd50000-0x000000006fd51fff]
+[    0.000000]   node   0: [mem 0x000000006fd52000-0x000000006fffffff]
+[    0.000000] Initmem setup node 0 [mem 0x0000000060000000-0x000000006fffffff]
+[    0.000000] CPU: All CPU(s) started in SVC mode.
+[    0.000000] pcpu-alloc: s0 r0 d32768 u32768 alloc=1*32768
+[    0.000000] pcpu-alloc: [0] 0 
+[    0.000000] Kernel command line: console=ttyS3 console=tty0 clk_ignore_unused rdinit=/init loglevel=8 panic=0 androidboot.dvfslevel=0x705x allenS500=1 androidboot.bootdev=sd boot_dev=sd2
+[    0.000000] Unknown kernel command line parameters "allenS500=1 boot_dev=sd2", will be passed to user space.
+[    0.000000] Dentry cache hash table entries: 32768 (order: 5, 131072 bytes, linear)
+[    0.000000] Inode-cache hash table entries: 16384 (order: 4, 65536 bytes, linear)
+[    0.000000] Built 1 zonelists, mobility grouping on.  Total pages: 65536
+[    0.000000] mem auto-init: stack:all(zero), heap alloc:off, heap free:off
+[    0.000000] SLUB: HWalign=64, Order=0-3, MinObjects=0, CPUs=1, Nodes=1
+[    0.000000] trace event string verifier disabled
+[    0.000000] NR_IRQS: 16, nr_irqs: 16, preallocated irqs: 16
+[    0.000117] sched_clock: 64 bits at 100MHz, resolution 10ns, wraps every 4398046511100ns
+[    0.000430] clocksource: arm_global_timer: mask: 0xffffffffffffffff max_cycles: 0x171024e7e0, max_idle_ns: 440795205315 ns
+[    0.001564] Switching to timer-based delay loop, resolution 10ns
+[    0.003276] Console: colour dummy device 80x30
+[    0.003707] printk: legacy console [tty0] enabled
+[    0.006569] Calibrating delay loop (skipped), value calculated using timer frequency.. 200.00 BogoMIPS (lpj=1000000)
+[    0.006721] CPU: Testing write buffer coherency: ok
+[    0.007828] Spectre V2: workarounds disabled by configuration
+[    0.007917] pid_max: default: 32768 minimum: 301
+[    0.008668] Mount-cache hash table entries: 1024 (order: 0, 4096 bytes, linear)
+[    0.008724] Mountpoint-cache hash table entries: 1024 (order: 0, 4096 bytes, linear)
+[    0.026714] Setting up static identity map for 0x60008240 - 0x6000827c
+[    0.027984] Memory: 252576K/262144K available (3123K kernel code, 735K rwdata, 744K rodata, 176K init, 196K bss, 8760K reserved, 0K cma-reserved)
+[    0.033814] devtmpfs: initialized
+[    0.039263] VFP support v0.3: implementor 41 architecture 3 part 30 variant 9 rev 0
+[    0.049456] clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 19112604462750000 ns
+[    0.050230] futex hash table entries: 256 (order: -1, 3072 bytes, linear)
+[    0.063208] DMA: preallocated 256 KiB pool for atomic coherent allocations
+[    0.106258] Advanced Linux Sound Architecture Driver Initialized.
+[    0.108078] clocksource: Switched to clocksource arm_global_timer
+[    0.151756] Unpacking initramfs...
+[    0.158650] Freeing initrd memory: 8K
+[    0.160165] workingset: timestamp_bits=30 max_order=16 bucket_order=0
+[    0.161656] squashfs: version 4.0 (2009/01/31) Phillip Lougher
+[    0.185241] atm7039s-display 6fd50000.display: page-flip framebuffer not registered: -19
+[    0.185413] ------------[ cut here ]------------
+[    0.185500] WARNING: CPU: 0 PID: 1 at drivers/video/fbdev/core/fb_info.c:70 atm_fb_init+0x1b8/0x200
+[    0.186071] CPU: 0 UID: 0 PID: 1 Comm: swapper Not tainted 6.12.0-atm7039s-system #atm7039s-system
+[    0.186209] Hardware name: Generic DT based system
+[    0.186291] Call trace: 
+[    0.186710]  unwind_backtrace from show_stack+0x10/0x14
+[    0.186829]  show_stack from dump_stack_lvl+0x3c/0x4c
+[    0.186902]  dump_stack_lvl from __warn+0x90/0xf8
+[    0.186935]  __warn from warn_slowpath_fmt+0x6c/0x74
+[    0.186959]  warn_slowpath_fmt from atm_fb_init+0x1b8/0x200
+[    0.186986]  atm_fb_init from atm_disp_probe+0x2c8/0x39c
+[    0.187013]  atm_disp_probe from platform_probe+0x50/0x98
+[    0.187127]  platform_probe from really_probe+0xb8/0x260
+[    0.187157]  really_probe from driver_probe_device+0x38/0xac
+[    0.187182]  driver_probe_device from __driver_attach+0xb8/0xfc
+[    0.187206]  __driver_attach from bus_for_each_dev+0x74/0xa4
+[    0.187230]  bus_for_each_dev from bus_add_driver+0xec/0x1d8
+[    0.187251]  bus_add_driver from driver_register+0x70/0x10c
+[    0.187274]  driver_register from do_one_initcall+0x78/0x160
+[    0.187319]  do_one_initcall from do_initcall_level+0xc0/0xcc
+[    0.187365]  do_initcall_level from do_initcalls+0x50/0x80
+[    0.187399]  do_initcalls from kernel_init_freeable+0x7c/0xc4
+[    0.187425]  kernel_init_freeable from kernel_init+0x14/0x110
+[    0.187451]  kernel_init from ret_from_fork+0x14/0x38
+[    0.187511] Exception stack(0xc0891fb0 to 0xc0891ff8)
+[    0.187646] 1fa0:                                     00000000 00000000 00000000 00000000
+[    0.187682] 1fc0: 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000
+[    0.187705] 1fe0: 00000000 00000000 00000000 00000000 00000013 00000000
+[    0.187770] ---[ end trace 0000000000000000 ]---
+[    0.189029] atm7039s-display 6fd50000.display: layer 0 at 0x6fc00000, frame 0 us (DT 16539 us)
+[    0.189751] simple-framebuffer 6fc00000.framebuffer: preferring "memory-region" over "reg" property
+[    0.190168] simple-framebuffer 6fc00000.framebuffer: framebuffer at 0x6fc00000, 0x12c000 bytes
+[    0.190216] simple-framebuffer 6fc00000.framebuffer: format=a8r8g8b8, mode=640x480x32, linelength=2560
+[    0.190744] simple-framebuffer 6fc00000.framebuffer: fb1: simplefb registered!
+[    0.198618] loop: module loaded
+[    0.198981] i2c_dev: i2c /dev entries driver
+[    0.209846] clk: Not disabling unused clocks
+[    0.209933] ALSA device list:
+[    0.210000]   No soundcards found.
+[    0.225113] Freeing unused kernel image (initmem) memory: 176K
+[    0.225189] Kernel memory protection not selected by kernel config.
+[    0.225340] Run /init as init process
+[    0.225387]   with arguments:
+[    0.225527]     /init
+[    0.225551]   with environment:
+[    0.225575]     HOME=/
+[    0.225595]     TERM=linux
+[    0.225608]     allenS500=1
+[    0.225620]     boot_dev=sd2
+[    0.244926] EMU start
+[    0.248169] EMU fb0-name atm7039s-flip
+[    0.248576] EMU fb1-name simple
+[    0.248804] EMU vtcon0-name (S) dummy device
+[    0.249009] EMU vtcon0-bind 1
+[    0.249186] EMU vtcon1-name absent
+[    0.249277] EMU vtcon1-bind absent
+[    0.249968] EMU display lcdc match ctl 0x00000081 size 0x01df027f tim0 0x000028e0 tim1 0x01d04c0f tim2 0x0010100e
+[    0.250048] EMU display expect size 0x01df027f tim1 0x01d04c0f tim2 0x0010100e inv 0xe0
+[    0.250118] EMU display de match output 0x00000003 path 0x10100000 psize 0x01df027f mmu 0x00000000 layer 0
+[    0.250156] EMU display layer cfg 0x00000001 isize 0x01df027f osize 0x01df027f coor 0x00000000 ba0 0x6fc00000 str 0x00000140
+[    0.250192] EMU display simplefb 0x6fc00000 stride 2560 bars ready
+[    0.250220] EMU display period_us 0 expected_us 16539 underflow 0x00000000
+[    0.250248] EMU display flipped 0 flips 0 restores 0 latch_timeouts 0 last_latch_us 0 hold_ms 0
+[    0.250279] EMU display pixclk_hz 0 lcdclk 0x00000000 htotal 706 vtotal 502 register_period_us 0 dt_pixclk_hz 21428571
+[    0.250311] EMU display fb none users 0 owns 0 stuck 0 takeovers 0 returns 0 pans 0 waits 0 wait_timeouts 0 last_wait_us 0
+[    0.351045] EMU open-fb0 error 110
+[    0.357077] EMU open-fb1 id simple
+[    0.368650] EMU display-after lcdc match ctl 0x00000081 size 0x01df027f tim0 0x000028e0 tim1 0x01d04c0f tim2 0x0010100e
+[    0.368870] EMU display-after expect size 0x01df027f tim1 0x01d04c0f tim2 0x0010100e inv 0xe0
+[    0.368938] EMU display-after de match output 0x00000003 path 0x30100000 psize 0x01df027f mmu 0x00000000 layer 0
+[    0.368984] EMU display-after layer cfg 0x00000001 isize 0x01df027f osize 0x01df027f coor 0x00000000 ba0 0x6fc00000 str 0x00000140
+[    0.369052] EMU display-after simplefb 0x6fc00000 stride 2560 bars ready
+[    0.369084] EMU display-after period_us 0 expected_us 16539 underflow 0x00000000
+[    0.369143] EMU display-after flipped 0 flips 0 restores 0 latch_timeouts 1 last_latch_us 0 hold_ms 0
+[    0.369177] EMU display-after pixclk_hz 0 lcdclk 0x00000000 htotal 706 vtotal 502 register_period_us 0 dt_pixclk_hz 21428571
+[    0.369211] EMU display-after fb none users 0 owns 0 stuck 0 takeovers 0 returns 0 pans 0 waits 0 wait_timeouts 0 last_wait_us 0
+[    0.369310] EMU DONE

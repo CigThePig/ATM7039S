@@ -198,146 +198,8 @@ static void footer(const char *hint)
 }
 
 /* ------------------------------------------------------------------- input */
-enum key { K_NONE, K_UP, K_DOWN, K_LEFT, K_RIGHT, K_A, K_B, K_X, K_Y, K_L, K_R };
-static int inputs[MAX_INPUTS], input_count;
-static enum key held;
-
-static void input_close(void)
-{
-	for (int i = 0; i < input_count; i++)
-		close(inputs[i]);
-	input_count = 0;
-	held = K_NONE;
-}
-
-static void input_open(void)
-{
-	DIR *d = opendir("/dev/input");
-	struct dirent *e;
-
-	input_close();
-	if (!d)
-		return;
-	while ((e = readdir(d)) && input_count < MAX_INPUTS) {
-		char path[64];
-		unsigned long bits[(KEY_MAX + 1) / (8 * sizeof(long)) + 1] = { 0 };
-		int fd;
-
-		if (strncmp(e->d_name, "event", 5))
-			continue;
-		snprintf(path, sizeof(path), "/dev/input/%s", e->d_name);
-		fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
-		if (fd < 0)
-			continue;
-		if (ioctl(fd, EVIOCGBIT(EV_KEY, sizeof(bits)), bits) < 0) {
-			close(fd);
-			continue;
-		}
-		inputs[input_count++] = fd;
-	}
-	closedir(d);
-}
-
-static enum key translate(unsigned int code)
-{
-	switch (code) {
-	case BTN_DPAD_UP: case KEY_UP: return K_UP;
-	case BTN_DPAD_DOWN: case KEY_DOWN: return K_DOWN;
-	case BTN_DPAD_LEFT: case KEY_LEFT: return K_LEFT;
-	case BTN_DPAD_RIGHT: case KEY_RIGHT: return K_RIGHT;
-	case BTN_EAST: case KEY_ENTER: return K_A;      /* RG35XX A (0x131) */
-	case BTN_SOUTH: case KEY_ESC: case KEY_BACKSPACE: return K_B; /* RG35XX B (0x130) */
-	case BTN_NORTH: case KEY_X: return K_X;
-	case BTN_WEST: case KEY_Y: return K_Y;
-	case BTN_TL: case KEY_PAGEUP: return K_L;
-	case BTN_TR: case KEY_PAGEDOWN: return K_R;
-	default: return K_NONE;
-	}
-}
-
-/* Millisecond monotonic deadlines; queued releases take priority over repeat. */
-static long long key_now(void)
-{
-	struct timespec now;
-	clock_gettime(CLOCK_MONOTONIC, &now);
-	return (long long)now.tv_sec * 1000 + now.tv_nsec / 1000000;
-}
-
-/* Next key press, or K_NONE after timeout_ms (-1 waits forever). */
-static enum key key_wait(int timeout_ms)
-{
-	struct pollfd p[MAX_INPUTS];
-	long long deadline = timeout_ms < 0 ? -1 : key_now() + timeout_ms;
-	static long long repeat_ms;
-
-	for (;;) {
-		long long now = key_now();
-		int wait = deadline < 0 ? -1 : now >= deadline ? 0 : (int)(deadline - now);
-		int directional = held >= K_UP && held <= K_RIGHT;
-		int ready;
-
-		if (directional) {
-			int until = now >= repeat_ms ? 0 : (int)(repeat_ms - now);
-			if (wait < 0 || wait > until)
-				wait = until;
-		}
-		for (int i = 0; i < input_count; i++)
-			p[i] = (struct pollfd){ .fd = inputs[i], .events = POLLIN };
-		ready = poll(p, input_count, wait);
-		if (ready < 0) {
-			if (errno == EINTR)
-				continue;
-			held = K_NONE;
-			return K_NONE;
-		}
-		if (ready > 0) {
-			for (int i = 0; i < input_count; i++) {
-				struct input_event ev;
-				enum key k;
-
-				if (!(p[i].revents & POLLIN)) {
-					if (p[i].revents & (POLLHUP | POLLERR | POLLNVAL)) {
-						close(inputs[i]);
-						inputs[i] = -1;
-						held = K_NONE;
-					}
-					continue;
-				}
-				/* Read exactly one event: the next call can still see the
-				 * release and subsequent presses in the kernel queue. */
-				if (read(inputs[i], &ev, sizeof(ev)) != sizeof(ev)) {
-					if (p[i].revents & (POLLHUP | POLLERR | POLLNVAL)) {
-						close(inputs[i]);
-						inputs[i] = -1;
-						held = K_NONE;
-					}
-					continue;
-				}
-				if (ev.type != EV_KEY || (k = translate(ev.code)) == K_NONE)
-					continue;
-				if (ev.value == 1) {
-					held = k;
-					repeat_ms = key_now() + 400;
-					return k;
-				}
-				if (ev.value == 0 && held == k)
-					held = K_NONE;
-			}
-			/* Drain pending events before synthesizing any repeat, but
-			 * bound a finite wait even if non-key events keep arriving. */
-			if (deadline >= 0 && key_now() >= deadline)
-				return K_NONE;
-			continue;
-		}
-		now = key_now();
-		if (held >= K_UP && held <= K_RIGHT && now >= repeat_ms) {
-			repeat_ms = now + 120;
-			return held;
-		}
-		if (deadline >= 0 && now >= deadline)
-			return K_NONE;
-	}
-}
+#include "evdev.h"
+#include "home/home.h"
 
 /* -------------------------------------------------------------- utilities */
 static int read_file(const char *path, char *buf, size_t size)
@@ -802,7 +664,7 @@ static int run_text(const struct app *a)
  * keeps reading the controller without a grab, and stops the program when L1 and R1 are held
  * together for two seconds, so programs without their own exit (the hardware suite) return.
  */
-static int run_graphical(const struct app *a)
+static int run_graphical(const struct app *a, int home)
 {
 	char cmd[256], resolved[256], *argv[24];
 	int rc, l = 0, r = 0, chord = 0, stopped = 0;
@@ -869,6 +731,12 @@ static int run_graphical(const struct app *a)
 	vt_mode(1);
 	input_open(); /* drops events queued while the program ran */
 	kmsg("OYSTER EXIT %s status=%d\n", a->name, rc);
+	/* Only the built-in Home process can request a supervised hand-off.
+	 * Suppress this protocol entirely on an emergency chord stop. */
+	if (home && stopped)
+		return 0;
+	if (home && rc >= LTRIS && rc < ACTION_END)
+		return rc;
 	if (rc && !stopped) {
 		char status[80];
 
@@ -880,7 +748,7 @@ static int run_graphical(const struct app *a)
 
 static int run_app(const struct app *a)
 {
-	return a->graphical ? run_graphical(a) : run_text(a);
+	return a->graphical ? run_graphical(a, 0) : run_text(a);
 }
 
 static int run_command(const char *name, const char *exec, int timeout)
@@ -1055,6 +923,8 @@ static int menu_run(struct menu *m, const char *const *notes)
 }
 
 /* ------------------------------------------------------------ applications */
+static void page_home(const struct app *entry);
+
 static void page_apps(void)
 {
 	const char *items[MAX_APPS], *notes[MAX_APPS];
@@ -1075,8 +945,13 @@ static void page_apps(void)
 		notes[i] = apps[i].about;
 	}
 	m.count = app_count;
-	for (int choice; (choice = menu_run(&m, notes)) >= 0;)
-		run_app(&apps[choice]);
+	for (int choice; (choice = menu_run(&m, notes)) >= 0;) {
+		const struct app *a = &apps[choice];
+		if (!strcmp(a->source, "built-in") && !strcmp(a->exec, "/usr/bin/oyster-media home"))
+			page_home(a);
+		else
+			run_app(a);
+	}
 }
 
 /* ---------------------------------------------------------------- files */
@@ -1465,6 +1340,46 @@ static void page_exit(void)
 	view.data = strdup(lines);
 	view_split();
 	view_show("Exit and recovery", NULL);
+}
+
+/* Home exits before each external workload. Keep one application group,
+ * one framebuffer writer, and the same cleanup and escape chord as Applications.
+ * Exit codes select a fixed built-in action, never a path from the card. */
+static void page_home(const struct app *entry)
+{
+	static const char *const commands[] = {
+		[LTRIS] = "/usr/bin/oyster-media game ltris",
+		[BREAKOUT] = "/usr/bin/oyster-media game lbreakout2",
+		[REPORT] = "/usr/bin/oyster-media report",
+		[SPEAKER] = "/usr/bin/oyster-media audio speaker",
+		[PHONES] = "/usr/bin/oyster-media audio headphone",
+		[FLIP] = "/usr/bin/oyster-media flip",
+	};
+	struct app child = *entry;
+	for (;;) {
+		int action = run_graphical(&child, 1);
+		struct app suite = { .name = "Hardware suite", .exec = "/usr/libexec/oyster/suite", .graphical = 1 };
+		int found = 0;
+		switch (action) {
+		case SUITE: run_app(&suite); break;
+		case MONITOR: page_monitor(); break;
+		case STORAGE: page_files(); break;
+		case RECOVERY: page_exit(); break;
+		case LTRIS: case BREAKOUT: case REPORT: case SPEAKER: case PHONES: case FLIP:
+			for (int i = 0; i < app_count; i++) {
+				if (!strcmp(apps[i].source, "built-in") && !strcmp(apps[i].exec, commands[action])) {
+					run_app(&apps[i]);
+					found = 1;
+					break;
+				}
+			}
+			if (!found)
+				view_message(entry->name, "Built-in application missing.");
+			break;
+		default: return;
+		}
+		snprintf(child.exec, sizeof(child.exec), "/usr/bin/oyster-media home %d", action);
+	}
 }
 
 /* ------------------------------------------------------------------- main */

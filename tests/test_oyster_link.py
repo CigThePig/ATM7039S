@@ -172,8 +172,27 @@ class SnapshotChecks(unittest.TestCase):
         self.assertFalse(manifest["items"]["run__oyster__suite.json"]["ok"])
         self.assertIn("invalid suite JSON", manifest["items"]["run__oyster__suite.json"]["error"])
         self.assertIn("waiting 5s, 20 response bytes", log.getvalue())
-        self.assertIn("23/23 (100%)", log.getvalue())
+        total = len(ol.SNAPSHOT) + 1
+        self.assertIn(f"{total}/{total} (100%)", log.getvalue())
         self.assertIn("manifest written", log.getvalue())
+
+    def test_optional_media_items_absent_on_other_profiles_is_not_partial(self):
+        link = mock.Mock()
+        def request(verb, argument=None, **kwargs):
+            if argument in ol.OPTIONAL:
+                raise ol.LinkError("ERR not found")
+            return b'{"schema":1,"tests":[]}' if argument == "/run/oyster/suite.json" else b"data"
+        link.request.side_effect = request
+        log = io.StringIO()
+        with tempfile.TemporaryDirectory() as directory, contextlib.redirect_stderr(log):
+            manifest = ol.snapshot(link, Path(directory), {})
+        self.assertEqual(manifest["missing_required"], [])
+        self.assertEqual(ol.incomplete(manifest["items"]), [])
+        self.assertTrue(manifest["items"]["proc__asound__cards"]["optional"])
+        self.assertIn("ABSENT (optional)", log.getvalue())
+        self.assertIn("manifest written — PASS", log.getvalue())
+        # A required item failing the same way is still PARTIAL.
+        self.assertNotIn("/proc/version", ol.OPTIONAL)
 
     def test_partial_snapshot_preserves_failure_and_hashes(self):
         link = mock.Mock()
