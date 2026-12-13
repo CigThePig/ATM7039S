@@ -82,3 +82,7 @@ python linux/system/tests/system_guest.py --profile L0-MEDIA --zip build/system-
 ```
 
 `approval-request-l0-media.json` is generated inactive; the consolidated package carries it for the owner. The physical session is in [the Part 3 guide](../../../baremetal/recovery/OPENOYSTER-PART3-PHYSICAL-TEST-GUIDE.md).
+
+## OpenOyster Home
+
+Launch **Applications → OpenOyster Home** after checking the normal launcher. The two included puzzles, type, illustrations and menus live in the MEDIA initramfs. [Controls, Windows preview and tests](../oyster/home/README.md). Home uses the inherited simplefb only. The launcher owns the VT and supervises one workload at a time, including when Home requests an existing tool or SDL game. No changes to driver initialization or the profile boot sequence.

@@ -500,6 +500,23 @@ def trial_media(d, directory):
     boot_report(d)
     d.wait("OYSTER UI OpenOyster selected=0", 20)
     d.press("a", "OYSTER UI Applications selected=0")
+    # Exercise the packaged Home app through init, simplefb, evdev and the
+    # original supervisor. Return from the existing monitor, then stop Home.
+    d.press("a", "OYSTER HOME page=0 game=0")
+    d.press("right", "OYSTER HOME page=0 game=1")
+    d.press("a", "OYSTER HOME page=4 game=1")
+    d.press("a", "OYSTER HOME page=6 game=1")
+    d.press("b", "OYSTER HOME page=4 game=1")
+    d.press("b", "OYSTER HOME page=0 game=1")
+    d.press("r1", "OYSTER HOME page=1 game=1")
+    d.press("r1", "OYSTER HOME page=2 game=1")
+    d.press("down", "OYSTER HOME page=2 game=1 tool=1")
+    d.press("a", "OYSTER UI Monitor selected=0")
+    d.press("b", "OYSTER HOME page=2 game=0 tool=1")
+    d.drive("l1", "r1")
+    d.wait("OYSTER STOP OpenOyster Home (L1+R1)", 10)
+    d.drive()
+    d.wait("OYSTER UI Applications selected=0", 15)
     target = len(builtin_apps()) + 2          # card programs: control, hello, media
     for position in range(1, target + 1):
         d.press("down", f"OYSTER UI Applications selected={position}")
@@ -554,7 +571,8 @@ def trial_media(d, directory):
     for offset in (4, 3, 2):
         d.press("up", f"OYSTER UI Applications selected={target + offset}")
     d.run_text("Media cleanup control", cleanup, 10)
-    return dict(lines=out, results=lines, lifecycle=["SDL chord", "closed-output timeout", "B cancel", "failed exec"])
+    return dict(lines=out, results=lines, lifecycle=["Home puzzle", "monitor return", "Home chord",
+                                                 "SDL chord", "closed-output timeout", "B cancel", "failed exec"])
 
 
 def check_recording(directory):

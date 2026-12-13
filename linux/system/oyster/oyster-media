@@ -14,6 +14,7 @@
 # driver's own state (PA power-up, amplifier, start/stop balance) report N/A without that driver.
 # OYSTER_MEDIA_CARD (default RG35XX) and OYSTER_FB (default /dev/fb1) select another card or
 # framebuffer, for the generic-emulation tests.
+[ "$1" = home ] && exec /usr/bin/oyster-home "$2"
 AUDIO=/sys/bus/platform/devices/b0100000.audio
 DISPLAY=/sys/bus/platform/devices/b02e0000.display
 LOG=/run/oyster/media.log

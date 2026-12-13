@@ -46,7 +46,7 @@ SNAPSHOT = (
     # PR #17 (L0-MEDIA, OBS-019): console and framebuffer order, display and audio driver state (OPTIONAL).
     "/sys/class/graphics/fb0/name", "/sys/class/graphics/fb1/name", "/sys/class/vtconsole/vtcon1/name",
     "/sys/class/vtconsole/vtcon1/bind", "/sys/bus/platform/devices/b02e0000.display/state",
-    "/sys/bus/platform/devices/b0100000.audio/state", "/proc/asound/cards",
+    "/sys/bus/platform/devices/b0100000.audio/state", "/proc/asound/cards", "/run/oyster/home.json",
 )
 # Present only in some profiles (L0-MEDIA): a refusal from the device is recorded as absent, not as a failure.
 OPTIONAL = frozenset(SNAPSHOT[SNAPSHOT.index("/sys/class/graphics/fb0/name"):])

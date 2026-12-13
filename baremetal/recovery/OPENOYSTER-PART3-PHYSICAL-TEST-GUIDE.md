@@ -34,6 +34,7 @@ If the screen shows nothing new for one minute after `R3: STARTING LINUX`, photo
 **1. L0-MEDIA.** Turn the volume down first.
 
 - Boot: after `R3: STARTING LINUX`, kernel text should appear on the screen, then the launcher. Report how far it got. This is the OBS-019 correction.
+- First confirm the original launcher works. Open **Applications → OpenOyster Home**. No card folder is needed. Move between covers, press A twice to play Pearl Dive, then B twice to return. Try X to favourite, L1/R1 for tabs, Select for Library filters and Menu for quick settings. In Tools, open System monitor and press B to return. Look for missed presses, flicker or tearing. B from Home then A returns to Applications. Hold L1 + R1 for 2 seconds if Home hangs. Report Home separately and keep testing from the original launcher if it fails. If the launcher cannot be recovered, try the USB snapshot and use the POWER recovery step.
 - *Hardware diagnostics → Hardware suite → Run all compatible tests*: photograph *Results*.
 - In *Applications*:
   1. *Audio and display report*: photograph it (sound card, `pixclk_hz`, `register_period_us`, `fb` line).
@@ -48,7 +49,7 @@ If the screen shows nothing new for one minute after `R3: STARTING LINUX`, photo
   python tools\oyster_link.py snapshot results-media
   ```
 
-  `hello` should show L0-MEDIA. Send the whole `results-media` folder: it holds the kernel log, the suite results and the framebuffer/console and audio state. Items marked `ABSENT (optional)` are normal for devices a profile does not have.
+  `hello` should show L0-MEDIA. Send the whole `results-media` folder: it holds the kernel log, the suite results and the framebuffer/console and audio state. After Home runs, look for `run__oyster__home.json` with rendering times and peak memory. Missing UI data does not invalidate other checks. Items marked `ABSENT (optional)` are normal for devices a profile does not have.
 
 Success: kernel text and launcher visible; suite results; all `MEDIA ... PASS`; tones heard at low volume from the expected output; no sound after the check ends; flip PASS and the launcher restored; snapshot PASS.
 Stop and recover if: loud or continuous sound, the speaker keeps playing after the check, the screen stays frozen on the flip bar, or the launcher does not return.

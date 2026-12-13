@@ -119,6 +119,9 @@ def extra_files(args, source, kernel, members):
         require(path in members, f"The userspace lacks {path}; rebuild it (build_userspace.py)")
     files = USB_EXTRA(args, source, kernel, members)
     require(b"oyster-link" in files["/etc/inittab"][1], "L0-MEDIA must start oyster-link like L0-USB")
+    for path, mode in (("/usr/bin/oyster-home", 0o100755), ("/usr/share/licenses/oyster-home/OFL.txt", 0o100644)):
+        require(path in members and members[path]["data"], f"Missing Home component: {path}")
+        files[path] = (mode, members[path]["data"])
     files.update({f"/usr/share/oyster/apps/{p.name}": (0o100644, p.read_bytes()) for p in APPS})
     return files
 

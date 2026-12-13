@@ -5,11 +5,17 @@ OYSTER_BUILD_ID ?= unversioned
 CFLAGS ?= -O2
 WARN = -Wall -Wextra -Wno-unused-parameter -Wno-sign-compare -Wno-format-truncation
 DEFS = -DOYSTER_BUILD_ID='"$(OYSTER_BUILD_ID)"'
-PROGRAMS = oyster oyster-storage hello-oyster oyster-tone oyster-padkeys oyster-fbflip
+PROGRAMS = oyster oyster-home oyster-storage hello-oyster oyster-tone oyster-padkeys oyster-fbflip
 
 all: $(PROGRAMS)
 
-oyster: oyster.c
+home/atlas.h: home/embed.py home/atlas.gz
+	python3 home/embed.py > $@.tmp && mv $@.tmp $@
+
+oyster-home: home/handheld.c home/paint.c home/model.c home/home.h evdev.h home/atlas.h
+	$(CC) $(CFLAGS) $(WARN) -o $@ home/handheld.c home/paint.c home/model.c $(LDFLAGS)
+
+oyster: oyster.c evdev.h home/home.h
 	$(CC) $(CFLAGS) $(WARN) $(DEFS) -I$(FONT_DIR) -o $@ $< $(LDFLAGS)
 
 oyster-storage: oyster-storage.c
@@ -31,6 +37,8 @@ hello-oyster: hello-oyster.c
 	$(CC) $(CFLAGS) $(WARN) -o $@ $< $(LDFLAGS)
 
 install: all
+	install -D -m 0755 oyster-home $(DESTDIR)/usr/bin/oyster-home
+	install -D -m 0644 home/OFL.txt $(DESTDIR)/usr/share/licenses/oyster-home/OFL.txt
 	install -D -m 0755 oyster $(DESTDIR)/usr/bin/oyster
 	install -D -m 0755 oyster-storage $(DESTDIR)/usr/bin/oyster-storage
 	install -D -m 0755 oyster-tone $(DESTDIR)/usr/bin/oyster-tone
@@ -46,4 +54,4 @@ install: all
 	install -m 0644 apps/*.app $(DESTDIR)/usr/share/oyster/apps/
 
 clean:
-	rm -f $(PROGRAMS)
+	rm -f $(PROGRAMS) home/atlas.h
